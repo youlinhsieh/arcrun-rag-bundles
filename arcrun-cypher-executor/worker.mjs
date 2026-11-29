@@ -14,8 +14,8 @@ var __export = (target, all) => {
 };
 
 // cypher-executor/src/lib/failure-evidence.ts
-function oneLine(body) {
-  const raw2 = typeof body === "string" ? body : body === void 0 || body === null ? "" : safeJson(body);
+function oneLine(body2) {
+  const raw2 = typeof body2 === "string" ? body2 : body2 === void 0 || body2 === null ? "" : safeJson(body2);
   return raw2.replace(/\s+/g, " ").trim().slice(0, BODY_MAX);
 }
 function safeJson(v) {
@@ -25,7 +25,7 @@ function safeJson(v) {
     return String(v);
   }
 }
-function httpFailureEvidence(res, ms, body) {
+function httpFailureEvidence(res, ms, body2) {
   const parts = [`${ms}ms`];
   const ray = res.headers.get("cf-ray");
   if (ray) parts.push(`cf-ray ${ray}`);
@@ -37,7 +37,7 @@ function httpFailureEvidence(res, ms, body) {
   if (upRay) up.push(`cf-ray ${upRay}`);
   if (upTry && upTry !== "1") up.push(`\u8A66 ${upTry} \u6B21`);
   if (up.length) parts.push(up.join("\uFF0F"));
-  const text = oneLine(body);
+  const text = oneLine(body2);
   const busy = res.status === 503 && res.headers.has("retry-after") ? "\u3010kbdb_busy\uFF1A\u77E5\u8B58\u5EAB\u904E\u8F09\uFF0C\u7A0D\u5F8C\u518D\u8A66\u3011" : "";
   return `${busy}HTTP ${res.status}\uFF08${parts.join("\uFF1B")}\uFF09${text ? `\u300C${text}\u300D` : "\uFF08\u5C0D\u65B9\u6C92\u6709\u9644\u8AAA\u660E\uFF09"}`;
 }
@@ -649,11 +649,11 @@ var init_request = __esm({
         }
         const anyCachedKey = Object.keys(bodyCache)[0];
         if (anyCachedKey) {
-          return bodyCache[anyCachedKey].then((body) => {
+          return bodyCache[anyCachedKey].then((body2) => {
             if (anyCachedKey === "json") {
-              body = JSON.stringify(body);
+              body2 = JSON.stringify(body2);
             }
-            return new Response(body)[key]();
+            return new Response(body2)[key]();
           });
         }
         return bodyCache[key] = raw2[key]();
@@ -888,7 +888,7 @@ var init_context = __esm({
         ...headers
       };
     };
-    createResponseInstance = (body, init) => new Response(body, init);
+    createResponseInstance = (body2, init) => new Response(body2, init);
     Context = class {
       #rawRequest;
       #req;
@@ -2521,10 +2521,28 @@ async function verifyByRequest(recipe, v, values, fetchFn, mode) {
   const why = redact(reasonFrom(text), all);
   return { status: "failed", message: `\u9A57\u8B49\u5931\u6557\uFF1A\u5C0D\u65B9\u56DE ${res.status}${why ? `\uFF08${why}\uFF09` : ""}`, http_status: res.status };
 }
+function inferClientSecretKey(recipe, resolved) {
+  const svc = (recipe.service ?? "").toLowerCase();
+  const names = Object.keys(resolved).filter((k) => resolved[k]);
+  const exact = names.find((k) => k.toLowerCase() === `${svc}_client_secret`);
+  if (exact) return exact;
+  const any = names.filter((k) => /_client_secret$/i.test(k));
+  return any.length === 1 ? any[0] : null;
+}
 async function verifyByTokenExchange(recipe, values, mode, authenticate) {
   if (!authenticate) return skip(mode, "\u9019\u500B\u74B0\u5883\u6C92\u6709\u63A5\u4E0A\u63DB token \u7684\u96F6\u4EF6", "\uFF0C\u6C92\u8A66");
   const resolved = {};
   for (const [k, v] of Object.entries(values)) if (k.startsWith("secret.")) resolved[k.slice(7)] = v;
+  if (recipe.primitive === "oauth2" && recipe.oauth2 && !recipe.oauth2.client_secret_key && !recipe.oauth2.client_secret) {
+    const guess = inferClientSecretKey(recipe, resolved);
+    if (guess) {
+      recipe = {
+        ...recipe,
+        oauth2: { ...recipe.oauth2, client_secret_key: guess },
+        required_secrets: [...recipe.required_secrets ?? [], ...(recipe.required_secrets ?? []).some((s) => s.key === guess) ? [] : [{ key: guess }]]
+      };
+    }
+  }
   const keys = recipeSecretKeys(recipe).required;
   const missing = recipe.primitive === "service_account" ? (resolved.client_email || Object.values(resolved).some((v) => v.trim().startsWith("{")) ? [] : ["client_email"]).concat(resolved.private_key || Object.values(resolved).some((v) => v.trim().startsWith("{")) ? [] : ["private_key"]) : keys.filter((k) => !resolved[k]);
   const refreshKey = recipe.required_secrets?.[0]?.key;
@@ -2587,7 +2605,11 @@ async function verifyStoredGroup(p) {
   }
   if (!recipe || !declaredTestKind(recipe)) return { status: "skipped", message: mode === "save" ? NO_VERIFY_MESSAGE : NO_TEST_MESSAGE };
   const keys = recipeSecretKeys(recipe);
-  const missing = keys.required.filter((k) => !(k in p.stored));
+  const wanted = [...keys.required];
+  if (recipe.primitive === "oauth2" && !recipe.oauth2?.client_secret_key) {
+    for (const n of [...names, ...Object.keys(p.stored)]) if (/_client_secret$/i.test(n) && !wanted.includes(n)) wanted.push(n);
+  }
+  const missing = wanted.filter((k) => !(k in p.stored));
   const got = missing.length ? await p.loadOthers(missing).catch(() => ({})) : {};
   const values = {};
   for (const [k, v] of Object.entries(p.stored)) values[`secret.${k}`] = v;
@@ -2614,7 +2636,7 @@ var BUILTIN_APP_IDS;
 var init_builtin_ids = __esm({
   "cypher-executor/src/lib/builtin-ids.ts"() {
     "use strict";
-    BUILTIN_APP_IDS = ["notes", "company_rules"];
+    BUILTIN_APP_IDS = ["notes"];
   }
 });
 
@@ -2739,15 +2761,15 @@ function requestOf(node, recipes) {
   if (typeof d.url !== "string") return null;
   return { method: String(d.method ?? "GET").toUpperCase(), url: d.url, body: d.body_json ?? d.body, via: "http" };
 }
-function parseBody2(body) {
-  if (typeof body === "string") {
+function parseBody2(body2) {
+  if (typeof body2 === "string") {
     try {
-      return JSON.parse(body);
+      return JSON.parse(body2);
     } catch {
       return null;
     }
   }
-  return body && typeof body === "object" ? body : null;
+  return body2 && typeof body2 === "object" ? body2 : null;
 }
 function extractNodeIO(node, { recipes, selfOrigins } = {}) {
   const out = { reads: [], writes: [], calls: [], dynamic: [] };
@@ -2770,7 +2792,7 @@ function extractNodeIO(node, { recipes, selfOrigins } = {}) {
   }
   if (!isKbdbUrl(req.url)) return out;
   const { path, query } = splitKbdbUrl(req.url);
-  const body = parseBody2(req.body);
+  const body2 = parseBody2(req.body);
   const push = (list, kind, template, fields) => {
     const tk = classifyName(template);
     if (tk === "dynamic") {
@@ -2785,18 +2807,18 @@ function extractNodeIO(node, { recipes, selfOrigins } = {}) {
     push(out.reads, "record", decodeSafe(m[2]), fieldOf(query));
   } else if (path === "/records" && req.method === "GET" && query.template) {
     push(out.reads, "record", query.template, fieldOf(query));
-  } else if (path === "/records" && req.method === "POST" && body) {
-    const fields = [...Object.keys(body.values ?? {}), ...Object.keys(body.entry_ids ?? {})];
-    push(out.writes, "record", body.template, fields);
+  } else if (path === "/records" && req.method === "POST" && body2) {
+    const fields = [...Object.keys(body2.values ?? {}), ...Object.keys(body2.entry_ids ?? {})];
+    push(out.writes, "record", body2.template, fields);
   } else if (/^\/records\/[^/]+$/.test(path) && ["PATCH", "PUT"].includes(req.method)) {
-    if (body?.template) push(out.writes, "record", body.template, Object.keys(body.values ?? {}));
+    if (body2?.template) push(out.writes, "record", body2.template, Object.keys(body2.values ?? {}));
     else out.dynamic.push({ node: node.id, what: "write" });
   } else if (/^\/entries(\/search)?$/.test(path) && req.method === "GET" && query.template) {
     push(out.reads, "entry", query.template);
-  } else if (path === "/entries" && req.method === "POST" && body && "template" in body) {
-    push(out.writes, "entry", body.template);
-  } else if (/^\/entries\/[^/]+$/.test(path) && ["PUT", "PATCH"].includes(req.method) && body && "template" in body) {
-    push(out.writes, "entry", body.template);
+  } else if (path === "/entries" && req.method === "POST" && body2 && "template" in body2) {
+    push(out.writes, "entry", body2.template);
+  } else if (/^\/entries\/[^/]+$/.test(path) && ["PUT", "PATCH"].includes(req.method) && body2 && "template" in body2) {
+    push(out.writes, "entry", body2.template);
   }
   return out;
 }
@@ -3090,13 +3112,13 @@ function checkDataflow(input) {
     }
     if (w.dynamic.length) uncertain.push({ workflow: w.name, nodes: [...new Set(w.dynamic.map((d) => d.node))] });
   }
-  const skipped = templatesKnown ? [] : [{ rule: "R3", reason: "\u6C92\u6709\u62FF\u5230 template \u6E05\u55AE\uFF0Ctemplate\uFF0F\u6B04\u4F4D\u5B58\u4E0D\u5B58\u5728\u9019\u6B21\u6C92\u6AA2\u67E5\u3002" }];
+  const skipped2 = templatesKnown ? [] : [{ rule: "R3", reason: "\u6C92\u6709\u62FF\u5230 template \u6E05\u55AE\uFF0Ctemplate\uFF0F\u6B04\u4F4D\u5B58\u4E0D\u5B58\u5728\u9019\u6B21\u6C92\u6AA2\u67E5\u3002" }];
   return {
     ok: errors.length === 0,
     errors,
     warnings,
     uncertain,
-    skipped,
+    skipped: skipped2,
     graph: buildGraph({ universe, writers, readers, touchers, installed })
   };
 }
@@ -3214,12 +3236,12 @@ function adviceA3(w) {
   const codeNodes = w.nodes.filter((n) => typeof n.data?.code === "string");
   if (!codeNodes.length) return null;
   const fetching = codeNodes.filter((n) => /\bfetch\s*\(/.test(n.data.code)).map((n) => n.id);
-  const body = w.nodes.filter((n) => n.id !== "input" && n.component !== "input");
-  const mostlyCode = body.length >= 3 && codeNodes.length === body.length;
+  const body2 = w.nodes.filter((n) => n.id !== "input" && n.component !== "input");
+  const mostlyCode = body2.length >= 3 && codeNodes.length === body2.length;
   if (!fetching.length && !mostlyCode) return null;
   const why = [];
   if (fetching.length) why.push(`${nodeList(fetching)}\u5728 code \u88E1\u76F4\u63A5 fetch\uFF08\u6253\u7DB2\u8DEF\uFF09`);
-  if (mostlyCode) why.push(`${body.length} \u500B\u7BC0\u9EDE\u5168\u90E8\u90FD\u662F code`);
+  if (mostlyCode) why.push(`${body2.length} \u500B\u7BC0\u9EDE\u5168\u90E8\u90FD\u662F code`);
   const ids = [.../* @__PURE__ */ new Set([...fetching, ...mostlyCode ? codeNodes.map((n) => n.id) : []])];
   return item("A3", w.name, ids, {
     title: "\u6574\u652F\u6D41\u7A0B\u5BEB\u6210\u4E86\u7A0B\u5F0F",
@@ -3461,7 +3483,7 @@ function scanSecurity(input) {
       const full = { rule, level: "block", workflow: w.name, node, ...f };
       blocks.push({ ...full, fix_prompt: fixPrompt2(full) });
     };
-    const notice = (rule, node, message2) => notices.push({ rule, level: "notice", workflow: w.name, node, message: message2 });
+    const notice = (rule, node, message3) => notices.push({ rule, level: "notice", workflow: w.name, node, message: message3 });
     for (const n of w.nodes) {
       const f = ctx.facts.get(n.id);
       const creds = credentialRefs(n);
@@ -3805,15 +3827,15 @@ function checkCodeRatchet(decl, baseline) {
   const older = !isNew && olderThan(decl?.version, rec.version);
   const ok = older || count2 <= previous;
   const listed = nodes.slice(0, MAX_LISTED).map((n) => `\u300C${n}\u300D`).join("\u3001") + (nodes.length > MAX_LISTED ? ` \u7B49 ${nodes.length} \u500B` : "");
-  let message2 = "";
+  let message3 = "";
   if (!ok) {
-    message2 = isNew ? `\u81EA\u5BB6 App\u300C${id}\u300D\u662F\u65B0 App\uFF0Ccode \u7BC0\u9EDE\u5FC5\u9808 0 \u500B\uFF0C\u9019\u7248\u6709 ${count2} \u500B\uFF08\u4E0A\u4E00\u7248 0 \u500B\u3001\u9019\u7248 ${count2} \u500B\uFF09\u3002\u7F3A\u4EC0\u9EBC\u5C31\u88DC\u5F15\u64CE\u96F6\u4EF6\u6216 recipe\uFF0C\u4E0D\u8981\u7528 JS \u84CB\u904E\u53BB\u3002` : `\u81EA\u5BB6 App\u300C${id}\u300D\u7684 code \u7BC0\u9EDE\u4E0D\u80FD\u6BD4\u4E0A\u4E00\u7248\u591A\uFF1A\u4E0A\u4E00\u7248 ${previous} \u500B\u3001\u9019\u7248 ${count2} \u500B\uFF08\u591A\u4E86 ${count2 - previous} \u500B\uFF09\u3002\u628A\u65B0\u589E\u7684\u908F\u8F2F\u6539\u6210\u5F15\u64CE\u96F6\u4EF6\u3001recipe \u6216\u689D\u4EF6\u908A\uFF1B\u771F\u7684\u7F3A\u96F6\u4EF6\u5C31\u5148\u88DC\u96F6\u4EF6\u3002`;
-    if (nodes.length) message2 += `
+    message3 = isNew ? `\u81EA\u5BB6 App\u300C${id}\u300D\u662F\u65B0 App\uFF0Ccode \u7BC0\u9EDE\u5FC5\u9808 0 \u500B\uFF0C\u9019\u7248\u6709 ${count2} \u500B\uFF08\u4E0A\u4E00\u7248 0 \u500B\u3001\u9019\u7248 ${count2} \u500B\uFF09\u3002\u7F3A\u4EC0\u9EBC\u5C31\u88DC\u5F15\u64CE\u96F6\u4EF6\u6216 recipe\uFF0C\u4E0D\u8981\u7528 JS \u84CB\u904E\u53BB\u3002` : `\u81EA\u5BB6 App\u300C${id}\u300D\u7684 code \u7BC0\u9EDE\u4E0D\u80FD\u6BD4\u4E0A\u4E00\u7248\u591A\uFF1A\u4E0A\u4E00\u7248 ${previous} \u500B\u3001\u9019\u7248 ${count2} \u500B\uFF08\u591A\u4E86 ${count2 - previous} \u500B\uFF09\u3002\u628A\u65B0\u589E\u7684\u908F\u8F2F\u6539\u6210\u5F15\u64CE\u96F6\u4EF6\u3001recipe \u6216\u689D\u4EF6\u908A\uFF1B\u771F\u7684\u7F3A\u96F6\u4EF6\u5C31\u5148\u88DC\u96F6\u4EF6\u3002`;
+    if (nodes.length) message3 += `
 code \u7BC0\u9EDE\uFF08\u524D\u5E7E\u500B\uFF09\uFF1A${listed}`;
   }
-  return { ok, count: count2, previous, isNew, message: message2, nodes, lowered: ok && count2 < previous };
+  return { ok, count: count2, previous, isNew, message: message3, nodes, lowered: ok && count2 < previous };
 }
-var MAX_LISTED, semverParts, olderThan, isOwnAuthor;
+var MAX_LISTED, semverParts, olderThan, isOwnAuthor, isOwnAppId;
 var init_code_ratchet = __esm({
   "shared/dataflow-graph/code-ratchet.mjs"() {
     init_extract();
@@ -3829,6 +3851,10 @@ var init_code_ratchet = __esm({
       return false;
     };
     isOwnAuthor = (author, baseline) => Array.isArray(baseline?.own_authors) && baseline.own_authors.includes(String(author ?? ""));
+    isOwnAppId = (id, baseline) => {
+      const apps = baseline?.apps;
+      return !!apps && typeof apps === "object" && Object.prototype.hasOwnProperty.call(apps, String(id ?? ""));
+    };
   }
 });
 
@@ -3991,11 +4017,11 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.71.0",
-          code_nodes: 537
+          version: "0.79.0",
+          code_nodes: 491
         },
         company_rules: {
-          version: "0.1.1",
+          version: "0.2.0",
           code_nodes: 2
         },
         flow_canvas: {
@@ -4389,7 +4415,29 @@ function forwardQuery(c) {
   }
   return params;
 }
-var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, BATCH_WRITE_MAX;
+function treeGet(path) {
+  return async (c) => {
+    const owner = tenant(c);
+    if (!owner) return c.json(NEED_KEY, 401);
+    const { base, headers } = kbdbBase(c.env);
+    const params = forwardQuery(c);
+    params.set("owner_id", owner);
+    const res = await fetchRead(`${base}${path(c)}?${params.toString()}`, { headers });
+    return relay(res);
+  };
+}
+function treePost(path) {
+  return async (c) => {
+    const owner = tenant(c);
+    if (!owner) return c.json(NEED_KEY, 401);
+    const raw2 = await c.req.json().catch(() => ({}));
+    const body2 = raw2 && typeof raw2 === "object" && !Array.isArray(raw2) ? raw2 : {};
+    const { base, headers } = kbdbBase(c.env);
+    const res = await timedFetch(`${base}${path(c)}`, { method: "POST", headers, body: JSON.stringify({ ...body2, owner_id: owner }) });
+    return relay(res);
+  };
+}
+var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, BATCH_WRITE_MAX, idPath;
 var init_kbdb_proxy = __esm({
   "cypher-executor/src/routes/kbdb-proxy.ts"() {
     "use strict";
@@ -4406,8 +4454,8 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/templates", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !body.name || !Array.isArray(body.slots)) {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !body2.name || !Array.isArray(body2.slots)) {
         return c.json({ error: "name \u8207 slots[] \u5FC5\u586B" }, 400);
       }
       const { base, headers } = kbdbBase(c.env);
@@ -4415,7 +4463,7 @@ var init_kbdb_proxy = __esm({
         method: "POST",
         headers,
         // created_by 帶上租戶當溯源，但 template 本身全域可見可用
-        body: JSON.stringify({ name: body.name, slots: body.slots, description: body.description, created_by: owner, check_shape: true, compared: Array.isArray(body.compared) ? body.compared : void 0 })
+        body: JSON.stringify({ name: body2.name, slots: body2.slots, description: body2.description, created_by: owner, check_shape: true, compared: Array.isArray(body2.compared) ? body2.compared : void 0 })
       });
       return relay(res);
     });
@@ -4434,61 +4482,61 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/records", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !body.template || !body.values && !body.entry_ids) {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !body2.template || !body2.values && !body2.entry_ids) {
         return c.json({ error: "template \u5FC5\u586B\uFF0Cvalues \u8207 entry_ids \u81F3\u5C11\u8981\u6709\u4E00\u500B" }, 400);
       }
-      if (body.record_id !== void 0 && (typeof body.record_id !== "string" || !body.record_id)) {
+      if (body2.record_id !== void 0 && (typeof body2.record_id !== "string" || !body2.record_id)) {
         return c.json({ error: "record_id \u5FC5\u9808\u662F\u975E\u7A7A\u5B57\u4E32" }, 400);
       }
-      if (body.create_only !== void 0 && typeof body.create_only !== "boolean") {
+      if (body2.create_only !== void 0 && typeof body2.create_only !== "boolean") {
         return c.json({ error: "create_only \u5FC5\u9808\u662F boolean" }, 400);
       }
-      if (body.record_id && body.create_only !== true) {
+      if (body2.record_id && body2.create_only !== true) {
         return c.json({ error: "\u6307\u5B9A record_id \u5FC5\u9808\u540C\u6642\u5E36 create_only:true\uFF08\u53EA\u5728\u4E0D\u5B58\u5728\u6642\u5EFA\u7ACB\uFF1B\u5DF2\u5B58\u5728\u56DE 409\uFF09" }, 400);
       }
-      if (body.create_only === true && !body.record_id) {
+      if (body2.create_only === true && !body2.record_id) {
         return c.json({ error: "create_only \u5FC5\u9808\u642D\u914D record_id" }, 400);
       }
-      if (body.parent_id !== void 0 && body.parent_id !== null && body.parent_id !== "" && (typeof body.parent_id !== "string" || body.parent_id.length > 256)) {
+      if (body2.parent_id !== void 0 && body2.parent_id !== null && body2.parent_id !== "" && (typeof body2.parent_id !== "string" || body2.parent_id.length > 256)) {
         return c.json({ error: "parent_id \u5FC5\u9808\u662F\u5B57\u4E32\uFF08\u81F3\u591A 256 \u5B57\uFF09\uFF1B\u7A7A\u5B57\u4E32\uFF1D\u4E0D\u639B\u6A39" }, 400);
       }
       const { base, headers } = kbdbBase(c.env);
-      const idem = !body.record_id && !body.entry_ids;
-      const recordId = body.record_id ?? (idem ? newRecordId() : void 0);
+      const idem = !body2.record_id && !body2.entry_ids;
+      const recordId = body2.record_id ?? (idem ? newRecordId() : void 0);
       const payload = {
-        template: body.template,
-        ...body.values ? { values: body.values } : {},
-        ...body.entry_ids ? { entry_ids: body.entry_ids } : {},
-        ...body.parent_id ? { parent_id: body.parent_id } : {},
+        template: body2.template,
+        ...body2.values ? { values: body2.values } : {},
+        ...body2.entry_ids ? { entry_ids: body2.entry_ids } : {},
+        ...body2.parent_id ? { parent_id: body2.parent_id } : {},
         // 強制以租戶身份隔離：忽略 caller 自帶 owner_id，一律用 header 身份（防跨租戶寫入）
-        ...body.record_id ? { record_id: body.record_id, create_only: true } : idem ? { record_id: recordId, derived_cell_ids: true } : {},
+        ...body2.record_id ? { record_id: body2.record_id, create_only: true } : idem ? { record_id: recordId, derived_cell_ids: true } : {},
         owner_id: owner
       };
       const send = () => timedFetch(`${base}/records`, { method: "POST", headers, body: JSON.stringify(payload) });
-      if (!idem && !body.record_id) return relay(await send());
+      if (!idem && !body2.record_id) return relay(await send());
       const { res, out } = await writeRetrying(c.env, send);
-      if (res.status === 409 && body.record_id && out.attempts > 1) {
+      if (res.status === 409 && body2.record_id && out.attempts > 1) {
         await res.body?.cancel().catch(() => void 0);
-        const same = await reconcileClaim(c, owner, { template: body.template, record_id: body.record_id, values: body.values });
+        const same = await reconcileClaim(c, owner, { template: body2.template, record_id: body2.record_id, values: body2.values });
         if (same) return relay(same);
-        return c.json({ success: false, error: `record ${body.record_id} already exists`, code: "record_exists", record_id: body.record_id }, 409);
+        return c.json({ success: false, error: `record ${body2.record_id} already exists`, code: "record_exists", record_id: body2.record_id }, 409);
       }
       return relay(res);
     });
     kbdbProxyRouter.post("/kbdb/sequences/next", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || typeof body.name !== "string" || !body.name) return c.json({ error: "name \u5FC5\u586B\uFF08\u8A08\u6578\u5668\u540D\u5B57\uFF09" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || typeof body2.name !== "string" || !body2.name) return c.json({ error: "name \u5FC5\u586B\uFF08\u8A08\u6578\u5668\u540D\u5B57\uFF09" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/sequences/next`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          name: body.name,
-          ...body.count !== void 0 ? { count: body.count } : {},
-          ...body.at_least !== void 0 ? { at_least: body.at_least } : {},
+          name: body2.name,
+          ...body2.count !== void 0 ? { count: body2.count } : {},
+          ...body2.at_least !== void 0 ? { at_least: body2.at_least } : {},
           owner_id: owner
         })
       });
@@ -4497,28 +4545,28 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/records/batch-get", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !Array.isArray(body.ids)) return c.json({ error: "ids[] \u5FC5\u586B" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !Array.isArray(body2.ids)) return c.json({ error: "ids[] \u5FC5\u586B" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await readForWrite(c, `${base}/records/batch-get`, {
         method: "POST",
         headers,
         // template＋fields（選填，inkstone/Arcrun#384）：只要這幾格；純轉發，沒給就是舊行為。owner_id 仍強制用租戶身份
-        body: JSON.stringify({ ids: body.ids, owner_id: owner, ...typeof body.template === "string" && Array.isArray(body.fields) ? { template: body.template, fields: body.fields } : {} })
+        body: JSON.stringify({ ids: body2.ids, owner_id: owner, ...typeof body2.template === "string" && Array.isArray(body2.fields) ? { template: body2.template, fields: body2.fields } : {} })
       });
       return relay(res);
     });
     kbdbProxyRouter.post("/kbdb/records/multi-read", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !Array.isArray(body.reads)) return c.json({ error: "reads[] \u5FC5\u586B" }, 400);
-      if (body.reads.length === 0) return c.json({ success: true, count: 0, results: [] });
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !Array.isArray(body2.reads)) return c.json({ error: "reads[] \u5FC5\u586B" }, 400);
+      if (body2.reads.length === 0) return c.json({ success: true, count: 0, results: [] });
       const { base, headers } = kbdbBase(c.env);
       const res = await readForWrite(c, `${base}/records/multi-read`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ reads: body.reads, owner_id: owner })
+        body: JSON.stringify({ reads: body2.reads, owner_id: owner })
       });
       return relay(res);
     });
@@ -4526,15 +4574,15 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/records/batch-write", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !Array.isArray(body.ops) || body.ops.length === 0) {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !Array.isArray(body2.ops) || body2.ops.length === 0) {
         return c.json({ error: "ops[] \u5FC5\u586B\u4E14\u4E0D\u53EF\u70BA\u7A7A" }, 400);
       }
-      if (body.ops.length > BATCH_WRITE_MAX) {
+      if (body2.ops.length > BATCH_WRITE_MAX) {
         return c.json({ error: `ops \u4E00\u6B21\u6700\u591A ${BATCH_WRITE_MAX} \u7B46` }, 400);
       }
-      for (let i = 0; i < body.ops.length; i++) {
-        const o = body.ops[i];
+      for (let i = 0; i < body2.ops.length; i++) {
+        const o = body2.ops[i];
         const bad = (m) => c.json({ error: `ops[${i}]\uFF1A${m}` }, 400);
         if (!o || typeof o !== "object") return bad("\u5FC5\u9808\u662F\u7269\u4EF6");
         if (o.op === "post") {
@@ -4557,7 +4605,7 @@ var init_kbdb_proxy = __esm({
         }
       }
       const { base, headers } = kbdbBase(c.env);
-      const ops = body.ops.map((o) => o.op === "post" ? { op: "post", template: o.template, values: o.values, record_id: newRecordId(), ...o.parent_id ? { parent_id: o.parent_id } : {} } : o.op === "patch" ? { op: "patch", id: o.id, values: o.values } : o.op === "node" ? { op: "node", id: o.id, ..."parent_id" in o ? { parent_id: o.parent_id } : {}, ..."task_status" in o ? { task_status: o.task_status } : {}, ..."origin" in o ? { origin: o.origin } : {}, ..."created_by" in o ? { created_by: o.created_by } : {} } : { op: "relation", id: o.id, slot: o.slot, add: o.add, remove: o.remove });
+      const ops = body2.ops.map((o) => o.op === "post" ? { op: "post", template: o.template, values: o.values, record_id: newRecordId(), ...o.parent_id ? { parent_id: o.parent_id } : {} } : o.op === "patch" ? { op: "patch", id: o.id, values: o.values } : o.op === "node" ? { op: "node", id: o.id, ..."parent_id" in o ? { parent_id: o.parent_id } : {}, ..."task_status" in o ? { task_status: o.task_status } : {}, ..."origin" in o ? { origin: o.origin } : {}, ..."created_by" in o ? { created_by: o.created_by } : {}, ..."meta" in o ? { meta: o.meta } : {} } : { op: "relation", id: o.id, slot: o.slot, add: o.add, remove: o.remove });
       const payload = JSON.stringify({ ops, owner_id: owner });
       const allFailed = (status, error, committed) => c.json({ ok: false, atomic: true, committed, error, results: ops.map(() => ({ status, body: { error } })) });
       let res;
@@ -4605,31 +4653,31 @@ var init_kbdb_proxy = __esm({
     });
     kbdbProxyRouter.post("/kbdb/records/field-index", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !body.template || !Array.isArray(body.fields)) return c.json({ error: "template \u8207 fields \u5FC5\u586B" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !body2.template || !Array.isArray(body2.fields)) return c.json({ error: "template \u8207 fields \u5FC5\u586B" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/records/field-index`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ template: body.template, fields: body.fields })
+        body: JSON.stringify({ template: body2.template, fields: body2.fields })
       });
       return relay(res);
     });
     kbdbProxyRouter.post("/kbdb/records/backfill-library", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !body.library) return c.json({ error: "library \u5FC5\u586B" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !body2.library) return c.json({ error: "library \u5FC5\u586B" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/records/backfill-library`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          library: body.library,
+          library: body2.library,
           owner_id: owner,
-          triplet_template: body.triplet_template,
-          source_prefix: body.source_prefix,
-          limit: body.limit
+          triplet_template: body2.triplet_template,
+          source_prefix: body2.source_prefix,
+          limit: body2.limit
         })
       });
       return relay(res);
@@ -4655,15 +4703,15 @@ var init_kbdb_proxy = __esm({
     });
     kbdbProxyRouter.patch("/kbdb/records/:recordId", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || typeof body.values !== "object" || body.values === null) {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || typeof body2.values !== "object" || body2.values === null) {
         return c.json({ error: "values \u5FC5\u586B\uFF08{slot\u540D: \u5167\u5BB9}\uFF09" }, 400);
       }
       const { base, headers } = kbdbBase(c.env);
       const { res } = await writeRetrying(c.env, () => timedFetch(`${base}/records/${encodeURIComponent(c.req.param("recordId"))}`, {
         method: "PATCH",
         headers,
-        body: JSON.stringify({ values: body.values })
+        body: JSON.stringify({ values: body2.values })
       }));
       return relay(res);
     });
@@ -4698,14 +4746,14 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/entries", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !body.template) return c.json({ error: "template \u5FC5\u586B" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !body2.template) return c.json({ error: "template \u5FC5\u586B" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/entries`, {
         method: "POST",
         headers,
         // 強制以租戶身份隔離：忽略 caller 自帶 owner_id，一律用 header 身份（防跨租戶寫入）
-        body: JSON.stringify({ ...body, owner_id: owner })
+        body: JSON.stringify({ ...body2, owner_id: owner })
       });
       return relay(res);
     });
@@ -4742,8 +4790,8 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.patch("/kbdb/entries/deprecate-by-source", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      const source = String(body?.source ?? "").trim();
+      const body2 = await c.req.json().catch(() => null);
+      const source = String(body2?.source ?? "").trim();
       if (!source) return c.json({ success: false, error: "source \u5FC5\u586B" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/entries/deprecate-by-source`, {
@@ -4764,30 +4812,43 @@ var init_kbdb_proxy = __esm({
     kbdbProxyRouter.post("/kbdb/maintenance/kind-orphans/purge", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || !Array.isArray(body.ids)) return c.json({ success: false, error: "ids \u5FC5\u586B\uFF08\u5148\u7528 GET /kbdb/maintenance/kind-orphans \u5DE1\u6AA2\uFF0C\u518D\u628A\u8981\u6E05\u7684 id \u5E36\u9032\u4F86\uFF09" }, 400);
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || !Array.isArray(body2.ids)) return c.json({ success: false, error: "ids \u5FC5\u586B\uFF08\u5148\u7528 GET /kbdb/maintenance/kind-orphans \u5DE1\u6AA2\uFF0C\u518D\u628A\u8981\u6E05\u7684 id \u5E36\u9032\u4F86\uFF09" }, 400);
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/maintenance/kind-orphans/purge`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ ids: body.ids, owner_id: owner, confirm: body.confirm === true })
+        body: JSON.stringify({ ids: body2.ids, owner_id: owner, confirm: body2.confirm === true })
       });
       return relay(res);
     });
     kbdbProxyRouter.post("/kbdb/maintenance/card-format", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      if (!body || typeof body.template !== "string" || !body.template || typeof body.action !== "string") {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2 || typeof body2.template !== "string" || !body2.template || typeof body2.action !== "string") {
         return c.json({ success: false, error: "template\uFF08\u5B57\u4E32\uFF09\u8207 action\uFF08status\uFF0Fcopy\uFF0Fverify\uFF0Fswitch\uFF0Fabort\uFF0Fcleanup\uFF09\u5FC5\u586B" }, 400);
       }
-      const fwd = { template: body.template, action: body.action };
-      if (typeof body.batch === "number") fwd.batch = body.batch;
-      if (body.count === true) fwd.count = true;
-      if (typeof body.retention_days === "number") fwd.retention_days = body.retention_days;
+      const fwd = { template: body2.template, action: body2.action };
+      if (typeof body2.batch === "number") fwd.batch = body2.batch;
+      if (body2.count === true) fwd.count = true;
+      if (typeof body2.retention_days === "number") fwd.retention_days = body2.retention_days;
       const { base, headers } = kbdbBase(c.env);
       const res = await timedFetch(`${base}/maintenance/card-format`, { method: "POST", headers, body: JSON.stringify(fwd) });
       return relay(res);
     });
+    idPath = (suffix) => (c) => `/entries/${encodeURIComponent(c.req.param("id") ?? "")}${suffix}`;
+    kbdbProxyRouter.get("/kbdb/entries/query", treeGet(() => "/entries/query"));
+    kbdbProxyRouter.post("/kbdb/entries/find-same", treePost(() => "/entries/find-same"));
+    kbdbProxyRouter.post("/kbdb/entries/children-many", treePost(() => "/entries/children-many"));
+    kbdbProxyRouter.get("/kbdb/entries/kb-node", treeGet(() => "/entries/kb-node"));
+    kbdbProxyRouter.post("/kbdb/entries/kb-tree-backfill", treePost(() => "/entries/kb-tree-backfill"));
+    kbdbProxyRouter.get("/kbdb/entries/:id/children", treeGet(idPath("/children")));
+    kbdbProxyRouter.get("/kbdb/entries/:id/root", treeGet(idPath("/root")));
+    kbdbProxyRouter.get("/kbdb/entries/:id/rollup", treeGet(idPath("/rollup")));
+    kbdbProxyRouter.get("/kbdb/entries/:id/subtree", treeGet(idPath("/subtree")));
+    kbdbProxyRouter.get("/kbdb/entries/:id/flatten", treeGet(idPath("/flatten")));
+    kbdbProxyRouter.post("/kbdb/entries/:id/move", treePost(idPath("/move")));
+    kbdbProxyRouter.post("/kbdb/entries/:id/settle", treePost(idPath("/settle")));
     kbdbProxyRouter.get("/kbdb/entries/:id", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
       const { base, headers } = kbdbBase(c.env);
@@ -4836,10 +4897,10 @@ var init_kbdb_proxy = __esm({
     });
     kbdbProxyRouter.put("/kbdb/map/:library/narrative", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => null);
-      const narrative = typeof body?.narrative === "string" ? body.narrative : "";
+      const body2 = await c.req.json().catch(() => null);
+      const narrative = typeof body2?.narrative === "string" ? body2.narrative : "";
       if (!narrative.trim()) return c.json({ error: "narrative \u5FC5\u586B\uFF08\u4E0D\u5F97\u7A7A\u767D\uFF09" }, 400);
-      const owner = (typeof body?.owner_id === "string" ? body.owner_id : c.req.query("owner_id")) || void 0;
+      const owner = (typeof body2?.owner_id === "string" ? body2.owner_id : c.req.query("owner_id")) || void 0;
       const { base, headers } = kbdbBase(c.env);
       try {
         const res = await timedFetch(`${base}/map/${encodeURIComponent(c.req.param("library"))}/narrative`, {
@@ -4854,16 +4915,16 @@ var init_kbdb_proxy = __esm({
     });
     kbdbProxyRouter.post("/kbdb/map/recompute", async (c) => {
       if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => ({}));
-      const library = (typeof body.library === "string" ? body.library : c.req.query("library")) || "";
+      const body2 = await c.req.json().catch(() => ({}));
+      const library = (typeof body2.library === "string" ? body2.library : c.req.query("library")) || "";
       if (!library.trim()) return c.json({ error: "library \u5FC5\u586B" }, 400);
-      const owner = (typeof body.owner_id === "string" ? body.owner_id : c.req.query("owner_id")) || void 0;
+      const owner = (typeof body2.owner_id === "string" ? body2.owner_id : c.req.query("owner_id")) || void 0;
       const { base, headers } = kbdbBase(c.env);
       try {
         const res = await timedFetch(`${base}/map/recompute`, {
           method: "POST",
           headers,
-          body: JSON.stringify({ ...body, library, ...owner ? { owner_id: owner } : {} })
+          body: JSON.stringify({ ...body2, library, ...owner ? { owner_id: owner } : {} })
         });
         return relay(res);
       } catch (e) {
@@ -4871,11 +4932,12 @@ var init_kbdb_proxy = __esm({
       }
     });
     kbdbProxyRouter.patch("/kbdb/entries/:id", async (c) => {
-      if (!tenant(c)) return c.json(NEED_KEY, 401);
-      const body = await c.req.json().catch(() => ({}));
-      const { owner_id: _drop, ...patch2 } = body ?? {};
+      const owner = tenant(c);
+      if (!owner) return c.json(NEED_KEY, 401);
+      const body2 = await c.req.json().catch(() => ({}));
+      const { owner_id: _drop, ...patch2 } = body2 ?? {};
       const { base, headers } = kbdbBase(c.env);
-      const res = await timedFetch(`${base}/entries/${encodeURIComponent(c.req.param("id"))}`, {
+      const res = await timedFetch(`${base}/entries/${encodeURIComponent(c.req.param("id"))}?owner_id=${encodeURIComponent(owner)}`, {
         method: "PATCH",
         headers,
         body: JSON.stringify(patch2)
@@ -4926,8 +4988,8 @@ var init_types = __esm({
       failed_node;
       failed_input;
       trace;
-      constructor(message2, failed_node, failed_input, trace) {
-        super(message2);
+      constructor(message3, failed_node, failed_input, trace) {
+        super(message3);
         this.name = "ExecutionError";
         this.failed_node = failed_node;
         this.failed_input = failed_input;
@@ -5028,8 +5090,8 @@ async function findSecretRow(env, apiKey, ref) {
   const qs = new URLSearchParams({ owner_id: apiKey, template: SECRET_TEMPLATE, page_name: ref, limit: "1" });
   const res = await kbdbFetch(env, `/entries?${qs.toString()}`);
   if (!res.ok) throw new Error(`KBDB /entries \u67E5\u8A62\u5931\u6557\uFF1AHTTP ${res.status}`);
-  const body = await res.json().catch(() => null);
-  return body?.entries?.[0] ?? null;
+  const body2 = await res.json().catch(() => null);
+  return body2?.entries?.[0] ?? null;
 }
 function requireLocalReady(env) {
   if (!localBackendReady(env)) {
@@ -5140,8 +5202,8 @@ var init_tenant = __esm({
     "use strict";
     TenantUnresolvedError = class extends Error {
       code;
-      constructor(message2, code = "tenant_unresolved") {
-        super(message2);
+      constructor(message3, code = "tenant_unresolved") {
+        super(message3);
         this.name = "TenantUnresolvedError";
         this.code = code;
       }
@@ -5250,12 +5312,12 @@ async function cfJson(fetchImpl, token, path, init = {}) {
     ...init,
     headers: { Authorization: `Bearer ${token}`, ...init.headers }
   });
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body?.success) {
-    const detail = body?.errors?.map((e) => e.message).filter(Boolean).join("; ") || `HTTP ${res.status}`;
+  const body2 = await res.json().catch(() => null);
+  if (!res.ok || !body2?.success) {
+    const detail = body2?.errors?.map((e) => e.message).filter(Boolean).join("; ") || `HTTP ${res.status}`;
     throw new SecretLineageError("cf_api", `Cloudflare ${path.split("?")[0].split("/").slice(-1)[0]}\uFF1A${detail}`);
   }
-  return body.result;
+  return body2.result;
 }
 async function healLatestNotDeployed(opts) {
   const { accountId, script, token, env } = opts;
@@ -5357,8 +5419,8 @@ var init_worker_secret_lineage = __esm({
     CF = "https://api.cloudflare.com/client/v4";
     CF_LATEST_NOT_DEPLOYED = 10215;
     SecretLineageError = class extends Error {
-      constructor(reason, message2) {
-        super(message2);
+      constructor(reason, message3) {
+        super(message3);
         this.reason = reason;
         this.name = "SecretLineageError";
       }
@@ -5598,11 +5660,11 @@ async function putWorkerSecret(env, secretRef, value, tokenOverride) {
   const attempt = () => cfSecretsCall(url, "PUT", token, JSON.stringify({ name: secretRef, text: value, type: "secret_text" }));
   await runWithLineageHeal(env, token, attempt, "\u5BEB\u5165");
 }
-async function cfSecretsCall(url, method, token, body) {
+async function cfSecretsCall(url, method, token, body2) {
   const res = await fetch(url, {
     method,
-    headers: { Authorization: `Bearer ${token}`, ...body ? { "Content-Type": "application/json" } : {} },
-    ...body ? { body } : {}
+    headers: { Authorization: `Bearer ${token}`, ...body2 ? { "Content-Type": "application/json" } : {} },
+    ...body2 ? { body: body2 } : {}
   });
   if (method === "DELETE" && res.status === 404) return { ok: true, status: 404, detail: "", latestNotDeployed: false };
   const parsed = await res.json().catch(() => null);
@@ -5685,8 +5747,8 @@ async function fetchDirectoryRows(env, owner) {
   if (!res.ok) {
     return { rows: [], error: `KBDB \u56DE HTTP ${res.status}` };
   }
-  const body = await res.json().catch(() => null);
-  const rows = (body?.entries ?? []).filter((e) => !!e.page_name).map((e) => {
+  const body2 = await res.json().catch(() => null);
+  const rows = (body2?.entries ?? []).filter((e) => !!e.page_name).map((e) => {
     const meta = parseMeta(e);
     return {
       id: e.id,
@@ -5766,8 +5828,8 @@ async function findCredentialEntry(env, apiKey, name) {
   });
   const res = await kbdbCredFetch(env, `/entries?${qs.toString()}`);
   if (!res.ok) throw new Error(`KBDB /entries \u67E5\u8A62\u5931\u6557\uFF1AHTTP ${res.status}`);
-  const body = await res.json().catch(() => null);
-  return body?.entries?.[0] ?? null;
+  const body2 = await res.json().catch(() => null);
+  return body2?.entries?.[0] ?? null;
 }
 async function locateCredentialEntry(env, apiKey, name) {
   const entry = await findCredentialEntry(env, apiKey, name);
@@ -5817,8 +5879,8 @@ async function listCredentialRows(env, apiKey) {
     const qs = new URLSearchParams({ owner_id: owner, template: CREDENTIAL_TEMPLATE, limit: "200" });
     const res = await kbdbCredFetch(env, `/entries?${qs.toString()}`);
     if (!res.ok) throw new Error(`credential \u76EE\u9304\u67E5\u8A62\u5931\u6557\uFF1AHTTP ${res.status}`);
-    const body = await res.json().catch(() => null);
-    return (body?.entries ?? []).filter((e) => !!e.page_name).map((e) => {
+    const body2 = await res.json().catch(() => null);
+    return (body2?.entries ?? []).filter((e) => !!e.page_name).map((e) => {
       const meta = parseMeta(e);
       return {
         name: e.page_name,
@@ -5987,8 +6049,8 @@ async function fetchServiceNoteRows(env, owner, key) {
   }
   const res = await kbdbCredFetch(env, `/entries?${qs.toString()}`);
   if (!res.ok) throw new Error(`\u670D\u52D9\u8AAA\u660E\u67E5\u8A62\u5931\u6557\uFF1AHTTP ${res.status}`);
-  const body = await res.json().catch(() => null);
-  return body?.entries ?? [];
+  const body2 = await res.json().catch(() => null);
+  return body2?.entries ?? [];
 }
 async function listServiceMeta(env, owner) {
   const notes = {}, names = {};
@@ -6066,19 +6128,19 @@ var init_credentials = __esm({
       if (!apiKey) {
         return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
       }
-      const body = await c.req.json().catch(() => null);
-      const name = body?.name;
+      const body2 = await c.req.json().catch(() => null);
+      const name = body2?.name;
       if (!validateName(name)) {
         return c.json({ error: "name \u5FC5\u586B\uFF0C\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
       }
-      const offending = VALUE_LIKE_FIELDS.filter((f) => body?.[f] !== void 0);
+      const offending = VALUE_LIKE_FIELDS.filter((f) => body2?.[f] !== void 0);
       if (offending.length > 0) {
         return c.json({
           error: `\u9019\u652F\u7AEF\u9EDE\u53EA\u5BEB\u76EE\u9304\uFF0C\u4E0D\u6536\u91D1\u9470\u503C\uFF08\u6536\u5230 ${offending.join("/")}\uFF09\u3002\u503C\u8ACB\u7531\u6301\u6709 Cloudflare \u5BEB\u5165\u6191\u8B49\u7684\u4E00\u65B9\u76F4\u63A5 PUT \u9032 Workers Secrets\uFF0Csecret \u540D\u7A31\u7528\u672C\u7AEF\u9EDE\u56DE\u7684 secret_ref\uFF08D36\uFF1A\u53EA\u6709\u4E00\u689D\u91D1\u9470\u50B3\u905E\u8DEF\u5F91\uFF09\u3002`
         }, 400);
       }
-      const service = typeof body?.service === "string" ? body.service : null;
-      const sensitivity = validSensitivity(body?.sensitivity) ? body.sensitivity : "standard";
+      const service = typeof body2?.service === "string" ? body2.service : null;
+      const sensitivity = validSensitivity(body2?.sensitivity) ? body2.sensitivity : "standard";
       try {
         const secretRef = await deriveSecretRef(apiKey, name);
         await upsertCredentialEntry(c.env, apiKey, name, service, sensitivity, secretRef);
@@ -6101,23 +6163,23 @@ var init_credentials = __esm({
       if (!apiKey) {
         return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
       }
-      const body = await c.req.json().catch(() => null);
-      if (!validateName(body?.name)) {
+      const body2 = await c.req.json().catch(() => null);
+      if (!validateName(body2?.name)) {
         return c.json({ error: "name \u5FC5\u586B\uFF0C\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
       }
-      if (!body?.value || typeof body.value !== "string") {
+      if (!body2?.value || typeof body2.value !== "string") {
         return c.json({ error: "value \u5FC5\u586B\uFF08credential \u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF09" }, 400);
       }
       try {
         const { secretRef, sensitivity } = await writeCredential(
           c.env,
           apiKey,
-          body.name,
-          body.value,
-          body.service,
-          body.sensitivity
+          body2.name,
+          body2.value,
+          body2.service,
+          body2.sensitivity
         );
-        return c.json({ success: true, name: body.name, service: body.service ?? null, sensitivity, secret_ref: secretRef });
+        return c.json({ success: true, name: body2.name, service: body2.service ?? null, sensitivity, secret_ref: secretRef });
       } catch (e) {
         const msg2 = e instanceof Error ? e.message : String(e);
         return c.json({ success: false, error: msg2 }, msg2.includes("\u4F54\u7528") ? 409 : 502);
@@ -6132,8 +6194,8 @@ var init_credentials = __esm({
       if (!validateName(name)) {
         return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
       }
-      const body = await c.req.json().catch(() => null);
-      if (!body?.value || typeof body.value !== "string") {
+      const body2 = await c.req.json().catch(() => null);
+      if (!body2?.value || typeof body2.value !== "string") {
         return c.json({ error: "value \u5FC5\u586B\uFF08credential \u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF09" }, 400);
       }
       try {
@@ -6141,11 +6203,11 @@ var init_credentials = __esm({
           c.env,
           apiKey,
           name,
-          body.value,
-          body.service,
-          body.sensitivity
+          body2.value,
+          body2.service,
+          body2.sensitivity
         );
-        return c.json({ success: true, name, service: body.service ?? null, sensitivity, secret_ref: secretRef });
+        return c.json({ success: true, name, service: body2.service ?? null, sensitivity, secret_ref: secretRef });
       } catch (e) {
         const msg2 = e instanceof Error ? e.message : String(e);
         return c.json({ success: false, error: msg2 }, msg2.includes("\u4F54\u7528") ? 409 : 502);
@@ -6170,10 +6232,10 @@ var init_credentials = __esm({
         return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
       }
       const name = c.req.param("name");
-      const body = await c.req.json().catch(() => null);
-      const newName = typeof body?.new_name === "string" ? body.new_name : void 0;
-      const service = typeof body?.service === "string" ? body.service : void 0;
-      const value = typeof body?.value === "string" ? body.value : void 0;
+      const body2 = await c.req.json().catch(() => null);
+      const newName = typeof body2?.new_name === "string" ? body2.new_name : void 0;
+      const service = typeof body2?.service === "string" ? body2.service : void 0;
+      const value = typeof body2?.value === "string" ? body2.value : void 0;
       try {
         const result = await editCredential(c.env, apiKey, name, { newName, service, value });
         return c.json({ success: true, ...result });
@@ -6186,9 +6248,9 @@ var init_credentials = __esm({
     credentialsRouter.post("/credentials/test", async (c) => {
       const apiKey = c.req.header("X-Arcrun-API-Key");
       if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-      const body = await c.req.json().catch(() => null);
-      const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim() : void 0;
-      const service = typeof body?.service === "string" && body.service.trim() ? body.service.trim() : void 0;
+      const body2 = await c.req.json().catch(() => null);
+      const name = typeof body2?.name === "string" && body2.name.trim() ? body2.name.trim() : void 0;
+      const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
       if (!name && !service) return c.json({ error: "\u8981\u7D66\u91D1\u9470\u540D\u5B57\uFF08name\uFF09\u6216\u670D\u52D9\u540D\uFF08service\uFF09" }, 400);
       try {
         const { testCredentialGroup: testCredentialGroup2, TestTargetNotFound: TestTargetNotFound2 } = await Promise.resolve().then(() => (init_credential_check(), credential_check_exports));
@@ -6239,6 +6301,16 @@ async function deriveKbdbProxyKey(secret, tenant2) {
   if (!s || !t) return null;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(s), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(KEY_PREFIX + t)));
+}
+async function isTenantKey(secret, tenant2, bearer) {
+  const want = await deriveKbdbProxyKey(secret, tenant2);
+  if (!want) return false;
+  const ab = new TextEncoder().encode(bearer);
+  const bb = new TextEncoder().encode(want);
+  let diff = ab.length ^ bb.length;
+  const len = Math.max(ab.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
 }
 function b64urlEncode(s) {
   const bytes = new TextEncoder().encode(s);
@@ -6406,16 +6478,16 @@ async function resolveSecretsFromNewHomeDetailed(env, apiKey, names) {
   if (resolvedNames.length > 0) touchLastUsed(env, apiKey, resolvedNames);
   return { resolved, directoryError };
 }
-function humanizeMissingCredential(message2) {
-  return message2.replace(MISSING_CREDENTIAL_RE, (_m, name, label) => {
+function humanizeMissingCredential(message3) {
+  return message3.replace(MISSING_CREDENTIAL_RE, (_m, name, label) => {
     const shown = label ? `${name}\uFF08${label}\uFF09` : name;
     return `\u7F3A\u5C11 credential: ${shown}\u3002\u8ACB\u7BA1\u7406\u54E1\u5230 Portal\u300C\u7BA1\u7406 \u2192 \u91D1\u9470\u7BA1\u7406\u300D\u65B0\u589E\u4E00\u628A\u540D\u5B57\u53EB ${name} \u7684\u91D1\u9470\uFF08\u540D\u5B57\u8981\u4E00\u6A21\u4E00\u6A23\uFF1B\u503C\u53EA\u586B\u5728\u90A3\u88E1\uFF09\u3002\uFF08\u958B\u767C\u8005\u9032\u968E\uFF1A\u7528 CLI \u7684\u8A71\uFF0C\u7DE8\u8F2F credentials.yaml \u5F8C\u57F7\u884C acr creds push\uFF09`;
   });
 }
 function explainCredentialFailure(rawMessage, directoryError, names) {
-  const message2 = humanizeMissingCredential(rawMessage);
-  if (!directoryError) return message2;
-  return `credential \u76EE\u9304\u8B80\u4E0D\u5230\uFF08${directoryError}\uFF09\uFF0C${names.join("\u3001")} \u7121\u6CD5\u5F9E\u4FDD\u7BA1\u8655\u53D6\u7528\u2014\u2014\u9019\u4E0D\u4EE3\u8868 credential \u4E0D\u5B58\u5728\uFF0C\u662F\u77E5\u8B58\u5EAB\uFF08KBDB\uFF09\u9019\u4E00\u523B\u56DE\u932F\uFF0C\u8ACB\u5148\u78BA\u8A8D KBDB \u662F\u5426\u6B63\u5E38\u3002\u9000\u56DE\u820A\u8DEF\u5F91\u7684\u7D50\u679C\uFF1A${message2}`;
+  const message3 = humanizeMissingCredential(rawMessage);
+  if (!directoryError) return message3;
+  return `credential \u76EE\u9304\u8B80\u4E0D\u5230\uFF08${directoryError}\uFF09\uFF0C${names.join("\u3001")} \u7121\u6CD5\u5F9E\u4FDD\u7BA1\u8655\u53D6\u7528\u2014\u2014\u9019\u4E0D\u4EE3\u8868 credential \u4E0D\u5B58\u5728\uFF0C\u662F\u77E5\u8B58\u5EAB\uFF08KBDB\uFF09\u9019\u4E00\u523B\u56DE\u932F\uFF0C\u8ACB\u5148\u78BA\u8A8D KBDB \u662F\u5426\u6B63\u5E38\u3002\u9000\u56DE\u820A\u8DEF\u5F91\u7684\u7D50\u679C\uFF1A${message3}`;
 }
 function oauth2CacheKey(apiKey, service) {
   return `${apiKey}\0${service}`;
@@ -6505,6 +6577,7 @@ async function tryAuthDispatch(componentId, input, env, apiKey, redactor, usedCr
 }
 function collectCredentialNames(value, out) {
   if (typeof value === "string") {
+    if (value.indexOf("{{credential.") === -1) return;
     for (const m of value.matchAll(CREDENTIAL_REF)) out.add(m[1]);
   } else if (Array.isArray(value)) {
     for (const v of value) collectCredentialNames(v, out);
@@ -6514,6 +6587,7 @@ function collectCredentialNames(value, out) {
 }
 function replaceCredentialRefs(value, resolved) {
   if (typeof value === "string") {
+    if (value.indexOf("{{credential.") === -1) return value;
     return value.replace(
       CREDENTIAL_REF,
       (orig, name) => Object.prototype.hasOwnProperty.call(resolved, name) ? resolved[name] : orig
@@ -6677,16 +6751,16 @@ function processCreateParams(params) {
     return { errorMap: errorMap2, description };
   const customMap = (iss, ctx) => {
     var _a, _b;
-    const { message: message2 } = params;
+    const { message: message3 } = params;
     if (iss.code === "invalid_enum_value") {
-      return { message: message2 !== null && message2 !== void 0 ? message2 : ctx.defaultError };
+      return { message: message3 !== null && message3 !== void 0 ? message3 : ctx.defaultError };
     }
     if (typeof ctx.data === "undefined") {
-      return { message: (_a = message2 !== null && message2 !== void 0 ? message2 : required_error) !== null && _a !== void 0 ? _a : ctx.defaultError };
+      return { message: (_a = message3 !== null && message3 !== void 0 ? message3 : required_error) !== null && _a !== void 0 ? _a : ctx.defaultError };
     }
     if (iss.code !== "invalid_type")
       return { message: ctx.defaultError };
-    return { message: (_b = message2 !== null && message2 !== void 0 ? message2 : invalid_type_error) !== null && _b !== void 0 ? _b : ctx.defaultError };
+    return { message: (_b = message3 !== null && message3 !== void 0 ? message3 : invalid_type_error) !== null && _b !== void 0 ? _b : ctx.defaultError };
   };
   return { errorMap: customMap, description };
 }
@@ -7060,102 +7134,102 @@ var init_lib = __esm({
       return error;
     };
     errorMap = (issue, _ctx) => {
-      let message2;
+      let message3;
       switch (issue.code) {
         case ZodIssueCode.invalid_type:
           if (issue.received === ZodParsedType.undefined) {
-            message2 = "Required";
+            message3 = "Required";
           } else {
-            message2 = `Expected ${issue.expected}, received ${issue.received}`;
+            message3 = `Expected ${issue.expected}, received ${issue.received}`;
           }
           break;
         case ZodIssueCode.invalid_literal:
-          message2 = `Invalid literal value, expected ${JSON.stringify(issue.expected, util.jsonStringifyReplacer)}`;
+          message3 = `Invalid literal value, expected ${JSON.stringify(issue.expected, util.jsonStringifyReplacer)}`;
           break;
         case ZodIssueCode.unrecognized_keys:
-          message2 = `Unrecognized key(s) in object: ${util.joinValues(issue.keys, ", ")}`;
+          message3 = `Unrecognized key(s) in object: ${util.joinValues(issue.keys, ", ")}`;
           break;
         case ZodIssueCode.invalid_union:
-          message2 = `Invalid input`;
+          message3 = `Invalid input`;
           break;
         case ZodIssueCode.invalid_union_discriminator:
-          message2 = `Invalid discriminator value. Expected ${util.joinValues(issue.options)}`;
+          message3 = `Invalid discriminator value. Expected ${util.joinValues(issue.options)}`;
           break;
         case ZodIssueCode.invalid_enum_value:
-          message2 = `Invalid enum value. Expected ${util.joinValues(issue.options)}, received '${issue.received}'`;
+          message3 = `Invalid enum value. Expected ${util.joinValues(issue.options)}, received '${issue.received}'`;
           break;
         case ZodIssueCode.invalid_arguments:
-          message2 = `Invalid function arguments`;
+          message3 = `Invalid function arguments`;
           break;
         case ZodIssueCode.invalid_return_type:
-          message2 = `Invalid function return type`;
+          message3 = `Invalid function return type`;
           break;
         case ZodIssueCode.invalid_date:
-          message2 = `Invalid date`;
+          message3 = `Invalid date`;
           break;
         case ZodIssueCode.invalid_string:
           if (typeof issue.validation === "object") {
             if ("includes" in issue.validation) {
-              message2 = `Invalid input: must include "${issue.validation.includes}"`;
+              message3 = `Invalid input: must include "${issue.validation.includes}"`;
               if (typeof issue.validation.position === "number") {
-                message2 = `${message2} at one or more positions greater than or equal to ${issue.validation.position}`;
+                message3 = `${message3} at one or more positions greater than or equal to ${issue.validation.position}`;
               }
             } else if ("startsWith" in issue.validation) {
-              message2 = `Invalid input: must start with "${issue.validation.startsWith}"`;
+              message3 = `Invalid input: must start with "${issue.validation.startsWith}"`;
             } else if ("endsWith" in issue.validation) {
-              message2 = `Invalid input: must end with "${issue.validation.endsWith}"`;
+              message3 = `Invalid input: must end with "${issue.validation.endsWith}"`;
             } else {
               util.assertNever(issue.validation);
             }
           } else if (issue.validation !== "regex") {
-            message2 = `Invalid ${issue.validation}`;
+            message3 = `Invalid ${issue.validation}`;
           } else {
-            message2 = "Invalid";
+            message3 = "Invalid";
           }
           break;
         case ZodIssueCode.too_small:
           if (issue.type === "array")
-            message2 = `Array must contain ${issue.exact ? "exactly" : issue.inclusive ? `at least` : `more than`} ${issue.minimum} element(s)`;
+            message3 = `Array must contain ${issue.exact ? "exactly" : issue.inclusive ? `at least` : `more than`} ${issue.minimum} element(s)`;
           else if (issue.type === "string")
-            message2 = `String must contain ${issue.exact ? "exactly" : issue.inclusive ? `at least` : `over`} ${issue.minimum} character(s)`;
+            message3 = `String must contain ${issue.exact ? "exactly" : issue.inclusive ? `at least` : `over`} ${issue.minimum} character(s)`;
           else if (issue.type === "number")
-            message2 = `Number must be ${issue.exact ? `exactly equal to ` : issue.inclusive ? `greater than or equal to ` : `greater than `}${issue.minimum}`;
+            message3 = `Number must be ${issue.exact ? `exactly equal to ` : issue.inclusive ? `greater than or equal to ` : `greater than `}${issue.minimum}`;
           else if (issue.type === "date")
-            message2 = `Date must be ${issue.exact ? `exactly equal to ` : issue.inclusive ? `greater than or equal to ` : `greater than `}${new Date(Number(issue.minimum))}`;
+            message3 = `Date must be ${issue.exact ? `exactly equal to ` : issue.inclusive ? `greater than or equal to ` : `greater than `}${new Date(Number(issue.minimum))}`;
           else
-            message2 = "Invalid input";
+            message3 = "Invalid input";
           break;
         case ZodIssueCode.too_big:
           if (issue.type === "array")
-            message2 = `Array must contain ${issue.exact ? `exactly` : issue.inclusive ? `at most` : `less than`} ${issue.maximum} element(s)`;
+            message3 = `Array must contain ${issue.exact ? `exactly` : issue.inclusive ? `at most` : `less than`} ${issue.maximum} element(s)`;
           else if (issue.type === "string")
-            message2 = `String must contain ${issue.exact ? `exactly` : issue.inclusive ? `at most` : `under`} ${issue.maximum} character(s)`;
+            message3 = `String must contain ${issue.exact ? `exactly` : issue.inclusive ? `at most` : `under`} ${issue.maximum} character(s)`;
           else if (issue.type === "number")
-            message2 = `Number must be ${issue.exact ? `exactly` : issue.inclusive ? `less than or equal to` : `less than`} ${issue.maximum}`;
+            message3 = `Number must be ${issue.exact ? `exactly` : issue.inclusive ? `less than or equal to` : `less than`} ${issue.maximum}`;
           else if (issue.type === "bigint")
-            message2 = `BigInt must be ${issue.exact ? `exactly` : issue.inclusive ? `less than or equal to` : `less than`} ${issue.maximum}`;
+            message3 = `BigInt must be ${issue.exact ? `exactly` : issue.inclusive ? `less than or equal to` : `less than`} ${issue.maximum}`;
           else if (issue.type === "date")
-            message2 = `Date must be ${issue.exact ? `exactly` : issue.inclusive ? `smaller than or equal to` : `smaller than`} ${new Date(Number(issue.maximum))}`;
+            message3 = `Date must be ${issue.exact ? `exactly` : issue.inclusive ? `smaller than or equal to` : `smaller than`} ${new Date(Number(issue.maximum))}`;
           else
-            message2 = "Invalid input";
+            message3 = "Invalid input";
           break;
         case ZodIssueCode.custom:
-          message2 = `Invalid input`;
+          message3 = `Invalid input`;
           break;
         case ZodIssueCode.invalid_intersection_types:
-          message2 = `Intersection results could not be merged`;
+          message3 = `Intersection results could not be merged`;
           break;
         case ZodIssueCode.not_multiple_of:
-          message2 = `Number must be a multiple of ${issue.multipleOf}`;
+          message3 = `Number must be a multiple of ${issue.multipleOf}`;
           break;
         case ZodIssueCode.not_finite:
-          message2 = "Number must be finite";
+          message3 = "Number must be finite";
           break;
         default:
-          message2 = _ctx.defaultError;
+          message3 = _ctx.defaultError;
           util.assertNever(issue);
       }
-      return { message: message2 };
+      return { message: message3 };
     };
     overrideErrorMap = errorMap;
     makeIssue = (params) => {
@@ -7248,8 +7322,8 @@ var init_lib = __esm({
     isValid = (x) => x.status === "valid";
     isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
     (function(errorUtil2) {
-      errorUtil2.errToObj = (message2) => typeof message2 === "string" ? { message: message2 } : message2 || {};
-      errorUtil2.toString = (message2) => typeof message2 === "string" ? message2 : message2 === null || message2 === void 0 ? void 0 : message2.message;
+      errorUtil2.errToObj = (message3) => typeof message3 === "string" ? { message: message3 } : message3 || {};
+      errorUtil2.toString = (message3) => typeof message3 === "string" ? message3 : message3 === null || message3 === void 0 ? void 0 : message3.message;
     })(errorUtil || (errorUtil = {}));
     ParseInputLazyPath = class {
       constructor(parent, value, path, key) {
@@ -7404,14 +7478,14 @@ var init_lib = __esm({
         const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
         return handleResult(ctx, result);
       }
-      refine(check, message2) {
+      refine(check, message3) {
         const getIssueProperties = (val) => {
-          if (typeof message2 === "string" || typeof message2 === "undefined") {
-            return { message: message2 };
-          } else if (typeof message2 === "function") {
-            return message2(val);
+          if (typeof message3 === "string" || typeof message3 === "undefined") {
+            return { message: message3 };
+          } else if (typeof message3 === "function") {
+            return message3(val);
           } else {
-            return message2;
+            return message3;
           }
         };
         return this._refinement((val, ctx) => {
@@ -7817,11 +7891,11 @@ var init_lib = __esm({
         }
         return { status: status.value, value: input.data };
       }
-      _regex(regex, validation, message2) {
+      _regex(regex, validation, message3) {
         return this.refinement((data) => regex.test(data), {
           validation,
           code: ZodIssueCode.invalid_string,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
       _addCheck(check) {
@@ -7830,32 +7904,32 @@ var init_lib = __esm({
           checks: [...this._def.checks, check]
         });
       }
-      email(message2) {
-        return this._addCheck({ kind: "email", ...errorUtil.errToObj(message2) });
+      email(message3) {
+        return this._addCheck({ kind: "email", ...errorUtil.errToObj(message3) });
       }
-      url(message2) {
-        return this._addCheck({ kind: "url", ...errorUtil.errToObj(message2) });
+      url(message3) {
+        return this._addCheck({ kind: "url", ...errorUtil.errToObj(message3) });
       }
-      emoji(message2) {
-        return this._addCheck({ kind: "emoji", ...errorUtil.errToObj(message2) });
+      emoji(message3) {
+        return this._addCheck({ kind: "emoji", ...errorUtil.errToObj(message3) });
       }
-      uuid(message2) {
-        return this._addCheck({ kind: "uuid", ...errorUtil.errToObj(message2) });
+      uuid(message3) {
+        return this._addCheck({ kind: "uuid", ...errorUtil.errToObj(message3) });
       }
-      nanoid(message2) {
-        return this._addCheck({ kind: "nanoid", ...errorUtil.errToObj(message2) });
+      nanoid(message3) {
+        return this._addCheck({ kind: "nanoid", ...errorUtil.errToObj(message3) });
       }
-      cuid(message2) {
-        return this._addCheck({ kind: "cuid", ...errorUtil.errToObj(message2) });
+      cuid(message3) {
+        return this._addCheck({ kind: "cuid", ...errorUtil.errToObj(message3) });
       }
-      cuid2(message2) {
-        return this._addCheck({ kind: "cuid2", ...errorUtil.errToObj(message2) });
+      cuid2(message3) {
+        return this._addCheck({ kind: "cuid2", ...errorUtil.errToObj(message3) });
       }
-      ulid(message2) {
-        return this._addCheck({ kind: "ulid", ...errorUtil.errToObj(message2) });
+      ulid(message3) {
+        return this._addCheck({ kind: "ulid", ...errorUtil.errToObj(message3) });
       }
-      base64(message2) {
-        return this._addCheck({ kind: "base64", ...errorUtil.errToObj(message2) });
+      base64(message3) {
+        return this._addCheck({ kind: "base64", ...errorUtil.errToObj(message3) });
       }
       ip(options) {
         return this._addCheck({ kind: "ip", ...errorUtil.errToObj(options) });
@@ -7879,8 +7953,8 @@ var init_lib = __esm({
           ...errorUtil.errToObj(options === null || options === void 0 ? void 0 : options.message)
         });
       }
-      date(message2) {
-        return this._addCheck({ kind: "date", message: message2 });
+      date(message3) {
+        return this._addCheck({ kind: "date", message: message3 });
       }
       time(options) {
         if (typeof options === "string") {
@@ -7896,14 +7970,14 @@ var init_lib = __esm({
           ...errorUtil.errToObj(options === null || options === void 0 ? void 0 : options.message)
         });
       }
-      duration(message2) {
-        return this._addCheck({ kind: "duration", ...errorUtil.errToObj(message2) });
+      duration(message3) {
+        return this._addCheck({ kind: "duration", ...errorUtil.errToObj(message3) });
       }
-      regex(regex, message2) {
+      regex(regex, message3) {
         return this._addCheck({
           kind: "regex",
           regex,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
       includes(value, options) {
@@ -7914,47 +7988,47 @@ var init_lib = __esm({
           ...errorUtil.errToObj(options === null || options === void 0 ? void 0 : options.message)
         });
       }
-      startsWith(value, message2) {
+      startsWith(value, message3) {
         return this._addCheck({
           kind: "startsWith",
           value,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
-      endsWith(value, message2) {
+      endsWith(value, message3) {
         return this._addCheck({
           kind: "endsWith",
           value,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
-      min(minLength, message2) {
+      min(minLength, message3) {
         return this._addCheck({
           kind: "min",
           value: minLength,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
-      max(maxLength, message2) {
+      max(maxLength, message3) {
         return this._addCheck({
           kind: "max",
           value: maxLength,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
-      length(len, message2) {
+      length(len, message3) {
         return this._addCheck({
           kind: "length",
           value: len,
-          ...errorUtil.errToObj(message2)
+          ...errorUtil.errToObj(message3)
         });
       }
       /**
        * @deprecated Use z.string().min(1) instead.
        * @see {@link ZodString.min}
        */
-      nonempty(message2) {
-        return this.min(1, errorUtil.errToObj(message2));
+      nonempty(message3) {
+        return this.min(1, errorUtil.errToObj(message3));
       }
       trim() {
         return new _ZodString({
@@ -8134,19 +8208,19 @@ var init_lib = __esm({
         }
         return { status: status.value, value: input.data };
       }
-      gte(value, message2) {
-        return this.setLimit("min", value, true, errorUtil.toString(message2));
+      gte(value, message3) {
+        return this.setLimit("min", value, true, errorUtil.toString(message3));
       }
-      gt(value, message2) {
-        return this.setLimit("min", value, false, errorUtil.toString(message2));
+      gt(value, message3) {
+        return this.setLimit("min", value, false, errorUtil.toString(message3));
       }
-      lte(value, message2) {
-        return this.setLimit("max", value, true, errorUtil.toString(message2));
+      lte(value, message3) {
+        return this.setLimit("max", value, true, errorUtil.toString(message3));
       }
-      lt(value, message2) {
-        return this.setLimit("max", value, false, errorUtil.toString(message2));
+      lt(value, message3) {
+        return this.setLimit("max", value, false, errorUtil.toString(message3));
       }
-      setLimit(kind, value, inclusive, message2) {
+      setLimit(kind, value, inclusive, message3) {
         return new _ZodNumber({
           ...this._def,
           checks: [
@@ -8155,7 +8229,7 @@ var init_lib = __esm({
               kind,
               value,
               inclusive,
-              message: errorUtil.toString(message2)
+              message: errorUtil.toString(message3)
             }
           ]
         });
@@ -8166,68 +8240,68 @@ var init_lib = __esm({
           checks: [...this._def.checks, check]
         });
       }
-      int(message2) {
+      int(message3) {
         return this._addCheck({
           kind: "int",
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      positive(message2) {
+      positive(message3) {
         return this._addCheck({
           kind: "min",
           value: 0,
           inclusive: false,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      negative(message2) {
+      negative(message3) {
         return this._addCheck({
           kind: "max",
           value: 0,
           inclusive: false,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      nonpositive(message2) {
+      nonpositive(message3) {
         return this._addCheck({
           kind: "max",
           value: 0,
           inclusive: true,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      nonnegative(message2) {
+      nonnegative(message3) {
         return this._addCheck({
           kind: "min",
           value: 0,
           inclusive: true,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      multipleOf(value, message2) {
+      multipleOf(value, message3) {
         return this._addCheck({
           kind: "multipleOf",
           value,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      finite(message2) {
+      finite(message3) {
         return this._addCheck({
           kind: "finite",
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      safe(message2) {
+      safe(message3) {
         return this._addCheck({
           kind: "min",
           inclusive: true,
           value: Number.MIN_SAFE_INTEGER,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         })._addCheck({
           kind: "max",
           inclusive: true,
           value: Number.MAX_SAFE_INTEGER,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
       get minValue() {
@@ -8342,19 +8416,19 @@ var init_lib = __esm({
         }
         return { status: status.value, value: input.data };
       }
-      gte(value, message2) {
-        return this.setLimit("min", value, true, errorUtil.toString(message2));
+      gte(value, message3) {
+        return this.setLimit("min", value, true, errorUtil.toString(message3));
       }
-      gt(value, message2) {
-        return this.setLimit("min", value, false, errorUtil.toString(message2));
+      gt(value, message3) {
+        return this.setLimit("min", value, false, errorUtil.toString(message3));
       }
-      lte(value, message2) {
-        return this.setLimit("max", value, true, errorUtil.toString(message2));
+      lte(value, message3) {
+        return this.setLimit("max", value, true, errorUtil.toString(message3));
       }
-      lt(value, message2) {
-        return this.setLimit("max", value, false, errorUtil.toString(message2));
+      lt(value, message3) {
+        return this.setLimit("max", value, false, errorUtil.toString(message3));
       }
-      setLimit(kind, value, inclusive, message2) {
+      setLimit(kind, value, inclusive, message3) {
         return new _ZodBigInt({
           ...this._def,
           checks: [
@@ -8363,7 +8437,7 @@ var init_lib = __esm({
               kind,
               value,
               inclusive,
-              message: errorUtil.toString(message2)
+              message: errorUtil.toString(message3)
             }
           ]
         });
@@ -8374,43 +8448,43 @@ var init_lib = __esm({
           checks: [...this._def.checks, check]
         });
       }
-      positive(message2) {
+      positive(message3) {
         return this._addCheck({
           kind: "min",
           value: BigInt(0),
           inclusive: false,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      negative(message2) {
+      negative(message3) {
         return this._addCheck({
           kind: "max",
           value: BigInt(0),
           inclusive: false,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      nonpositive(message2) {
+      nonpositive(message3) {
         return this._addCheck({
           kind: "max",
           value: BigInt(0),
           inclusive: true,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      nonnegative(message2) {
+      nonnegative(message3) {
         return this._addCheck({
           kind: "min",
           value: BigInt(0),
           inclusive: true,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      multipleOf(value, message2) {
+      multipleOf(value, message3) {
         return this._addCheck({
           kind: "multipleOf",
           value,
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
       get minValue() {
@@ -8534,18 +8608,18 @@ var init_lib = __esm({
           checks: [...this._def.checks, check]
         });
       }
-      min(minDate, message2) {
+      min(minDate, message3) {
         return this._addCheck({
           kind: "min",
           value: minDate.getTime(),
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
-      max(maxDate, message2) {
+      max(maxDate, message3) {
         return this._addCheck({
           kind: "max",
           value: maxDate.getTime(),
-          message: errorUtil.toString(message2)
+          message: errorUtil.toString(message3)
         });
       }
       get minDate() {
@@ -8777,26 +8851,26 @@ var init_lib = __esm({
       get element() {
         return this._def.type;
       }
-      min(minLength, message2) {
+      min(minLength, message3) {
         return new _ZodArray({
           ...this._def,
-          minLength: { value: minLength, message: errorUtil.toString(message2) }
+          minLength: { value: minLength, message: errorUtil.toString(message3) }
         });
       }
-      max(maxLength, message2) {
+      max(maxLength, message3) {
         return new _ZodArray({
           ...this._def,
-          maxLength: { value: maxLength, message: errorUtil.toString(message2) }
+          maxLength: { value: maxLength, message: errorUtil.toString(message3) }
         });
       }
-      length(len, message2) {
+      length(len, message3) {
         return new _ZodArray({
           ...this._def,
-          exactLength: { value: len, message: errorUtil.toString(message2) }
+          exactLength: { value: len, message: errorUtil.toString(message3) }
         });
       }
-      nonempty(message2) {
-        return this.min(1, message2);
+      nonempty(message3) {
+        return this.min(1, message3);
       }
     };
     ZodArray.create = (schema, params) => {
@@ -8912,18 +8986,18 @@ var init_lib = __esm({
       get shape() {
         return this._def.shape();
       }
-      strict(message2) {
+      strict(message3) {
         errorUtil.errToObj;
         return new _ZodObject({
           ...this._def,
           unknownKeys: "strict",
-          ...message2 !== void 0 ? {
+          ...message3 !== void 0 ? {
             errorMap: (issue, ctx) => {
               var _a, _b, _c, _d;
               const defaultError = (_c = (_b = (_a = this._def).errorMap) === null || _b === void 0 ? void 0 : _b.call(_a, issue, ctx).message) !== null && _c !== void 0 ? _c : ctx.defaultError;
               if (issue.code === "unrecognized_keys")
                 return {
-                  message: (_d = errorUtil.errToObj(message2).message) !== null && _d !== void 0 ? _d : defaultError
+                  message: (_d = errorUtil.errToObj(message3).message) !== null && _d !== void 0 ? _d : defaultError
                 };
               return {
                 message: defaultError
@@ -9454,12 +9528,12 @@ var init_lib = __esm({
         });
       }
     };
-    ZodTuple.create = (schemas, params) => {
-      if (!Array.isArray(schemas)) {
+    ZodTuple.create = (schemas2, params) => {
+      if (!Array.isArray(schemas2)) {
         throw new Error("You must pass an array of schemas to z.tuple([ ... ])");
       }
       return new ZodTuple({
-        items: schemas,
+        items: schemas2,
         typeName: ZodFirstPartyTypeKind.ZodTuple,
         rest: null,
         ...processCreateParams(params)
@@ -9641,23 +9715,23 @@ var init_lib = __esm({
           return finalizeSet(elements);
         }
       }
-      min(minSize, message2) {
+      min(minSize, message3) {
         return new _ZodSet({
           ...this._def,
-          minSize: { value: minSize, message: errorUtil.toString(message2) }
+          minSize: { value: minSize, message: errorUtil.toString(message3) }
         });
       }
-      max(maxSize, message2) {
+      max(maxSize, message3) {
         return new _ZodSet({
           ...this._def,
-          maxSize: { value: maxSize, message: errorUtil.toString(message2) }
+          maxSize: { value: maxSize, message: errorUtil.toString(message3) }
         });
       }
-      size(size, message2) {
-        return this.min(size, message2).max(size, message2);
+      size(size, message3) {
+        return this.min(size, message3).max(size, message3);
       }
-      nonempty(message2) {
-        return this.min(1, message2);
+      nonempty(message3) {
+        return this.min(1, message3);
       }
     };
     ZodSet.create = (valueType, params) => {
@@ -10545,68 +10619,74 @@ var init_lib = __esm({
 });
 
 // cypher-executor/src/lib/prompt-recipe-schema.ts
-var TransformSchema, KBDBBlockFragmentSchema, KVFragmentSchema, FragmentSchema, InputSchema, PromptAssemblySchema, OutputSpecSchema, PromptRecipeSchema;
+function buildPromptRecipeSchema() {
+  const TransformSchema = z.string().regex(/^[a-z_]+(:.+)?$/, "transform \u5FC5\u9808\u70BA name \u6216 name:arg \u683C\u5F0F");
+  const KBDBBlockFragmentSchema = z.object({
+    var: z.string().min(1),
+    // prompt template 內的變數名
+    source: z.literal("kbdb_block"),
+    block_id: z.string().optional(),
+    // 二擇一
+    block_page_name: z.string().optional(),
+    // 比 block_id 穩定
+    field: z.string().default("content")
+    // 抓 block 的哪個欄位
+  });
+  const KVFragmentSchema = z.object({
+    var: z.string().min(1),
+    source: z.literal("kv"),
+    key: z.string().min(1)
+  });
+  const FragmentSchema = z.discriminatedUnion("source", [
+    KBDBBlockFragmentSchema,
+    KVFragmentSchema
+  ]).superRefine((d, ctx) => {
+    if (d.source === "kbdb_block" && !d.block_id && !d.block_page_name) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "block_id \u6216 block_page_name \u5FC5\u586B\u5176\u4E00"
+      });
+    }
+  });
+  const InputSchema = z.object({
+    var: z.string().min(1),
+    from: z.string().min(1),
+    // JSONPath-lite，如 "ctx.read_drafts.blocks"
+    transform: TransformSchema.optional(),
+    default: z.unknown().optional()
+    // from 取不到時的預設值（避免炸 prompt）
+  });
+  const PromptAssemblySchema = z.object({
+    system: z.string().min(1),
+    // 模板，可含 {{var}}
+    user: z.string().min(1)
+  });
+  const OutputSpecSchema = z.object({
+    format: z.enum(["text", "json"]).default("text"),
+    // 若 format=json，可選 schema 做 parse 後驗證（簡化版，列必填欄位即可）
+    required_fields: z.array(z.string()).optional()
+  });
+  const PromptRecipeSchema2 = z.object({
+    kind: z.literal("prompt_recipe"),
+    name: z.string().min(1).regex(/^[a-z][a-z0-9_]*$/, "name \u70BA lowercase + underscore"),
+    version: z.number().int().positive().default(1),
+    description: z.string().optional(),
+    model: z.enum(["haiku", "sonnet", "opus"]).default("sonnet"),
+    fragments: z.array(FragmentSchema).default([]),
+    inputs: z.array(InputSchema).default([]),
+    prompt_assembly: PromptAssemblySchema,
+    output: OutputSpecSchema.default({ format: "text" })
+  });
+  return PromptRecipeSchema2;
+}
+var promptRecipeSchemaMemo, PromptRecipeSchema;
 var init_prompt_recipe_schema = __esm({
   "cypher-executor/src/lib/prompt-recipe-schema.ts"() {
     "use strict";
     init_lib();
-    TransformSchema = z.string().regex(/^[a-z_]+(:.+)?$/, "transform \u5FC5\u9808\u70BA name \u6216 name:arg \u683C\u5F0F");
-    KBDBBlockFragmentSchema = z.object({
-      var: z.string().min(1),
-      // prompt template 內的變數名
-      source: z.literal("kbdb_block"),
-      block_id: z.string().optional(),
-      // 二擇一
-      block_page_name: z.string().optional(),
-      // 比 block_id 穩定
-      field: z.string().default("content")
-      // 抓 block 的哪個欄位
-    });
-    KVFragmentSchema = z.object({
-      var: z.string().min(1),
-      source: z.literal("kv"),
-      key: z.string().min(1)
-    });
-    FragmentSchema = z.discriminatedUnion("source", [
-      KBDBBlockFragmentSchema,
-      KVFragmentSchema
-    ]).superRefine((d, ctx) => {
-      if (d.source === "kbdb_block" && !d.block_id && !d.block_page_name) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "block_id \u6216 block_page_name \u5FC5\u586B\u5176\u4E00"
-        });
-      }
-    });
-    InputSchema = z.object({
-      var: z.string().min(1),
-      from: z.string().min(1),
-      // JSONPath-lite，如 "ctx.read_drafts.blocks"
-      transform: TransformSchema.optional(),
-      default: z.unknown().optional()
-      // from 取不到時的預設值（避免炸 prompt）
-    });
-    PromptAssemblySchema = z.object({
-      system: z.string().min(1),
-      // 模板，可含 {{var}}
-      user: z.string().min(1)
-    });
-    OutputSpecSchema = z.object({
-      format: z.enum(["text", "json"]).default("text"),
-      // 若 format=json，可選 schema 做 parse 後驗證（簡化版，列必填欄位即可）
-      required_fields: z.array(z.string()).optional()
-    });
-    PromptRecipeSchema = z.object({
-      kind: z.literal("prompt_recipe"),
-      name: z.string().min(1).regex(/^[a-z][a-z0-9_]*$/, "name \u70BA lowercase + underscore"),
-      version: z.number().int().positive().default(1),
-      description: z.string().optional(),
-      model: z.enum(["haiku", "sonnet", "opus"]).default("sonnet"),
-      fragments: z.array(FragmentSchema).default([]),
-      inputs: z.array(InputSchema).default([]),
-      prompt_assembly: PromptAssemblySchema,
-      output: OutputSpecSchema.default({ format: "text" })
-    });
+    PromptRecipeSchema = {
+      safeParse: (value) => (promptRecipeSchemaMemo ??= buildPromptRecipeSchema()).safeParse(value)
+    };
   }
 });
 
@@ -10639,8 +10719,8 @@ var init_recipe_loader = __esm({
     "use strict";
     init_prompt_recipe_schema();
     RecipeLoadError = class extends Error {
-      constructor(message2, recipe) {
-        super(message2);
+      constructor(message3, recipe) {
+        super(message3);
         this.recipe = recipe;
       }
       recipe;
@@ -10966,6 +11046,70 @@ var init_magic_vars = __esm({
   }
 });
 
+// cypher-executor/src/lib/kbdb-records-shape.ts
+function kbdbRecordsKind(endpoint) {
+  if (typeof endpoint !== "string") return null;
+  const m = /\/kbdb\/records(\/[^?#{]*)?/.exec(endpoint);
+  if (!m) return null;
+  const tail = m[1] ?? "";
+  if (tail === "/multi-read") return "multi-read";
+  if (tail === "/batch-write") return "write-batch";
+  return "record";
+}
+function unstring(v) {
+  let x = v;
+  for (let i = 0; i < 2 && typeof x === "string"; i++) {
+    const t = x.trim();
+    if (!(t.startsWith("{") || t.startsWith("["))) break;
+    try {
+      x = JSON.parse(t);
+    } catch {
+      break;
+    }
+  }
+  return x;
+}
+function isShell(v) {
+  return isObj(v) && typeof v.status === "number" && "data" in v && !("records" in v) && !("record" in v);
+}
+function body(v) {
+  let x = unstring(v);
+  if (isShell(x)) x = unstring(x.data);
+  return x;
+}
+function withRecords(v) {
+  if (isObj(v) && !Array.isArray(v.records) && isObj(v.record)) return { ...v, records: [v.record] };
+  return v;
+}
+function normalizeKbdbRecordsData(data, kind) {
+  const d = unstring(data);
+  if (!isObj(d)) return d;
+  if (kind === "multi-read") {
+    if (!Array.isArray(d.results)) return d;
+    return { ...d, results: d.results.map((x) => withRecords(body(x))) };
+  }
+  if (kind === "write-batch") {
+    if (!Array.isArray(d.results)) return d;
+    return { ...d, results: d.results.map((x) => isObj(x) && "body" in x ? { ...x, body: unstring(x.body) } : x) };
+  }
+  return withRecords(d);
+}
+function flattenSingleLapMulti(iterResults) {
+  if (iterResults.length !== 1) return null;
+  const r = iterResults[0];
+  if (!isObj(r) || r.shape !== MULTI_SHAPE) return null;
+  const d = r.data;
+  return isObj(d) && Array.isArray(d.results) ? d.results : null;
+}
+var isObj, MULTI_SHAPE;
+var init_kbdb_records_shape = __esm({
+  "cypher-executor/src/lib/kbdb-records-shape.ts"() {
+    "use strict";
+    isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    MULTI_SHAPE = "kbdb-multi";
+  }
+});
+
 // cypher-executor/src/lib/telemetry.ts
 function recordNodeSteps(env, apiKey, workflowName, steps, ctx) {
   if (steps.length === 0) return;
@@ -11104,6 +11248,52 @@ async function runBounded(items, width, run2) {
 function allowUnresolvedRefs(env) {
   return env?.ARCRUN_UNRESOLVED_REF === "allow";
 }
+function jsonPrefix(value, limit) {
+  const out = { s: "" };
+  if (!appendPrefix(value, limit, out)) return JSON.stringify(value).slice(0, limit);
+  return out.s.length > limit ? out.s.slice(0, limit) : out.s;
+}
+function appendPrefix(v, limit, out) {
+  if (out.s.length >= limit) return true;
+  if (typeof v === "string") {
+    out.s += JSON.stringify(v.length > limit ? v.slice(0, limit) : v);
+    return true;
+  }
+  if (v === null || typeof v === "number" || typeof v === "boolean") {
+    out.s += JSON.stringify(v);
+    return true;
+  }
+  if (typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  if (Array.isArray(v)) {
+    if (typeof v.toJSON === "function") return false;
+    out.s += "[";
+    for (let i = 0; i < v.length; i++) {
+      if (i > 0) out.s += ",";
+      if (out.s.length >= limit) return true;
+      const item2 = v[i];
+      if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") out.s += "null";
+      else if (!appendPrefix(item2, limit, out)) return false;
+    }
+    out.s += "]";
+    return true;
+  }
+  if (proto !== Object.prototype && proto !== null || typeof v.toJSON === "function") return false;
+  out.s += "{";
+  let first = true;
+  for (const k of Object.keys(v)) {
+    const item2 = v[k];
+    if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") continue;
+    if (!first) out.s += ",";
+    first = false;
+    out.s += JSON.stringify(k) + ":";
+    if (out.s.length >= limit) return true;
+    if (!appendPrefix(item2, limit, out)) return false;
+    if (out.s.length >= limit) return true;
+  }
+  out.s += "}";
+  return true;
+}
 function propagateCtx(context, upstreamResult, upstreamNodeId) {
   const baseCtx = typeof context === "object" && context !== null ? context : {};
   const baseResult = typeof upstreamResult === "object" && upstreamResult !== null ? upstreamResult : {};
@@ -11114,6 +11304,7 @@ function propagateCtx(context, upstreamResult, upstreamNodeId) {
   };
 }
 function interpolateString(s, ctx, m) {
+  if (s.indexOf("{{") === -1) return s;
   const single = s.match(/^\s*\{\{([\w.]+)\}\}\s*$/);
   if (single) {
     const val = getNestedValue(ctx, single[1]);
@@ -11256,6 +11447,19 @@ function whenTruthy(v) {
 }
 function evaluateWhen(expr, ctx) {
   const e = expr.trim();
+  if (/\s(\|\||&&)\s/.test(e) && /\b(any)\(/.test(e)) {
+    return splitWhen(e, "||").some((orPart) => splitWhen(orPart, "&&").every((t) => evaluateWhen(t, ctx)));
+  }
+  const menM = e.match(/^(!?)\s*mentions\(\s*(\{\{[\w.]+\}\})\s*((?:,[^,()]+)+)\)$/);
+  if (menM) {
+    const hit = whenMentions(resolveWhenOperand(menM[2], ctx), menM[3].split(",").map((w) => w.trim()).filter((w) => w !== ""));
+    return menM[1] === "!" ? !hit : hit;
+  }
+  const anyM = e.match(/^(!?)\s*any\(\s*(\{\{[\w.]+\}\})\s*,\s*([\s\S]+)\)$/);
+  if (anyM) {
+    const hit = whenAny(resolveWhenOperand(anyM[2], ctx), anyM[3].trim(), ctx);
+    return anyM[1] === "!" ? !hit : hit;
+  }
   const m = e.match(/^(.*?)\s*(===|!==|==|!=|>=|<=|>|<)\s*(.*)$/s);
   if (m && m[1] !== "") {
     const l = resolveWhenOperand(m[1], ctx), r = resolveWhenOperand(m[3], ctx);
@@ -11271,6 +11475,67 @@ function evaluateWhen(expr, ctx) {
   }
   if (e.startsWith("!")) return !whenTruthy(resolveWhenOperand(e.slice(1), ctx));
   return whenTruthy(resolveWhenOperand(e, ctx));
+}
+function splitWhen(e, op) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < e.length; i++) {
+    const c = e[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && c === " " && e.startsWith(op, i + 1) && e[i + 1 + op.length] === " ") {
+      out.push(e.slice(start, i));
+      start = i + 2 + op.length;
+      i = start - 1;
+    }
+  }
+  out.push(e.slice(start));
+  return out.map((x) => x.trim());
+}
+function whenMentions(v, words2) {
+  if (v === void 0 || v === null || words2.length === 0) return false;
+  const texts = [typeof v === "string" ? v : JSON.stringify(v)];
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) {
+    try {
+      texts.push(JSON.stringify(JSON.parse(v)));
+    } catch {
+    }
+  }
+  return texts.some((t) => words2.some((w) => t.includes(w)));
+}
+function whenAny(arrRaw, pred, ctx) {
+  let arr = arrRaw;
+  if (typeof arr === "string") {
+    try {
+      arr = JSON.parse(arr);
+    } catch {
+      return false;
+    }
+  }
+  if (!Array.isArray(arr)) return false;
+  const pm = pred.match(/^([\w.]+)\s*(===|!==|==|!=|>=|<=|>|<|\bcontains\b)\s*([\s\S]*)$/);
+  const path = pm ? pm[1] : pred.trim();
+  if (!pm && !/^[\w.]+$/.test(path)) return false;
+  const rhs = pm ? resolveWhenOperand(pm[3], ctx) : void 0;
+  const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+  return arr.some((raw2) => {
+    let el = raw2;
+    if (typeof el === "string" && /^\s*[[{]/.test(el)) {
+      try {
+        el = JSON.parse(el);
+      } catch {
+      }
+    }
+    const v = path === "." ? el : getNestedValue(el, path);
+    if (!pm) return whenTruthy(v);
+    const op = pm[2];
+    if (op === "contains") return str5(v).includes(str5(rhs));
+    if (op === "==" || op === "===") return str5(v) === str5(rhs);
+    if (op === "!=" || op === "!==") return str5(v) !== str5(rhs);
+    const a = typeof v === "number" ? v : parseFloat(String(v)), b = typeof rhs === "number" ? rhs : parseFloat(String(rhs));
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
+  });
 }
 function resolveForeachItems(spec, ctx) {
   if (Array.isArray(spec)) return spec;
@@ -11312,7 +11577,7 @@ function getIterableFromContext(context, key) {
   }
   return [];
 }
-var GraphExecutor, MAX_FOREACH_CONCURRENCY, FOREACH_SKIPPED;
+var MAX_SUBFLOW_DEPTH, GraphExecutor, MAX_FOREACH_CONCURRENCY, FOREACH_SKIPPED;
 var init_graph_executor = __esm({
   "cypher-executor/src/graph-executor.ts"() {
     "use strict";
@@ -11325,9 +11590,11 @@ var init_graph_executor = __esm({
     init_recipes();
     init_paused_runs();
     init_magic_vars();
+    init_kbdb_records_shape();
     init_telemetry();
     init_trace_redaction();
     init_endpoints();
+    MAX_SUBFLOW_DEPTH = 5;
     GraphExecutor = class _GraphExecutor {
       loader;
       workflowLoader;
@@ -11360,6 +11627,12 @@ var init_graph_executor = __esm({
       // inkstone/arcrun-rag#196：本次執行的 step-level 遙測先收在這裡，執行結束寫成一筆。
       // 原本每個 Component 節點各打一次 fetch，佔掉免費層每次呼叫 50 子請求的額度。
       nodeSteps = [];
+      /** inkstone/Arcrun#585：子流程呼叫鏈（由外到內的工作流名），擋遞迴與限深度。子執行器由父執行器帶入。 */
+      subflowChain = [];
+      withSubflowChain(chain) {
+        this.subflowChain = chain;
+        return this;
+      }
       constructor(loader, workflowLoader, env, apiKey) {
         this.loader = loader;
         this.workflowLoader = workflowLoader;
@@ -11558,7 +11831,7 @@ var init_graph_executor = __esm({
         if (this.env && steps.length > 0) recordNodeSteps(this.env, this.apiKey, graph.name, steps);
       }
       async executeNode(node, graph, context, visited, trace, fanIn, kvStore) {
-        const nodeKey = `${node.id}:${JSON.stringify(context).slice(0, 50)}`;
+        const nodeKey = `${node.id}:${jsonPrefix(context, 50)}`;
         if (visited.has(nodeKey)) return context;
         visited.add(nodeKey);
         const start = Date.now();
@@ -11834,35 +12107,64 @@ var init_graph_executor = __esm({
                   );
                 }
               }
+              const outResults = flattenSingleLapMulti(iterResults) ?? iterResults;
               returnValue = {
                 ...ownResult,
-                results: iterResults,
+                results: outResults,
                 ...edge.when !== void 0 ? { skipped: skippedByWhen } : {}
               };
               if (ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult)) {
-                ownResult = { ...ownResult, results: iterResults };
+                ownResult = { ...ownResult, results: outResults };
               }
               context = {
                 ...typeof context === "object" && context !== null ? context : {},
-                [nextNode.id]: { results: iterResults }
+                [nextNode.id]: { results: outResults }
               };
               break;
             }
             case "CALLS_SUBFLOW": {
-              const subWorkflowId = nextNode.componentId?.replace("workflow://", "") ?? nextNode.id;
-              if (this.workflowLoader) {
-                const subGraph = await this.workflowLoader(subWorkflowId);
-                const subExecutor = new _GraphExecutor(this.loader, this.workflowLoader);
-                const subResult = await subExecutor.execute(
-                  subGraph,
-                  ownResult,
-                  kvStore?.kv
-                );
-                returnValue = {
-                  ...ownResult,
-                  ...subResult.data
-                };
+              const subWorkflowId = (nextNode.componentId?.replace("workflow://", "") ?? nextNode.id).replace(/@.*$/, "");
+              const subFail = (msg2) => {
+                const m = this.redactor.redactString(msg2);
+                trace.push({ nodeId: nextNode.id, type: nextNode.type, input: this.redactor.redact(ownResult), output: null, error: m, duration_ms: 0 });
+                throw new ExecutionError(`Node ${nextNode.id} failed: ${m}`, nextNode.id, this.redactor.redact(ownResult), trace);
+              };
+              if (!this.workflowLoader) subFail(`\u547C\u53EB\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A\u9019\u500B\u57F7\u884C\u5668\u6C92\u6709\u63A5\u5DE5\u4F5C\u6D41\u8F09\u5165\u5668\uFF08\u6C92\u6709\u79DF\u6236\u8EAB\u5206\uFF0C\u8B80\u4E0D\u5230\u5B50\u5DE5\u4F5C\u6D41\uFF09`);
+              const self = [this.currentGraph?.id, this.currentGraph?.name, ...this.subflowChain].filter((x) => !!x);
+              if (self.includes(subWorkflowId)) {
+                subFail(`\u5B50\u6D41\u7A0B\u905E\u8FF4\uFF1A\u300C${subWorkflowId}\u300D\u5DF2\u5728\u547C\u53EB\u93C8\u4E0A\uFF08${[...self, subWorkflowId].join(" \u2192 ")}\uFF09\uFF0C\u5DF2\u64CB\u4E0B`);
               }
+              if (this.subflowChain.length > MAX_SUBFLOW_DEPTH) {
+                subFail(`\u5B50\u6D41\u7A0B\u547C\u53EB\u592A\u6DF1\uFF1A\u8D85\u904E\u4E0A\u9650 ${MAX_SUBFLOW_DEPTH} \u5C64\uFF08${[...this.subflowChain, subWorkflowId].join(" \u2192 ")}\uFF09`);
+              }
+              let subGraph;
+              try {
+                subGraph = await this.workflowLoader(subWorkflowId);
+              } catch (e) {
+                return subFail(`\u8B80\u4E0D\u5230\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\uFF1A${e?.message ?? String(e)}`);
+              }
+              const subExecutor = new _GraphExecutor(this.loader, this.workflowLoader, this.env, this.apiKey).withSubflowChain([...this.currentGraph?.name ? [this.currentGraph.name] : [], ...this.subflowChain, subWorkflowId]);
+              const subInput = ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult) ? ownResult : { input: ownResult };
+              let subResult;
+              try {
+                subResult = await subExecutor.execute(subGraph, subInput, kvStore?.kv);
+              } catch (e) {
+                if (e instanceof WorkflowPaused) throw e;
+                if (e instanceof ExecutionError) {
+                  for (const t of e.trace ?? []) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
+                }
+                return subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${e?.message ?? String(e)}`);
+              }
+              for (const t of subResult.trace) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
+              for (const k of subExecutor.usedRecipeKeys) this.usedRecipeKeys.add(k);
+              const subVerdict = deriveExecutionVerdict(subGraph, subResult.trace);
+              if (!subVerdict.success) {
+                subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${subVerdict.error ?? "\u7BC0\u9EDE\u5931\u6557"}${subVerdict.failedNode ? `\uFF08\u7BC0\u9EDE ${subVerdict.failedNode}\uFF09` : ""}`);
+              }
+              returnValue = {
+                ...subInput,
+                ...subResult.data !== null && typeof subResult.data === "object" && !Array.isArray(subResult.data) ? subResult.data : { subflow_result: subResult.data }
+              };
               break;
             }
             case "ON_CLICK": {
@@ -11891,43 +12193,113 @@ var init_graph_executor = __esm({
 });
 
 // cypher-executor/src/lib/schemas.ts
-var graphSchema, executeSchema;
+function buildGraphSchema() {
+  return z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    // inkstone/Arcrun#549：宣告「進圖之前平台先驗呼叫者」，結果放 input._caller（見 lib/caller-verify.ts）。
+    caller: z.union([z.boolean(), z.object({ token_template: z.string().optional(), required: z.boolean().optional() })]).optional(),
+    nodes: z.array(z.object({
+      id: z.string(),
+      type: z.enum(["Input", "Component", "Output"]),
+      componentId: z.string().optional(),
+      label: z.string().optional(),
+      data: z.record(z.unknown()).optional()
+    })),
+    edges: z.array(z.object({
+      from: z.string(),
+      to: z.string(),
+      type: z.enum(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]),
+      condition: z.string().optional(),
+      iterator: z.string().optional(),
+      concurrency: z.number().int().min(1).max(64).optional(),
+      // FOREACH 並行圈數（引擎再夾到 MAX_FOREACH_CONCURRENCY）
+      items: z.union([z.string(), z.array(z.unknown())]).optional(),
+      // FOREACH 直接指定清單（inkstone/Arcrun#572）
+      when: z.string().optional(),
+      // FOREACH 每一圈的條件（inkstone/Arcrun#572）
+      branch: z.string().optional()
+      // ON_BRANCH 的具名分支（SDD workflow-discovery 3.11）
+    }))
+  });
+}
+function buildExecuteSchema() {
+  return z.object({
+    graph: getGraphSchema(),
+    context: z.record(z.unknown()).default({})
+  });
+}
+function getGraphSchema() {
+  return graphSchemaMemo ??= buildGraphSchema();
+}
+function getExecuteSchema() {
+  return executeSchemaMemo ??= buildExecuteSchema();
+}
+function parseGraphFast(graph) {
+  const FAIL = { success: false };
+  if (!isObj2(graph)) return FAIL;
+  const { id, name, caller, nodes, edges } = graph;
+  if (typeof id !== "string" || id.length < 1 || typeof name !== "string" || name.length < 1) return FAIL;
+  let callerOut;
+  if (caller !== void 0) {
+    if (typeof caller === "boolean") callerOut = caller;
+    else if (isObj2(caller)) {
+      if (!optStr(caller.token_template) || !(caller.required === void 0 || typeof caller.required === "boolean")) return FAIL;
+      callerOut = {};
+      if ("token_template" in caller) callerOut.token_template = caller.token_template;
+      if ("required" in caller) callerOut.required = caller.required;
+    } else return FAIL;
+  }
+  if (!Array.isArray(nodes) || !Array.isArray(edges)) return FAIL;
+  const nodesOut = new Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!isObj2(n) || typeof n.id !== "string" || typeof n.type !== "string" || !NODE_TYPES.has(n.type)) return FAIL;
+    if (!optStr(n.componentId) || !optStr(n.label)) return FAIL;
+    if (n.data !== void 0 && !isObj2(n.data)) return FAIL;
+    const o = { id: n.id, type: n.type };
+    if ("componentId" in n) o.componentId = n.componentId;
+    if ("label" in n) o.label = n.label;
+    if ("data" in n) o.data = n.data === void 0 ? void 0 : { ...n.data };
+    nodesOut[i] = o;
+  }
+  const edgesOut = new Array(edges.length);
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (!isObj2(e) || typeof e.from !== "string" || typeof e.to !== "string" || typeof e.type !== "string" || !EDGE_TYPES.has(e.type)) return FAIL;
+    if (!optStr(e.condition) || !optStr(e.iterator) || !optStr(e.when) || !optStr(e.branch)) return FAIL;
+    const c = e.concurrency;
+    if (c !== void 0 && !(typeof c === "number" && Number.isInteger(c) && c >= 1 && c <= 64)) return FAIL;
+    const it = e.items;
+    if (it !== void 0 && typeof it !== "string" && !Array.isArray(it)) return FAIL;
+    const o = { from: e.from, to: e.to, type: e.type };
+    for (const k of ["condition", "iterator", "concurrency", "when", "branch"]) if (k in e) o[k] = e[k];
+    if ("items" in e) o.items = Array.isArray(it) ? it.slice() : it;
+    edgesOut[i] = o;
+  }
+  const data = { id, name };
+  if (caller !== void 0 || "caller" in graph) data.caller = callerOut;
+  data.nodes = nodesOut;
+  data.edges = edgesOut;
+  return { success: true, data };
+}
+var graphSchemaMemo, executeSchemaMemo, graphSchema, executeSchema, NODE_TYPES, EDGE_TYPES, isObj2, optStr;
 var init_schemas = __esm({
   "cypher-executor/src/lib/schemas.ts"() {
     "use strict";
     init_lib();
-    graphSchema = z.object({
-      id: z.string().min(1),
-      name: z.string().min(1),
-      // inkstone/Arcrun#549：宣告「進圖之前平台先驗呼叫者」，結果放 input._caller（見 lib/caller-verify.ts）。
-      caller: z.union([z.boolean(), z.object({ token_template: z.string().optional(), required: z.boolean().optional() })]).optional(),
-      nodes: z.array(z.object({
-        id: z.string(),
-        type: z.enum(["Input", "Component", "Output"]),
-        componentId: z.string().optional(),
-        label: z.string().optional(),
-        data: z.record(z.unknown()).optional()
-      })),
-      edges: z.array(z.object({
-        from: z.string(),
-        to: z.string(),
-        type: z.enum(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]),
-        condition: z.string().optional(),
-        iterator: z.string().optional(),
-        concurrency: z.number().int().min(1).max(64).optional(),
-        // FOREACH 並行圈數（引擎再夾到 MAX_FOREACH_CONCURRENCY）
-        items: z.union([z.string(), z.array(z.unknown())]).optional(),
-        // FOREACH 直接指定清單（inkstone/Arcrun#572）
-        when: z.string().optional(),
-        // FOREACH 每一圈的條件（inkstone/Arcrun#572）
-        branch: z.string().optional()
-        // ON_BRANCH 的具名分支（SDD workflow-discovery 3.11）
-      }))
-    });
-    executeSchema = z.object({
-      graph: graphSchema,
-      context: z.record(z.unknown()).default({})
-    });
+    graphSchema = {
+      safeParse: (value) => getGraphSchema().safeParse(value),
+      parse: (value) => getGraphSchema().parse(value)
+    };
+    executeSchema = {
+      safeParse: (value) => getExecuteSchema().safeParse(value),
+      parse: (value) => getExecuteSchema().parse(value)
+    };
+    NODE_TYPES = /* @__PURE__ */ new Set(["Input", "Component", "Output"]);
+    EDGE_TYPES = /* @__PURE__ */ new Set(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]);
+    isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+    optStr = (v) => v === void 0 || typeof v === "string";
   }
 });
 
@@ -12004,12 +12376,12 @@ async function validateAndParseWebhook(raw2) {
   }
 }
 async function executeWebhookGraph(env, graph, triggerContext, token, apiKey, ctx, userAgent) {
-  const parsed = graphSchema.safeParse(graph);
+  const parsed = parseGraphFast(graph);
   if (!parsed.success) {
     return { success: false, error: "\u5716\u5B9A\u7FA9\u5DF2\u5931\u6548", duration_ms: 0 };
   }
   const loader = createComponentLoader(env, ctx);
-  const executor = new GraphExecutor(loader, void 0, env, apiKey).enableOwnKbdbAuth();
+  const executor = new GraphExecutor(loader, createWorkflowLoader(env, apiKey), env, apiKey).enableOwnKbdbAuth();
   const start = Date.now();
   try {
     const result = await executor.execute(
@@ -12102,14 +12474,14 @@ var init_release_body = __esm({
 });
 
 // cypher-executor/src/lib/run-explain.ts
-function messageWithFailedStep(message2, failedStep) {
-  const msg2 = message2 ?? "";
+function messageWithFailedStep(message3, failedStep) {
+  const msg2 = message3 ?? "";
   if (!failedStep) return msg2;
   if (STEP_PREFIX_RE.test(msg2)) return msg2;
   return `\u6B65\u9A5F\u300C${failedStep}\u300D\u5931\u6557\uFF1A${msg2}`;
 }
-function parseFailedStep(message2) {
-  const msg2 = String(message2 ?? "");
+function parseFailedStep(message3) {
+  const msg2 = String(message3 ?? "");
   const m = STEP_PREFIX_RE.exec(msg2);
   if (m) return { step: m[1], error: msg2.slice(m[0].length) };
   for (const re of LEGACY_NODE_RES) {
@@ -12318,7 +12690,7 @@ function extractTarget(input) {
   if (raw2 === void 0 || raw2 === null) return void 0;
   return typeof raw2 === "string" ? raw2 : JSON.stringify(raw2);
 }
-async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs, message2, input, apiKey, kbdbUsage, failedStep) {
+async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs, message3, input, apiKey, kbdbUsage, failedStep) {
   void nodes;
   try {
     const { base, headers } = kbdbBase(env);
@@ -12333,7 +12705,7 @@ async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs
         verdict,
         duration_ms: Math.max(0, Math.round(durationMs)),
         // inkstone/Arcrun#219：失敗那一步記在 message 開頭（不加欄位、不動資料層，見 lib/run-explain.ts）
-        message: verdict === "failed" ? messageWithFailedStep(message2 ?? "", failedStep) : message2 ?? "",
+        message: verdict === "failed" ? messageWithFailedStep(message3 ?? "", failedStep) : message3 ?? "",
         target: extractTarget(input) ?? null,
         ...kbdbUsage ? { kbdb_rows_written: kbdbUsage.rowsWritten, kbdb_rows_read: kbdbUsage.rowsRead } : {}
       })
@@ -12554,13 +12926,13 @@ function bundleUiAssets(html, assets) {
       const ref = m[2] ?? m[3] ?? "";
       const key = lookup(ref, "<script src>");
       if (key === null) return whole;
-      const body = textOf(key, assets[key]);
-      if (body === null) {
+      const body2 = textOf(key, assets[key]);
+      if (body2 === null) {
         errors.push(`<script src="${ref}"> \u6307\u5230\u4E8C\u9032\u4F4D\u8CC7\u7522\u300C${key}\u300D\uFF0C\u8173\u672C\u5FC5\u9808\u662F\u6587\u5B57\u6A94`);
         return whole;
       }
       const rest = attrs.replace(ATTR_RE("src"), "").replace(/\s+$/, "");
-      return `<script${rest}>${body.replace(/<\/script/gi, "<\\/script")}<\/script>`;
+      return `<script${rest}>${body2.replace(/<\/script/gi, "<\\/script")}<\/script>`;
     }
     if (tag === "link") {
       const relM = ATTR_RE("rel").exec(attrs);
@@ -16417,8 +16789,8 @@ function validateUiSurface(raw2, actions) {
     }
     if (ids.has(c.id)) errors.push(`ui.surface \u5143\u4EF6 id\u300C${c.id}\u300D\u91CD\u8907`);
     ids.add(c.id);
-    if (typeof c.component !== "string" || !CATALOG_NAMES.has(c.component)) {
-      errors.push(`ui.surface \u5143\u4EF6\u300C${c.id}\u300D\u7684 component\u300C${String(c.component)}\u300D\u4E0D\u5728\u756B\u9762\u5143\u4EF6\u76EE\u9304\u88E1\uFF08\u53EF\u7528\uFF1A${[...CATALOG_NAMES].join("\u3001")}\uFF1Barcrun_list_ui_components \u67E5\uFF09`);
+    if (typeof c.component !== "string" || !catalogNames().has(c.component)) {
+      errors.push(`ui.surface \u5143\u4EF6\u300C${c.id}\u300D\u7684 component\u300C${String(c.component)}\u300D\u4E0D\u5728\u756B\u9762\u5143\u4EF6\u76EE\u9304\u88E1\uFF08\u53EF\u7528\uFF1A${[...catalogNames()].join("\u3001")}\uFF1Barcrun_list_ui_components \u67E5\uFF09`);
     }
   }
   if (!ids.has("root")) errors.push("ui.surface \u5FC5\u9808\u6709\u4E00\u500B id \u70BA root \u7684\u5143\u4EF6\uFF08\u756B\u9762\u7684\u6839\uFF09");
@@ -16437,13 +16809,13 @@ function validateUiSurface(raw2, actions) {
   }
   return errors;
 }
-var MAX_SURFACE_BYTES, CATALOG_NAMES;
+var MAX_SURFACE_BYTES, catalogNamesMemo, catalogNames;
 var init_ui_surface = __esm({
   "cypher-executor/src/lib/ui-surface.ts"() {
     "use strict";
     init_ui_catalog_generated();
     MAX_SURFACE_BYTES = 64 * 1024;
-    CATALOG_NAMES = new Set(ui_catalog_generated_default.components.map((c) => c.a2ui.component));
+    catalogNames = () => catalogNamesMemo ??= new Set(ui_catalog_generated_default.components.map((c) => c.a2ui.component));
   }
 });
 
@@ -16678,6 +17050,7 @@ async function loadInstance(env, tenant2) {
     if (!raw2) return null;
     try {
       const rec = JSON.parse(raw2);
+      if (rec.removed) return null;
       return { id: String(rec.id ?? k.name.slice(appPrefix.length)), data: (rec.data_templates ?? []).map((name) => ({ name })) };
     } catch {
       return null;
@@ -16689,8 +17062,8 @@ async function loadInstance(env, tenant2) {
     if (env.KBDB_INTERNAL_TOKEN) headers["Authorization"] = `Bearer ${env.KBDB_INTERNAL_TOKEN}`;
     const res = await fetch(`${kbdbBaseUrl(env)}/templates`, { headers });
     if (res.ok) {
-      const body = await res.json();
-      if (Array.isArray(body.templates)) templates = body.templates.map((t) => ({ name: t.name, slots_json: t.slots_json }));
+      const body2 = await res.json();
+      if (Array.isArray(body2.templates)) templates = body2.templates.map((t) => ({ name: t.name, slots_json: t.slots_json }));
     }
   } catch {
   }
@@ -17187,6 +17560,11 @@ var init_app_lean = __esm({
 });
 
 // cypher-executor/src/lib/app-rulebook.ts
+function rulebookTitle(rb) {
+  const t = rb?.title?.trim();
+  if (!t) return RULEBOOK_DEFAULT_TITLE;
+  return t === LEGACY_FACTORY_TITLE ? FACTORY_BOOK_TITLE : t;
+}
 function validateRulebook(raw2, workflowNames) {
   const errors = [];
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return ["rulebook \u5FC5\u9808\u662F\u7269\u4EF6"];
@@ -17305,11 +17683,13 @@ function parseRewrite(text, fallbackTitle) {
   if (o.body.length > RULEBOOK_MAX_BODY) return null;
   return { title, body: o.body.trim() };
 }
-var RULEBOOK_DEFAULT_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS;
+var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS;
 var init_app_rulebook = __esm({
   "cypher-executor/src/lib/app-rulebook.ts"() {
     "use strict";
-    RULEBOOK_DEFAULT_TITLE = "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0";
+    RULEBOOK_DEFAULT_TITLE = "\u898F\u7AE0";
+    LEGACY_FACTORY_TITLE = "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0";
+    FACTORY_BOOK_TITLE = "\u51FA\u5EE0\u898F\u7AE0";
     RULEBOOK_MAX_SECTIONS = 200;
     RULEBOOK_MAX_BODY = 3e3;
     SECTION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
@@ -17529,13 +17909,13 @@ async function findByHash(env, template, hashField, hash, follow) {
     releaseBody(res);
     throw new EphemeralStoreError(`GET /records/by-source(${template}) \u2192 ${res.status}`, res.status);
   }
-  const body = await res.json().catch(() => null);
-  const id = body?.record_ids?.[0];
+  const body2 = await res.json().catch(() => null);
+  const id = body2?.record_ids?.[0];
   if (!id) return null;
-  const inline2 = body?.records?.find((r) => r?.record_id === id);
+  const inline2 = body2?.records?.find((r) => r?.record_id === id);
   if (inline2 && inline2.values && typeof inline2.values === "object") {
-    const f = body?.followed?.record;
-    return { record_id: inline2.record_id, values: inline2.values, ...follow && body && "followed" in body ? { followed: f && f.values && typeof f.values === "object" ? f : null } : {} };
+    const f = body2?.followed?.record;
+    return { record_id: inline2.record_id, values: inline2.values, ...follow && body2 && "followed" in body2 ? { followed: f && f.values && typeof f.values === "object" ? f : null } : {} };
   }
   const rec = await kFetch(env, `/records/${encodeURIComponent(id)}`);
   if (rec.status === 404) {
@@ -17576,14 +17956,14 @@ async function ephemeralPut(env, opts) {
 }
 async function ephemeralClaimOnce(env, opts) {
   const hash = await sha256Hex(opts.rawKey);
-  const body = JSON.stringify({
+  const body2 = JSON.stringify({
     template: opts.template,
     record_id: `once_${opts.template}_${hash}`,
     values: { [opts.hashField]: hash, exp: String(Date.now() + opts.ttlSeconds * 1e3) },
     create_only: true,
     derived_cell_ids: true
   });
-  const send = async () => kFetch(env, "/records", { method: "POST", body });
+  const send = async () => kFetch(env, "/records", { method: "POST", body: body2 });
   if (!ensuredTemplates.has(opts.template)) {
     let res = await send();
     if (res.status === 400) {
@@ -17633,8 +18013,8 @@ async function ephemeralListBy(env, template, field, value, max = 50) {
     releaseBody(res);
     return [];
   }
-  const body = await res.json().catch(() => null);
-  const ids = (body?.record_ids ?? []).slice(0, max);
+  const body2 = await res.json().catch(() => null);
+  const ids = (body2?.record_ids ?? []).slice(0, max);
   const out = [];
   for (const id of ids) {
     const rec = await kFetch(env, `/records/${encodeURIComponent(id)}`);
@@ -17679,8 +18059,8 @@ var init_ephemeral_store = __esm({
     init_kbdb_trace();
     init_kbdb_transport();
     EphemeralStoreError = class extends Error {
-      constructor(message2, status) {
-        super(message2);
+      constructor(message3, status) {
+        super(message3);
         this.status = status;
         this.name = "EphemeralStoreError";
       }
@@ -17778,6 +18158,63 @@ var init_caller_verify = __esm({
   }
 });
 
+// cypher-executor/src/lib/server-timing.ts
+function timingMarksOf(output) {
+  let level = [output];
+  for (let depth = 0; depth < 3 && level.length; depth++) {
+    const next = [];
+    for (const o of level) {
+      if (!o || typeof o !== "object") continue;
+      const m = o.timing_marks;
+      if (m && typeof m === "object" && !Array.isArray(m)) {
+        const out = [];
+        for (const [k, v] of Object.entries(m).slice(0, 12)) {
+          if (/^[a-z][a-z0-9_]{0,40}$/.test(k) && typeof v === "number" && Number.isFinite(v)) out.push([k, Math.round(v)]);
+        }
+        return out;
+      }
+      next.push(o.data, o.body);
+    }
+    level = next;
+  }
+  return [];
+}
+function buildServerTiming(trace) {
+  if (!Array.isArray(trace)) return "";
+  const parts = [];
+  for (const st of trace.slice(0, 60)) {
+    if (typeof st?.nodeId !== "string" || typeof st.duration_ms !== "number" || st.nodeId === "input") continue;
+    const nid = `n_${st.nodeId.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 40)}`;
+    parts.push(`${nid};dur=${st.duration_ms}`);
+    for (const [k, v] of timingMarksOf(st.output)) parts.push(`${nid}_${k};dur=${v}`);
+    const nested = st.output?.server_timing;
+    if (typeof nested === "string") {
+      for (const m of nested.matchAll(/(kbdb_(?:up|in|gate|d1|rows|wrows|bind));dur=(\d+)/g)) parts.push(`${nid}_${m[1]};dur=${m[2]}`);
+    }
+  }
+  return parts.slice(0, 120).join(", ");
+}
+function kbdbRowsFromTrace(trace) {
+  if (!Array.isArray(trace)) return null;
+  let read = 0, written = 0, seen = false;
+  for (const st of trace) {
+    if (st?.nodeId === "input") continue;
+    const nested = st?.output?.server_timing;
+    if (typeof nested !== "string") continue;
+    for (const m of nested.matchAll(/(kbdb_(?:rows|wrows));dur=(\d+)/g)) {
+      seen = true;
+      if (m[1] === "kbdb_rows") read += Number(m[2]);
+      else written += Number(m[2]);
+    }
+  }
+  return seen ? { read, written } : null;
+}
+var init_server_timing = __esm({
+  "cypher-executor/src/lib/server-timing.ts"() {
+    "use strict";
+  }
+});
+
 // cypher-executor/src/lib/app-system.ts
 var app_system_exports = {};
 __export(app_system_exports, {
@@ -17791,6 +18228,8 @@ __export(app_system_exports, {
   MAX_SKILLS_PER_APP: () => MAX_SKILLS_PER_APP,
   MAX_SKILL_CHARS: () => MAX_SKILL_CHARS,
   PLATFORM_WORKFLOW_NAMES: () => PLATFORM_WORKFLOW_NAMES,
+  RULES_APP_ID: () => RULES_APP_ID,
+  RULES_APP_NAME: () => RULES_APP_NAME,
   SKILL_TEMPLATE: () => SKILL_TEMPLATE,
   STUDIO_APP_ICON: () => STUDIO_APP_ICON,
   STUDIO_APP_NAME: () => STUDIO_APP_NAME,
@@ -17812,11 +18251,13 @@ __export(app_system_exports, {
   getAppWorkflowGraph: () => getAppWorkflowGraph,
   getInstalledApp: () => getInstalledApp,
   getInstalledAppLean: () => getInstalledAppLean,
+  getKeptUserLayer: () => getKeptUserLayer,
   installApp: () => installApp,
   isFlowCanvasInstalled: () => isFlowCanvasInstalled,
   isPlatformWorkflow: () => isPlatformWorkflow,
   isStudioVisibleApp: () => isStudioVisibleApp,
   launchOf: () => launchOf,
+  layerHasUserData: () => layerHasUserData,
   listInstalledApps: () => listInstalledApps,
   normalizeRequiredCredentials: () => normalizeRequiredCredentials,
   prefetchAppAction: () => prefetchAppAction,
@@ -17915,8 +18356,15 @@ function validateAppDeclaration(raw2) {
       });
     }
   }
-  if (d.entry !== void 0 && d.entry !== "kb") errors.push("entry \u53EA\u80FD\u662F 'kb'\uFF08\u5165\u53E3\u5728\u77E5\u8B58\u5EAB\uFF09\uFF1B\u7701\u7565\uFF1DApp \u6E05\u55AE\u6709\u81EA\u5DF1\u7684\u5716\u793A");
-  if (d.entry === "kb" && hasUi) errors.push("entry \u662F 'kb' \u7684 App \u4E0D\u80FD\u518D\u5E36 ui\uFF08\u5165\u53E3\u53EA\u6709\u77E5\u8B58\u5EAB\u4E00\u500B\uFF09");
+  if (d.entry !== void 0) {
+    if (d.entry !== "kb") errors.push("entry \u4E0D\u662F\u53EF\u4EE5\u5BEB\u7684\u6B04\u4F4D\uFF08\u53EA\u6709\u5F15\u64CE\u5167\u5EFA\u7684\u77E5\u8B58\u5EAB\u529F\u80FD\u7528\u5F97\u5230\uFF09\uFF1BApp \u4E00\u5F8B\u6709\u81EA\u5DF1\u7684\u9996\u9801\u5716\u793A\u8207\u756B\u9762");
+    else if (!isBuiltinApp(String(d.id))) {
+      errors.push("\u9019\u500B App \u6C92\u6709\u81EA\u5DF1\u7684\u9996\u9801\u5716\u793A\u8207\u756B\u9762\uFF1Aentry:'kb'\uFF08\u53EA\u5728\u77E5\u8B58\u5EAB\u88E1\u51FA\u73FE\uFF09\u4E0D\u518D\u653E\u884C\u3002\u4F7F\u7528\u8005\u770B\u5F97\u5230\u7684 App \u4E00\u5F8B\u8981\u6709\u9996\u9801\u5716\u793A\u8207\u756B\u9762\u2014\u2014\u62FF\u6389 entry\uFF0C\u4E26\u88DC\u4E0A ui\uFF08\u756B\u9762\uFF09");
+    } else if (hasUi) errors.push("entry \u662F 'kb' \u7684\u5167\u5EFA\u529F\u80FD\u4E0D\u80FD\u518D\u5E36 ui");
+  }
+  if (d.entry === void 0 && hasRulebook && !hasWorkflows && !hasUi) {
+    errors.push("\u5E36\u898F\u7AE0\u7684 App \u8981\u6709\u81EA\u5DF1\u7684\u756B\u9762\uFF08ui\uFF09\uFF1A\u4F7F\u7528\u8005\u6253\u958B\u5B83\u8981\u770B\u5F97\u5230\u6771\u897F\uFF0C\u4E0D\u80FD\u53EA\u51FA\u73FE\u5728\u5225\u7684 App \u88E1");
+  }
   if (d.ui !== void 0 && !hasUi) {
     errors.push("ui.html \u6216 ui.surface \u5FC5\u586B\u4E14\u4E0D\u53EF\u7A7A\uFF08\u6709 ui \u6B04\u4F4D\u5C31\u8981\u6709\u756B\u9762\u5167\u5BB9\uFF09");
   }
@@ -18227,10 +18675,25 @@ async function getInstalledApp(env, tenant2, id) {
   const raw2 = await appStore(env).get(appKey(tenant2, id), "text");
   if (!raw2) return null;
   try {
-    return JSON.parse(raw2);
+    const app2 = JSON.parse(raw2);
+    return app2.removed ? null : app2;
   } catch {
     return null;
   }
+}
+async function getKeptUserLayer(env, tenant2, id) {
+  const raw2 = await appStore(env).get(appKey(tenant2, id), "text");
+  if (!raw2) return void 0;
+  try {
+    const app2 = JSON.parse(raw2);
+    return app2.removed && app2.user_layer ? app2.user_layer : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function layerHasUserData(layer) {
+  if (!layer) return false;
+  return Object.keys(layer.items ?? {}).length > 0 || (layer.log ?? []).length > 0 || Object.keys(layer.proposals ?? {}).length > 0 || Object.keys(layer.pages ?? {}).length > 0 || !!layer.rule_sources;
 }
 async function getAppWorkflowGraph(env, tenant2, wfKey2) {
   const raw2 = await appStore(env).get(workflowKvKey(tenant2, wfKey2), "text");
@@ -18252,7 +18715,8 @@ async function readAppFresh(env, tenant2, id) {
   const raw2 = store2.getFresh ? await store2.getFresh(appKey(tenant2, id)) : await store2.get(appKey(tenant2, id), "text");
   if (!raw2) return null;
   try {
-    return JSON.parse(raw2);
+    const a = JSON.parse(raw2);
+    return a.removed ? null : a;
   } catch {
     return null;
   }
@@ -18277,7 +18741,8 @@ async function listInstalledApps(env, tenant2) {
       const raw2 = await appStore(env).get(k.name, "text");
       if (!raw2) return null;
       try {
-        return JSON.parse(raw2);
+        const a = JSON.parse(raw2);
+        return a.removed ? null : a;
       } catch {
         return null;
       }
@@ -18340,9 +18805,9 @@ async function ensureFieldIndexes(env, data, maxRounds = FIELD_INDEX_ROUNDS_PER_
           await res.body?.cancel();
           break;
         }
-        const body = await res.json().catch(() => null);
-        ready = body?.ready === true;
-        if (!ready && !(body?.backfilled && body.backfilled > 0)) break;
+        const body2 = await res.json().catch(() => null);
+        ready = body2?.ready === true;
+        if (!ready && !(body2?.backfilled && body2.backfilled > 0)) break;
       } catch {
         break;
       }
@@ -18427,7 +18892,8 @@ async function upsertAppSkill(env, tenant2, appId, skill) {
   return "created";
 }
 function codeRatchetViolation(decl, catalogAuthor) {
-  if (!isOwnAuthor(catalogAuthor, code_node_baseline_default)) return null;
+  const id = decl?.id;
+  if (!isOwnAuthor(catalogAuthor, code_node_baseline_default) && !isOwnAppId(id, code_node_baseline_default)) return null;
   const r = checkCodeRatchet(decl, code_node_baseline_default);
   return r.ok ? null : r.message;
 }
@@ -18497,6 +18963,7 @@ ${securityText(scan)}`],
   }
   const contentHash2 = await computeContentHash(decl0);
   const existing = await getInstalledApp(env, tenant2, decl.id);
+  const keptLayer = existing ? void 0 : await getKeptUserLayer(env, tenant2, decl.id);
   const ulCtx = existing ? { layer: layerOf(existing), by: "app-update", now: (/* @__PURE__ */ new Date()).toISOString(), dirty: false } : void 0;
   const keptUserChanges = [];
   let recExtra = {};
@@ -18747,12 +19214,13 @@ ${securityText(scan)}`],
     ...uiSurface ? { ui_surface: uiSurface } : {},
     ui_style: uiHtml ? decl.ui?.style ?? DEFAULT_APP_UI_STYLE : void 0,
     keeps_data: decl.keeps_data,
-    ...decl.entry === "kb" ? { entry: "kb" } : {},
+    ...decl.entry === "kb" && isBuiltinApp(decl.id) ? { entry: "kb" } : {},
     ...wantedRecipes.length || wantedCreds.length ? { requires: { recipes: wantedRecipes.map((r) => String(r.canonical_id).trim().toLowerCase()), credentials: wantedCreds } } : {},
     ...mcp ? { mcp } : {},
     ...permissions ? { permissions } : {},
     declared: { data: decl.data, ...decl.engine_min ? { engine_min: decl.engine_min } : {} },
     ...ulCtx && (Object.keys(ulCtx.layer.items).length || ulCtx.layer.log.length || ulCtx.layer.proposals || ulCtx.layer.pages || ulCtx.layer.rule_sources) ? { user_layer: ulCtx.layer } : {},
+    ...!ulCtx && keptLayer ? { user_layer: keptLayer } : {},
     ...opts.source ?? existing?.source ? { source: opts.source ?? existing?.source } : {},
     ...opts.origin ?? existing?.origin ? { origin: opts.origin ?? existing?.origin } : {},
     ...opts.origin === "authored" && opts.author ? { author: opts.author } : existing?.author ? { author: existing.author } : {},
@@ -18787,14 +19255,20 @@ async function uninstallApp(env, tenant2, id) {
       await appStore(env).delete(workflowKvKey(tenant2, wf.wf_key));
       await updateCronIndexEntry(appStore(env), String(tenant2), wf.wf_key, null);
     }
-    await appStore(env).delete(appKey(tenant2, id));
+    const keep = existing.keeps_data !== false && layerHasUserData(existing.user_layer);
+    if (keep) {
+      const stub = { id, removed: true, keeps_data: true, removed_at: (/* @__PURE__ */ new Date()).toISOString(), user_layer: existing.user_layer };
+      await appStore(env).put(appKey(tenant2, id), JSON.stringify(stub));
+    } else {
+      await appStore(env).delete(appKey(tenant2, id));
+    }
+    return { ok: true, ...keep ? { kept_user_layer: true } : {} };
   } catch (e) {
     return {
       ok: false,
       error: kbdbBehindHint(e) ?? `\u79FB\u9664\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`
     };
   }
-  return { ok: true };
 }
 async function getInstalledAppLean(env, tenant2, id, ctx) {
   const lk = leanKey(String(tenant2), id);
@@ -18848,6 +19322,7 @@ async function runAppAction(env, tenant2, appId, action, payload, ctx, prefetch)
       if (typeof st?.nodeId === "string" && typeof st.duration_ms === "number" && st.nodeId !== "input") {
         const nid = `n_${st.nodeId.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 40)}`;
         timing.push([nid, st.duration_ms]);
+        for (const [k, v] of timingMarksOf(st.output)) timing.push([`${nid}_${k}`, v]);
         const nested = st.output?.server_timing;
         if (typeof nested === "string") {
           for (const m of nested.matchAll(/([A-Za-z0-9_]+);dur=(\d+)/g)) timing.push([`${nid}_${m[1]}`, Number(m[2])]);
@@ -18894,22 +19369,26 @@ function launchOf(app2) {
 function summarizeApp(app2) {
   const l = launchOf(app2);
   const studio = app2.id === FLOW_CANVAS_APP_ID;
-  const name = studio ? STUDIO_APP_NAME : app2.name;
+  const rules = app2.id === RULES_APP_ID;
+  const name = studio ? STUDIO_APP_NAME : rules ? RULES_APP_NAME : app2.name;
   const icon = studio ? STUDIO_APP_ICON : app2.icon;
+  const kbNative = isBuiltinApp(app2.id);
   return {
     id: app2.id,
     name,
     icon,
-    builtin: isBuiltinApp(app2.id),
-    ...app2.entry === "kb" ? { entry: "kb" } : {},
+    builtin: kbNative,
+    kb_native: kbNative,
+    ...kbNative && app2.entry === "kb" ? { entry: "kb" } : {},
     origin: app2.origin ?? "market",
     tier: studioTierOf(app2),
     ...app2.author ? { author: app2.author } : {},
     glyph: appGlyph(icon, name),
-    has_ui: app2.has_ui,
+    // 規章（#501）：0.1.x 的安裝態沒有畫面欄位，但它的畫面是 Portal 自己的「規章」畫面——一律當「自帶畫面」，不是「自動執行」
+    has_ui: app2.has_ui || rules,
     version: app2.version,
-    launch: l.launch,
-    ...l.run_action ? { run_action: l.run_action } : {},
+    launch: rules ? "open" : l.launch,
+    ...l.run_action && !rules ? { run_action: l.run_action } : {},
     // 自動的那一格要說得出「它什麼時候會自己跑」，使用者才知道它在替他做事。
     schedules: app2.workflows.map((w) => w.cron_expr).filter((x) => typeof x === "string")
   };
@@ -18920,7 +19399,7 @@ function detailApp(app2) {
   return {
     builtin: isBuiltinApp(app2.id),
     id: app2.id,
-    name: studio ? STUDIO_APP_NAME : app2.name,
+    name: studio ? STUDIO_APP_NAME : app2.id === RULES_APP_ID ? RULES_APP_NAME : app2.name,
     icon: studio ? STUDIO_APP_ICON : app2.icon,
     version: app2.version,
     has_ui: app2.has_ui,
@@ -18943,7 +19422,7 @@ function detailApp(app2) {
     ...l.run_action ? { run_action: l.run_action } : {}
   };
 }
-var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, ID_RE, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, STUDIO_APP_ICON, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
+var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, ID_RE, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
@@ -18970,6 +19449,7 @@ var init_app_system = __esm({
     init_app_lean();
     init_app_rulebook();
     init_caller_verify();
+    init_server_timing();
     APP_WORKFLOW_TRIGGERS = ["manual", "schedule", "event"];
     APP_UI_STYLES = ["inherit", "own"];
     DEFAULT_APP_UI_STYLE = "inherit";
@@ -18982,6 +19462,8 @@ var init_app_system = __esm({
     APP_PLACEHOLDERS = ["__NAMESPACE__", "__CYPHER_BASE__"];
     FLOW_CANVAS_APP_ID = "flow_canvas";
     STUDIO_APP_NAME = "App \u5DE5\u4F5C\u5BA4";
+    RULES_APP_ID = "company_rules";
+    RULES_APP_NAME = "\u898F\u7AE0";
     STUDIO_APP_ICON = "\u{1F9F0}";
     STUDIO_SHARED_TIERS = ["mine", "others"];
     STUDIO_SYSTEM_APP_IDS = [FLOW_CANVAS_APP_ID];
@@ -19167,7 +19649,7 @@ async function readBook(env, tenant2, app2) {
   }
   return {
     app_id: app2.id,
-    title: app2.rulebook.title?.trim() || RULEBOOK_DEFAULT_TITLE,
+    title: rulebookTitle(app2.rulebook),
     app_version: app2.version,
     sections: buildBookRows(app2.rulebook.sections, extra, effective, edited, pending),
     last_change: last
@@ -19310,32 +19792,32 @@ async function installRecipeRecord(kv, recipe) {
     kv.put(`idx:${hash_id}`, canonical_id)
   ]);
 }
-async function upsertPrivateRecipe(kv, body) {
-  const canonicalId = (body.canonical_id ?? "").trim().toLowerCase();
+async function upsertPrivateRecipe(kv, body2) {
+  const canonicalId = (body2.canonical_id ?? "").trim().toLowerCase();
   if (!canonicalId) return { ok: false, error: "canonical_id \u5FC5\u586B" };
-  if (!body.endpoint) return { ok: false, error: "endpoint \u5FC5\u586B" };
+  if (!body2.endpoint) return { ok: false, error: "endpoint \u5FC5\u586B" };
   const hashId = await deriveRecipeHash(canonicalId);
   const now2 = Date.now();
   const existing = await resolveRecipe(canonicalId, kv);
   const recipe = {
     uuid: existing?.uuid ?? crypto.randomUUID(),
-    author: body.author ?? existing?.author ?? "local",
-    derived_from: body.derived_from ?? existing?.derived_from,
+    author: body2.author ?? existing?.author ?? "local",
+    derived_from: body2.derived_from ?? existing?.derived_from,
     canonical_id: canonicalId,
     hash_id: hashId,
-    display_name: body.display_name,
-    description: body.description,
-    endpoint: body.endpoint,
-    method: (body.method ?? "POST").toUpperCase(),
-    headers: body.headers,
-    body: body.body,
+    display_name: body2.display_name,
+    description: body2.description,
+    endpoint: body2.endpoint,
+    method: (body2.method ?? "POST").toUpperCase(),
+    headers: body2.headers,
+    body: body2.body,
     // ③ payload/回應/binding 三層（3.12）：全選填，沒給就是 undefined＝既有行為
-    body_template: body.body_template,
-    response_map: body.response_map,
-    auth: body.auth,
-    binding_name: body.binding_name,
-    auth_service: body.auth_service,
-    credentials_required: body.credentials_required,
+    body_template: body2.body_template,
+    response_map: body2.response_map,
+    auth: body2.auth,
+    binding_name: body2.binding_name,
+    auth_service: body2.auth_service,
+    credentials_required: body2.credentials_required,
     created_at: existing?.created_at ?? now2,
     updated_at: now2
   };
@@ -19401,16 +19883,16 @@ var init_recipes = __esm({
     kIdxCanonical = (canonicalId) => `idx:canonical:${canonicalId}`;
     kIdxInstalled = (canonicalId) => `idx:installed:${canonicalId}`;
     recipesRouter.post("/recipes", async (c) => {
-      let body;
+      let body2;
       try {
-        body = await c.req.json();
+        body2 = await c.req.json();
       } catch {
         return c.json({ success: false, error: "request body \u5FC5\u9808\u70BA JSON" }, 400);
       }
       const tenantKey = c.req.header("X-Arcrun-API-Key");
-      const cid = (body.canonical_id ?? "").trim().toLowerCase();
+      const cid = (body2.canonical_id ?? "").trim().toLowerCase();
       const before = tenantKey && cid ? await resolveRecipe(cid, c.env.RECIPES).catch(() => null) : null;
-      const r = await upsertPrivateRecipe(c.env.RECIPES, body);
+      const r = await upsertPrivateRecipe(c.env.RECIPES, body2);
       if (!r.ok) return c.json({ success: false, error: r.error }, 400);
       let user_layer;
       if (tenantKey && cid) {
@@ -19425,31 +19907,31 @@ var init_recipes = __esm({
       return c.json({ success: true, recipe: r.recipe, ...user_layer ? { user_layer } : {} });
     });
     recipesRouter.post("/recipes/submit", async (c) => {
-      let body;
+      let body2;
       try {
-        body = await c.req.json();
+        body2 = await c.req.json();
       } catch {
         return c.json({ success: false, error: "request body \u5FC5\u9808\u70BA JSON" }, 400);
       }
-      const canonicalId = (body.canonical_id ?? "").trim().toLowerCase();
+      const canonicalId = (body2.canonical_id ?? "").trim().toLowerCase();
       if (!canonicalId) return c.json({ success: false, error: "canonical_id \u5FC5\u586B" }, 400);
-      if (!body.endpoint) return c.json({ success: false, error: "endpoint \u5FC5\u586B" }, 400);
+      if (!body2.endpoint) return c.json({ success: false, error: "endpoint \u5FC5\u586B" }, 400);
       const hashId = await deriveRecipeHash(canonicalId);
       const now2 = Date.now();
       const recipe = {
         uuid: crypto.randomUUID(),
-        author: body.author ?? body.submitter ?? "anonymous",
-        derived_from: body.derived_from,
+        author: body2.author ?? body2.submitter ?? "anonymous",
+        derived_from: body2.derived_from,
         canonical_id: canonicalId,
         hash_id: hashId,
-        display_name: body.display_name,
-        description: body.description,
-        endpoint: body.endpoint,
-        method: (body.method ?? "POST").toUpperCase(),
-        headers: body.headers,
-        body: body.body,
-        auth_service: body.auth_service,
-        credentials_required: body.credentials_required,
+        display_name: body2.display_name,
+        description: body2.description,
+        endpoint: body2.endpoint,
+        method: (body2.method ?? "POST").toUpperCase(),
+        headers: body2.headers,
+        body: body2.body,
+        auth_service: body2.auth_service,
+        credentials_required: body2.credentials_required,
         created_at: now2,
         updated_at: now2
       };
@@ -19462,8 +19944,8 @@ var init_recipes = __esm({
           uuid: recipe.uuid,
           canonical_id: canonicalId,
           author: recipe.author,
-          submitter: body.submitter ?? "unknown",
-          claimed_stat: body.stat ?? null,
+          submitter: body2.submitter ?? "unknown",
+          claimed_stat: body2.stat ?? null,
           submitted_at: now2
         })
       };
@@ -19480,17 +19962,17 @@ var init_recipes = __esm({
     });
     recipesRouter.post("/recipes/migrate-uuid", async (c) => {
       const list = await c.env.RECIPES.list({ prefix: "recipe:" });
-      let migrated = 0, skipped = 0;
+      let migrated = 0, skipped2 = 0;
       const errors = [];
       for (const k of list.keys) {
         try {
           const rec = await c.env.RECIPES.get(k.name, "json");
           if (!rec || !rec.canonical_id) {
-            skipped++;
+            skipped2++;
             continue;
           }
           if (rec.uuid) {
-            skipped++;
+            skipped2++;
             continue;
           }
           const migrated_recipe = {
@@ -19505,7 +19987,7 @@ var init_recipes = __esm({
           errors.push(`${k.name}: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
-      return c.json({ success: errors.length === 0, migrated, skipped, errors });
+      return c.json({ success: errors.length === 0, migrated, skipped: skipped2, errors });
     });
     recipesRouter.get("/recipes/:id", async (c) => {
       const id = c.req.param("id");
@@ -19604,19 +20086,19 @@ var init_recipes = __esm({
       return c.json({ success: true, deleted: recipe.uuid ?? canonicalId });
     });
     recipesRouter.post("/auth-recipes", async (c) => {
-      let body;
+      let body2;
       try {
-        body = await c.req.json();
+        body2 = await c.req.json();
       } catch {
         return c.json({ success: false, error: "request body \u5FC5\u9808\u70BA JSON" }, 400);
       }
-      const service = (body.service ?? "").trim().toLowerCase();
+      const service = (body2.service ?? "").trim().toLowerCase();
       if (!service) return c.json({ success: false, error: "service \u5FC5\u586B" }, 400);
-      if (!body.primitive) return c.json({ success: false, error: "primitive \u5FC5\u586B" }, 400);
-      if (!body.base_url) return c.json({ success: false, error: "base_url \u5FC5\u586B" }, 400);
-      if (!body.required_secrets?.length) return c.json({ success: false, error: "required_secrets \u5FC5\u586B" }, 400);
-      if (!body.inject) return c.json({ success: false, error: "inject \u5FC5\u586B" }, 400);
-      const missingHelp = body.required_secrets.filter((s) => !s.help_url || !/^https?:\/\//.test(s.help_url));
+      if (!body2.primitive) return c.json({ success: false, error: "primitive \u5FC5\u586B" }, 400);
+      if (!body2.base_url) return c.json({ success: false, error: "base_url \u5FC5\u586B" }, 400);
+      if (!body2.required_secrets?.length) return c.json({ success: false, error: "required_secrets \u5FC5\u586B" }, 400);
+      if (!body2.inject) return c.json({ success: false, error: "inject \u5FC5\u586B" }, 400);
+      const missingHelp = body2.required_secrets.filter((s) => !s.help_url || !/^https?:\/\//.test(s.help_url));
       if (missingHelp.length > 0) {
         return c.json({
           success: false,
@@ -19625,14 +20107,14 @@ var init_recipes = __esm({
         }, 400);
       }
       let verify;
-      if (body.verify !== void 0) {
-        const v = normalizeVerifySpec(body.verify);
+      if (body2.verify !== void 0) {
+        const v = normalizeVerifySpec(body2.verify);
         if (!v) return c.json({ success: false, error: "verify \u683C\u5F0F\u4E0D\u5C0D\uFF1A\u8981 {url, method?: GET|POST, expect_status?: [\u72C0\u614B\u78BC\u2026]}" }, 400);
         verify = v;
       }
       let oauth2;
-      if (body.oauth2 !== void 0) {
-        const o = body.oauth2;
+      if (body2.oauth2 !== void 0) {
+        const o = body2.oauth2;
         if (!o || typeof o !== "object" || typeof o.token_endpoint !== "string" || typeof o.client_id !== "string") {
           return c.json({ success: false, error: "oauth2 \u683C\u5F0F\u4E0D\u5C0D\uFF1A\u8981 {token_endpoint, client_id, client_secret_key?, scopes?}" }, 400);
         }
@@ -19641,6 +20123,7 @@ var init_recipes = __esm({
           client_id: o.client_id,
           // 密鑰本身不進 recipe（D36，credential 只帶名字）：只收它在 credential 中心的名字（client_secret_key）。
           client_secret: "",
+          ...typeof o.authorize_endpoint === "string" ? { authorize_endpoint: o.authorize_endpoint } : {},
           ...typeof o.client_secret_key === "string" ? { client_secret_key: o.client_secret_key } : {},
           ...Array.isArray(o.scopes) ? { scopes: o.scopes.filter((x) => typeof x === "string") } : {}
         };
@@ -19650,15 +20133,15 @@ var init_recipes = __esm({
       const recipe = {
         kind: "auth_recipe",
         service,
-        version: body.version ?? 1,
-        primitive: body.primitive,
-        base_url: body.base_url,
-        display_name: body.display_name,
-        description: body.description,
-        service_account_kind: body.service_account_kind,
-        token_exchange: body.token_exchange,
-        required_secrets: body.required_secrets,
-        inject: body.inject,
+        version: body2.version ?? 1,
+        primitive: body2.primitive,
+        base_url: body2.base_url,
+        display_name: body2.display_name,
+        description: body2.description,
+        service_account_kind: body2.service_account_kind,
+        token_exchange: body2.token_exchange,
+        required_secrets: body2.required_secrets,
+        inject: body2.inject,
         ...verify ? { verify } : {},
         ...oauth2 ? { oauth2 } : {},
         created_at: existing?.created_at ?? now2,
@@ -19734,9 +20217,9 @@ function renderString(s, ctx) {
     return typeof val === "string" ? val : JSON.stringify(val);
   });
 }
-function applyResponseMap(body, map) {
-  if (!map) return { raw: body };
-  let picked = map.text_path ? getPath2(body, map.text_path) : body;
+function applyResponseMap(body2, map) {
+  if (!map) return { raw: body2 };
+  let picked = map.text_path ? getPath2(body2, map.text_path) : body2;
   if (map.thinking_model && Array.isArray(picked)) {
     const real = picked.filter(
       (p) => !(p && typeof p === "object" && p.thought === true)
@@ -19744,8 +20227,8 @@ function applyResponseMap(body, map) {
     const last = real[real.length - 1];
     picked = last && typeof last === "object" ? last.text : last;
   }
-  if (typeof picked !== "string") return { text: void 0, raw: body };
-  return { text: sanitize(picked, map), raw: body };
+  if (typeof picked !== "string") return { text: void 0, raw: body2 };
+  return { text: sanitize(picked, map), raw: body2 };
 }
 function sanitize(input, map) {
   let s = input.trim();
@@ -19804,6 +20287,104 @@ var init_self_dispatch = __esm({
   }
 });
 
+// cypher-executor/src/lib/bg-dispatch.ts
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+function hex3(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256Hex2(s) {
+  return hex3(await crypto.subtle.digest("SHA-256", enc3.encode(s)));
+}
+async function hmacHex2(secret, msg2) {
+  const key = await crypto.subtle.importKey("raw", enc3.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex3(await crypto.subtle.sign("HMAC", key, enc3.encode(msg2)));
+}
+function eq(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function message2(m, bodyHash) {
+  return [DOMAIN2, String(m.depth), String(m.t0), String(m.ts), bodyHash].join("\n");
+}
+function secretOf(env) {
+  return (env.KBDB_INTERNAL_TOKEN ?? "").trim();
+}
+function canDispatchBackground(env) {
+  if (/^(0|off|false|no)$/i.test(String(env.SELF_BG_MODE ?? "").trim())) return false;
+  return !!env.SELF && typeof env.SELF.fetch === "function" && !!secretOf(env);
+}
+function runInChain(chain, fn) {
+  return chainStore.run(chain, fn);
+}
+function currentChain() {
+  return chainStore.getStore() ?? { depth: 0, t0: 0 };
+}
+async function dispatchBackground(env, body2, nowMs = Date.now()) {
+  if (!canDispatchBackground(env)) return false;
+  const cur = currentChain();
+  const depth = cur.depth + 1;
+  const t0 = cur.t0 || nowMs;
+  if (depth > MAX_BG_DEPTH || nowMs - t0 > MAX_BG_CHAIN_MS) return false;
+  const text = JSON.stringify(body2);
+  const meta = { depth, t0, ts: nowMs };
+  const sig2 = await hmacHex2(secretOf(env), message2(meta, await sha256Hex2(text)));
+  try {
+    const origin2 = env.SELF_ORIGIN || "https://self.invalid";
+    const res = await env.SELF.fetch(new Request(`${origin2}/internal/bg-run`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-bg-depth": String(depth),
+        "x-bg-t0": String(t0),
+        "x-bg-ts": String(nowMs),
+        "x-bg-sig": sig2
+      },
+      body: text
+    }));
+    await res.body?.cancel().catch(() => void 0);
+    return res.status === 202;
+  } catch {
+    return false;
+  }
+}
+async function verifyBackground(env, headers, text, nowMs = Date.now()) {
+  const secret = secretOf(env);
+  if (!secret) return { ok: false, status: 503, error: "bg_disabled" };
+  const meta = { depth: Number(headers.get("x-bg-depth")), t0: Number(headers.get("x-bg-t0")), ts: Number(headers.get("x-bg-ts")) };
+  const sig2 = (headers.get("x-bg-sig") ?? "").trim();
+  if (!sig2 || ![meta.depth, meta.t0, meta.ts].every((n) => Number.isFinite(n) && n > 0)) return { ok: false, status: 401, error: "unauthorized" };
+  const want = await hmacHex2(secret, message2(meta, await sha256Hex2(text)));
+  if (!eq(sig2, want)) return { ok: false, status: 401, error: "unauthorized" };
+  if (Math.abs(nowMs - meta.ts) > BG_SIG_TTL_SEC * 1e3) return { ok: false, status: 401, error: "expired" };
+  if (meta.depth > MAX_BG_DEPTH || nowMs - meta.t0 > MAX_BG_CHAIN_MS) return { ok: false, status: 429, error: "chain_limit" };
+  let body2;
+  try {
+    const j = JSON.parse(text);
+    const workflow_name = String(j.workflow_name ?? "");
+    const api_key = String(j.api_key ?? "");
+    if (!workflow_name || !api_key) return { ok: false, status: 400, error: "bad_body" };
+    const input = j.input && typeof j.input === "object" && !Array.isArray(j.input) ? j.input : {};
+    body2 = { workflow_name, api_key, input };
+  } catch {
+    return { ok: false, status: 400, error: "bad_body" };
+  }
+  return { ok: true, meta, body: body2 };
+}
+var MAX_BG_DEPTH, MAX_BG_CHAIN_MS, BG_SIG_TTL_SEC, DOMAIN2, enc3, chainStore;
+var init_bg_dispatch = __esm({
+  "cypher-executor/src/lib/bg-dispatch.ts"() {
+    "use strict";
+    MAX_BG_DEPTH = 400;
+    MAX_BG_CHAIN_MS = 15 * 60 * 1e3;
+    BG_SIG_TTL_SEC = 60;
+    DOMAIN2 = "arcrun-bg-run-v1";
+    enc3 = new TextEncoder();
+    chainStore = new AsyncLocalStorage2();
+  }
+});
+
 // cypher-executor/src/lib/component-loader.ts
 function wasmWorkerUrl(canonicalId, subdomain) {
   const kebab = canonicalId.replace(/_/g, "-");
@@ -19850,6 +20431,38 @@ function createComponentLoader(env, ctx) {
     );
   };
 }
+async function loadWorkflowGraph(env, workflowName, apiKey) {
+  const wfKey2 = `${apiKey}:wf:${workflowName}`;
+  const wfRaw = await env.WEBHOOKS.get(wfKey2, "text");
+  if (!wfRaw) return { error: `\u627E\u4E0D\u5230 workflow "${workflowName}" (key=${wfKey2})` };
+  let record;
+  try {
+    record = JSON.parse(wfRaw);
+  } catch {
+    return { error: `workflow "${workflowName}" KV \u5167\u5BB9\u975E JSON` };
+  }
+  if (!record.graph) return { error: `workflow "${workflowName}" \u7F3A graph \u6B04\u4F4D` };
+  return { graph: record.graph };
+}
+function createWorkflowLoader(env, apiKey) {
+  return async (workflowId) => {
+    if (!apiKey) throw new Error("\u6C92\u6709\u79DF\u6236\u8EAB\u5206\uFF0C\u7121\u6CD5\u8B80\u53D6\u5B50\u5DE5\u4F5C\u6D41");
+    const loaded = await loadWorkflowGraph(env, workflowId, apiKey);
+    if ("error" in loaded) throw new Error(loaded.error);
+    const parsed = parseGraphFast({ id: workflowId, name: workflowId, ...loaded.graph });
+    if (!parsed.success) throw new Error(`workflow "${workflowId}" \u7684\u5716\u5B9A\u7FA9\u5DF2\u5931\u6548`);
+    return parsed.data;
+  };
+}
+async function runTriggeredWorkflow(env, bg, workflowName, apiKey, triggerContext) {
+  const loaded = await loadWorkflowGraph(env, workflowName, apiKey);
+  if ("error" in loaded) {
+    console.error("[trigger_workflow] background skip", loaded.error);
+    return;
+  }
+  const { executeWebhookGraph: executeWebhookGraph2 } = await Promise.resolve().then(() => (init_webhook_handlers(), webhook_handlers_exports));
+  await executeWebhookGraph2(env, loaded.graph, triggerContext, workflowName, apiKey, bg);
+}
 function makeTriggerWorkflowRunner(env, bg) {
   return async (ctx) => {
     const c = ctx && typeof ctx === "object" ? ctx : {};
@@ -19859,35 +20472,18 @@ function makeTriggerWorkflowRunner(env, bg) {
     const wait = c.wait !== false;
     if (!workflowName) return { success: false, error: "trigger_workflow \u7F3A workflow_name" };
     if (!apiKey) return { success: false, error: "trigger_workflow \u7F3A api_key" };
-    const wfKey2 = `${apiKey}:wf:${workflowName}`;
-    const loadGraph = async () => {
-      const wfRaw = await env.WEBHOOKS.get(wfKey2, "text");
-      if (!wfRaw) return { error: `\u627E\u4E0D\u5230 workflow "${workflowName}" (key=${wfKey2})` };
-      let record;
-      try {
-        record = JSON.parse(wfRaw);
-      } catch {
-        return { error: `workflow "${workflowName}" KV \u5167\u5BB9\u975E JSON` };
-      }
-      if (!record.graph) return { error: `workflow "${workflowName}" \u7F3A graph \u6B04\u4F4D` };
-      return { graph: record.graph };
-    };
     const triggerContext = { ...input, _triggered_by: "trigger_workflow" };
     if (!wait && bg?.waitUntil) {
+      if (canDispatchBackground(env)) {
+        const accepted = await dispatchBackground(env, { workflow_name: workflowName, api_key: apiKey, input });
+        if (accepted) return { success: true, triggered_workflow: workflowName, status: "running_background", mode: "own_invocation" };
+      }
       bg.waitUntil(
-        (async () => {
-          const loaded2 = await loadGraph();
-          if ("error" in loaded2) {
-            console.error("[trigger_workflow] background skip", loaded2.error);
-            return;
-          }
-          const { executeWebhookGraph: executeWebhookGraph3 } = await Promise.resolve().then(() => (init_webhook_handlers(), webhook_handlers_exports));
-          await executeWebhookGraph3(env, loaded2.graph, triggerContext, workflowName, apiKey, bg);
-        })().catch((e) => console.error("[trigger_workflow] background fail", workflowName, e))
+        runTriggeredWorkflow(env, bg, workflowName, apiKey, triggerContext).catch((e) => console.error("[trigger_workflow] background fail", workflowName, e))
       );
       return { success: true, triggered_workflow: workflowName, status: "running_background", mode: "background" };
     }
-    const loaded = await loadGraph();
+    const loaded = await loadWorkflowGraph(env, workflowName, apiKey);
     if ("error" in loaded) return { success: false, error: loaded.error };
     const { executeWebhookGraph: executeWebhookGraph2 } = await Promise.resolve().then(() => (init_webhook_handlers(), webhook_handlers_exports));
     const r = await executeWebhookGraph2(env, loaded.graph, triggerContext, workflowName, apiKey);
@@ -20013,10 +20609,11 @@ function makeRecipeRunner(recipe, env) {
       bodyStr = interpolate2(JSON.stringify(recipe.body));
     } else if (method !== "GET") {
       const bodyObj = Object.fromEntries(
-        Object.entries(ctxObj).filter(([k]) => !k.startsWith("_"))
+        Object.entries(ctxObj).filter(([k]) => !k.startsWith("_") && k !== "accept_status")
       );
       bodyStr = JSON.stringify(bodyObj);
     }
+    const acceptStatus = Array.isArray(ctxObj.accept_status) ? ctxObj.accept_status.filter((n) => Number.isInteger(n) && n >= 100 && n <= 599) : [];
     const t0 = Date.now();
     let res;
     let viaSelf = false;
@@ -20031,16 +20628,20 @@ function makeRecipeRunner(recipe, env) {
       throw new Error(`${method} ${interpolate2(recipe.endpoint).split("?")[0]} \u6C92\u6709\u6536\u5230\u56DE\u61C9\uFF08${Date.now() - t0}ms\uFF1B${what}\uFF09`);
     }
     const ms = Date.now() - t0;
-    const data = await readBodyOnce(res);
-    const evidence = res.ok ? void 0 : httpFailureEvidence(res, ms, data);
-    const stRaw = viaSelf ? res.headers.get("server-timing") : null;
-    const st = stRaw && (recipe.canonical_id === "ahub_call" || stRaw.includes("kbdb_up")) ? stRaw : null;
+    const rawData = await readBodyOnce(res);
+    const recKind = res.ok ? kbdbRecordsKind(recipe.endpoint) : null;
+    const data = recKind ? normalizeKbdbRecordsData(rawData, recKind) : rawData;
+    const shapeMark = recKind === "multi-read" ? { shape: MULTI_SHAPE } : {};
+    const accepted = res.ok || acceptStatus.includes(res.status);
+    const evidence = accepted ? void 0 : httpFailureEvidence(res, ms, data);
+    const stRaw = res.headers.get("server-timing");
+    const st = stRaw && (recipe.canonical_id === "ahub_call" && viaSelf || stRaw.includes("kbdb_up") || stRaw.includes("kbdb_rows")) ? stRaw : null;
     const timing = st ? { server_timing: st.slice(0, 800) } : {};
     if (recipe.response_map) {
       const normalized = applyResponseMap(data, recipe.response_map);
-      return { success: res.ok, status: res.status, data, text: normalized.text, ...timing, ...evidence ? { evidence } : {} };
+      return { success: accepted, status: res.status, data, ...shapeMark, text: normalized.text, ...timing, ...evidence ? { evidence } : {} };
     }
-    return { success: res.ok, status: res.status, data, ...timing, ...evidence ? { evidence } : {} };
+    return { success: accepted, status: res.status, data, ...shapeMark, ...timing, ...evidence ? { evidence } : {} };
   };
 }
 function makeAuthRecipeRunner(recipe) {
@@ -20086,10 +20687,13 @@ var init_component_loader = __esm({
     init_constants();
     init_hash();
     init_recipes();
+    init_schemas();
     init_recipe_payload();
     init_endpoints();
     init_self_dispatch();
+    init_bg_dispatch();
     init_kbdb_trace();
+    init_kbdb_records_shape();
     WASM_HTTP_RUNNER_IDS = /* @__PURE__ */ new Set([
       // 通用 HTTP 零件
       "http_request",
@@ -20117,7 +20721,9 @@ var init_component_loader = __esm({
       "hash",
       // check_fields（Arcrun#559）：照欄位宣告檢查輸入（必填／型別／長度／選項），不合格 success:false 走 ON_FAIL。
       // 純計算、無網路 syscall，與 hash 同形狀：走通用 wasmWorkerUrl 推導，不新增 Service Binding（rule 3.1）。
-      "check_fields"
+      "check_fields",
+      // signoff_parse（Arcrun#560）：簽核留言文字的唯一一顆解析零件；純計算，永遠 success:true、結論在 data.ok。
+      "signoff_parse"
     ]);
     LOGIC_BINDING_MAP = {
       if_control: "SVC_IF_CONTROL",
@@ -20233,7 +20839,7 @@ var init_endpoints = __esm({
 });
 
 // cypher-executor/src/lib/kbdb-transport.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 function off(v) {
   return /^(http|0|off|false|no)$/i.test(String(v ?? "").trim());
 }
@@ -20273,7 +20879,7 @@ var init_kbdb_transport = __esm({
   "cypher-executor/src/lib/kbdb-transport.ts"() {
     "use strict";
     init_endpoints();
-    als2 = new AsyncLocalStorage2();
+    als2 = new AsyncLocalStorage3();
     BINDING_HOST = "https://kbdb";
     viaBinding = /* @__PURE__ */ new WeakSet();
   }
@@ -20553,14 +21159,14 @@ function randomHex2(bytes) {
   crypto.getRandomValues(arr);
   return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function sha256Hex2(input) {
+async function sha256Hex3(input) {
   const data = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function hashPassword(password, salt) {
   let h = `${salt}:${password}`;
-  for (let i = 0; i < 3; i++) h = await sha256Hex2(h);
+  for (let i = 0; i < 3; i++) h = await sha256Hex3(h);
   return h;
 }
 function tenantOf(c) {
@@ -20620,9 +21226,9 @@ consoleAuthRouter.post("/console/setup", async (c) => {
       403
     );
   }
-  const body = await c.req.json().catch(() => null);
-  const email = (body?.email ?? "").trim();
-  const password = body?.password ?? "";
+  const body2 = await c.req.json().catch(() => null);
+  const email = (body2?.email ?? "").trim();
+  const password = body2?.password ?? "";
   if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
   if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
   const salt = randomHex2(16);
@@ -20647,10 +21253,10 @@ consoleAuthRouter.post("/console/setup", async (c) => {
 consoleAuthRouter.post("/console/setup/reset", async (c) => {
   const { creds: existing } = await loadCredentials(c.env);
   if (!existing) return c.json({ error: "\u5C1A\u672A\u8A2D\u5B9A\u904E\uFF0C\u8ACB\u7528 /console/setup" }, 400);
-  const body = await c.req.json().catch(() => null);
-  const currentPassword = body?.current_password ?? "";
-  const email = (body?.email ?? "").trim();
-  const password = body?.password ?? "";
+  const body2 = await c.req.json().catch(() => null);
+  const currentPassword = body2?.current_password ?? "";
+  const email = (body2?.email ?? "").trim();
+  const password = body2?.password ?? "";
   if (!currentPassword || !email || !password) return c.json({ error: "current_password\u3001email\u3001password \u5FC5\u586B" }, 400);
   if (password.length < 8) return c.json({ error: "\u65B0\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
   const currentHash = await hashPassword(currentPassword, existing.salt);
@@ -20687,9 +21293,9 @@ consoleAuthRouter.post("/console/login", async (c) => {
       400
     );
   }
-  const body = await c.req.json().catch(() => null);
-  const email = (body?.email ?? "").trim().toLowerCase();
-  const password = body?.password ?? "";
+  const body2 = await c.req.json().catch(() => null);
+  const email = (body2?.email ?? "").trim().toLowerCase();
+  const password = body2?.password ?? "";
   if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
   const hash = await hashPassword(password, existing.salt);
   if (email !== existing.email || hash !== existing.hash) {
@@ -20965,8 +21571,8 @@ var GQL = `query($a:String!,$f:Date!,$t:Date!){viewer{accounts(filter:{accountTa
  w:workersInvocationsAdaptive(limit:40,filter:{date_geq:$f,date_leq:$t}){sum{requests} dimensions{date}}
 }}}`;
 var CfAnalyticsError = class extends Error {
-  constructor(message2, status) {
-    super(message2);
+  constructor(message3, status) {
+    super(message3);
     this.status = status;
   }
   status;
@@ -20976,8 +21582,8 @@ function addTo2(s, date, v, mode = "sum") {
   const n = Number(v) || 0;
   s[date] = mode === "max" ? Math.max(s[date] ?? 0, n) : (s[date] ?? 0) + n;
 }
-function parseCfAnalytics(body) {
-  const accounts = body?.data?.viewer?.accounts;
+function parseCfAnalytics(body2) {
+  const accounts = body2?.data?.viewer?.accounts;
   const acc = accounts?.[0];
   if (!acc) return null;
   const out = { d1_write: {}, d1_read: {}, ai: {}, vec_query: {}, vec_store: {}, requests: {} };
@@ -20998,10 +21604,10 @@ async function queryCf(token, accountId, from, to, f) {
     body: JSON.stringify({ query: GQL, variables: { a: accountId, f: from, t: to } })
   });
   if (!res.ok) throw new CfAnalyticsError(`CF GraphQL \u2192 HTTP ${res.status}`, res.status);
-  const body = await res.json();
-  const data = parseCfAnalytics(body);
-  if (!data || body.errors && body.errors.length) {
-    throw new CfAnalyticsError(`CF GraphQL \u8B80\u4E0D\u5230\u5206\u6790\uFF1A${body.errors?.[0]?.message ?? "\u7121\u5E33\u865F\u8CC7\u6599"}`, 200);
+  const body2 = await res.json();
+  const data = parseCfAnalytics(body2);
+  if (!data || body2.errors && body2.errors.length) {
+    throw new CfAnalyticsError(`CF GraphQL \u8B80\u4E0D\u5230\u5206\u6790\uFF1A${body2.errors?.[0]?.message ?? "\u7121\u5E33\u865F\u8CC7\u6599"}`, 200);
   }
   return data;
 }
@@ -21140,7 +21746,7 @@ function randomHex3(bytes) {
   crypto.getRandomValues(arr);
   return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function sha256Hex3(input) {
+async function sha256Hex4(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -21789,8 +22395,8 @@ function renderPayload(template, ctx) {
 }
 var WORKERS_AI_MAX_ATTEMPTS = 3;
 var TRANSIENT_WORKERS_AI_CODES = /\b(4007|4002)\b/;
-function isTransientWorkersAiError(message2) {
-  return TRANSIENT_WORKERS_AI_CODES.test(message2);
+function isTransientWorkersAiError(message3) {
+  return TRANSIENT_WORKERS_AI_CODES.test(message3);
 }
 function workersAiBackoffMs(attempt, rand = Math.random) {
   return (attempt === 1 ? 1e3 : 3e3) + Math.floor(rand() * 250);
@@ -22192,6 +22798,8 @@ var AUDIT_ACTIONS = [
   // 同仁用小幫手送資料夾進公司、成為他的庫（inkstone/arcrun-rag#390）
   "library_share",
   // 管理員改庫的可見範圍（私人／群組／全公司）
+  "daemon_key_swap",
+  // 舊小幫手用租戶金鑰換到綁本人的同步憑證（inkstone/Arcrun#580）
   "ledger_consent"
   // 管理員在 Portal 決定小幫手修不了的檔要不要通報（inkstone/Arcrun#532）
 ];
@@ -22277,9 +22885,9 @@ async function listAudit(env, q = {}) {
           unreadable.push(day);
           return;
         }
-        const body = await res.json().catch(() => null);
-        const recs = body?.records ?? [];
-        if ((body?.total ?? recs.length) > recs.length) truncated.push(day);
+        const body2 = await res.json().catch(() => null);
+        const recs = body2?.records ?? [];
+        if ((body2?.total ?? recs.length) > recs.length) truncated.push(day);
         for (const r of recs) {
           const v = r.values ?? {};
           const exp = Number(v.exp);
@@ -22644,9 +23252,9 @@ async function callLinkedAccount(baseUrl, key, path, timeoutMs = REMOTE_TIMEOUT_
     await res.body?.cancel().catch(() => void 0);
     return { ok: false, reason: "bad_response", detail: `\u5C0D\u65B9\u56DE HTTP ${res.status}` };
   }
-  const body = await res.json().catch(() => null);
-  if (body === null) return { ok: false, reason: "bad_response", detail: "\u5C0D\u65B9\u56DE\u7684\u4E0D\u662F JSON" };
-  return { ok: true, body };
+  const body2 = await res.json().catch(() => null);
+  if (body2 === null) return { ok: false, reason: "bad_response", detail: "\u5C0D\u65B9\u56DE\u7684\u4E0D\u662F JSON" };
+  return { ok: true, body: body2 };
 }
 async function connectByLogin(baseUrl, email, password, from, timeoutMs = 2e4) {
   let res;
@@ -22960,42 +23568,56 @@ var note_to_cards_default = {
 // cypher-executor/src/lib/prompt-table.ts
 var KIND_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 var KEY_RE = /^[a-z0-9][a-z0-9-]{0,39}\.[a-z0-9][a-z0-9-]{0,39}$/;
-var PromptBlockSchema = z.object({
-  key: z.string().regex(KEY_RE, "key \u5FC5\u9808\u662F <\u524D\u7DB4>.<\u540D\u7A31>\uFF08\u5C0F\u5BEB\u82F1\u6578\u8207\u9023\u5B57\u865F\uFF09"),
-  v: z.number().int().positive(),
-  when: z.string().refine((w) => w === "always" || KIND_RE.test(w), "when \u5FC5\u9808\u662F always \u6216\u7279\u4F8B\u7DE8\u865F"),
-  attach: z.string().regex(/^[a-z_]{1,32}$/).optional(),
-  // 'after'＝text 注入時這一塊接在**原稿後面**（預設在原稿前面）。要放「最後再提醒一次」的規則用：
-  // 原稿很長（整本手冊）時，放在前面的規則離輸出太遠，模型會跟著原稿的語言走（inkstone/Arcrun#317）。
-  place: z.enum(["before", "after"]).optional(),
-  value: z.union([z.string().min(1), z.array(z.string().min(1)).min(1), z.record(z.unknown())])
+function buildPromptTableSchemas() {
+  const PromptBlockSchema = z.object({
+    key: z.string().regex(KEY_RE, "key \u5FC5\u9808\u662F <\u524D\u7DB4>.<\u540D\u7A31>\uFF08\u5C0F\u5BEB\u82F1\u6578\u8207\u9023\u5B57\u865F\uFF09"),
+    v: z.number().int().positive(),
+    when: z.string().refine((w) => w === "always" || KIND_RE.test(w), "when \u5FC5\u9808\u662F always \u6216\u7279\u4F8B\u7DE8\u865F"),
+    attach: z.string().regex(/^[a-z_]{1,32}$/).optional(),
+    // 'after'＝text 注入時這一塊接在**原稿後面**（預設在原稿前面）。要放「最後再提醒一次」的規則用：
+    // 原稿很長（整本手冊）時，放在前面的規則離輸出太遠，模型會跟著原稿的語言走（inkstone/Arcrun#317）。
+    place: z.enum(["before", "after"]).optional(),
+    value: z.union([z.string().min(1), z.array(z.string().min(1)).min(1), z.record(z.unknown())])
+  });
+  const PromptTableSchema = z.object({
+    kind: z.literal("prompt_table"),
+    name: z.string().regex(/^[a-z][a-z0-9_]*$/),
+    description: z.string().optional(),
+    expect: z.enum(["json_object", "text"]).default("json_object"),
+    inject: z.enum(["text", "json"]).default("text"),
+    // 讀圖表（inkstone/Arcrun#300）才用：用哪個模型讀、最多吐多少字——「模型與指示放同一張表」，
+    // 換模型＝換表，不改程式。沒填＝這台雲端萃取 AI 設定的預設。
+    models: z.object({ primary: z.string().min(1).optional(), check: z.string().min(1).optional() }).optional(),
+    max_tokens: z.number().int().min(256).max(8192).optional(),
+    blocks: z.array(PromptBlockSchema).min(1)
+  }).superRefine((t, ctx) => {
+    const seen = /* @__PURE__ */ new Set();
+    for (const b of t.blocks) {
+      if (seen.has(b.key)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `key \u91CD\u8907\uFF1A${b.key}` });
+      seen.add(b.key);
+    }
+  });
+  return { PromptBlockSchema, PromptTableSchema };
+}
+var schemasMemo;
+var schemas = () => schemasMemo ??= buildPromptTableSchemas();
+var builtinMemo;
+function builtinTables() {
+  return builtinMemo ??= {
+    extract_wiki: schemas().PromptTableSchema.parse(extract_wiki_default),
+    read_image: schemas().PromptTableSchema.parse(read_image_default),
+    // inkstone/Arcrun#376：筆記 App 的 organize_note 用（筆記 → 知識卡）。
+    note_to_cards: schemas().PromptTableSchema.parse(note_to_cards_default)
+  };
+}
+var BUILTIN_PROMPT_TABLES = new Proxy({}, {
+  get: (_t, k) => Reflect.get(builtinTables(), k),
+  has: (_t, k) => Reflect.has(builtinTables(), k),
+  ownKeys: () => Reflect.ownKeys(builtinTables()),
+  getOwnPropertyDescriptor: (_t, k) => Reflect.getOwnPropertyDescriptor(builtinTables(), k)
 });
-var PromptTableSchema = z.object({
-  kind: z.literal("prompt_table"),
-  name: z.string().regex(/^[a-z][a-z0-9_]*$/),
-  description: z.string().optional(),
-  expect: z.enum(["json_object", "text"]).default("json_object"),
-  inject: z.enum(["text", "json"]).default("text"),
-  // 讀圖表（inkstone/Arcrun#300）才用：用哪個模型讀、最多吐多少字——「模型與指示放同一張表」，
-  // 換模型＝換表，不改程式。沒填＝這台雲端萃取 AI 設定的預設。
-  models: z.object({ primary: z.string().min(1).optional(), check: z.string().min(1).optional() }).optional(),
-  max_tokens: z.number().int().min(256).max(8192).optional(),
-  blocks: z.array(PromptBlockSchema).min(1)
-}).superRefine((t, ctx) => {
-  const seen = /* @__PURE__ */ new Set();
-  for (const b of t.blocks) {
-    if (seen.has(b.key)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `key \u91CD\u8907\uFF1A${b.key}` });
-    seen.add(b.key);
-  }
-});
-var BUILTIN_PROMPT_TABLES = {
-  extract_wiki: PromptTableSchema.parse(extract_wiki_default),
-  read_image: PromptTableSchema.parse(read_image_default),
-  // inkstone/Arcrun#376：筆記 App 的 organize_note 用（筆記 → 知識卡）。
-  note_to_cards: PromptTableSchema.parse(note_to_cards_default)
-};
 function validatePromptTable(raw2) {
-  const r = PromptTableSchema.safeParse(raw2);
+  const r = schemas().PromptTableSchema.safeParse(raw2);
   if (r.success) return { ok: true, table: r.data };
   return { ok: false, error: r.error.issues.map((i) => `${i.path.join(".") || "(\u8868)"}\uFF1A${i.message}`).join("\uFF1B") };
 }
@@ -23164,13 +23786,13 @@ function specFor(code) {
 function portalErrorBody(origin2, code, opts) {
   const spec = specFor(code);
   const parts = [spec.advanced, opts?.advanced].filter((s) => Boolean(s && s.trim()));
-  const body = {
+  const body2 = {
     error: spec.message,
     code,
     help_url: helpUrl(origin2, code)
   };
-  if (parts.length > 0) body.advanced = parts.join("\n");
-  return { body, status: spec.http_status };
+  if (parts.length > 0) body2.advanced = parts.join("\n");
+  return { body: body2, status: spec.http_status };
 }
 function esc(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -23248,15 +23870,15 @@ async function requestInstanceUpdate(env, fetchImpl = fetch) {
     };
   }
   const j = await res.json().catch(() => null);
-  const message2 = typeof j?.message === "string" && j.message ? j.message : "";
+  const message3 = typeof j?.message === "string" && j.message ? j.message : "";
   if (!j || res.status >= 500) {
     return {
       status: 502,
-      body: { ok: false, state: "unavailable", message: message2 || "\u66F4\u65B0\u670D\u52D9\u66AB\u6642\u6C92\u6709\u56DE\u61C9\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66\u3002" }
+      body: { ok: false, state: "unavailable", message: message3 || "\u66F4\u65B0\u670D\u52D9\u66AB\u6642\u6C92\u6709\u56DE\u61C9\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66\u3002" }
     };
   }
   if (res.status === 401 || res.status === 403) {
-    return { status: 200, body: { ok: false, state: "refused", reason: "unauthorized", message: message2 || "\u9019\u500B\u66F4\u65B0\u8981\u6C42\u6C92\u6709\u901A\u904E\u9A57\u8B49\u3002" } };
+    return { status: 200, body: { ok: false, state: "refused", reason: "unauthorized", message: message3 || "\u9019\u500B\u66F4\u65B0\u8981\u6C42\u6C92\u6709\u901A\u904E\u9A57\u8B49\u3002" } };
   }
   if (j.ok === true && j.state === "busy") {
     const busyReason = shortCode(j.reason);
@@ -23265,7 +23887,7 @@ async function requestInstanceUpdate(env, fetchImpl = fetch) {
       body: {
         ok: true,
         state: "busy",
-        message: message2 || "\u6B63\u5728\u5E6B\u4F60\u66F4\u65B0\uFF0C\u8ACB\u7A0D\u5019\u518D\u91CD\u65B0\u6574\u7406\u3002",
+        message: message3 || "\u6B63\u5728\u5E6B\u4F60\u66F4\u65B0\uFF0C\u8ACB\u7A0D\u5019\u518D\u91CD\u65B0\u6574\u7406\u3002",
         ...busyReason ? { reason: busyReason } : {},
         ...typeof j.deployed === "number" ? { deployed: j.deployed } : {}
       }
@@ -23281,7 +23903,7 @@ async function requestInstanceUpdate(env, fetchImpl = fetch) {
         ok: true,
         state: changed ? "updated" : "up_to_date",
         deployed: deployed + (deployed === 0 ? switched : 0),
-        message: changed && deployed === 0 ? "\u66F4\u65B0\u5B8C\u6210\uFF0C\u5DF2\u7D93\u63DB\u6210\u6700\u65B0\u7248\u4E86\u3002" : message2 || "\u66F4\u65B0\u5B8C\u6210\u3002"
+        message: changed && deployed === 0 ? "\u66F4\u65B0\u5B8C\u6210\uFF0C\u5DF2\u7D93\u63DB\u6210\u6700\u65B0\u7248\u4E86\u3002" : message3 || "\u66F4\u65B0\u5B8C\u6210\u3002"
       }
     };
   }
@@ -23293,7 +23915,7 @@ async function requestInstanceUpdate(env, fetchImpl = fetch) {
     body: {
       ok: false,
       state: "refused",
-      message: message2 || "\u9019\u6B21\u6C92\u8FA6\u6CD5\u5E6B\u4F60\u66F4\u65B0\u3002",
+      message: message3 || "\u9019\u6B21\u6C92\u8FA6\u6CD5\u5E6B\u4F60\u66F4\u65B0\u3002",
       ...reason ? { reason } : {},
       ...installerState ? { installer_state: installerState } : {},
       ...failedStep ? { failed_step: failedStep } : {}
@@ -23414,9 +24036,9 @@ var catalog_default = {
     },
     {
       id: "company_rules",
-      name: "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0",
+      name: "\u898F\u7AE0",
       icon: "\u{1F4D8}",
-      summary: "\u628A\u516C\u53F8\u7D66 AI \u548C\u540C\u4EC1\u7684\u898F\u77E9\u5BEB\u6210\u4E00\u672C\u767D\u8A71\u7684\u66F8\uFF1B\u89BA\u5F97\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u4E0A\u4E00\u7248\u3002",
+      summary: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF1A\u51FA\u5EE0\u7684\u4E00\u672C\u3001\u5404\u500B\u639B\u4E0A\u4F86\u7684 A \u516C\u53F8\u3001\u884C\u92B7\u90E8\u3001\u500B\u4EBA\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u4E0A\u4E00\u7248\u3002",
       author: "Arcrun \u793A\u7BC4",
       declaration: "declarations/company_rules.json"
     }
@@ -23429,7 +24051,7 @@ var notes_default = {
   name: "\u7B46\u8A18",
   icon: "\u{1F4DD}",
   entry: "kb",
-  version: "1.6.0",
+  version: "1.8.1",
   workflows: [
     {
       name: "create_note",
@@ -23442,6 +24064,24 @@ var notes_default = {
             id: "input",
             type: "Input",
             label: "input"
+          },
+          {
+            id: "seq",
+            type: "Component",
+            label: "seq",
+            componentId: "http_request",
+            data: {
+              method: "POST",
+              url: "__CYPHER_BASE__/kbdb/sequences/next",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              body_json: {
+                name: "note",
+                count: 1
+              }
+            }
           },
           {
             id: "prep",
@@ -23487,8 +24127,24 @@ function loginOf(a) {
   if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }
   return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';
 }
-return { success: true, content: content, date: rawDate, created_at: now.toISOString(), parent_id: parentId,
-         author: loginOf(input.actor), quote: quote, quote_pos: quotePos };
+// \u7B46\u8A18\u7DE8\u865F\uFF08inkstone/Arcrun#594\uFF09\uFF1Aseq \u7BC0\u9EDE\u5411 KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF08POST /kbdb/sequences/next\uFF0C\u539F\u5B50\u767C\u865F\u3001\u540C\u6642\u5BEB\u5169\u5247\u4E5F\u4E0D\u6703\u62FF\u5230\u540C\u4E00\u865F\uFF09\u3002
+// \u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u8A18\u865F\u78BC\uFF1B\u56DE\u8986\uFF08parent_id \u975E\u7A7A\uFF09\u4E0D\u7DE8\u865F\u3002\u9818\u5230\u7684\u865F\u78BC\u8B80\u4E0D\u51FA\u4F86\u5C31\u660E\u8B1B\u5931\u6557\uFF0C\u4E0D\u5BEB\u4E00\u5247\u6C92\u6709\u865F\u78BC\u7684\u7B46\u8A18\u3002
+function seqFirst(b) { if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } } var f = b && b.first; return typeof f === 'number' && f > 0 ? String(Math.floor(f)) : ''; }
+const no = parentId ? '' : seqFirst(input.seq);
+if (!parentId && !no) return { success: false, error: '\u9818\u4E0D\u5230\u7B46\u8A18\u7DE8\u865F\uFF08\u6D41\u6C34\u865F\u6C92\u6709\u56DE first\uFF09' };
+// \u56DE\u8986\uFF08inkstone/Arcrun#594\uFF09\uFF1D\u4E00\u5247 comment\uFF08\u5E73\u53F0\u5171\u7528\u7559\u8A00 template\uFF0C#558\uFF09\uFF0C\u639B\u5728\u88AB\u56DE\u8986\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u7368\u7ACB\u7B46\u8A18\uFF1D\u4E00\u5247 note\u3002
+// \u540C\u4E00\u652F\u5BEB\u5165\u3001\u540C\u4E00\u500B record \u52D5\u8A5E\uFF1A\u53EA\u5DEE template \u8207\u683C\u5B50\u540D\uFF08\u5167\u6587 content\u2194body\u3001\u7238\u7238 parent_id\u2194node\uFF09\u3002
+// \u81EA\u5DF1\u7D66 record_id\uFF08\u5275\u5EFA\u6642\u624D\u77E5\u9053 KBDB \u7684 id \u8981\u591A\u4E00\u500B\u7BC0\u9EDE\u53BB\u89E3\u6790\uFF1Bcreate_only\uFF1D\u649E\u5230\u5DF2\u6709\u7684 id \u56DE 409\uFF0C\u4E0D\u8986\u84CB\uFF09\u3002
+function compact(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined && o[k] !== null && String(o[k]) !== '') r[k] = String(o[k]); }); return r; }
+const author = loginOf(input.actor);
+const rid = (parentId ? 'cmt_' : 'note_') + now.getTime().toString(36) + Math.random().toString(36).slice(2, 10);
+if (parentId) {
+  const kind = /^rule:/.test(parentId) ? 'rule' : 'note';
+  return { success: true, is_reply: true, record_id: rid, template: 'comment', tree_parent: parentId,
+           values: compact({ node: parentId, node_kind: kind, repo: 'notes', author: author, body: content, created_at: now.toISOString(), quote: quote, quote_pos: quotePos }) };
+}
+return { success: true, is_reply: false, record_id: rid, template: 'note',
+         values: compact({ date: rawDate, content: content, created_at: now.toISOString(), author: author, no: no }) };
 `,
               input: {
                 content: "{{input.content}}",
@@ -23496,7 +24152,8 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
                 parent_id: "{{input.parent_id}}",
                 quote: "{{input.quote}}",
                 quote_pos: "{{input.quote_pos}}",
-                actor: "{{input._portal_actor}}"
+                actor: "{{input._portal_actor}}",
+                seq: "{{seq.data.body}}"
               },
               limits: {
                 timeout_ms: 1e3,
@@ -23517,32 +24174,11 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
                 "X-Arcrun-API-Key": "__NAMESPACE__"
               },
               body_json: {
-                template: "note",
-                values: {
-                  date: "{{prep.data.date}}",
-                  content: "{{prep.data.content}}",
-                  created_at: "{{prep.data.created_at}}",
-                  parent_id: "{{prep.data.parent_id}}",
-                  author: "{{prep.data.author}}",
-                  quote: "{{prep.data.quote}}",
-                  quote_pos: "{{prep.data.quote_pos}}"
-                }
-              }
-            }
-          },
-          {
-            id: "new_id",
-            type: "Component",
-            label: "new_id",
-            componentId: "code",
-            data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nreturn { success: true, record_id: body && body.record && body.record.record_id ? String(body.record.record_id) : '' };\n",
-              input: {
-                body: "{{write_note.data.body}}"
-              },
-              limits: {
-                timeout_ms: 1e3,
-                max_output_bytes: 1024
+                template: "{{prep.data.template}}",
+                record_id: "{{prep.data.record_id}}",
+                values: "{{prep.data.values}}",
+                parent_id: "{{prep.data.tree_parent}}",
+                create_only: true
               }
             }
           },
@@ -23556,7 +24192,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
               wait: false,
               api_key: "{{_tenant}}",
               input: {
-                record_id: "{{new_id.data.record_id}}"
+                record_id: "{{prep.data.record_id}}"
               }
             }
           },
@@ -23566,7 +24202,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
               input: {
                 body: "{{write_note.data.body}}"
               },
@@ -23580,6 +24216,18 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
         edges: [
           {
             from: "input",
+            to: "seq",
+            type: "ON_SUCCESS",
+            when: "!{{input.parent_id}}"
+          },
+          {
+            from: "input",
+            to: "prep",
+            type: "ON_SUCCESS",
+            when: "{{input.parent_id}}"
+          },
+          {
+            from: "seq",
             to: "prep",
             type: "ON_SUCCESS"
           },
@@ -23590,11 +24238,6 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
           },
           {
             from: "write_note",
-            to: "new_id",
-            type: "ON_SUCCESS"
-          },
-          {
-            from: "new_id",
             to: "organize",
             type: "ON_SUCCESS"
           },
@@ -23638,16 +24281,46 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             }
           },
           {
+            id: "fetch_comments",
+            type: "Component",
+            label: "fetch_comments",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/comment?field=repo&value=notes&limit=500",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              }
+            }
+          },
+          {
+            id: "fetch_comments2",
+            type: "Component",
+            label: "fetch_comments2",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/comment?field=repo&value=notes&limit=500&offset=500",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              }
+            }
+          },
+          {
             id: "filter_sort",
             type: "Component",
             label: "filter_sort",
             componentId: "code",
             data: {
-              code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst body = parse(input.body) || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst all = records.map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n});\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), threads: threads };\n",
+              code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst body = parse(input.body) || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst cbody = parse(input.comments) || {};\nconst cbody2 = parse(input.comments2) || {};\nconst crecs = (Array.isArray(cbody.records) ? cbody.records : []).concat(Array.isArray(cbody2.records) ? cbody2.records : []);\nconst migrated = {};   // \u5DF2\u642C\u9032 comment \u7684\u820A\u56DE\u8986\uFF08cid\uFF1D\u820A note \u8A18\u9304\u7684 id\uFF09\uFF1A\u820A\u7684\u4E0D\u518D\u51FA\u73FE\uFF0C\u514D\u5F97\u540C\u4E00\u5247\u986F\u793A\u5169\u6B21\ncrecs.forEach(function (r) { const cid = r.values && r.values.cid; if (cid) migrated[cid] = true; });\nconst fromComments = crecs.map(function (r) {\n  const v = r.values || {};\n  return { record_id: r.record_id, no: '', date: '', content: v.body || '', created_at: v.created_at || '', edited_at: v.edited_at || '', folder: '',\n           parent_id: v.node || '', author: v.author || '', quote: v.quote || '', quote_pos: v.quote_pos || '', deleted: v.gone === '1' };\n});\nconst all = records.filter(function (r) { return !migrated[r.record_id]; }).map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n}).concat(fromComments);\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), threads: threads };\n",
               input: {
                 body: "{{fetch_notes.data.body}}",
                 date: "{{input.date}}",
-                actor: "{{input._portal_actor}}"
+                actor: "{{input._portal_actor}}",
+                comments: "{{fetch_comments.data.body}}",
+                comments2: "{{fetch_comments2.data.body}}"
               },
               limits: {
                 timeout_ms: 3e3,
@@ -23664,6 +24337,16 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
           },
           {
             from: "fetch_notes",
+            to: "fetch_comments",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "fetch_comments",
+            to: "fetch_comments2",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "fetch_comments2",
             to: "filter_sort",
             type: "ON_SUCCESS"
           }
@@ -23688,7 +24371,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "prep",
             componentId: "code",
             data: {
-              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
+              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
               input: {
                 record_id: "{{input.record_id}}",
                 content: "{{input.content}}",
@@ -23720,7 +24403,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "guard",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u6539' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u6539\u9019\u5247' };\nreturn { success: true, record_id: input.record_id, content: input.content, edited_at: input.edited_at, prev_content: v.content, replaced_by: input.me };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\n// \u56DE\u8986\u662F comment\uFF08\u5167\u6587\u5728 body\u3001\u88AB\u56DE\u8986\u7684\u5728 node\uFF09\uFF1B\u7368\u7ACB\u7B46\u8A18\u662F note\uFF08\u5167\u6587\u5728 content\uFF09\u3002\u820A\u7684\u56DE\u8986\uFF08note \u8A18\u9304\u5E36 parent_id\uFF09\u7167\u820A\u8D70\u7B46\u8A18\u90A3\u4E00\u5074\u3002\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u6539' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u6539\u9019\u5247' };\nreturn { success: true, record_id: input.record_id, content: input.content, edited_at: input.edited_at, prev_content: text, replaced_by: input.me, is_comment: !!isC,\n         patch: isC ? { body: input.content, edited_at: input.edited_at } : { content: input.content, edited_at: input.edited_at } };\n",
               input: {
                 body: "{{read_note.data.body}}",
                 me: "{{prep.data.me}}",
@@ -23770,10 +24453,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
                 "X-Arcrun-API-Key": "__NAMESPACE__"
               },
               body_json: {
-                values: {
-                  content: "{{guard.data.content}}",
-                  edited_at: "{{guard.data.edited_at}}"
-                }
+                values: "{{guard.data.patch}}"
               }
             }
           },
@@ -23797,7 +24477,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
               input: {
                 body: "{{write_note.data.body}}"
               },
@@ -23832,7 +24512,8 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
           {
             from: "guard",
             to: "snapshot",
-            type: "ON_SUCCESS"
+            type: "ON_SUCCESS",
+            when: "!{{guard.data.is_comment}}"
           },
           {
             from: "snapshot",
@@ -23848,6 +24529,12 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             from: "organize",
             to: "extract_note",
             type: "ON_FAIL"
+          },
+          {
+            from: "guard",
+            to: "write_note",
+            type: "ON_SUCCESS",
+            when: "{{guard.data.is_comment}}"
           }
         ]
       }
@@ -23870,7 +24557,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "prep",
             componentId: "code",
             data: {
-              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u522A\u54EA\u4E00\u5247\uFF09' };\nreturn { success: true, record_id: recordId, deleted_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
+              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u522A\u54EA\u4E00\u5247\uFF09' };\nreturn { success: true, record_id: recordId, deleted_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
               input: {
                 record_id: "{{input.record_id}}",
                 actor: "{{input._portal_actor}}"
@@ -23901,7 +24588,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "guard",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\u4E86' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u522A\u9019\u5247' };\nreturn { success: true, record_id: input.record_id, deleted_at: input.deleted_at };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\u4E86' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u522A\u9019\u5247' };\nreturn { success: true, record_id: input.record_id, deleted_at: input.deleted_at,\n         patch: isC ? { gone: '1' } : { deleted: '1', deleted_at: input.deleted_at } };\n",
               input: {
                 body: "{{read_note.data.body}}",
                 me: "{{prep.data.me}}",
@@ -23944,10 +24631,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
                 "X-Arcrun-API-Key": "__NAMESPACE__"
               },
               body_json: {
-                values: {
-                  deleted: "1",
-                  deleted_at: "{{guard.data.deleted_at}}"
-                }
+                values: "{{guard.data.patch}}"
               }
             }
           },
@@ -23957,7 +24641,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u522A\u9664' };\n}\nconst v = body.record.values || {};\nconst td = parse(input.takedown) || {};\nreturn { success: true, record_id: body.record.record_id, deleted: v.deleted === '1', deleted_at: v.deleted_at || '',\n         cards_taken_down: Number(td.cards) || 0 };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u522A\u9664' };\n}\nconst v = body.record.values || {};\nconst td = parse(input.takedown) || {};\nreturn { success: true, record_id: body.record.record_id, deleted: v.deleted === '1' || v.gone === '1', deleted_at: v.deleted_at || '',\n         cards_taken_down: Number(td.cards) || 0 };\n",
               input: {
                 body: "{{write_note.data.body}}",
                 takedown: "{{take_down_cards.data.body}}"
@@ -24274,7 +24958,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "prep",
             componentId: "code",
             data: {
-              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u642C\u54EA\u4E00\u5247\uFF09' };\n// folder\uFF1A\u7A7A\u5B57\u4E32\uFF1D\u653E\u56DE\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\uFF1B\u5176\u9918\u7528 / \u5206\u5C64\uFF0C\u6BCF\u6BB5\u4E0D\u53EF\u70BA\u7A7A\u3001\u4E0D\u53EF\u542B\u63A7\u5236\u5B57\u5143\uFF0C\u6574\u4E32 \u2264 80 \u5B57\u3002\nconst rawFolder = typeof input.folder === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(input.folder.trim()) ? input.folder : '';\nconst folder = rawFolder.split('/').map(function (s) { return s.replace(/[\\u0000-\\u001f\\u007f]/g, '').trim(); }).filter(Boolean).join('/');\nif (folder.length > 80) return { success: false, error: '\u8CC7\u6599\u593E\u540D\u7A31\u592A\u9577\uFF08\u4E0A\u9650 80 \u5B57\uFF09' };\nreturn { success: true, record_id: recordId, folder: folder, me: loginOf(input.actor) };\n",
+              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u642C\u54EA\u4E00\u5247\uFF09' };\n// folder\uFF1A\u7A7A\u5B57\u4E32\uFF1D\u653E\u56DE\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\uFF1B\u5176\u9918\u7528 / \u5206\u5C64\uFF0C\u6BCF\u6BB5\u4E0D\u53EF\u70BA\u7A7A\u3001\u4E0D\u53EF\u542B\u63A7\u5236\u5B57\u5143\uFF0C\u6574\u4E32 \u2264 80 \u5B57\u3002\nconst rawFolder = typeof input.folder === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(input.folder.trim()) ? input.folder : '';\nconst folder = rawFolder.split('/').map(function (s) { return s.replace(/[\\u0000-\\u001f\\u007f]/g, '').trim(); }).filter(Boolean).join('/');\nif (folder.length > 80) return { success: false, error: '\u8CC7\u6599\u593E\u540D\u7A31\u592A\u9577\uFF08\u4E0A\u9650 80 \u5B57\uFF09' };\nreturn { success: true, record_id: recordId, folder: folder, me: loginOf(input.actor) };\n",
               input: {
                 record_id: "{{input.record_id}}",
                 folder: "{{input.folder}}",
@@ -24344,7 +25028,7 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
               input: {
                 body: "{{write_note.data.body}}"
               },
@@ -24461,12 +25145,208 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
           }
         ]
       }
+    },
+    {
+      name: "find_note",
+      description: "\u7528\u7DE8\u865F\u627E\u4E00\u5247\u7B46\u8A18\uFF08inkstone/Arcrun#594\uFF09\uFF1Anote#N \u7684 N \u9032\u4F86\uFF0C\u56DE\u90A3\u4E00\u5247\uFF08\u6B04\u4F4D\u503C\u7D22\u5F15 no\uFF0C\u4E00\u6B21\u8B80\u4E00\u500B\uFF0C\u4E0D\u6383\u6574\u5F35\u8868\uFF09\u3002\u56DE KBDB \u539F\u6A23\u7684 body\uFF08\u5B57\u4E32\uFF0Crecords[0] \u5C31\u662F\u90A3\u4E00\u5247\uFF1B\u7A7A\uFF1D\u6C92\u6709\u9019\u500B\u7DE8\u865F\uFF09\u3002\u6C92\u6709 code \u7BC0\u9EDE\u3002\n",
+      graph: {
+        id: "find_note",
+        name: "find_note",
+        nodes: [
+          {
+            id: "input",
+            type: "Input",
+            label: "input"
+          },
+          {
+            id: "find",
+            type: "Component",
+            label: "find",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/note?field=no&value={{input.no}}&limit=1",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              }
+            }
+          }
+        ],
+        edges: [
+          {
+            from: "input",
+            to: "find",
+            type: "ON_SUCCESS"
+          }
+        ]
+      }
+    },
+    {
+      name: "adopt_note",
+      description: "\u628A\u4E00\u5247\u7B46\u8A18\u653E\u9032\u610F\u5716\u6A39\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u5728 KBDB \u7684\u6A39\u4E0A\u66FF\u9019\u5247\u7B46\u8A18\u639B\u4E00\u500B\u7BC0\u9EDE\uFF08id\uFF1Dnn~<\u7B46\u8A18 record id>\uFF0C\u4F86\u6E90 note://<record id>\uFF0C\u4E0D\u5E36\u72C0\u614B\uFF1D\u6A39\u7684\u5B8C\u6210\u5EA6\u4E0D\u628A\u7B46\u8A18\u7576\u4EFB\u52D9\u6578\uFF1B\u4E4B\u5F8C\u8F49\u6210\u7968\u624D\u6709\u72C0\u614B\uFF09\uFF0C\u7238\u7238\u662F intent_node\uFF08AHub \u610F\u5716\u5728\u6A39\u4E0A\u7684\u7BC0\u9EDE id\uFF0C\u7531 AHub \u7684 outline \u56DE node_id\uFF09\u3002\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u7BC0\u9EDE\u52D5\u8A5E\uFF08POST /kbdb/records/batch-write \u7684 op:node\uFF09\uFF0C\u4E0D\u53E6\u5EFA\u6A39\u3001\u4E0D\u53E6\u5B58\u7238\u7238\u3002\u91CD\u505A\u4E00\u6B21\uFF1D\u642C\u5230\u5225\u7684\u610F\u5716\u5E95\u4E0B\uFF08\u7BC0\u9EDE id \u662F\u6C7A\u5B9A\u6027\u7684\uFF0C\u4E0D\u6703\u9577\u51FA\u7B2C\u4E8C\u500B\uFF09\u3002\u7BC0\u9EDE\u7684 meta \u5E36\u6A19\u984C\u8207\u7DE8\u865F\uFF0C\u8B80\u6A39\u6642\u4E00\u5217\u5C31\u6709\uFF0C\u4E0D\u5FC5\u518D\u8B80\u7B46\u8A18\u3002\u6C92\u6709 code \u7BC0\u9EDE\u3002\n",
+      graph: {
+        id: "adopt_note",
+        name: "adopt_note",
+        nodes: [
+          {
+            id: "input",
+            type: "Input",
+            label: "input"
+          },
+          {
+            id: "adopt",
+            type: "Component",
+            label: "adopt",
+            componentId: "http_request",
+            data: {
+              method: "POST",
+              url: "__CYPHER_BASE__/kbdb/records/batch-write",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              body_json: {
+                ops: [
+                  {
+                    op: "node",
+                    id: "nn~{{input.record_id}}",
+                    parent_id: "{{input.intent_node}}",
+                    origin: "note://{{input.record_id}}",
+                    created_by: "notes",
+                    meta: {
+                      key: "note://{{input.record_id}}",
+                      kind: "note",
+                      no: "{{input.no}}",
+                      title: "{{input.title}}"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        edges: [
+          {
+            from: "input",
+            to: "adopt",
+            type: "ON_SUCCESS"
+          }
+        ]
+      }
+    },
+    {
+      name: "assign_no",
+      description: "\u820A\u7B46\u8A18\u88DC\u7DE8\u865F\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u756B\u9762\u6253\u958B\u4E00\u5247\u6C92\u6709\u7DE8\u865F\u7684\u7B46\u8A18\u6642\u547C\u53EB\u4E00\u6B21\u3002\u5148\u8B80\u90A3\u5247\uFF1B\u5DF2\u7D93\u6709\u7DE8\u865F\u5C31\u539F\u6A23\u56DE\u3001\u4E0D\u5BEB\uFF1B\u6C92\u6709\u624D\u7528 KBDB \u6D41\u6C34\u865F\u9818\u4E00\u500B\u5BEB\u56DE\u53BB\u3002\u53EA\u88DC\u7368\u7ACB\u7B46\u8A18\uFF0C\u56DE\u8986\u4E0D\u7DE8\u865F\u3002\u4E0D\u662F\u6279\u6B21\u642C\u79FB\u2014\u2014\u6C92\u4EBA\u6253\u958B\u7684\u820A\u7B46\u8A18\u4E0D\u6703\u88AB\u52D5\u5230\u3002\n",
+      graph: {
+        id: "assign_no",
+        name: "assign_no",
+        nodes: [
+          {
+            id: "input",
+            type: "Input",
+            label: "input"
+          },
+          {
+            id: "read",
+            type: "Component",
+            label: "read",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/{{input.record_id}}",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              }
+            }
+          },
+          {
+            id: "seq",
+            type: "Component",
+            label: "seq",
+            componentId: "http_request",
+            data: {
+              method: "POST",
+              url: "__CYPHER_BASE__/kbdb/sequences/next",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              body_json: {
+                name: "note",
+                count: 1
+              }
+            }
+          },
+          {
+            id: "pick",
+            type: "Component",
+            label: "pick",
+            componentId: "code",
+            data: {
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst rec = (parse(input.read) || {}).record;\nconst v = rec && rec.values;\nif (!v || typeof v.content !== 'string' || typeof v.date !== 'string' || v.parent_id || v.node) return { success: false, error: '\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F' };\nif (v.no) return { success: true, record_id: input.record_id, no: String(v.no), patch: false };\nconst f = (parse(input.seq) || {}).first;\nif (typeof f !== 'number' || f < 1) return { success: false, error: '\u9818\u4E0D\u5230\u7B46\u8A18\u7DE8\u865F\uFF08\u6D41\u6C34\u865F\u6C92\u6709\u56DE first\uFF09' };\nreturn { success: true, record_id: input.record_id, no: String(Math.floor(f)), patch: true };\n",
+              input: {
+                read: "{{read.data.body}}",
+                seq: "{{seq.data.body}}",
+                record_id: "{{input.record_id}}"
+              },
+              limits: {
+                timeout_ms: 1e3,
+                max_output_bytes: 2048
+              }
+            }
+          },
+          {
+            id: "write",
+            type: "Component",
+            label: "write",
+            componentId: "http_request",
+            data: {
+              method: "PATCH",
+              url: "__CYPHER_BASE__/kbdb/records/{{pick.data.record_id}}",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              body_json: {
+                values: {
+                  no: "{{pick.data.no}}"
+                }
+              }
+            }
+          }
+        ],
+        edges: [
+          {
+            from: "input",
+            to: "read",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "read",
+            to: "seq",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "seq",
+            to: "pick",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "pick",
+            to: "write",
+            type: "ON_SUCCESS",
+            when: "{{pick.data.patch}}"
+          }
+        ]
+      }
     }
   ],
   data: [
     {
       name: "note",
-      description: "Arcrun \u7B46\u8A18 App \u7684\u4E00\u5247\u7B46\u8A18\u2014\u2014\u6CB3\u9053\u5F0F\uFF1A\u65B0\u7684\u5728\u6700\u4E0A\u9762\uFF0C\u5C0F\u65E5\u66C6\u4F9D date \u7BE9\u9078\u904E\u53BB\u7684\u8A18\u9304\u3002 \u4E00\u5247\u7B46\u8A18\u53EF\u4EE5\u6709\u56DE\u8986\uFF08parent_id \u6307\u56DE\u5B83\uFF09\uFF0C\u56DE\u8986\u662F indented \u639B\u5728\u8A72\u5247\u5E95\u4E0B\uFF0C\u4E0D\u662F\u7368\u7ACB\u7684\u6CB3\u9053\u9805\u76EE\u3002\n",
+      description: "Arcrun \u7B46\u8A18 App \u7684\u4E00\u5247\u7B46\u8A18\u2014\u2014\u6CB3\u9053\u5F0F\uFF1A\u65B0\u7684\u5728\u6700\u4E0A\u9762\uFF0C\u5C0F\u65E5\u66C6\u4F9D date \u7BE9\u9078\u904E\u53BB\u7684\u8A18\u9304\u3002 \u4E00\u5247\u7B46\u8A18\u53EF\u4EE5\u6709\u56DE\u8986\uFF08parent_id \u6307\u56DE\u5B83\uFF09\uFF0C\u56DE\u8986\u662F indented \u639B\u5728\u8A72\u5247\u5E95\u4E0B\uFF0C\u4E0D\u662F\u7368\u7ACB\u7684\u6CB3\u9053\u9805\u76EE\u3002 no\uFF1D\u9019\u5247\u7B46\u8A18\u5C0D\u5916\u7684\u7DE8\u865F\uFF08\u8207\u7968\u540C\u4E00\u7A2E\uFF1AKBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u5F15\u7528\u5BEB note#N\uFF09\uFF1B\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u6709\uFF0C\u56DE\u8986\u4E0D\u7DE8\u865F\u3002\n",
       slots: [
         "date",
         "content",
@@ -24478,7 +25358,11 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
         "deleted",
         "deleted_at",
         "edited_at",
-        "folder"
+        "folder",
+        "no"
+      ],
+      index_fields: [
+        "no"
       ]
     },
     {
@@ -24490,6 +25374,28 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
         "replaced_at",
         "replaced_by"
       ]
+    },
+    {
+      name: "comment",
+      description: "\u7559\u8A00\uFF08\u5E73\u53F0\u5171\u7528\uFF0Cinkstone/Arcrun#558\uFF09\uFF1A\u7968\u3001\u7B46\u8A18\u3001\u77E5\u8B58\u5361\u5E95\u4E0B\u7684\u7559\u8A00\u53EA\u6709\u9019\u4E00\u7A2E\u8CC7\u6599\u3002\u639B\u5728\u6A39\u4E0A\u2014\u2014\u7559\u8A00 record \u7684\u7238\u7238\uFF08entries.parent_id\uFF09\u662F\u88AB\u7559\u8A00\u7684\u7BC0\u9EDE\uFF1Bnode\uFF1D\u88AB\u7559\u8A00\u7BC0\u9EDE\u7684\u9375\uFF08AHub \u7968\uFF1Downer/repo#N\uFF1B\u7B46\u8A18\uFF0F\u77E5\u8B58\u5361\uFF1D\u5B83\u7684 record\uFF0F\u5361 id\uFF09\uFF0C\u62FF\u4F86\u7528\u6B04\u4F4D\u503C\u7D22\u5F15\u4E00\u6B21\u8B80\u4E00\u500B\u7BC0\u9EDE\u7684\u5168\u90E8\u7559\u8A00\u3002cid\uFF1D\u7559\u8A00\u5C0D\u5916\u7684\u7DE8\u865F\uFF08AHub\uFF1D\u6578\u5B57\uFF1B\u5176\u4ED6\uFF1Drecord id\uFF09\u3002edited_at\uFF0Fgone \u5BEB\u5728\u7559\u8A00\u81EA\u5DF1\u8EAB\u4E0A\uFF08\u6539\u904E\uFF0F\u6A19\u8A18\u522A\u9664\uFF0Crecord \u4E0D\u522A\uFF09\u3002quote\uFF0Fquote_pos\uFF1D\u9019\u5247\u7559\u8A00\u5F15\u7528\u4E86\u539F\u6587\u54EA\u4E00\u6BB5\u3001\u5728\u7B2C\u5E7E\u500B\u5B57\uFF08\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u624D\u6709\uFF09\u3002\u5167\u6587\u662F markdown\uFF0C\u6E32\u67D3\u53EA\u6709\u5E73\u53F0\u6BBC\u7684\u90A3\u4E00\u500B\u6E32\u67D3\u5668\uFF08console-ui/public/portal/arcrun-markdown.js\uFF09\u3002",
+      slots: [
+        "cid",
+        "node",
+        "node_kind",
+        "repo",
+        "author",
+        "body",
+        "created_at",
+        "edited_at",
+        "gone",
+        "quote",
+        "quote_pos"
+      ],
+      index_fields: [
+        "cid",
+        "node",
+        "repo"
+      ]
     }
   ],
   actions: [
@@ -24500,17 +25406,21 @@ return { success: true, content: content, date: rawDate, created_at: now.toISOSt
     "note_cards",
     "organize_note",
     "move_note",
-    "list_note_versions"
-  ]
+    "list_note_versions",
+    "find_note",
+    "adopt_note",
+    "assign_no"
+  ],
+  engine_min: "1.4.351",
+  changelog: "1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002"
 };
 
 // app-market/declarations/company_rules.json
 var company_rules_default = {
   id: "company_rules",
-  name: "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0",
+  name: "\u898F\u7AE0",
   icon: "\u{1F4D8}",
-  entry: "kb",
-  version: "0.1.2",
+  version: "0.2.0",
   workflows: [
     {
       name: "refund_guard",
@@ -24577,8 +25487,11 @@ var company_rules_default = {
     }
   ],
   actions: [],
+  ui: {
+    html: '<div style="padding:20px;line-height:1.7"><p>\u898F\u7AE0\uFF1A\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF08\u51FA\u5EE0\u7684\u4E00\u672C\u3001\u5404\u500B\u639B\u4E0A\u4F86\u7684\u4F86\u6E90\uFF0C\u4F8B\u5982 A \u516C\u53F8\u3001\u884C\u92B7\u90E8\u3001\u500B\u4EBA\uFF09\u3002\u5728 Portal \u7684\u300C\u898F\u7AE0\u300D\u756B\u9762\u65B0\u589E\u3001\u79FB\u9664\u3001\u8ABF\u6574\u9806\u5E8F\uFF1B\u689D\u6587\u5728\u300C\u77E5\u8B58\u5EAB\u300D\u7684\u898F\u7AE0\u5340\u95B1\u8B80\u3002</p></div>'
+  },
   rulebook: {
-    title: "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0",
+    title: "\u51FA\u5EE0\u898F\u7AE0",
     sections: [
       {
         id: "1-1",
@@ -24611,7 +25524,8 @@ var company_rules_default = {
         source: "\u7E3D\u7DB1@1"
       }
     ]
-  }
+  },
+  notes: "\u898F\u7AE0\u662F\u4E00\u500B\u6709\u81EA\u5DF1\u9996\u9801\u5716\u793A\u7684 App\uFF1A\u6253\u958B\u770B\u5230\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u540D\u5B57\u4E00\u5F8B\u53EB\u300C\u898F\u7AE0\u300D\u3002\u5DF2\u88DD\u7684\u5BE6\u4F8B\uFF0C\u689D\u6587\u8207\u639B\u8F09\u7684\u4F86\u6E90\u4E00\u689D\u90FD\u4E0D\u6703\u6389\u3002"
 };
 
 // cypher-executor/src/lib/app-catalog.ts
@@ -24636,8 +25550,8 @@ var builtinEntry = (id, declaration) => {
   };
 };
 var APP_CATALOG = [builtinEntry("notes", notes_default), builtinEntry("company_rules", company_rules_default)];
-if (JSON.stringify(APP_CATALOG.map((e) => e.id).sort()) !== JSON.stringify([...BUILTIN_APP_IDS].sort())) {
-  throw new Error("builtin-ids.ts \u7684\u5167\u5EFA App \u8207 app-catalog.ts \u7684 APP_CATALOG \u4E0D\u4E00\u81F4");
+for (const id of BUILTIN_APP_IDS) {
+  if (!APP_CATALOG.some((e) => e.id === id)) throw new Error(`builtin-ids.ts \u7684\u5167\u5EFA App\u300C${id}\u300D\u5728 app-catalog.ts \u7684 APP_CATALOG \u88E1\u6C92\u6709\u689D\u76EE`);
 }
 function updateStatus(installedVersion, catalogVersion2) {
   if (catalogVersion2 === void 0) return "none";
@@ -24699,6 +25613,7 @@ function catalogListing(installed, entries = APP_CATALOG, engineVersion) {
       ...gate ? { engine_blocked: { needs: gate.needs, have: gate.have, note: engineGateNote(gate) } } : {},
       source: isMarketEntry(e) ? "market" : "bundled",
       builtin: isBuiltinApp(e.id),
+      kb_native: isBuiltinApp(e.id),
       ...e.notes ? { notes: e.notes } : {}
     };
   });
@@ -25085,10 +26000,10 @@ function bearerToken(c) {
 var KbdbError = class extends Error {
   /** 訊息尾端「→ 503」這種 KBDB 狀態碼；抓不到（連線失敗等）＝undefined，一律當「忙」。 */
   status;
-  constructor(message2) {
-    super(message2);
-    const m = message2.match(/→\s*(\d{3})\b/);
-    this.status = m ? Number(m[1]) : /失敗|不可達|沒有收到回應/.test(message2) ? void 0 : 0;
+  constructor(message3) {
+    super(message3);
+    const m = message3.match(/→\s*(\d{3})\b/);
+    this.status = m ? Number(m[1]) : /失敗|不可達|沒有收到回應/.test(message3) ? void 0 : 0;
   }
 };
 async function kbdbFetch2(env, path, init, opts) {
@@ -25118,12 +26033,12 @@ async function run(c, fn) {
     }
     const origin2 = new URL(c.req.url).origin;
     if (e instanceof AuthStoreWriteError) {
-      const { body, status } = portalErrorBody(origin2, "auth_store_not_writable", { advanced: e.message });
-      return c.json(body, status);
+      const { body: body2, status } = portalErrorBody(origin2, "auth_store_not_writable", { advanced: e.message });
+      return c.json(body2, status);
     }
     if (e instanceof TenantUnresolvedError) {
-      const { body, status } = portalErrorBody(origin2, e.code, { advanced: e.message });
-      return c.json(body, status);
+      const { body: body2, status } = portalErrorBody(origin2, e.code, { advanced: e.message });
+      return c.json(body2, status);
     }
     if (e instanceof KbdbError) {
       if (e.status !== 0 && isKbdbBusyStatus(e.status)) {
@@ -25136,8 +26051,8 @@ async function run(c, fn) {
   }
 }
 function honestStop(c, code, advanced) {
-  const { body, status } = portalErrorBody(new URL(c.req.url).origin, code, advanced ? { advanced } : void 0);
-  return c.json(body, status);
+  const { body: body2, status } = portalErrorBody(new URL(c.req.url).origin, code, advanced ? { advanced } : void 0);
+  return c.json(body2, status);
 }
 async function ensurePortalTemplates(env) {
   const created = [];
@@ -25147,8 +26062,8 @@ async function ensurePortalTemplates(env) {
     try {
       const got = await kbdbFetch2(env, `/templates/${encodeURIComponent(seed.name)}`, void 0, { essential: true });
       if (got.ok) {
-        const body = await got.json().catch(() => null);
-        const tpl = body?.template;
+        const body2 = await got.json().catch(() => null);
+        const tpl = body2?.template;
         if (tpl?.id && tpl.slots_json) {
           let currentSlots = [];
           try {
@@ -25250,8 +26165,8 @@ async function findKbdbHeadEntry(env, email) {
   });
   const res = await kbdbFetch2(env, `/entries?${params.toString()}`, void 0, { essential: true });
   if (!res.ok) throw new KbdbError(`head entry \u67E5\u627E \u2192 ${res.status}`);
-  const body = await res.json();
-  const head = body.entries?.[0];
+  const body2 = await res.json();
+  const head = body2.entries?.[0];
   if (!head) return null;
   return { id: head.id ?? null, content: head.content ?? null };
 }
@@ -25289,8 +26204,8 @@ async function getRecordById(env, recordId) {
     releaseBody(res);
     throw new KbdbError(`GET /records/${recordId} \u2192 ${res.status}`);
   }
-  const body = await res.json();
-  return body.record ?? null;
+  const body2 = await res.json();
+  return body2.record ?? null;
 }
 async function patchRecordValues(env, recordId, values) {
   authCacheClear();
@@ -25318,9 +26233,9 @@ async function patchRecordValuesRaw(env, recordId, values) {
     body: JSON.stringify({ values })
   }, { essential: true });
   if (!res.ok) throw new KbdbError(`PATCH /records/${recordId} \u2192 ${res.status}`);
-  const body = await res.json();
-  if (!body.record) throw new KbdbError(`PATCH /records/${recordId} \u56DE\u61C9\u7F3A record`);
-  return body.record;
+  const body2 = await res.json();
+  if (!body2.record) throw new KbdbError(`PATCH /records/${recordId} \u56DE\u61C9\u7F3A record`);
+  return body2.record;
 }
 async function deleteKbdbRecord(env, recordId) {
   authCacheClear();
@@ -25386,8 +26301,8 @@ async function listKbdbRecordsByTemplate(env, template) {
     releaseBody(res);
     throw new KbdbError(`GET /records/by-template/${template} \u2192 ${res.status}`);
   }
-  const body = await res.json();
-  return body.records ?? [];
+  const body2 = await res.json();
+  return body2.records ?? [];
 }
 async function createKbdbUserRecord(env, email, values) {
   const ns = portalNamespace(env);
@@ -25396,8 +26311,8 @@ async function createKbdbUserRecord(env, email, values) {
     body: JSON.stringify({ template: USER_TEMPLATE, owner_id: ns, values: { ...values, email } })
   }, { essential: true });
   if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_user\uFF09\u2192 ${res.status}`);
-  const body = await res.json();
-  const recordId = body.record?.record_id;
+  const body2 = await res.json();
+  const recordId = body2.record?.record_id;
   if (!recordId) throw new KbdbError("POST /records \u56DE\u61C9\u7F3A record_id");
   const head = await kbdbFetch2(env, "/entries", {
     method: "POST",
@@ -25522,7 +26437,7 @@ async function requirePortalUser(c, onSessionFound) {
   authCacheSet(token, { sessExp: Number.isFinite(sessExp) ? sessExp : Infinity, recordId, values }, startedGen, cacheMs);
   return { ok: true, user: { token, recordId, values } };
 }
-var DAEMON_KEY_PORTAL_PATHS = /^\/portal\/(session|data\/(ask|links|apps)(\/|$))/;
+var DAEMON_KEY_PORTAL_PATHS = /^\/portal\/(session|data\/(ask|links|apps|map|library-cards|card|retrieve)(\/|$))/;
 async function requireByDaemonKey(c, token) {
   const reconnect = (reason, status = 401) => ({
     ok: false,
@@ -25802,8 +26717,8 @@ function propagatingLogin(c) {
     503
   );
 }
-async function sessionLifeFor(c, body) {
-  if (body?.purpose !== "mcp") return sessionTtl(c.env);
+async function sessionLifeFor(c, body2) {
+  if (body2?.purpose !== "mcp") return sessionTtl(c.env);
   const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
   const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
   if (!expected || !got || !constantTimeEqual(got, expected)) return sessionTtl(c.env);
@@ -25814,9 +26729,9 @@ async function sessionLifeFor(c, body) {
 portalRouter.post(
   "/portal/login",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
     if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
     const lock = await lockState(c.env, email);
     if (lock.locked) return lockedResponse(c);
@@ -25853,7 +26768,7 @@ portalRouter.post(
     }
     const t1 = Date.now();
     const token = randomHex3(32);
-    const sessionLife = await sessionLifeFor(c, body);
+    const sessionLife = await sessionLifeFor(c, body2);
     await Promise.all([
       lock.hasFailures ? clearLoginFail(c.env, email) : Promise.resolve(),
       ephemeralPut(c.env, {
@@ -25871,7 +26786,7 @@ portalRouter.post(
       action: "login",
       actorId: sessionRecordId,
       actor: rec.values.email ?? "",
-      detail: body?.purpose === "mcp" ? "MCP \u6388\u6B0A\u767B\u5165" : ""
+      detail: body2?.purpose === "mcp" ? "MCP \u6388\u6B0A\u767B\u5165" : ""
     });
     return c.json({
       success: true,
@@ -25901,7 +26816,7 @@ portalRouter.get(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex3(auth.user.token));
+    const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex4(auth.user.token));
     const life = sessionTtl(c.env) * 1e3;
     const now2 = Date.now();
     return c.json({
@@ -25921,7 +26836,7 @@ portalRouter.delete(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     const id = c.req.param("id");
-    const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex3(auth.user.token));
+    const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex4(auth.user.token));
     const hit = rows.find((r) => r.id === id);
     if (!hit) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7DDA\uFF08\u53EF\u80FD\u5DF2\u7D93\u767B\u51FA\u6216\u904E\u671F\u4E86\uFF09" }, 404);
     authCacheClear();
@@ -25935,12 +26850,12 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const includeCurrent = body?.include_current === true;
+    const body2 = await c.req.json().catch(() => null);
+    const includeCurrent = body2?.include_current === true;
     const revoked = await revokeSessionsFor(
       c.env,
       auth.user.recordId,
-      includeCurrent ? void 0 : await sha256Hex3(auth.user.token)
+      includeCurrent ? void 0 : await sha256Hex4(auth.user.token)
     );
     return c.json({ success: true, revoked, include_current: includeCurrent });
   })
@@ -26050,15 +26965,15 @@ async function relayResetLink(env, apiOrigin, email, ticket) {
 portalRouter.post(
   "/portal/password/relay-verify",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const ticket = String(body?.ticket ?? "").trim();
+    const body2 = await c.req.json().catch(() => null);
+    const ticket = String(body2?.ticket ?? "").trim();
     if (!ticket || !/^[0-9a-f]{8,64}$/i.test(ticket)) return c.json({ ok: false }, 400);
     const rec = await ephemeralGet(c.env, { template: RELAY_TICKET_TEMPLATE, hashField: "ticket_hash", rawKey: ticket, consume: true });
     if (!rec) return c.json({ ok: false }, 404);
     if (!rec.record_id || !rec.api_origin) return c.json({ ok: false }, 404);
     const token = await issueResetToken(c.env, rec.record_id, rec.email ?? "");
     const link = `${rec.api_origin}/portal/password/reset-link?token=${encodeURIComponent(token)}`;
-    return c.json({ ok: true, email_sha256: await sha256Hex3(rec.email ?? ""), link });
+    return c.json({ ok: true, email_sha256: await sha256Hex4(rec.email ?? ""), link });
   })
 );
 portalRouter.get("/portal/password/reset-link", (c) => {
@@ -26070,8 +26985,8 @@ portalRouter.get("/portal/password/reset-link", (c) => {
 portalRouter.post(
   "/portal/password/forgot",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
     if (!email || !isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
     if (!String(c.env.PORTAL_MAIL_RELAY_BASE ?? "").trim()) {
       return c.json(
@@ -26136,9 +27051,9 @@ portalRouter.get(
   })
 );
 async function handlePasswordChange(c) {
-  const body = await c.req.json().catch(() => null);
-  const next = String(body?.new ?? "");
-  const resetToken = String(body?.reset_token ?? "").trim();
+  const body2 = await c.req.json().catch(() => null);
+  const next = String(body2?.new ?? "");
+  const resetToken = String(body2?.reset_token ?? "").trim();
   if (!next) return c.json({ error: "new\uFF08\u65B0\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
   if (next.length < 8) return c.json({ error: "\u65B0\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
   if (resetToken) {
@@ -26161,12 +27076,12 @@ async function handlePasswordChange(c) {
   }
   const auth = await requirePortalUser(c);
   if (!auth.ok) return auth.res;
-  const current = String(body?.current ?? "");
+  const current = String(body2?.current ?? "");
   if (!current) return c.json({ error: "current\uFF08\u73FE\u6709\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
   const currentHash = findPortalPasswordHash(c.env, auth.user.recordId) ?? auth.user.values.password_hash ?? "";
   const ok = await verifyPassword(current, currentHash);
   if (!ok) return c.json({ error: "\u820A\u5BC6\u78BC\u4E0D\u6B63\u78BA" }, 401);
-  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex3(auth.user.token));
+  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex4(auth.user.token));
   return c.json({ success: true, via: "current_password", sessions_revoked: revoked });
 }
 portalRouter.post("/portal/password/change", (c) => run(c, () => handlePasswordChange(c)));
@@ -26184,10 +27099,10 @@ portalRouter.post(
     if (users.some((u) => (u.values.role ?? "") === "admin")) {
       return c.json({ error: "\u5DF2\u6709 admin\uFF0Cbootstrap \u53EA\u80FD\u57F7\u884C\u4E00\u6B21\uFF1B\u5F8C\u7E8C\u5E33\u865F\u8ACB\u7528 /portal/admin/users" }, 409);
     }
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
-    const displayName = String(body?.display_name ?? "").trim() || email;
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
+    const displayName = String(body2?.display_name ?? "").trim() || email;
     if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
     if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
     if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
@@ -26207,8 +27122,8 @@ portalRouter.post(
   (c) => run(c, async () => {
     const consoleOk = await validateConsoleSession(c.env, c.req.header("authorization"));
     if (!consoleOk) return c.json({ error: "\u9700\u8981 console owner session\uFF08\u5148\u767B\u5165 /console\uFF09" }, 401);
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
     if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
     const recordId = await findUserRecordId(c.env, email);
     const rec = recordId ? await getRecordById(c.env, recordId) : null;
@@ -26235,11 +27150,11 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    if (!body || !Array.isArray(body.ids) || body.ids.length === 0) return c.json({ error: "ids \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.ids) || body2.ids.length === 0) return c.json({ error: "ids \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
     const res = await kbdbFetch2(c.env, "/maintenance/kind-orphans/purge", {
       method: "POST",
-      body: JSON.stringify({ ids: body.ids, owner_id: portalNamespace(c.env), confirm: body.confirm === true })
+      body: JSON.stringify({ ids: body2.ids, owner_id: portalNamespace(c.env), confirm: body2.confirm === true })
     });
     return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
   })
@@ -26258,17 +27173,17 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const displayName = String(body?.display_name ?? "").trim() || email;
-    const role = body?.role === "admin" ? "admin" : "user";
-    const libraries = validLibrariesInput(body?.libraries) ? body.libraries : ["general"];
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const displayName = String(body2?.display_name ?? "").trim() || email;
+    const role = body2?.role === "admin" ? "admin" : "user";
+    const libraries = validLibrariesInput(body2?.libraries) ? body2.libraries : ["general"];
     if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
-    if (body?.libraries !== void 0 && !validLibrariesInput(body?.libraries)) {
+    if (body2?.libraries !== void 0 && !validLibrariesInput(body2?.libraries)) {
       return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
     }
     if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
-    let password = body?.password !== void 0 ? String(body.password) : "";
+    let password = body2?.password !== void 0 ? String(body2.password) : "";
     let generated;
     if (password) {
       if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
@@ -26284,9 +27199,9 @@ portalRouter.post(
       password_hash: await hashPassword2(password)
     });
     let groups = [];
-    if (body?.groups !== void 0) {
-      if (!validGroupsInput(body.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
-      groups = body.groups;
+    if (body2?.groups !== void 0) {
+      if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
+      groups = body2.groups;
     }
     if (groups.length > 0) {
       await ensurePortalTemplates(c.env);
@@ -26310,33 +27225,33 @@ portalRouter.patch(
     const recordId = c.req.param("id");
     const rec = await assertPortalUserRecord(c.env, recordId);
     if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-    const body = await c.req.json().catch(() => null);
-    if (!body) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
     const wasRemoved = (rec.values.status ?? "") === "removed";
-    if (wasRemoved && !(body.status === "active" && body.role === void 0 && body.libraries === void 0 && body.groups === void 0)) {
+    if (wasRemoved && !(body2.status === "active" && body2.role === void 0 && body2.libraries === void 0 && body2.groups === void 0)) {
       return c.json({ error: "\u9019\u4F4D\u540C\u4EC1\u5DF2\u88AB\u79FB\u51FA\u3002\u8981\u8ACB\u4ED6\u56DE\u4F86\uFF0C\u53EA\u80FD\u628A\u72C0\u614B\u6539\u56DE active\uFF08\u6062\u5FA9\uFF09\uFF0C\u5176\u4ED6\u8A2D\u5B9A\u6062\u5FA9\u5F8C\u518D\u6539\u3002" }, 409);
     }
     const patch2 = {};
-    if (body.status !== void 0) {
-      if (body.status !== "active" && body.status !== "disabled") {
+    if (body2.status !== void 0) {
+      if (body2.status !== "active" && body2.status !== "disabled") {
         return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
       }
-      patch2.status = body.status;
+      patch2.status = body2.status;
     }
-    if (body.role !== void 0) {
-      if (body.role !== "user" && body.role !== "admin") return c.json({ error: "role \u53EA\u80FD\u662F user / admin" }, 400);
-      patch2.role = body.role;
+    if (body2.role !== void 0) {
+      if (body2.role !== "user" && body2.role !== "admin") return c.json({ error: "role \u53EA\u80FD\u662F user / admin" }, 400);
+      patch2.role = body2.role;
     }
-    if (body.libraries !== void 0) {
-      if (!validLibrariesInput(body.libraries)) {
+    if (body2.libraries !== void 0) {
+      if (!validLibrariesInput(body2.libraries)) {
         return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
       }
-      patch2.libraries = JSON.stringify(body.libraries);
+      patch2.libraries = JSON.stringify(body2.libraries);
     }
-    if (body.groups !== void 0) {
-      if (!validGroupsInput(body.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
+    if (body2.groups !== void 0) {
+      if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
       await ensurePortalTemplates(c.env);
-      patch2.groups = JSON.stringify(body.groups);
+      patch2.groups = JSON.stringify(body2.groups);
     }
     if (Object.keys(patch2).length === 0) return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08status/role/libraries/groups\uFF09" }, 400);
     const isActiveAdmin = (rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active";
@@ -26404,7 +27319,7 @@ portalRouter.post(
     const recordId = c.req.param("id");
     const rec = await assertPortalUserRecord(c.env, recordId);
     if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-    const keep = recordId === auth.user.recordId ? await sha256Hex3(auth.user.token) : void 0;
+    const keep = recordId === auth.user.recordId ? await sha256Hex4(auth.user.token) : void 0;
     const revoked = await revokeSessionsFor(c.env, recordId, keep);
     await recordAudit(c.env, { ...auditWho(auth.user), action: "user_revoke_sessions", target: rec.values.email ?? recordId, detail: `${revoked} \u689D\u9023\u7DDA` });
     return c.json({ success: true, revoked });
@@ -26418,8 +27333,8 @@ portalRouter.post(
     const recordId = c.req.param("id");
     const rec = await assertPortalUserRecord(c.env, recordId);
     if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-    const body = await c.req.json().catch(() => null);
-    if (body?.confirm !== true) return c.json({ error: "\u79FB\u51FA\u662F\u91CD\u52D5\u4F5C\uFF0C\u8ACB\u5E36 confirm:true \u78BA\u8A8D" }, 400);
+    const body2 = await c.req.json().catch(() => null);
+    if (body2?.confirm !== true) return c.json({ error: "\u79FB\u51FA\u662F\u91CD\u52D5\u4F5C\uFF0C\u8ACB\u5E36 confirm:true \u78BA\u8A8D" }, 400);
     if (recordId === auth.user.recordId) return c.json({ error: "\u4E0D\u80FD\u628A\u81EA\u5DF1\u79FB\u51FA\u2014\u2014\u8ACB\u53E6\u4E00\u4F4D\u7BA1\u7406\u54E1\u4F86\u505A" }, 400);
     const alreadyRemoved = (rec.values.status ?? "") === "removed";
     if ((rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active") {
@@ -26625,18 +27540,18 @@ portalRouter.post(
   (c) => run(c, async () => {
     const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
     if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-    const body = await c.req.json().catch(() => null);
-    if (!body) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
-    const library = String(body.library ?? "").trim();
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+    const library = String(body2.library ?? "").trim();
     if (!isValidLibraryName(library) || library === "*") {
       return c.json({ error: "library \u9808\u70BA\u5408\u6CD5\u5EAB\u540D\uFF08A-Za-z0-9_-\uFF0C1-64 \u5B57\uFF09" }, 400);
     }
-    const rawNodes = Array.isArray(body.nodes) ? body.nodes : [];
+    const rawNodes = Array.isArray(body2.nodes) ? body2.nodes : [];
     const nodes = rawNodes.map(normalizeFolderNode).filter((n) => n !== null);
-    const displayName = String(body.display_name ?? "").trim() || library;
-    const root = String(body.root ?? "").trim();
-    const mode = String(body.mode ?? "").trim();
-    const reason = String(body.reason ?? "").trim();
+    const displayName = String(body2.display_name ?? "").trim() || library;
+    const root = String(body2.root ?? "").trim();
+    const mode = String(body2.mode ?? "").trim();
+    const reason = String(body2.reason ?? "").trim();
     const seeded = await ensurePortalTemplates(c.env);
     if (seeded.errors.length > 0) {
       return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
@@ -26675,18 +27590,18 @@ portalRouter.post(
       reason,
       // 🔴 缺 → 空字串，**不猜也不 backfill**（同卡片那條路：D97）。
       //    舊版小幫手不送這兩格，而「不知道是哪一台」本身就是要顯示出來的事實。
-      machine: String(body.machine ?? "").trim(),
-      machine_label: String(body.machine_label ?? "").trim(),
+      machine: String(body2.machine ?? "").trim(),
+      machine_label: String(body2.machine_label ?? "").trim(),
       // arcrun-rag#122：版號只收短字串（防有人塞一大包進 KV）；不合理就當沒送。
-      daemon_version: ((v) => v.length <= 40 ? v : "")(String(body.daemon_version ?? "").trim()),
-      truncated: body.truncated === true,
-      total_nodes: Number.isFinite(Number(body.total_nodes)) ? Number(body.total_nodes) : nodes.length,
-      sync_token: String(body.sync_token ?? ""),
-      generated_at: Number.isFinite(Number(body.generated_at)) ? Number(body.generated_at) : 0,
+      daemon_version: ((v) => v.length <= 40 ? v : "")(String(body2.daemon_version ?? "").trim()),
+      truncated: body2.truncated === true,
+      total_nodes: Number.isFinite(Number(body2.total_nodes)) ? Number(body2.total_nodes) : nodes.length,
+      sync_token: String(body2.sync_token ?? ""),
+      generated_at: Number.isFinite(Number(body2.generated_at)) ? Number(body2.generated_at) : 0,
       received_at: Math.floor(Date.now() / 1e3),
       nodes
     };
-    const ledgerIn = normalizeLedgerSummary(body.ledger_summary);
+    const ledgerIn = normalizeLedgerSummary(body2.ledger_summary);
     if (ledgerIn) {
       const prevTree = await readFolderTree(c.env, library);
       stored.ledger = trackLedger(prevTree?.ledger, ledgerIn);
@@ -26708,11 +27623,11 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const library = typeof body?.library === "string" ? body.library : "";
-    const fingerprint = typeof body?.fingerprint === "string" ? body.fingerprint : "";
-    const sha2 = typeof body?.sha === "string" ? body.sha : "";
-    const decision = body?.decision;
+    const body2 = await c.req.json().catch(() => null);
+    const library = typeof body2?.library === "string" ? body2.library : "";
+    const fingerprint = typeof body2?.fingerprint === "string" ? body2.fingerprint : "";
+    const sha2 = typeof body2?.sha === "string" ? body2.sha : "";
+    const decision = body2?.decision;
     if (!isValidLibraryName(library) || library === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
     if (!fingerprint || !sha2 || decision !== "agree" && decision !== "dismiss") {
       return c.json({ error: "\u8981\u5E36 library\u3001fingerprint\u3001sha\uFF0Cdecision \u53EA\u80FD\u662F agree \u6216 dismiss" }, 400);
@@ -26740,17 +27655,17 @@ portalRouter.put(
     if (!auth.ok) return auth.res;
     const name = c.req.param("name");
     if (!isValidLibraryName(name) || name === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
-    const body = await c.req.json().catch(() => null);
-    const scope = body?.scope;
+    const body2 = await c.req.json().catch(() => null);
+    const scope = body2?.scope;
     if (scope !== "private" && scope !== "groups" && scope !== "company") {
       return c.json({ error: "scope \u53EA\u80FD\u662F private\uFF08\u53EA\u6709\u9001\u7684\u4EBA\uFF09\uFF0Fgroups\uFF08\u6307\u5B9A\u7FA4\u7D44\uFF09\uFF0Fcompany\uFF08\u5168\u516C\u53F8\uFF09" }, 400);
     }
     let groups = [];
     if (scope === "groups") {
-      if (!validGroupsInput(body?.groups) || body.groups.length === 0) {
+      if (!validGroupsInput(body2?.groups) || body2.groups.length === 0) {
         return c.json({ error: 'scope=groups \u6642 groups \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u4F8B ["\u696D\u52D9"]\uFF09' }, 400);
       }
-      groups = body.groups;
+      groups = body2.groups;
     }
     await ensurePortalTemplates(c.env);
     const lib = (await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE)).find((l) => (l.values.name ?? "") === name);
@@ -26794,17 +27709,17 @@ portalRouter.post(
   (c) => run(c, async () => {
     const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
     if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-    const body = await c.req.json().catch(() => null);
-    const pageName = String(body?.page_name ?? "").trim();
-    const srcText = String(body?.text ?? "");
-    const daemonPrompt = String(body?.prompt ?? "").trim();
-    const tableName = daemonPrompt ? "" : String(body?.prompt_table ?? "").trim();
+    const body2 = await c.req.json().catch(() => null);
+    const pageName = String(body2?.page_name ?? "").trim();
+    const srcText = String(body2?.text ?? "");
+    const daemonPrompt = String(body2?.prompt ?? "").trim();
+    const tableName = daemonPrompt ? "" : String(body2?.prompt_table ?? "").trim();
     let tableMode = null;
     if (tableName) {
       if (!pageName || !srcText.trim()) return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
       const loaded = await loadPromptTable(c.env.RECIPES, tableName);
       if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
-      const assembled = assemblePromptTable(loaded.table, sanitizeTableInput(body?.kinds, body?.hints), { pageName, text: srcText });
+      const assembled = assemblePromptTable(loaded.table, sanitizeTableInput(body2?.kinds, body2?.hints), { pageName, text: srcText });
       tableMode = {
         ...assembled.system ? { system: assembled.system } : {},
         user: assembled.user,
@@ -26819,7 +27734,7 @@ portalRouter.post(
         }
       };
     }
-    const expectShape = tableMode && !body?.expect ? tableMode.expect : parseExpectShape(body?.expect, Boolean(daemonPrompt));
+    const expectShape = tableMode && !body2?.expect ? tableMode.expect : parseExpectShape(body2?.expect, Boolean(daemonPrompt));
     if (!daemonPrompt && (!pageName || !srcText.trim()))
       return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
     let aiConfig = DEFAULT_EXTRACT_AI_CONFIG;
@@ -26910,13 +27825,13 @@ portalRouter.post(
   (c) => run(c, async () => {
     const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
     if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-    const body = await c.req.json().catch(() => null);
-    const pageName = String(body?.page_name ?? "").trim();
-    const page = Number(body?.page ?? 0);
-    const pass = String(body?.pass ?? "primary").trim();
-    const mime = String(body?.mime ?? "image/png").trim().toLowerCase();
-    const b642 = String(body?.image_base64 ?? "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-    const caption = String(body?.caption ?? "").trim().slice(0, 300);
+    const body2 = await c.req.json().catch(() => null);
+    const pageName = String(body2?.page_name ?? "").trim();
+    const page = Number(body2?.page ?? 0);
+    const pass = String(body2?.pass ?? "primary").trim();
+    const mime = String(body2?.mime ?? "image/png").trim().toLowerCase();
+    const b642 = String(body2?.image_base64 ?? "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+    const caption = String(body2?.caption ?? "").trim().slice(0, 300);
     if (!pageName) return c.json({ error: "page_name \u5FC5\u586B" }, 400);
     if (!Number.isInteger(page) || page < 1 || page > 1e4) return c.json({ error: "page \u5FC5\u9808\u662F 1 \u4EE5\u4E0A\u7684\u6574\u6578\u9801\u78BC" }, 400);
     if (pass !== "primary" && pass !== "check") return c.json({ error: "pass \u53EA\u80FD\u662F 'primary' \u6216 'check'" }, 400);
@@ -26924,7 +27839,7 @@ portalRouter.post(
     if (!b642) return c.json({ error: "image_base64 \u5FC5\u586B" }, 400);
     if (b642.length > READ_IMAGE_MAX_BASE64) return c.json({ error: `\u5716\u592A\u5927\uFF08base64 \u8D85\u904E ${READ_IMAGE_MAX_BASE64} \u5B57\u5143\uFF09`, code: "image_too_large" }, 413);
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b642)) return c.json({ error: "image_base64 \u4E0D\u662F\u5408\u6CD5\u7684 base64" }, 400);
-    const tableName = String(body?.prompt_table ?? "read_image").trim();
+    const tableName = String(body2?.prompt_table ?? "read_image").trim();
     const loaded = await loadPromptTable(c.env.RECIPES, tableName);
     if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
     const assembled = assemblePromptTable(
@@ -26972,9 +27887,9 @@ portalRouter.post(
 portalRouter.post(
   "/portal/daemon/libraries",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
     if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
     if (await isLocked(c.env, email)) return lockedResponse(c);
     const { rec, ok } = await findAndVerifyUser(c.env, email, password);
@@ -26983,7 +27898,7 @@ portalRouter.post(
       return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
     }
     await clearLoginFail(c.env, email);
-    const wanted = Array.isArray(body?.libraries) ? body.libraries : [];
+    const wanted = Array.isArray(body2?.libraries) ? body2.libraries : [];
     const seeded = await ensurePortalTemplates(c.env);
     if (seeded.errors.length > 0) {
       return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
@@ -27033,9 +27948,9 @@ portalRouter.post(
 portalRouter.post(
   "/portal/daemon/config",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
     if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
     if (await isLocked(c.env, email)) {
       return lockedResponse(c);
@@ -27066,6 +27981,23 @@ portalRouter.post(
 portalRouter.get(
   "/portal/daemon/key",
   (c) => run(c, async () => {
+    const bearer = (c.req.header("Authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+    const ns0 = String(knowledgeOwner(c.env));
+    if (bearer && c.req.query("email") !== void 0 && !bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
+      const swapFail = (reason, status) => c.json({ error: "\u540C\u6B65\u6191\u8B49\u5DF2\u5931\u6548\u6216\u5E33\u865F\u5DF2\u4E0D\u80FD\u4F7F\u7528\uFF0C\u8ACB\u5728\u5C0F\u5E6B\u624B\u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\u3002", code: "reconnect_required", reason }, status);
+      if (!await isTenantKey(c.env.KBDB_INTERNAL_TOKEN, ns0, bearer)) return swapFail("key_invalid", 401);
+      const em = String(c.req.query("email") ?? "").trim().toLowerCase();
+      if (!em) return c.json({ error: "email \u5FC5\u586B" }, 400);
+      const u = await activeUserByEmail(c.env, em);
+      if (!u) {
+        if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
+        return swapFail("account_inactive", 401);
+      }
+      const dk = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, ns0, em);
+      if (!dk) return c.json({ error: "\u9019\u53F0\u6C92\u6709\u8A2D\u5B9A\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u767C\u6191\u8B49" }, 503);
+      await recordAudit(c.env, { actorId: u.recordId, actor: em, action: "daemon_key_swap", target: em, detail: "\u79DF\u6236\u91D1\u9470\u63DB\u7D81\u4EBA\u7684\u540C\u6B65\u6191\u8B49" });
+      return c.json({ success: true, kbdb_key: dk, scope: "member" });
+    }
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     const ns = String(knowledgeOwner(c.env));
@@ -27080,8 +28012,8 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const key = String(body?.key ?? "").trim();
+    const body2 = await c.req.json().catch(() => null);
+    const key = String(body2?.key ?? "").trim();
     if (!key) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u4F60\u7684 Google AI \u91D1\u9470" }, 400);
     const tenant2 = knowledgeOwner(c.env);
     const kvKey2 = `${tenant2}:wf:rag_chat`;
@@ -27154,13 +28086,13 @@ portalRouter.get(
       for (const r of [cardRes, tripletRes]) if (r && !r.ok) releaseBody(r);
       const cardMap = /* @__PURE__ */ new Map();
       if (cardRes?.ok) {
-        const body = await cardRes.json();
-        for (const s of body.stats ?? []) cardMap.set(s.library, s.card_count);
+        const body2 = await cardRes.json();
+        for (const s of body2.stats ?? []) cardMap.set(s.library, s.card_count);
       }
       const tripletMap = /* @__PURE__ */ new Map();
       if (tripletRes?.ok) {
-        const body = await tripletRes.json();
-        for (const s of body.stats ?? []) tripletMap.set(s.library, s.triplet_count);
+        const body2 = await tripletRes.json();
+        for (const s of body2.stats ?? []) tripletMap.set(s.library, s.triplet_count);
       }
       for (const lib of out) {
         lib.card_count = cardMap.get(lib.name) ?? 0;
@@ -27200,11 +28132,11 @@ portalRouter.get(
 portalRouter.post(
   "/portal/daemon/libraries",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
     if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
-    const items = Array.isArray(body?.libraries) ? body.libraries : [];
+    const items = Array.isArray(body2?.libraries) ? body2.libraries : [];
     if (items.length === 0) return c.json({ success: true, registered: [], skipped: [] });
     if (await isLocked(c.env, email)) return lockedResponse(c);
     const { rec, ok } = await findAndVerifyUser(c.env, email, password);
@@ -27221,21 +28153,21 @@ portalRouter.post(
     const have = new Set(existing.map((l) => l.values.name ?? ""));
     const ns = portalNamespace(c.env);
     const registered = [];
-    const skipped = [];
+    const skipped2 = [];
     for (const it of items) {
       const name = String(it?.name ?? "").trim();
       const displayName = String(it?.display_name ?? "").trim() || name;
       if (!isValidLibraryName(name) || name === "*") {
-        skipped.push(name || "(\u7A7A)");
+        skipped2.push(name || "(\u7A7A)");
         continue;
       }
       if (have.has(name)) {
-        skipped.push(name);
+        skipped2.push(name);
         continue;
       }
       if (isMemberRec(rec.values)) {
         const denied = await checkLibraryWrite(c.env, { token: "", recordId: rec.record_id, values: rec.values }, name, { display_name: displayName });
-        if (denied) skipped.push(name);
+        if (denied) skipped2.push(name);
         else {
           have.add(name);
           registered.push(name);
@@ -27254,7 +28186,7 @@ portalRouter.post(
       have.add(name);
       registered.push(name);
     }
-    return c.json({ success: true, registered, skipped });
+    return c.json({ success: true, registered, skipped: skipped2 });
   })
 );
 portalRouter.patch(
@@ -27265,22 +28197,22 @@ portalRouter.patch(
     const recordId = c.req.param("id");
     const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
     if (!libs.some((l) => l.record_id === recordId)) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
-    const body = await c.req.json().catch(() => null);
-    if (!body) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
     const patch2 = {};
-    if (body.display_name !== void 0) patch2.display_name = String(body.display_name).trim();
-    if (body.description !== void 0) patch2.description = String(body.description).trim();
-    if (body.status !== void 0) {
-      if (body.status !== "active" && body.status !== "disabled") {
+    if (body2.display_name !== void 0) patch2.display_name = String(body2.display_name).trim();
+    if (body2.description !== void 0) patch2.description = String(body2.description).trim();
+    if (body2.status !== void 0) {
+      if (body2.status !== "active" && body2.status !== "disabled") {
         return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
       }
-      patch2.status = body.status;
+      patch2.status = body2.status;
     }
-    if (body.graph_source !== void 0) {
-      if (typeof body.graph_source !== "boolean") {
+    if (body2.graph_source !== void 0) {
+      if (typeof body2.graph_source !== "boolean") {
         return c.json({ error: "graph_source \u53EA\u80FD\u662F true / false" }, 400);
       }
-      patch2.graph_source = body.graph_source ? "true" : "false";
+      patch2.graph_source = body2.graph_source ? "true" : "false";
     }
     if (Object.keys(patch2).length === 0) {
       return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08display_name/description/status/graph_source\uFF09" }, 400);
@@ -27294,8 +28226,8 @@ async function readExtractAiRow(env) {
   const res = await kbdbFetch2(env, `/records/by-template/${encodeURIComponent(EXTRACT_AI_TEMPLATE)}?owner_id=${encodeURIComponent(ns)}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new KbdbError(`GET /records/by-template/${EXTRACT_AI_TEMPLATE} \u2192 ${res.status}`);
-  const body = await res.json();
-  for (const r of body.records ?? []) {
+  const body2 = await res.json();
+  for (const r of body2.records ?? []) {
     const v = validateExtractAiConfig({ recipe: r.values.recipe, base_url: r.values.base_url, model: r.values.model });
     if (v.ok) {
       return { record_id: r.record_id, config: v.config, updated_at: r.values.updated_at ?? "", updated_by: r.values.updated_by ?? "" };
@@ -27382,15 +28314,15 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const recipe = typeof body?.recipe === "string" ? body.recipe.trim() : "";
+    const body2 = await c.req.json().catch(() => null);
+    const recipe = typeof body2?.recipe === "string" ? body2.recipe.trim() : "";
     if (!findProvider(recipe)) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u63D0\u4F9B\u5546" }, 400);
     const list = await listProviderModels(
       c.env,
       credentialOwner(c.env),
       recipe,
-      typeof body?.base_url === "string" ? body.base_url : void 0,
-      typeof body?.api_key === "string" ? body.api_key : void 0
+      typeof body2?.base_url === "string" ? body2.base_url : void 0,
+      typeof body2?.api_key === "string" ? body2.api_key : void 0
     );
     const quota = findProvider(recipe)?.live_binding ? { free_neurons_per_day: WORKERS_AI_FREE_NEURONS_PER_DAY } : {};
     return c.json({ success: true, recipe, ...list, ...quota });
@@ -27401,11 +28333,11 @@ portalRouter.put(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const v = validateExtractAiConfig(body);
+    const body2 = await c.req.json().catch(() => null);
+    const v = validateExtractAiConfig(body2);
     if (!v.ok) return c.json({ error: v.error }, 400);
     const provider = findProvider(v.config.recipe);
-    const apiKey = typeof body?.api_key === "string" ? body.api_key.trim() : "";
+    const apiKey = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
     if (provider.key === "required" && !apiKey) {
       let have = false;
       try {
@@ -27492,8 +28424,8 @@ portalRouter.put(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const key = typeof body?.api_key === "string" ? body.api_key.trim() : "";
+    const body2 = await c.req.json().catch(() => null);
+    const key = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
     if (!key) return c.json({ error: "api_key \u4E0D\u80FD\u662F\u7A7A\u7684\uFF08\u8981\u6E05\u6389\u91D1\u9470\u8ACB\u7528 DELETE\uFF09" }, 400);
     try {
       await storeCredential(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL, key, "embed_ai");
@@ -27554,8 +28486,8 @@ portalRouter.put(
     if (!auth.ok) return auth.res;
     const name = extractPromptName(c);
     if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
-    const body = await c.req.json().catch(() => null);
-    const v = validatePromptTable(body);
+    const body2 = await c.req.json().catch(() => null);
+    const v = validatePromptTable(body2);
     if (!v.ok) return c.json({ error: `\u8868\u4E0D\u5408\u683C\uFF1A${v.error}` }, 400);
     if (v.table.name !== name) return c.json({ error: `\u8868\u7684 name\uFF08${v.table.name}\uFF09\u8207\u8DEF\u5F91\uFF08${name}\uFF09\u4E0D\u4E00\u81F4` }, 400);
     await c.env.RECIPES.put(promptTableKey(name), JSON.stringify(v.table));
@@ -27605,8 +28537,8 @@ portalRouter.put(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const days = body?.retention_days;
+    const body2 = await c.req.json().catch(() => null);
+    const days = body2?.retention_days;
     if (days !== null && days !== void 0 && (typeof days !== "number" || !Number.isFinite(days) || days <= 0)) {
       return c.json({ error: "retention_days \u5FC5\u9808\u662F\u6B63\u6574\u6578\uFF0C\u6216 null\uFF08\u4EE3\u8868\u4E0D\u522A\u9664\uFF09" }, 400);
     }
@@ -27768,13 +28700,13 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    if (typeof body?.brake_enabled !== "boolean") {
+    const body2 = await c.req.json().catch(() => null);
+    if (typeof body2?.brake_enabled !== "boolean") {
       return c.json({ error: "brake_enabled \u5FC5\u9808\u662F boolean" }, 400);
     }
     const res = await kbdbFetch2(c.env, "/usage-brakes/settings", {
       method: "POST",
-      body: JSON.stringify({ brake_enabled: body.brake_enabled, by: auth.user.values.email ?? "portal" })
+      body: JSON.stringify({ brake_enabled: body2.brake_enabled, by: auth.user.values.email ?? "portal" })
     });
     if (!res.ok) throw new KbdbError(`POST /usage-brakes/settings \u2192 ${res.status}`);
     const data = await res.json();
@@ -27843,8 +28775,8 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const norm = normalizeRedirectHost(body?.host);
+    const body2 = await c.req.json().catch(() => null);
+    const norm = normalizeRedirectHost(body2?.host);
     if (!norm.ok) return c.json({ error: norm.error }, 400);
     const seeded = await ensurePortalTemplates(c.env);
     if (seeded.errors.length > 0) {
@@ -27863,7 +28795,7 @@ portalRouter.post(
         owner_id: ns,
         values: {
           host: norm.host,
-          label: String(body?.label ?? "").trim().slice(0, 80),
+          label: String(body2?.label ?? "").trim().slice(0, 80),
           created_at: (/* @__PURE__ */ new Date()).toISOString(),
           created_by: auth.user.values.email ?? ""
         }
@@ -27925,8 +28857,8 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const raw2 = body?.ttl_seconds !== void 0 ? body.ttl_seconds : body?.ttl_days !== void 0 && body.ttl_days !== null ? Number(body.ttl_days) * 86400 : void 0;
+    const body2 = await c.req.json().catch(() => null);
+    const raw2 = body2?.ttl_seconds !== void 0 ? body2.ttl_seconds : body2?.ttl_days !== void 0 && body2.ttl_days !== null ? Number(body2.ttl_days) * 86400 : void 0;
     const norm = normalizeTokenTtl(raw2);
     if (!norm.ok) return c.json({ error: norm.error }, 400);
     const seeded = await ensurePortalTemplates(c.env);
@@ -27982,8 +28914,8 @@ portalRouter.delete(
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
     const name = decodeURIComponent(c.req.param("name"));
-    const body = await c.req.json().catch(() => null);
-    const confirm = String(body?.confirm ?? "").trim();
+    const body2 = await c.req.json().catch(() => null);
+    const confirm = String(body2?.confirm ?? "").trim();
     if (!confirm) return c.json({ error: 'body \u9808\u5E36 { confirm: "<\u5EAB\u540D>" } \u624D\u57F7\u884C\uFF08\u79FB\u9664\u6703\u5F71\u97FF\u8CC7\u6599\u53EF\u641C\u6027\uFF09' }, 400);
     if (confirm !== name) return c.json({ error: `confirm \u503C\u300C${confirm}\u300D\u8207\u5EAB\u540D\u300C${name}\u300D\u4E0D\u7B26` }, 400);
     const ownerId = knowledgeOwner(c.env);
@@ -28005,8 +28937,8 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const rawKey = typeof body?.gemini_api_key === "string" ? body.gemini_api_key.trim() : "";
+    const body2 = await c.req.json().catch(() => null);
+    const rawKey = typeof body2?.gemini_api_key === "string" ? body2.gemini_api_key.trim() : "";
     if (!rawKey) {
       return c.json({ error: "\u6C92\u6709\u8981\u8B8A\u66F4\u7684\u9805\u76EE\uFF08\u91D1\u9470\u7559\u7A7A\uFF09" }, 400);
     }
@@ -28046,9 +28978,9 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim() : void 0;
-    const service = typeof body?.service === "string" && body.service.trim() ? body.service.trim() : void 0;
+    const body2 = await c.req.json().catch(() => null);
+    const name = typeof body2?.name === "string" && body2.name.trim() ? body2.name.trim() : void 0;
+    const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
     if (!name && !service) return c.json({ error: "\u8981\u7D66\u91D1\u9470\u540D\u5B57\uFF08name\uFF09\u6216\u670D\u52D9\u540D\uFF08service\uFF09" }, 400);
     try {
       const r = await testCredentialGroup(c.env, credentialOwner(c.env), { name, service });
@@ -28064,22 +28996,22 @@ portalRouter.put(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const hasDesc = typeof body?.description === "string", hasName = typeof body?.display_name === "string";
+    const body2 = await c.req.json().catch(() => null);
+    const hasDesc = typeof body2?.description === "string", hasName = typeof body2?.display_name === "string";
     if (!hasDesc && !hasName) return c.json({ error: "description \u6216 display_name \u81F3\u5C11\u8981\u7D66\u4E00\u500B\uFF08\u5B57\u4E32\uFF1B\u7A7A\u5B57\u4E32\uFF1D\u6E05\u6389\uFF09" }, 400);
     const aliases = aliasesFromRecipes(await loadAllAuthRecipes(c.env).catch(() => []));
     const key = canonicalServiceKey(decodeURIComponent(c.req.param("service")), aliases);
     if (!key) return c.json({ error: "\u670D\u52D9\u540D\u4E0D\u80FD\u662F\u7A7A\u7684" }, 400);
     try {
       await setServiceMeta(c.env, credentialOwner(c.env), key, {
-        ...hasDesc ? { description: body.description } : {},
-        ...hasName ? { display_name: body.display_name } : {}
+        ...hasDesc ? { description: body2.description } : {},
+        ...hasName ? { display_name: body2.display_name } : {}
       });
       return c.json({
         success: true,
         service_key: key,
-        ...hasDesc ? { description: body.description.trim() } : {},
-        ...hasName ? { display_name: body.display_name.trim() } : {}
+        ...hasDesc ? { description: body2.description.trim() } : {},
+        ...hasName ? { display_name: body2.display_name.trim() } : {}
       });
     } catch (e) {
       const msg2 = e instanceof Error ? e.message : String(e);
@@ -28103,12 +29035,12 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const service = typeof body?.service === "string" && body.service.trim() ? body.service.trim() : void 0;
-    const sensitivity = typeof body?.sensitivity === "string" ? body.sensitivity : void 0;
+    const body2 = await c.req.json().catch(() => null);
+    const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
+    const sensitivity = typeof body2?.sensitivity === "string" ? body2.sensitivity : void 0;
     const tenantSlug = credentialOwner(c.env);
-    if (Array.isArray(body?.fields)) {
-      const raw2 = body.fields;
+    if (Array.isArray(body2?.fields)) {
+      const raw2 = body2.fields;
       if (raw2.length < 1 || raw2.length > 20) return c.json({ error: "\u4E00\u7D44\u8981\u6709 1 \u5230 20 \u6B04" }, 400);
       const fields = [];
       for (const f of raw2) {
@@ -28132,21 +29064,21 @@ portalRouter.post(
       await recordCredentialTest(c.env, tenantSlug, saved, verify2, "save").catch(() => []);
       return c.json({ success: true, names: saved, service: service ?? null, verify: verify2 });
     }
-    if (!validateName(body?.name)) {
+    if (!validateName(body2?.name)) {
       return c.json({ error: "name \u5FC5\u586B\uFF0C\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
     }
-    if (!body?.value || typeof body.value !== "string") {
+    if (!body2?.value || typeof body2.value !== "string") {
       return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
     }
     try {
-      await writeCredential(c.env, tenantSlug, body.name, body.value, service, sensitivity);
+      await writeCredential(c.env, tenantSlug, body2.name, body2.value, service, sensitivity);
     } catch (e) {
       const msg2 = e instanceof Error ? e.message : String(e);
       return credFail(c, "\u91D1\u9470\u5132\u5B58\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
     }
-    const verify = await verifyCredentialNow(c.env, tenantSlug, body.name, body.value, service);
-    await recordCredentialTest(c.env, tenantSlug, [body.name], verify, "save").catch(() => []);
-    return c.json({ success: true, name: body.name, service: service ?? null, verify });
+    const verify = await verifyCredentialNow(c.env, tenantSlug, body2.name, body2.value, service);
+    await recordCredentialTest(c.env, tenantSlug, [body2.name], verify, "save").catch(() => []);
+    return c.json({ success: true, name: body2.name, service: service ?? null, verify });
   })
 );
 portalRouter.put(
@@ -28158,20 +29090,20 @@ portalRouter.put(
     if (!validateName(name)) {
       return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
     }
-    const body = await c.req.json().catch(() => null);
-    if (!body?.value || typeof body.value !== "string") {
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2?.value || typeof body2.value !== "string") {
       return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
     }
-    const service = typeof body.service === "string" ? body.service : void 0;
-    const sensitivity = typeof body.sensitivity === "string" ? body.sensitivity : void 0;
+    const service = typeof body2.service === "string" ? body2.service : void 0;
+    const sensitivity = typeof body2.sensitivity === "string" ? body2.sensitivity : void 0;
     const tenantSlug = credentialOwner(c.env);
     try {
-      await writeCredential(c.env, tenantSlug, name, body.value, service, sensitivity);
+      await writeCredential(c.env, tenantSlug, name, body2.value, service, sensitivity);
     } catch (e) {
       const msg2 = e instanceof Error ? e.message : String(e);
       return credFail(c, "\u91D1\u9470\u8986\u5BEB\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
     }
-    const verify = await verifyCredentialNow(c.env, tenantSlug, name, body.value, service);
+    const verify = await verifyCredentialNow(c.env, tenantSlug, name, body2.value, service);
     await recordCredentialTest(c.env, tenantSlug, [name], verify, "save").catch(() => []);
     return c.json({ success: true, name, service: service ?? null, verify });
   })
@@ -28185,10 +29117,10 @@ portalRouter.patch(
     if (!validateName(name)) {
       return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
     }
-    const body = await c.req.json().catch(() => null);
-    const newName = typeof body?.new_name === "string" ? body.new_name : void 0;
-    const service = typeof body?.service === "string" ? body.service : void 0;
-    const value = typeof body?.value === "string" ? body.value : void 0;
+    const body2 = await c.req.json().catch(() => null);
+    const newName = typeof body2?.new_name === "string" ? body2.new_name : void 0;
+    const service = typeof body2?.service === "string" ? body2.service : void 0;
+    const value = typeof body2?.value === "string" ? body2.value : void 0;
     const tenantSlug = credentialOwner(c.env);
     try {
       const result = await editCredential(c.env, tenantSlug, name, { newName, service, value });
@@ -28373,10 +29305,10 @@ portalRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
+    const body2 = await c.req.json().catch(() => null);
     const res = await kbdbFetch2(c.env, "/maintenance/accelerator-indexes", {
       method: "POST",
-      body: JSON.stringify({ confirm: body?.confirm === true })
+      body: JSON.stringify({ confirm: body2?.confirm === true })
     });
     return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
   })
@@ -28462,8 +29394,8 @@ async function memberCallerGate(c, path, user) {
     if (MEMBER_OPEN_WORKFLOWS.has(decodeURIComponent(trigger[1]))) return null;
     let library = "";
     try {
-      const body = await c.req.raw.clone().json();
-      library = typeof body?.library === "string" ? body.library.trim() : "";
+      const body2 = await c.req.raw.clone().json();
+      library = typeof body2?.library === "string" ? body2.library.trim() : "";
     } catch {
       library = "";
     }
@@ -28597,36 +29529,36 @@ async function runFtsBackfillTick(env, log = console.log, logError = console.err
   const { base, headers } = kbdbBase(env);
   let totalScanned = 0;
   for (let i = 0; i < MAX_TICK_CALLS; i++) {
-    let body = null;
+    let body2 = null;
     try {
       const res = await fetch(`${base}/entries/fts-backfill`, {
         method: "POST",
         headers,
         body: JSON.stringify({ limit: CALL_LIMIT })
       });
-      body = await res.json().catch(() => null);
-      log("[scheduled] fts-backfill tick", i, res.status, JSON.stringify(body));
+      body2 = await res.json().catch(() => null);
+      log("[scheduled] fts-backfill tick", i, res.status, JSON.stringify(body2));
     } catch (e) {
       logError("[scheduled] fts-backfill tick failed", i, e);
       return { calls: i, totalScanned, stoppedBecause: "error" };
     }
-    if (!body?.success) {
+    if (!body2?.success) {
       return { calls: i + 1, totalScanned, stoppedBecause: "error" };
     }
-    totalScanned += body.scanned ?? 0;
-    if (body.done || body.next_cursor === null) {
+    totalScanned += body2.scanned ?? 0;
+    if (body2.done || body2.next_cursor === null) {
       return { calls: i + 1, totalScanned, stoppedBecause: "done" };
     }
-    if (body.write_error === "platform_quota_exceeded") {
+    if (body2.write_error === "platform_quota_exceeded") {
       return { calls: i + 1, totalScanned, stoppedBecause: "platform_quota_exceeded" };
     }
-    if (body.write_error === "other") {
+    if (body2.write_error === "other") {
       return { calls: i + 1, totalScanned, stoppedBecause: "error" };
     }
-    if (body.quota_exceeded) {
+    if (body2.quota_exceeded) {
       return { calls: i + 1, totalScanned, stoppedBecause: "quota_exceeded" };
     }
-    if (!body.scanned) {
+    if (!body2.scanned) {
       return { calls: i + 1, totalScanned, stoppedBecause: "no_progress" };
     }
   }
@@ -28643,12 +29575,12 @@ async function runUsageBrakeNotifyTick(env, log = console.log, logError = consol
   let list = [];
   try {
     const res = await fetch(`${base}/usage-brakes?pending_notify=1`, { headers });
-    const body = await res.json().catch(() => null);
-    if (!body?.success) {
-      logError("[scheduled] usage-brake-notify: GET /usage-brakes \u56DE\u61C9\u4E0D\u5B8C\u6574", res.status, JSON.stringify(body));
+    const body2 = await res.json().catch(() => null);
+    if (!body2?.success) {
+      logError("[scheduled] usage-brake-notify: GET /usage-brakes \u56DE\u61C9\u4E0D\u5B8C\u6574", res.status, JSON.stringify(body2));
       return { skipped: false, checked: 0, notified: 0, errors: 1 };
     }
-    list = body.brakes ?? [];
+    list = body2.brakes ?? [];
   } catch (e) {
     logError("[scheduled] usage-brake-notify: GET /usage-brakes \u5931\u6557", e);
     return { skipped: false, checked: 0, notified: 0, errors: 1 };
@@ -29014,15 +29946,15 @@ var MAX_FILE_BYTES = 256 * 1024;
 var PushError = class extends Error {
   code;
   status;
-  constructor(code, message2, status = 422) {
-    super(message2);
+  constructor(code, message3, status = 422) {
+    super(message3);
     this.code = code;
     this.status = status;
   }
 };
-var enc3 = new TextEncoder();
+var enc4 = new TextEncoder();
 var SHA_RE = /^[0-9a-f]{40}$/;
-function hex3(b) {
+function hex4(b) {
   const u = b instanceof Uint8Array ? b : new Uint8Array(b);
   let s = "";
   for (let i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
@@ -29053,21 +29985,21 @@ function b64ToBytes(s) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-async function makeObj(type, body) {
-  const header = enc3.encode(`${type} ${body.length}\0`);
-  return { type, body, sha: hex3(await sha1(concat([header, body]))) };
+async function makeObj(type, body2) {
+  const header = enc4.encode(`${type} ${body2.length}\0`);
+  return { type, body: body2, sha: hex4(await sha1(concat([header, body2]))) };
 }
 function treeSortKey(e) {
   return e.type === "tree" || e.mode === "40000" ? e.name + "/" : e.name;
 }
 function serializeTree(entries) {
   const sorted = entries.slice().sort((a, b) => {
-    const ka = enc3.encode(treeSortKey(a)), kb = enc3.encode(treeSortKey(b));
+    const ka = enc4.encode(treeSortKey(a)), kb = enc4.encode(treeSortKey(b));
     const n = Math.min(ka.length, kb.length);
     for (let i = 0; i < n; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
     return ka.length - kb.length;
   });
-  return concat(sorted.map((e) => concat([enc3.encode(`${e.mode === "040000" ? "40000" : e.mode} ${e.name}\0`), fromHex(e.hash)])));
+  return concat(sorted.map((e) => concat([enc4.encode(`${e.mode === "040000" ? "40000" : e.mode} ${e.name}\0`), fromHex(e.hash)])));
 }
 async function deflate(data) {
   const cs = new CompressionStream("deflate");
@@ -29093,7 +30025,7 @@ function packObjHeader(type, size) {
 var TYPE_NUM = { commit: 1, tree: 2, blob: 3 };
 async function buildPack(objs) {
   const head = new Uint8Array(12);
-  head.set(enc3.encode("PACK"), 0);
+  head.set(enc4.encode("PACK"), 0);
   new DataView(head.buffer).setUint32(4, 2);
   new DataView(head.buffer).setUint32(8, objs.length);
   const parts = [head];
@@ -29101,12 +30033,12 @@ async function buildPack(objs) {
     parts.push(packObjHeader(TYPE_NUM[o.type], o.body.length));
     parts.push(await deflate(o.body));
   }
-  const body = concat(parts);
-  return concat([body, await sha1(body)]);
+  const body2 = concat(parts);
+  return concat([body2, await sha1(body2)]);
 }
 function pkt(s) {
-  const b = typeof s === "string" ? enc3.encode(s) : s;
-  return concat([enc3.encode((b.length + 4).toString(16).padStart(4, "0")), b]);
+  const b = typeof s === "string" ? enc4.encode(s) : s;
+  return concat([enc4.encode((b.length + 4).toString(16).padStart(4, "0")), b]);
 }
 function parseAdvertisedRefs(text) {
   const refs = {};
@@ -29141,7 +30073,7 @@ async function pushCommit(req) {
     seen.add(key);
     let content = null;
     if (!fc.delete) {
-      if (typeof fc.content === "string") content = enc3.encode(fc.content);
+      if (typeof fc.content === "string") content = enc4.encode(fc.content);
       else if (typeof fc.content_base64 === "string") {
         try {
           content = b64ToBytes(fc.content_base64);
@@ -29235,15 +30167,15 @@ committer ${who}
 
 ${msg2}
 `;
-  const commit = await makeObj("commit", enc3.encode(commitText));
+  const commit = await makeObj("commit", enc4.encode(commitText));
   objs.push(commit);
   const pack = await buildPack(objs);
   const cmd = pkt(`${oldSha} ${commit.sha} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`);
-  const body = concat([cmd, enc3.encode("0000"), pack]);
+  const body2 = concat([cmd, enc4.encode("0000"), pack]);
   const res = await f(`${req.remote}/git-receive-pack`, {
     method: "POST",
     headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request", Accept: "application/x-git-receive-pack-result" },
-    body
+    body: body2
   });
   const report = await res.text();
   const cleaned = report.replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
@@ -29265,8 +30197,8 @@ async function createBranch(req) {
   const sha2 = SHA_RE.test(from) ? from : refs[`refs/heads/${from}`] ?? refs[`refs/tags/${from}`];
   if (!sha2) throw new PushError("from_not_found", `from\uFF08${from}\uFF09\u627E\u4E0D\u5230`, 404);
   const pack = await buildPack([]);
-  const body = concat([pkt(`${"0".repeat(40)} ${sha2} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`), enc3.encode("0000"), pack]);
-  const res = await f(`${req.remote}/git-receive-pack`, { method: "POST", headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request" }, body });
+  const body2 = concat([pkt(`${"0".repeat(40)} ${sha2} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`), enc4.encode("0000"), pack]);
+  const res = await f(`${req.remote}/git-receive-pack`, { method: "POST", headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request" }, body: body2 });
   const rep = (await res.text()).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
   if (!res.ok || !/unpack ok/.test(rep) || !/ok refs\/heads\//.test(rep)) throw new PushError("push_rejected", `Artifacts \u6C92\u6709\u63A5\u53D7\u5EFA\u5206\u652F\uFF08HTTP ${res.status}\uFF09\uFF1A${rep.trim().slice(0, 300)}`, 409);
   return { ok: true, branch: req.branch, sha: sha2 };
@@ -29275,8 +30207,8 @@ async function createBranch(req) {
 // cypher-executor/src/lib/rule-mirror.ts
 var MirrorError = class extends Error {
   code;
-  constructor(code, message2) {
-    super(message2);
+  constructor(code, message3) {
+    super(message3);
     this.code = code;
   }
 };
@@ -29313,7 +30245,7 @@ function artifactsMirror(env) {
     }
   };
   return {
-    async write(repo, files, message2) {
+    async write(repo, files, message3) {
       for (const f of files) {
         if (new TextEncoder().encode(f.content).length > MAX_FILE_BYTES) {
           throw new MirrorError("too_large", `\u898F\u7AE0\u6A94 ${f.path} \u8D85\u904E ${Math.floor(MAX_FILE_BYTES / 1024)} KB\uFF0C\u526F\u672C\u653E\u4E0D\u4E0B\uFF0C\u8ACB\u62C6\u5C0F\u6216\u7CBE\u7C21\u689D\u6587\u3002`);
@@ -29329,7 +30261,7 @@ function artifactsMirror(env) {
           token: tok.plaintext,
           handle: h,
           branch: "main",
-          message: message2,
+          message: message3,
           author: { name: "arcrun-rule-mirror", email: "rule-mirror@arcrun" },
           files
         });
@@ -29375,8 +30307,8 @@ function artifactsMirror(env) {
 // cypher-executor/src/lib/rule-upstream-pr.ts
 var UpstreamPrError = class extends Error {
   code;
-  constructor(code, message2) {
-    super(message2);
+  constructor(code, message3) {
+    super(message3);
     this.code = code;
   }
 };
@@ -29602,7 +30534,7 @@ function pendingFromApps(apps) {
     ...pendingView(s)
   }));
 }
-var NO_BOOK = "\u9019\u53F0\u7684\u898F\u7AE0\u5340\u9084\u6C92\u6E96\u5099\u597D\uFF08\u5167\u5EFA\u898F\u7AE0\u88DC\u88DD\u6C92\u6210\u529F\uFF09\uFF0C\u66AB\u6642\u6C92\u6709\u5730\u65B9\u639B\u3002\u7A0D\u5F8C\u91CD\u6574\u518D\u8A66\uFF1B\u4E00\u76F4\u4E0D\u884C\u8ACB\u56DE\u5831\u3002";
+var NO_BOOK = "\u9019\u53F0\u9084\u6C92\u5B89\u88DD\u300C\u898F\u7AE0\u300DApp\uFF0C\u6C92\u6709\u5730\u65B9\u639B\u3002\u8ACB\u7BA1\u7406\u54E1\u5148\u5230 App \u5E02\u96C6\u5B89\u88DD\u300C\u898F\u7AE0\u300D\u3002";
 async function readSources(env, tenant2) {
   const app2 = await anchorApp(env, tenant2);
   return app2 ? layerOf(app2).rule_sources ?? emptySources() : emptySources();
@@ -30223,8 +31155,8 @@ async function handleScheduled(controller, env, ctx) {
     const { base, headers } = kbdbBase(env);
     ctx.waitUntil(
       fetch(`${base}/execution-log/cleanup`, { method: "POST", headers }).then(async (r) => {
-        const body = await r.json().catch(() => null);
-        console.log("[scheduled] execution-log cleanup", r.status, JSON.stringify(body));
+        const body2 = await r.json().catch(() => null);
+        console.log("[scheduled] execution-log cleanup", r.status, JSON.stringify(body2));
       }).catch((e) => console.error("[scheduled] execution-log cleanup failed", e))
     );
   }
@@ -30647,8 +31579,8 @@ async function ensureTemplate3(env, spec) {
   if (ensuredTemplates2.has(spec.name)) return;
   const got = await kbdbFetchBounded(env, `/templates/${encodeURIComponent(spec.name)}`, void 0, "template");
   if (got.ok) {
-    const body = await got.json().catch(() => null);
-    const tpl = body?.template;
+    const body2 = await got.json().catch(() => null);
+    const tpl = body2?.template;
     if (tpl?.id) {
       let current = [];
       try {
@@ -30691,8 +31623,8 @@ async function getRecord(env, recordId, busyRetry = false) {
   }
   if (res.status === 404) return null;
   if (!res.ok) throw new AssetStoreUnavailableError("get", `GET /records/${recordId} \u2192 ${first}HTTP ${res.status}${await bodySnippet(res)}`, res.status);
-  const body = await res.json().catch(() => null);
-  return body?.record ?? null;
+  const body2 = await res.json().catch(() => null);
+  return body2?.record ?? null;
 }
 async function bodySnippet(res) {
   const t = await res.text().catch(() => "");
@@ -30764,8 +31696,8 @@ async function listRecords(env, tpl, owner) {
     if (owner) params.set("owner_id", owner);
     const res = await kbdbFetch3(env, `/records/by-template/${encodeURIComponent(tpl.name)}?${params}`, void 0, "list");
     if (!res.ok) throw new AssetStoreUnavailableError("list", `GET /records/by-template/${tpl.name} \u2192 HTTP ${res.status}${await bodySnippet(res)}`, res.status);
-    const body = await res.json().catch(() => null);
-    const page = body?.records ?? [];
+    const body2 = await res.json().catch(() => null);
+    const page = body2?.records ?? [];
     out.push(...page);
     if (page.length < limit) break;
   }
@@ -30775,8 +31707,8 @@ async function recordIdsBySource(env, tpl, field, value, owner) {
   const params = new URLSearchParams({ field, value, owner_id: owner });
   const res = await kbdbFetch3(env, `/records/by-source/${encodeURIComponent(tpl.name)}?${params}`, void 0, "lookup");
   if (!res.ok) throw new AssetStoreUnavailableError("lookup", `GET /records/by-source/${tpl.name} \u2192 HTTP ${res.status}${await bodySnippet(res)}`, res.status);
-  const body = await res.json().catch(() => null);
-  return body?.record_ids ?? [];
+  const body2 = await res.json().catch(() => null);
+  return body2?.record_ids ?? [];
 }
 function envelopeValue(metadataJson) {
   if (!metadataJson) return null;
@@ -30792,16 +31724,16 @@ function envelopeValue(metadataJson) {
 async function getLegacyEnvelope(env, entryId) {
   const res = await kbdbFetch3(env, `/entries/${encodeURIComponent(entryId)}`, void 0, "get");
   if (!res.ok) return null;
-  const body = await res.json().catch(() => null);
-  return envelopeValue(body?.entry?.metadata_json);
+  const body2 = await res.json().catch(() => null);
+  return envelopeValue(body2?.entry?.metadata_json);
 }
 async function listLegacyEnvelopes(env, template, owner) {
   const params = new URLSearchParams({ template, owner_id: owner, limit: "1000" });
   const res = await kbdbFetch3(env, `/entries?${params}`, void 0, "list");
   if (!res.ok) return [];
-  const body = await res.json().catch(() => null);
+  const body2 = await res.json().catch(() => null);
   const out = [];
-  for (const e of body?.entries ?? []) {
+  for (const e of body2?.entries ?? []) {
     const v = envelopeValue(e.metadata_json);
     if (v !== null && e.page_name) out.push({ page_name: e.page_name, value: v });
   }
@@ -30978,9 +31910,9 @@ var KbdbAssetStore = class {
           await res.body?.cancel().catch(() => void 0);
           return null;
         }
-        const body = await res.json().catch(() => null);
-        if (!body || !Array.isArray(body.records)) return null;
-        const byId = new Map(body.records.map((r) => [r.record_id, r]));
+        const body2 = await res.json().catch(() => null);
+        if (!body2 || !Array.isArray(body2.records)) return null;
+        const byId = new Map(body2.records.map((r) => [r.record_id, r]));
         const out = /* @__PURE__ */ new Map();
         const take = (key, rec) => {
           const ref = classify(this.store, key);
@@ -31158,7 +32090,7 @@ var GRANT_SESSION_HEADER = "x-arcrun-grant-session";
 var GRANT_SESSION_TTL_MS = 30 * 6e4;
 var MAX_ENTRIES = 200;
 var store = /* @__PURE__ */ new Map();
-async function sha256Hex4(s) {
+async function sha256Hex5(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -31174,19 +32106,19 @@ async function mintGrantSession(token, bearer, now2 = Date.now()) {
   sweep(now2);
   const raw2 = crypto.getRandomValues(new Uint8Array(32));
   const id = [...raw2].map((b) => b.toString(16).padStart(2, "0")).join("");
-  store.set(await sha256Hex4(id), { token, bearerHash: await sha256Hex4(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
+  store.set(await sha256Hex5(id), { token, bearerHash: await sha256Hex5(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
   return id;
 }
 async function lookupGrantSession(id, bearer, now2 = Date.now()) {
   if (!/^[0-9a-f]{64}$/.test(id) || !bearer) return null;
-  const key = await sha256Hex4(id);
+  const key = await sha256Hex5(id);
   const e = store.get(key);
   if (!e) return null;
   if (e.exp <= now2) {
     store.delete(key);
     return null;
   }
-  if (e.bearerHash !== await sha256Hex4(bearer)) return null;
+  if (e.bearerHash !== await sha256Hex5(bearer)) return null;
   return e.token;
 }
 
@@ -31205,8 +32137,8 @@ async function dataLayerStatus(env) {
   try {
     const { base, headers } = kbdbBase(env);
     const res = await fetch(`${base}/health`, { headers, signal: AbortSignal.timeout(5e3) });
-    const body = await res.json().catch(() => null);
-    block = body?.data_layer ?? {
+    const body2 = await res.json().catch(() => null);
+    block = body2?.data_layer ?? {
       ok: false,
       reason: "kbdb_health_unreadable",
       detail: `HTTP ${res.status}`,
@@ -31300,15 +32232,15 @@ init_execution_logger();
 init_run_scratch();
 var executeRouter = new Hono2();
 executeRouter.post("/execute", async (c) => {
-  const body = await c.req.json();
-  const parsed = executeSchema.safeParse(body);
+  const body2 = await c.req.json();
+  const parsed = executeSchema.safeParse(body2);
   if (!parsed.success) {
     return c.json({ error: "\u5716\u5B9A\u7FA9\u9A57\u8B49\u5931\u6557", details: parsed.error.issues }, 400);
   }
   const { graph, context } = parsed.data;
   const apiKey = c.req.header("x-arcrun-api-key") ?? void 0;
   const loader = createComponentLoader(c.env);
-  const executor = new GraphExecutor(loader, void 0, c.env, apiKey);
+  const executor = new GraphExecutor(loader, createWorkflowLoader(c.env, apiKey), c.env, apiKey);
   const start = Date.now();
   try {
     const result = await executor.execute(graph, context, createRunScratch());
@@ -31431,7 +32363,7 @@ init_component_loader();
 // cypher-executor/src/lib/component-catalog.generated.json
 var component_catalog_generated_default = {
   catalog_id: "arcrun:components/v1",
-  count: 22,
+  count: 23,
   components: [
     {
       canonical_id: "array_ops",
@@ -31446,6 +32378,8 @@ var component_catalog_generated_default = {
       ],
       description: "\u9663\u5217\u64CD\u4F5C\uFF1Acount/first/last/reverse/sum/average/min/max/sort/unique/replace_scoped\uFF08\u628A\u4E00\u500B\u5E36\u7BC4\u570D\u7684\u540D\u5B57\u52A0\u9032\u6E05\u55AE\uFF0C\u540C\u7BC4\u570D\u7684\u820A\u9805\u76EE\u63DB\u6389\uFF0C\u4F8B\u5982\u52A0\u72C0\u614B\u6A19\u7C64 s/pending \u63DB\u6389\u820A\u7684 s/doing\uFF09\u3002",
       aliases: [
+        "\u540C\u7BC4\u570D",
+        "\u820A\u6A19\u7C64",
         "\u9663\u5217",
         "list",
         "\u6E05\u55AE",
@@ -32239,15 +33173,20 @@ var component_catalog_generated_default = {
         "workerd",
         "wazero"
       ],
-      description: "\u65E5\u671F\u64CD\u4F5C\uFF1Anow\uFF08\u7576\u524D\u6642\u9593\uFF09\u3001format\uFF08\u683C\u5F0F\u5316\uFF09\u3001parse\uFF08\u89E3\u6790 ISO \u5B57\u4E32\uFF09\u3001compare\uFF08\u6BD4\u8F03\u5169\u500B\u65E5\u671F\u7684\u5148\u5F8C\uFF0C\u4E0D\u586B\u5C0D\u8C61\u5C31\u8DDF\u73FE\u5728\u6BD4\uFF1Bgranularity=day \u53EA\u6BD4\u65E5\u671F\uFF09\u3001diff\uFF08\u5169\u500B\u65E5\u671F\u5DEE\u5E7E\u5929\uFF0F\u5C0F\u6642\uFF0F\u5206\uFF0F\u79D2\uFF09\u3002",
+      description: "\u65E5\u671F\u64CD\u4F5C\uFF1Anow\uFF08\u7576\u524D\u6642\u9593\uFF09\u3001format\uFF08\u683C\u5F0F\u5316\uFF09\u3001parse\uFF08\u89E3\u6790 ISO \u5B57\u4E32\uFF09\u3001compare\uFF08\u6BD4\u8F03\u5169\u500B\u65E5\u671F\u7684\u5148\u5F8C\uFF0C\u4E0D\u586B\u5C0D\u8C61\u5C31\u8DDF\u73FE\u5728\u6BD4\uFF1Bgranularity=day \u53EA\u6BD4\u65E5\u671F\uFF09\u3001diff\uFF08\u5169\u500B\u65E5\u671F\u5DEE\u5E7E\u5929\uFF0F\u5C0F\u6642\uFF0F\u5206\uFF0F\u79D2\uFF09\u3002compare\uFF0Fdiff \u53EF\u6574\u6279\uFF1A\u7D66 inputs \u9663\u5217\uFF0C\u4E00\u6B21\u547C\u53EB\u56DE\u7B49\u9577\u7684 results\uFF0C\u9010\u5217\u5224\u65B7\u4E0D\u5FC5\u4E00\u7B46\u4E00\u500B\u7BC0\u9EDE\u3002",
       aliases: [
+        "\u6BD4\u8F03\u65E5\u671F",
+        "\u65E5\u671F\u5148\u5F8C",
+        "\u5DF2\u904E\u4ECA\u5929",
+        "\u662F\u5426\u5DF2\u904E",
+        "\u5DEE\u5E7E\u5929",
         "\u65E5\u671F",
         "time",
         "\u6642\u9593",
         "datetime",
         "timestamp"
       ],
-      intent_use: "\u53D6\u5F97\u73FE\u5728\u7684\u6642\u9593\u3001\u628A\u65E5\u671F\u8F49\u6210\u6307\u5B9A\u683C\u5F0F\u6216\u6642\u5340\u3001\u89E3\u6790\u65E5\u671F\u5B57\u4E32\uFF1B\u6BD4\u8F03\u5169\u500B\u65E5\u671F\u7684\u5148\u5F8C\u3001\u6AA2\u67E5\u65E5\u662F\u5426\u5DF2\u904E\u4ECA\u5929\u3001\u7B97\u5169\u500B\u65E5\u671F\u5DEE\u5E7E\u5929",
+      intent_use: "\u6BD4\u8F03\u65E5\u671F\u3001\u6AA2\u67E5\u65E5\u662F\u5426\u5DF2\u904E\u4ECA\u5929\uFF08\u904E\u671F\u3001\u5230\u671F\uFF09\uFF1A\u5169\u500B\u65E5\u671F\u8AB0\u5148\u8AB0\u5F8C\u3001\u5DEE\u5E7E\u5929\uFF1B\u4E5F\u80FD\u53D6\u5F97\u73FE\u5728\u7684\u6642\u9593\u3001\u628A\u65E5\u671F\u8F49\u6210\u6307\u5B9A\u683C\u5F0F\u6216\u6642\u5340\u3001\u89E3\u6790\u65E5\u671F\u5B57\u4E32",
       tags: [
         "builtin",
         "data",
@@ -32276,6 +33215,13 @@ var component_catalog_generated_default = {
           input: {
             type: "string",
             description: "ISO \u65E5\u671F\u5B57\u4E32\u6216 YYYY-MM-DD\uFF08now \u64CD\u4F5C\u53EF\u7701\u7565\uFF09"
+          },
+          inputs: {
+            type: "array",
+            items: {
+              type: "string"
+            },
+            description: "compare\uFF0Fdiff \u7684\u6574\u6279\u6A21\u5F0F\uFF08inkstone/Arcrun#587\uFF09\uFF1A\u4E00\u6B21\u7D66\u4E00\u4E32\u65E5\u671F\uFF0C\u4E00\u6B21\u547C\u53EB\u56DE\u7B49\u9577\u7684 data.results\uFF08\u9010\u7B46\u7D50\u679C\u8207\u55AE\u7B46 input \u9010\u683C\u76F8\u540C\uFF1B\u5176\u4E2D\u58DE\u6389\u7684\u4E00\u7B46\u662F {success:false,error}\uFF0C\u4E0D\u5F71\u97FF\u5176\u4ED6\u7B46\uFF09\u3002\u7D66\u4E86 inputs \u5C31\u4E0D\u770B input\uFF1B\u7A7A\u9663\u5217\u56DE\u7A7A results\u3002args \u5C0D\u6574\u6279\u5171\u7528"
           },
           args: {
             type: "object",
@@ -32343,6 +33289,14 @@ var component_catalog_generated_default = {
               diff: {
                 type: "integer",
                 description: "compare \u624D\u6709\uFF1Ainput \u6E1B other\uFF0C\u55AE\u4F4D\u898B args.unit"
+              },
+              results: {
+                type: "array",
+                description: "\u6574\u6279\u6A21\u5F0F\uFF08\u7D66 inputs\uFF09\u624D\u6709\uFF1A\u8207 inputs \u7B49\u9577\u3001\u4F9D\u5E8F\uFF1B\u6BCF\u7B46\u9577\u5F97\u8DDF\u55AE\u7B46\u7684 data \u4E00\u6A23"
+              },
+              count: {
+                type: "integer",
+                description: "\u6574\u6279\u6A21\u5F0F\u624D\u6709\uFF1Aresults \u7B46\u6578"
               }
             }
           }
@@ -32375,6 +33329,16 @@ var component_catalog_generated_default = {
           then_contains: '"result":7'
         },
         {
+          scenario: "\u6574\u6279 compare\uFF1A\u4E00\u6B21\u56DE\u7B49\u9577\u7D50\u679C\uFF0C\u58DE\u7684\u4E00\u7B46\u4E0D\u62D6\u57AE\u6574\u6279",
+          given: '{"operation":"compare","inputs":["2020-01-01","2999-01-01","not-a-date"],"args":{"granularity":"day","tz_offset":8}}',
+          then_contains: '"results":[{"after":false,"before":true,"diff":'
+        },
+        {
+          scenario: "\u6574\u6279 compare \u7A7A\u9663\u5217",
+          given: '{"operation":"compare","inputs":[]}',
+          then_contains: '"results":[]'
+        },
+        {
           scenario: "compare \u7121\u6548\u65E5\u671F",
           given: '{"operation":"compare","input":"not-a-date"}',
           then_contains: '{"success":false'
@@ -32385,7 +33349,7 @@ var component_catalog_generated_default = {
           then_contains: '{"success":false'
         }
       ],
-      config_example: 'my_date_op:                             # \u7BC0\u9EDE\u540D\u7A31\uFF08\u53EF\u81EA\u8A02\uFF09\n  operation: "format"                   # \u904B\u7B97\u985E\u578B\uFF08\u5FC5\u586B\uFF09\uFF0C\u53EF\u9078\u503C\uFF1Anow/format/parse/compare/diff\n  input: "2024-01-15T10:30:00Z"        # ISO \u65E5\u671F\u5B57\u4E32\uFF08now \u64CD\u4F5C\u53EF\u7701\u7565\uFF0C\u5176\u9918\u5FC5\u586B\uFF09\n  args:                                 # \u64CD\u4F5C\u53C3\u6578\uFF08\u9078\u586B\uFF09\n    layout: "2006-01-02"               # format \u7528\uFF1AGo time layout \u683C\u5F0F\u5B57\u4E32\n    # compare\uFF0Fdiff \u7528\uFF08#577\uFF09\uFF1A\u6AA2\u67E5\u65E5\u662F\u5426\u5DF2\u5230\u2014\u2014\n    #   operation: compare, input: "2026-12-01", args: { granularity: day, tz_offset: 8 }\n    #   \u2192 data.result = before\uFF0Fsame\uFF0Fafter\uFF08\u4E5F\u6709 data.before\uFF0Fsame\uFF0Fafter \u5E03\u6797\uFF0C\u53EF\u76F4\u63A5\u63A5 if_control\uFF09\n    # other\uFF08\u5C0D\u8C61\u65E5\u671F\uFF0C\u4E0D\u586B\uFF1D\u73FE\u5728\uFF09\uFF0Funit\uFF08diff \u55AE\u4F4D\uFF09\u898B input_schema\n',
+      config_example: 'my_date_op:                             # \u7BC0\u9EDE\u540D\u7A31\uFF08\u53EF\u81EA\u8A02\uFF09\n  operation: "format"                   # \u904B\u7B97\u985E\u578B\uFF08\u5FC5\u586B\uFF09\uFF0C\u53EF\u9078\u503C\uFF1Anow/format/parse/compare/diff\n  input: "2024-01-15T10:30:00Z"        # ISO \u65E5\u671F\u5B57\u4E32\uFF08now \u64CD\u4F5C\u53EF\u7701\u7565\uFF0C\u5176\u9918\u5FC5\u586B\uFF09\n  args:                                 # \u64CD\u4F5C\u53C3\u6578\uFF08\u9078\u586B\uFF09\n    layout: "2006-01-02"               # format \u7528\uFF1AGo time layout \u683C\u5F0F\u5B57\u4E32\n    # compare\uFF0Fdiff \u7528\uFF08#577\uFF09\uFF1A\u6AA2\u67E5\u65E5\u662F\u5426\u5DF2\u5230\u2014\u2014\n    #   operation: compare, input: "2026-12-01", args: { granularity: day, tz_offset: 8 }\n    #   \u2192 data.result = before\uFF0Fsame\uFF0Fafter\uFF08\u4E5F\u6709 data.before\uFF0Fsame\uFF0Fafter \u5E03\u6797\uFF0C\u53EF\u76F4\u63A5\u63A5 if_control\uFF09\n    # \u6574\u6279\uFF08\u4E00\u5217\u4E00\u5217\u5224\u65B7\u6642\u7528\uFF0C\u4E00\u6B21\u547C\u53EB\uFF09\uFF1Ainputs: ["2026-12-01","2026-11-20"] \u2192 data.results[i] \u540C\u55AE\u7B46\n    # other\uFF08\u5C0D\u8C61\u65E5\u671F\uFF0C\u4E0D\u586B\uFF1D\u73FE\u5728\uFF09\uFF0Funit\uFF08diff \u55AE\u4F4D\uFF09\u898B input_schema\n',
       source: "registry/components/date_ops/component.contract.yaml"
     },
     {
@@ -33285,6 +34249,266 @@ var component_catalog_generated_default = {
       source: "registry/components/set/component.contract.yaml"
     },
     {
+      canonical_id: "signoff_parse",
+      display_name: "\u5224\u8B80\u7C3D\u6838\u8207\u8981\u6C42",
+      category: "logic",
+      version: "v1",
+      stability: "floating",
+      runtime_compat: [
+        "cf-workers",
+        "workerd",
+        "wazero"
+      ],
+      description: "\u5224\u8B80 AHub \u7968\u4E0A\u7684\u7C3D\u6838\u8207\u300C\u8981\u4F60\u505A\u7684\u4E8B\u300D\u6587\u5B57\u683C\u5F0F\uFF1A\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u3001**\u7C3D\u6838\uFF1A\u540C\u610F**\u3001ARM: <\u7248\u672C>\u3001\u{1F6AB} \u4F5C\u5EE2\u2026\u3001\u3010\u8981\u6C42\uFF1A\u2026\u3011\u3002\u5403\u7559\u8A00\u8207\u7C3D\u6838\u4EBA\u6E05\u55AE\uFF08\u6216\u76F4\u63A5\u5403\u8B80\u53D6\u7D50\u679C\uFF09\uFF0C\u56DE\u7C3D\u6838\u770B\u677F\u3001\u8981\u6C42\u770B\u677F\u3001\u9084\u5728\u7B49\u7684\u3001\u88AB\u540C\u66F4\u65B0\u7248\u865F\u53D6\u4EE3\u7684\u3001\u7C3D\u6838\u4EBA\u653E\u884C\u7684\u7248\u865F\u3001\u9023\u52D5\u639B\u4E86\u4EC0\u9EBC\u3001\u4F5C\u5EE2\u600E\u9EBC\u7D50\u675F\u7684\u3002\u53EA\u770B\u6587\u5B57\uFF0C\u4E0D\u8B80\u5BEB\u4EFB\u4F55\u8CC7\u6599\uFF1B\u5168\u79DF\u6236\u7C3D\u6838\u683C\u5F0F\u53EA\u6709\u9019\u4E00\u4EFD\u5224\u8B80\u3002\u6C38\u9060 success:true\uFF0C\u8B80\u4E0D\u61C2\u7684\u8F38\u5165\u7531 data.ok=false \u8AAA\u539F\u56E0\u3002",
+      aliases: [
+        "\u7C3D\u6838\u683C\u5F0F",
+        "\u7C3D\u6838\u5224\u8B80",
+        "\u89E3\u6790\u7C3D\u6838",
+        "\u7C3D\u6838\u770B\u677F",
+        "ARM \u884C",
+        "\u7C3D\u6838\u8ACB\u6C42",
+        "\u5224\u8B80\u7C3D\u6838",
+        "\u8981\u6C42\u770B\u677F",
+        "parse signoff",
+        "signoff parser"
+      ],
+      intent_use: "\u628A\u5DE5\u55AE\u7559\u8A00\u88E1\u7684\u7C3D\u6838\u6587\u5B57\uFF08\u8AB0\u8981\u7C3D\u3001\u8AB0\u540C\u610F\u4E86\u3001\u7C3D\u7684\u662F\u54EA\u500B\u7248\u672C\u3001\u6709\u6C92\u6709\u4F5C\u5EE2\uFF09\u4E00\u6B21\u5224\u8B80\u6210\u7D71\u4E00\u7684\u7D50\u8AD6\uFF0C\u8B93\u6240\u6709\u8DEF\u7531\u770B\u5230\u540C\u4E00\u500B\u8AAA\u6CD5",
+      tags: [
+        "builtin",
+        "signoff",
+        "ahub",
+        "parser",
+        "approval",
+        "logic"
+      ],
+      input_schema: {
+        type: "object",
+        required: [
+          "op"
+        ],
+        properties: {
+          op: {
+            type: "string",
+            enum: [
+              "analyze",
+              "scan",
+              "replies",
+              "view",
+              "tickets",
+              "openpick",
+              "call",
+              "batch"
+            ],
+            description: "analyze\uFF1D\u6574\u5F35\u7968\u4E00\u6B21\u554F\u5B8C\uFF08\u8DEF\u7531\u7528\u9019\u500B\uFF09\uFF1Bview\uFF1D\u4E00\u9801\u7559\u8A00\u6BCF\u4E00\u5247\u756B\u9762\u8981\u600E\u9EBC\u8B80\uFF08text\uFF0Fsign_req\uFF0Fask_req\uFF0Fsign_reply\u2026\uFF0C\u53E6\u542B replies\uFF09\uFF1Btickets\uFF1D\u597D\u5E7E\u5F35\u7968\uFF08\u6216\u540C\u4E00\u5F35\u7968\u7684\u4E0D\u540C\u4F86\u6E90\uFF09\u4E00\u6B21\u554F\u5B8C\uFF1Bopenpick\uFF1D\u7C3D\u6838\u7D22\u5F15\uFF08\u540C\u7CFB\u5217\u7248\u865F\u958B\u8457\u7684\u55AE\uFF09\u600E\u9EBC\u8B80\u3001\u8981\u53BB\u770B\u54EA\u5E7E\u5F35\uFF1Bscan\uFF1D\u8ACB\u6C42\u672C\u6587\u6709\u6C92\u6709\u7C3D\u6838\u683C\u5F0F\u7684\u884C\uFF08older:true \u6642\u53E6\u5224\u8B80 withdraw\uFF0Fkeep\uFF09\uFF1Breplies\uFF1D\u6BCF\u5247\u7559\u8A00\u56DE\u7684\u662F\u54EA\u4E00\u5247\uFF1Bcall\uFF0Fbatch\uFF1D\u539F\u7A3F\u7684\u55AE\u4E00\u51FD\u5F0F\uFF08\u5C0D\u7167\u6E2C\u8A66\u7528\uFF09"
+          },
+          comments: {
+            type: "array",
+            description: "[{id, no, user, body, created_at}]\uFF0C\u820A\u65B0\u4E0D\u62D8\uFF08\u5167\u90E8\u81EA\u5DF1\u6392\uFF09\u3002\u7D66\u4E86\u5C31\u4E0D\u770B reads"
+          },
+          approvers: {
+            description: "\u7C3D\u6838\u4EBA\u6E05\u55AE\uFF1A'Leo, alice' \u6216\u9663\u5217\u3002\u4E0D\u7D66\u5C31\u5F9E reads \u7684\u79DF\u6236\u8A2D\u5B9A\u53D6"
+          },
+          approved_versions: {
+            type: "array",
+            description: "\u5DF2\u88AB\u7C3D\u6838\u4EBA\u540C\u610F\u7684\u7248\u865F\u5011\uFF08\u79DF\u6236\u5C64 approved:<\u7248\u865F> \u90A3\u5E7E\u5217\uFF09\u3002\u4E0D\u7D66\u5C31\u5F9E reads \u53D6"
+          },
+          reads: {
+            type: "array",
+            description: '\u8B80\u53D6\u7D50\u679C\u539F\u6A23\u4EA4\u9032\u4F86\uFF08\u5BEB "{{prep.results}}"\uFF09\uFF1B\u4E00\u6279\u8B80\u56DE\u4E00\u4E32\u6642\u96F6\u4EF6\u81EA\u5DF1\u6524\u5E73'
+          },
+          whon: {
+            type: "integer",
+            description: "reads \u524D\u9762\u6709\u5E7E\u683C\u662F\u8EAB\u5206\u67E5\u8A62\uFF08\u8981\u7565\u904E\uFF09"
+          },
+          at: {
+            type: "object",
+            description: "{comments, settings, approved}\uFF1A\u5404\u662F reads\uFF08\u7565\u904E\u8EAB\u5206\u90A3\u5E7E\u683C\u4E4B\u5F8C\uFF09\u7684\u7B2C\u5E7E\u683C\uFF1B\u4E0D\u7D66\u7684\u5C31\u4E0D\u53D6"
+          },
+          now: {
+            type: "string",
+            description: "\u5224\u65B7\u820A\u683C\u5F0F\u89E3\u9396\u78BC\u903E\u671F\u7528\u7684\u300C\u73FE\u5728\u300D\uFF08ISO\uFF09\uFF1B\u4E0D\u7D66\u5C31\u7528\u96F6\u4EF6\u81EA\u5DF1\u7684\u6642\u9418"
+          },
+          version: {
+            type: "string",
+            description: "\u8981\u554F\u300C\u7C3D\u6838\u4EBA\u653E\u884C\u4E86\u55CE\u300D\u7684\u7248\u865F"
+          },
+          versions: {
+            type: "array",
+            description: "\u540C\u4E0A\uFF0C\u4E00\u6B21\u554F\u597D\u5E7E\u500B"
+          },
+          fn: {
+            type: "string",
+            description: "op=call \u6642\u7684\u51FD\u5F0F\u540D\u3002\u8B80\uFF1AsignoffBoard\u3001askBoard\u3001waitingLeft\u3001armApproval\u3001signReplyCheck\u3001signLinesIn\u2026\uFF1B\u5BEB\uFF08\u7522\u751F\u8981\u5BEB\u9032\u7968\u7684\u683C\u5F0F\uFF0C\u8207\u8B80\u540C\u4E00\u8655\uFF09\uFF1AsignReqBody\u3001signReplyBody\u3001signVoidBody\u3001askReqBody\u3001askReplyBody\u3001askVoidBody\u3001replyMarker\u3001replyStrip\u3001signHoldBody\u3001olderParse\u3001olderPlan\u3001olderVoidBody\u3001olderStopBody\u3001openEntriesOf\u3001openEntriesStr\u3001openPick"
+          },
+          args: {
+            type: "array",
+            description: "op=call \u6642\u7684\u53C3\u6578\uFF0C\u8207\u539F\u7A3F\u51FD\u5F0F\u540C\u9806\u5E8F"
+          },
+          calls: {
+            type: "array",
+            description: "op=batch \u6642\u7684 [{fn, args}\u2026]\uFF0C\u4E00\u8D9F\u554F\u597D\u5E7E\u500B"
+          },
+          groups: {
+            type: "array",
+            description: "op=tickets\uFF1A[{reads, whon, items:[{key, at|comments, rows, rid, sup, open, skip, detail, full, approved_versions}]}]\u3002reads\uFF1D\u4E00\u6279\u8B80\u53D6\u7D50\u679C\uFF1Bitems \u6BCF\u4E00\u9805\u662F\u4E00\u5F35\u7968\uFF0C\u8F38\u51FA items \u8207\u8F38\u5165\u540C\u9806\u5E8F\uFF0C\u6BCF\u9805\u6709 key\u3001waiting\u3001hold\uFF0C\u5176\u9918\u4F9D\u8981\u554F\u7684\u4E8B\u7D66"
+          },
+          older: {
+            type: "boolean",
+            description: "op=scan\uFF1Atrue \u6642\u53E6\u56DE older\uFF1D\u8ACB\u6C42\u672C\u6587 withdraw\uFF0Fkeep\uFF08\u5C0D\u820A\u55AE\u7684\u8655\u7F6E\uFF09\u7684\u5224\u8B80 {bad, map}"
+          },
+          updated_by: {
+            type: "string",
+            description: "op=openpick\uFF1A\u7C3D\u6838\u7D22\u5F15\u90A3\u4E00\u5217\u7684\u5B57\u4E32\uFF1B\u6216\u7D66 reads\uFF0Bwhon\uFF0Bat.index\uFF0Bkey \u8B93\u96F6\u4EF6\u81EA\u5DF1\u5F9E\u8B80\u53D6\u7D50\u679C\u627E"
+          },
+          ver: {
+            type: "string",
+            description: "op=openpick\uFF1A\u9019\u5F35\u65B0\u55AE\u7684\u7248\u865F"
+          }
+        }
+      },
+      output_schema: {
+        type: "object",
+        required: [
+          "success"
+        ],
+        properties: {
+          success: {
+            type: "boolean",
+            description: "\u6C38\u9060 true\uFF08\u9019\u9846\u7AD9\u5728\u5DE5\u4F5C\u6D41\u4E2D\u9593\uFF0C\u5931\u6557\u4E0D\u8A72\u628A\u6574\u689D\u8DEF\u7531\u62D6\u6B7B\uFF09\uFF1B\u8B80\u4E0D\u61C2\u7684\u8F38\u5165\u7531 data.ok=false \u8AAA\u539F\u56E0"
+          },
+          data: {
+            type: "object",
+            properties: {
+              ok: {
+                type: "boolean"
+              },
+              error: {
+                type: "string"
+              },
+              board: {
+                type: "array",
+                description: "\u7C3D\u6838\u770B\u677F\uFF0C\u6BCF\u5247\u8ACB\u6C42 {id, title, ver, code, state(waiting|agreed|rejected|voided), by, at, sign_id, arm, created_at, no, opener, reason, typed?, rule?}"
+              },
+              ask: {
+                type: "array",
+                description: "\u300C\u8981\u4F60\u505A\u7684\u4E8B\u300D\u770B\u677F\uFF0C\u6BCF\u5247 {id, kind, label, title, options, state(waiting|done|declined|voided), by, at, response_id, choice, text, \u2026}"
+              },
+              agreed_versions: {
+                type: "array",
+                description: "\u9019\u5F35\u7968\u4E0A\u5DF2\u88AB\u540C\u610F\u7684\u7248\u865F"
+              },
+              superseded_by_agreed: {
+                type: "object",
+                description: "\u7B49\u7C3D\u3001\u4F46\u540C\u7DDA\u5DF2\u6709\u66F4\u65B0\u7684\u7248\u865F\u88AB\u540C\u610F \u21D2 {\u8ACB\u6C42 id: \u53D6\u4EE3\u5B83\u7684\u7248\u865F}"
+              },
+              how: {
+                type: "object",
+                description: "\u5DF2\u4F5C\u5EE2\u7684\u8ACB\u6C42\u600E\u9EBC\u7D50\u675F\u7684 {\u8ACB\u6C42 id: withdrawn|rejected|voided|stale_review|legacy_expired|legacy_superseded}"
+              },
+              waiting_left: {
+                type: "array",
+                description: "\u9084\u5728\u7B49\u7684\u8ACB\u6C42\uFF08\u7C3D\u6838\uFF0B\u5176\u4ED6\u8981\u6C42\uFF1B\u5DF2\u88AB\u53D6\u4EE3\u7684\u7C3D\u6838\u55AE\u4E0D\u7B97\uFF09"
+              },
+              open_for_older: {
+                type: "array",
+                description: "\u958B\u65B0\u55AE\u6642\u8981\u9010\u5F35\u4EA4\u4EE3\u7684\u820A\u55AE"
+              },
+              arm_approval: {
+                type: "object",
+                description: "{\u7248\u865F: {by, at, comment_id}\uFF5Cnull}\uFF0C\u7C3D\u6838\u4EBA\u653E\u884C\u4E86\u90A3\u500B\u7248\u865F\u6C92\u6709"
+              },
+              hold: {
+                type: "object",
+                description: "\u6A5F\u5236\u639B\u4E0A\u3001\u9084\u6C92\u6536\u56DE\u7684 {labels, assignees}"
+              },
+              approvers: {
+                type: "array"
+              },
+              approved_versions: {
+                type: "array"
+              },
+              have: {
+                type: "object",
+                description: "{comments, settings, approved}\uFF1Areads \u88E1\u6709\u6C92\u6709\u53D6\u5230\u90A3\u4E00\u683C"
+              },
+              comments: {
+                type: "integer"
+              }
+            }
+          }
+        }
+      },
+      gherkin_tests: [
+        {
+          scenario: "\u7248\u672C\u8ACB\u6C42\u6C92\u4EBA\u7C3D\uFF1A\u7B49\u7C3D",
+          given: '{"op":"analyze","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u51FA 1.4.300\\n\u7248\u672C\uFF1A1.4.300","created_at":"2026-11-27T01:00:00Z"}],"approvers":"Leo"}',
+          then_contains: '"state":"waiting"'
+        },
+        {
+          scenario: "\u7C3D\u6838\u4EBA\u5728\u7C3D\u6838\u6846\u540C\u610F\uFF08\u6709 ARM \u884C\uFF09\uFF1A\u5DF2\u540C\u610F\u3001\u653E\u884C\u9019\u500B\u7248\u865F",
+          given: '{"op":"analyze","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u51FA 1.4.300\\n\u7248\u672C\uFF1A1.4.300","created_at":"2026-11-27T01:00:00Z"},{"id":102,"user":"Leo","body":"**\u7C3D\u6838\uFF1A\u540C\u610F**\\nARM: 1.4.300\\n\\n> \u7C3D\u7684\u662F\uFF1A\u51FA 1.4.300\u3000c101","created_at":"2026-11-27T02:00:00Z"}],"approvers":"Leo","version":"1.4.300"}',
+          then_contains: '"arm_approval":{"1.4.300":{"by":"Leo","at":"2026-11-27T02:00:00Z","comment_id":"102"}}'
+        },
+        {
+          scenario: "\u4E0D\u662F\u7C3D\u6838\u4EBA\u5BEB\u7684\u540C\u610F\u4E0D\u7B97",
+          given: '{"op":"analyze","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u51FA 1.4.300\\n\u7248\u672C\uFF1A1.4.300","created_at":"2026-11-27T01:00:00Z"},{"id":102,"user":"bot","body":"**\u7C3D\u6838\uFF1A\u540C\u610F**\\nARM: 1.4.300\\n\\n> \u7C3D\u7684\u662F\uFF1A\u51FA 1.4.300\u3000c101","created_at":"2026-11-27T02:00:00Z"}],"approvers":"Leo","version":"1.4.300"}',
+          then_contains: '"arm_approval":{"1.4.300":null}'
+        },
+        {
+          scenario: "\u958B\u55AE\u7684\u4EBA\u81EA\u5DF1\u64A4\u56DE\uFF1Avoided\uFF0C\u600E\u9EBC\u7D50\u675F\u7684\u662F withdrawn",
+          given: '{"op":"analyze","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u7532\\n\u7248\u672C\uFF1A1.4.310","created_at":"2026-11-27T01:00:00Z"},{"id":102,"user":"bot","body":"\u{1F6AB} \u4F5C\u5EE2\u7C3D\u6838\u8ACB\u6C42\uFF1A\u7532\u3000c101\\n\\n\u7406\u7531\uFF1A\u91CD\u4F86","created_at":"2026-11-27T02:00:00Z"}],"approvers":"Leo"}',
+          then_contains: '"how":{"101":"withdrawn"}'
+        },
+        {
+          scenario: "\u540C\u7DDA\u5DF2\u6709\u66F4\u65B0\u7684\u7248\u865F\u88AB\u540C\u610F\uFF1A\u820A\u7248\u7684\u7B49\u7C3D\u55AE\u7B97\u88AB\u53D6\u4EE3",
+          given: '{"op":"analyze","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u820A\\n\u7248\u672C\uFF1A1.4.329","created_at":"2026-11-27T01:00:00Z"},{"id":102,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u65B0\\n\u7248\u672C\uFF1A1.4.330","created_at":"2026-11-27T02:00:00Z"},{"id":103,"user":"Leo","body":"**\u7C3D\u6838\uFF1A\u540C\u610F**\\nARM: 1.4.330\\n\\n> \u7C3D\u7684\u662F\uFF1A\u65B0\u3000c102","created_at":"2026-11-27T03:00:00Z"}],"approvers":"Leo"}',
+          then_contains: '"superseded_by_agreed":{"101":"1.4.330"}'
+        },
+        {
+          scenario: "AI \u7684\u7559\u8A00\u88E1\u4E0D\u51C6\u6709\u7C3D\u6838\u683C\u5F0F\u7684\u884C",
+          given: '{"op":"call","fn":"signLinesIn","args":["\u597D\u4E86\\nARM: 1.2.3\\n**\u7C3D\u6838\uFF1A\u540C\u610F**"]}',
+          then_contains: '"result":["ARM: <\u7248\u672C>","**\u7C3D\u6838\uFF1A\u540C\u610F\uFF0F\u4E0D\u540C\u610F**"]'
+        },
+        {
+          scenario: "\u7248\u865F\u53EA\u6BD4\u9EDE\u5206\u6578\u5B57",
+          given: '{"op":"call","fn":"verCmp","args":["1.4.9","1.4.10"]}',
+          then_contains: '"result":-1'
+        },
+        {
+          scenario: "\u7C3D\u6838\u8ACB\u6C42\u7684\u5167\u6587\u53EA\u6709\u4E00\u7A2E\u5BEB\u6CD5\uFF08\u8B80\u8207\u5BEB\u540C\u4E00\u8655\uFF09",
+          given: '{"op":"call","fn":"signReqBody","args":["\u51FA 1.4.300","1.4.300",""]}',
+          then_contains: '"result":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u51FA 1.4.300\\n\u7248\u672C\uFF1A1.4.300"'
+        },
+        {
+          scenario: "\u56DE\u8986\u67D0\u4E00\u5247\u7559\u8A00\u7684\u6A19\u8A18\u884C\uFF1A\u53D6\u7B2C\u4E00\u884C\u3001\u53BB\u6389\u5F15\u7528\u7B26\u865F",
+          given: '{"op":"call","fn":"replyMarker","args":["12","Leo","> ## \u597D\u7684\\n\u7B2C\u4E8C\u884C"]}',
+          then_contains: '"result":"> \u21AA \u56DE\u8986 c12\uFF5CLeo\uFF1A\u597D\u7684"'
+        },
+        {
+          scenario: "\u591A\u5F35\u7968\u4E00\u6B21\u554F\uFF1A\u6BCF\u5F35\u7968\u9084\u5728\u7B49\u5E7E\u4EF6",
+          given: '{"op":"tickets","approvers":"Leo","groups":[{"items":[{"key":"o/r#1","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u7532","created_at":"2026-11-27T01:00:00Z"}]},{"key":"o/r#2","comments":[]}]}]}',
+          then_contains: '"key":"o/r#1"'
+        },
+        {
+          scenario: "\u7C3D\u6838\u7D22\u5F15\uFF1A\u540C\u7248\u865F\u3001\u66F4\u65B0\u7684\u3001\u66F4\u820A\u7684\u600E\u9EBC\u6311",
+          given: '{"op":"openpick","updated_by":"1.4.300=o/r#1:101,1.4.301=o/r#2:102","ver":"1.4.300"}',
+          then_contains: '"role":"newer"'
+        },
+        {
+          scenario: "\u756B\u9762\u8B80\u7559\u8A00\uFF1A\u7C3D\u6838\u8ACB\u6C42\u8207\u5B83\u73FE\u5728\u7684\u72C0\u614B\u3001\u7C3D\u6838\u4EBA\u7684\u7C3D\u6838\u56DE\u8986",
+          given: '{"op":"view","approvers":"Leo","comments":[{"id":101,"user":"bot","body":"\u3010\u7C3D\u6838\u8ACB\u6C42\u3011\u7532\\n\u7248\u672C\uFF1A1.4.310","created_at":"2026-11-27T01:00:00Z"},{"id":102,"user":"Leo","body":"**\u7C3D\u6838\uFF1A\u540C\u610F**\\nARM: 1.4.310\\n\\n> \u7C3D\u7684\u662F\uFF1A\u7532\u3000c101","created_at":"2026-11-27T02:00:00Z"}]}',
+          then_contains: '"sign_state":"agreed"'
+        },
+        {
+          scenario: "\u6C92\u6709\u7559\u8A00\u4E5F\u4E0D\u51FA\u932F",
+          given: '{"op":"analyze"}',
+          then_contains: '"board":[]'
+        }
+      ],
+      config_example: 'sg:                                       # \u7BC0\u9EDE\u540D\u7A31\uFF08\u53EF\u81EA\u8A02\uFF09\n  op: analyze\n  reads: "{{prep.results}}"               # \u8B80\u53D6\u7D50\u679C\u539F\u6A23\u4EA4\u9032\u4F86\n  whon: "{{prep.data.whon}}"              # \u524D\u9762\u5E7E\u683C\u662F\u8EAB\u5206\u67E5\u8A62\n  at:                                     # \u7559\u8A00\uFF0F\u79DF\u6236\u8A2D\u5B9A\uFF0F\u5DF2\u7C3D\u7248\u865F\u5728\u7B2C\u5E7E\u683C\n    comments: 1\n    settings: 2\n    approved: 3\n  version: "{{prep.data.ver}}"            # \u9078\u586B\uFF1A\u554F\u9019\u500B\u7248\u865F\u653E\u884C\u4E86\u6C92\u6709\n',
+      source: "registry/components/signoff_parse/component.contract.yaml"
+    },
+    {
       canonical_id: "string_ops",
       display_name: "\u5B57\u4E32\u64CD\u4F5C",
       category: "logic",
@@ -33295,14 +34519,17 @@ var component_catalog_generated_default = {
         "workerd",
         "wazero"
       ],
-      description: "\u5B57\u4E32\u64CD\u4F5C\uFF1Aupper/lower/trim/capitalize/replace/split/join/includes/starts_with/ends_with/length/substring\uFF0C\u4EE5\u53CA\u7528\u6B63\u898F\u8868\u793A\u5F0F\u8655\u7406\u6587\u5B57\uFF1Aregex_extract\uFF08\u53D6\u51FA\u7B26\u5408\u7684\u90E8\u5206\u8207\u62EC\u865F\u7FA4\u7D44\uFF09\uFF0Fregex_match\uFF08\u5224\u65B7\u7B26\u4E0D\u7B26\u5408\uFF09\uFF0Fregex_replace\uFF08\u4F9D\u898F\u5247\u53D6\u4EE3\uFF09\u3002",
+      description: "\u5B57\u4E32\u64CD\u4F5C\uFF1Aupper/lower/trim/capitalize/replace/split/join/includes/starts_with/ends_with/length/substring\uFF0C\u4EE5\u53CA\u7528\u6B63\u898F\u8868\u793A\u5F0F\u8655\u7406\u6587\u5B57\uFF1Aregex_extract\uFF08\u53D6\u51FA\u7B26\u5408\u7684\u90E8\u5206\u8207\u62EC\u865F\u7FA4\u7D44\uFF09\uFF0Fregex_match\uFF08\u5224\u65B7\u7B26\u4E0D\u7B26\u5408\uFF09\uFF0Fregex_replace\uFF08\u4F9D\u898F\u5247\u53D6\u4EE3\uFF09\u3002\u6240\u6709\u64CD\u4F5C\u90FD\u80FD\u6574\u6279\uFF1A\u7D66 inputs \u9663\u5217\uFF0C\u4E00\u6B21\u547C\u53EB\u56DE\u7B49\u9577\u7684 results\uFF0C\u9010\u5217\u8655\u7406\u4E0D\u5FC5\u4E00\u7B46\u4E00\u500B\u7BC0\u9EDE\u3002",
       aliases: [
+        "\u6B63\u898F\u8868\u793A\u5F0F",
+        "\u6B63\u5247",
+        "regex",
         "\u5B57\u4E32",
         "text",
         "\u6587\u5B57",
         "str"
       ],
-      intent_use: "\u8655\u7406\u6587\u5B57\uFF1A\u8F49\u5927\u5C0F\u5BEB\u3001\u53BB\u7A7A\u767D\u3001\u53D6\u4EE3\u3001\u5207\u5272\u3001\u4E32\u63A5\u3001\u5224\u65B7\u5305\u542B\u3001\u53D6\u5B50\u5B57\u4E32\uFF1B\u7528\u6B63\u898F\u8868\u793A\u5F0F\u5F9E\u8AAA\u660E\u6587\u5B57\u53D6\u51FA\u7B26\u5408\u7684\u90E8\u5206\u3001\u5224\u65B7\u6587\u5B57\u7B26\u4E0D\u7B26\u5408\u683C\u5F0F\u3001\u4F9D\u898F\u5247\u53D6\u4EE3",
+      intent_use: "\u7528\u6B63\u898F\u8868\u793A\u5F0F\uFF08regex\uFF09\u5F9E\u4E00\u6BB5\u6587\u5B57\u53D6\u51FA\u7B26\u5408\u7684\u90E8\u5206\uFF0C\u4F8B\u5982\u5F9E\u8AAA\u660E\u6587\u5B57\u53D6\u51FA\u8AB0\u548C\u4EC0\u9EBC\uFF1B\u5224\u65B7\u6587\u5B57\u7B26\u4E0D\u7B26\u5408\u683C\u5F0F\u3001\u4F9D\u898F\u5247\u53D6\u4EE3\uFF1B\u4E5F\u80FD\u8F49\u5927\u5C0F\u5BEB\u3001\u53BB\u7A7A\u767D\u3001\u5207\u5272\u3001\u4E32\u63A5\u3001\u53D6\u5B50\u5B57\u4E32",
       tags: [
         "builtin",
         "data",
@@ -33314,8 +34541,7 @@ var component_catalog_generated_default = {
       input_schema: {
         type: "object",
         required: [
-          "operation",
-          "input"
+          "operation"
         ],
         properties: {
           operation: {
@@ -33339,7 +34565,15 @@ var component_catalog_generated_default = {
             ]
           },
           input: {
-            type: "string"
+            type: "string",
+            description: "\u55AE\u7B46\u8F38\u5165\u5B57\u4E32\uFF08\u6C92\u7D66 inputs \u6642\u5FC5\u586B\uFF09"
+          },
+          inputs: {
+            type: "array",
+            items: {
+              type: "string"
+            },
+            description: "\u6574\u6279\u6A21\u5F0F\uFF08inkstone/Arcrun#587\uFF09\uFF1A\u4E00\u6B21\u7D66\u4E00\u4E32\u5B57\u4E32\uFF0C\u4E00\u6B21\u547C\u53EB\u56DE\u7B49\u9577\u7684 data.results\uFF08\u9010\u7B46\u7D50\u679C\u8207\u55AE\u7B46 input \u9010\u683C\u76F8\u540C\uFF1B\u58DE\u6389\u7684\u4E00\u7B46\u662F {success:false,error}\uFF0C\u4E0D\u5F71\u97FF\u5176\u4ED6\u7B46\uFF09\u3002\u7D66\u4E86 inputs \u5C31\u4E0D\u770B input\uFF1B\u7A7A\u9663\u5217\u56DE\u7A7A results\u3002args \u5C0D\u6574\u6279\u5171\u7528\uFF1B\u6240\u6709 operation \u90FD\u80FD\u6574\u6279"
           },
           args: {
             type: "object",
@@ -33369,6 +34603,14 @@ var component_catalog_generated_default = {
               named: {
                 type: "object",
                 description: "regex_extract \u624D\u6709\uFF1A\u5177\u540D\u7FA4\u7D44 (?P<\u540D\u5B57>\u2026) \u7684\u503C"
+              },
+              results: {
+                type: "array",
+                description: "\u6574\u6279\u6A21\u5F0F\uFF08\u7D66 inputs\uFF09\u624D\u6709\uFF1A\u8207 inputs \u7B49\u9577\u3001\u4F9D\u5E8F\uFF1B\u6BCF\u7B46\u9577\u5F97\u8DDF\u55AE\u7B46\u7684 data \u4E00\u6A23"
+              },
+              count: {
+                type: "integer",
+                description: "\u6574\u6279\u6A21\u5F0F\u624D\u6709\uFF1Aresults \u7B46\u6578"
               }
             }
           }
@@ -33404,6 +34646,16 @@ var component_catalog_generated_default = {
           scenario: "regex_replace \u5F15\u7528\u7FA4\u7D44",
           given: '{"operation":"regex_replace","input":"john smith","args":{"pattern":"(\\\\w+) (\\\\w+)","to":"$2 $1"}}',
           then_contains: '"result":"smith john"'
+        },
+        {
+          scenario: "\u6574\u6279 regex_extract\uFF1A\u4E00\u6B21\u56DE\u7B49\u9577\u7D50\u679C",
+          given: '{"operation":"regex_extract","inputs":["\u7B49\u8AB0\uFF1A\u7532\uFF5C\u7B49\u4EC0\u9EBC\uFF1A\u4E59","\u6C92\u6709\u6A19\u8A18"],"args":{"pattern":"\u7B49\u8AB0\uFF1A(.*?)\uFF5C\u7B49\u4EC0\u9EBC\uFF1A(.*)$"}}',
+          then_contains: '"results":[{"matched":true,'
+        },
+        {
+          scenario: "\u6574\u6279\u7A7A\u9663\u5217",
+          given: '{"operation":"upper","inputs":[]}',
+          then_contains: '"results":[]'
         },
         {
           scenario: "regex \u7121\u6548",
@@ -34421,7 +35673,7 @@ async function handleCypherExecute(triplets, context, graphId, graphName, config
     throw new Error("\u5716\u5B9A\u7FA9\u7522\u751F\u5931\u6557");
   }
   const loader = createComponentLoader(env);
-  const executor = new GraphExecutor(loader, void 0, env, apiKey);
+  const executor = new GraphExecutor(loader, createWorkflowLoader(env, apiKey), env, apiKey);
   const start = Date.now();
   try {
     const result = await executor.execute(parseResult.data, context ?? {}, createRunScratch());
@@ -34533,14 +35785,14 @@ async function searchByTarget(target, query, env, apiKey) {
     if (env.KBDB_INTERNAL_TOKEN) headers["Authorization"] = `Bearer ${env.KBDB_INTERNAL_TOKEN}`;
     const res2 = await fetch(`${kbdbBaseUrl(env)}/templates/search?q=${encodeURIComponent(query)}`, { headers });
     if (!res2.ok) return { ok: false, status: 502, error: `template \u641C\u5C0B\u5931\u6557\uFF08KBDB HTTP ${res2.status}\uFF09` };
-    const body2 = await res2.json();
+    const body3 = await res2.json();
     return {
       ok: true,
       body: {
         target,
         query,
-        results: body2.results ?? [],
-        count: body2.count ?? (body2.results?.length ?? 0),
+        results: body3.results ?? [],
+        count: body3.count ?? (body3.results?.length ?? 0),
         note: "\u6BD4\u5C0D\u540D\u5B57\uFF0F\u63CF\u8FF0\uFF0F\u6B04\u4F4D\u7684\u5B57\u9762\u8207\u96D9\u5B57\u8A5E\uFF08\u4E0D\u547C\u53EB LLM\uFF09\u3002\u6C92\u7D50\u679C\u4E0D\u4EE3\u8868\u6C92\u6709\u76F8\u8FD1\u7684\u2014\u2014\u63DB\u500B\u8AAA\u6CD5\u518D\u641C\u3002\u5EFA\u65B0 template \u6642\u82E5\u6B04\u4F4D\u5F62\u72C0\u8207\u73FE\u6709\u7684\u76F8\u540C\u6216\u5E7E\u4E4E\u76F8\u540C\u6703\u88AB 409 \u64CB\u4E0B\u4E26\u5217\u5019\u9078\u3002"
       }
     };
@@ -34548,12 +35800,37 @@ async function searchByTarget(target, query, env, apiKey) {
   if (!apiKey) return { ok: false, status: 401, error: "target=workflow \u9700\u8981 X-Arcrun-API-Key header\uFF08workflow \u641C\u5C0B\u9650\u672C\u79DF\u6236\uFF09" };
   const res = await fetchTenantWorkflowSearch(env, apiKey, query);
   if (!res.ok) return { ok: false, status: 502, error: `workflow \u641C\u5C0B\u5931\u6557\uFF08KBDB HTTP ${res.status}\uFF09` };
-  const body = await res.json();
-  return { ok: true, body: { target, query, ...body } };
+  const body2 = await res.json();
+  return { ok: true, body: { target, query, ...body2 } };
 }
 
 // cypher-executor/src/lib/part-vectors.ts
 var EMBED_MODEL = "@cf/baai/bge-m3";
+var SEMANTIC_ALONE = 0.62;
+var SEMANTIC_FLOOR = 0.5;
+function bigrams(s) {
+  const out = /* @__PURE__ */ new Set();
+  const t = s.toLowerCase().replace(/[\s_\-]+/g, "");
+  for (let i = 0; i + 1 < t.length; i++) {
+    const g = t.slice(i, i + 2);
+    if (/^[぀-ヿ一-鿿]{2}$/.test(g) && !GENERIC_TOKENS.has(g)) out.add(g);
+  }
+  return out;
+}
+function asciiTokens(s) {
+  return new Set(s.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+}
+function hasLexicalEvidence(sentence, phrases) {
+  const sg = bigrams(sentence);
+  const sw = asciiTokens(sentence);
+  for (const ph2 of phrases) {
+    if (!ph2) continue;
+    if (phraseIn(sentence, ph2) && !GENERIC_TOKENS.has(ph2.trim())) return true;
+    for (const g of bigrams(ph2)) if (sg.has(g)) return true;
+    for (const w of asciiTokens(ph2)) if (sw.has(w)) return true;
+  }
+  return false;
+}
 var cache3 = /* @__PURE__ */ new Map();
 async function embed(env, texts) {
   if (!env.AI) return null;
@@ -34586,14 +35863,15 @@ function docsOf(recipes) {
     kind: "component",
     id: c.canonical_id,
     label: c.display_name,
+    phrases: [c.canonical_id, c.display_name, ...c.aliases],
     text: `${c.display_name}\u3002${c.intent_use ?? c.description.trim().replace(/\s+/g, " ").slice(0, 160)}${c.aliases.length ? `\u3002\u4E5F\u53EB\uFF1A${c.aliases.join("\u3001")}` : ""}`
   }));
   for (const r of recipes) {
-    docs.push({ kind: "recipe", id: r.canonical_id, label: r.display_name ?? r.canonical_id, text: `${r.display_name ?? r.canonical_id}\u3002${(r.description ?? "").slice(0, 200)}` });
+    docs.push({ kind: "recipe", id: r.canonical_id, label: r.display_name ?? r.canonical_id, phrases: [r.canonical_id, r.display_name ?? ""], text: `${r.display_name ?? r.canonical_id}\u3002${(r.description ?? "").slice(0, 200)}` });
   }
   return docs;
 }
-async function rankParts(env, sentences, recipes = [], topN = 3) {
+async function rankParts(env, sentences, recipes = [], topN = 3, keywordHit = /* @__PURE__ */ new Map()) {
   if (sentences.length === 0) return /* @__PURE__ */ new Map();
   const docs = docsOf(recipes);
   const vecs = await embed(env, [...docs.map((d) => d.text), ...sentences]);
@@ -34601,7 +35879,8 @@ async function rankParts(env, sentences, recipes = [], topN = 3) {
   const out = /* @__PURE__ */ new Map();
   sentences.forEach((s, si) => {
     const q = vecs[docs.length + si];
-    out.set(s, docs.map((d, di) => ({ kind: d.kind, id: d.id, label: d.label, score: Math.round(cosine(q, vecs[di]) * 1e3) / 1e3 })).sort((a, b) => b.score - a.score).slice(0, topN));
+    const scored = docs.map((d, di) => ({ d, score: Math.round(cosine(q, vecs[di]) * 1e3) / 1e3 })).filter(({ d, score }) => score >= SEMANTIC_ALONE || keywordHit.get(s) === d.id || score >= SEMANTIC_FLOOR && hasLexicalEvidence(s, d.phrases)).sort((a, b) => b.score - a.score).slice(0, topN);
+    out.set(s, scored.map(({ d, score }) => ({ kind: d.kind, id: d.id, label: d.label, score })));
   });
   return out;
 }
@@ -34661,7 +35940,14 @@ async function buildIntentReport(env, apiKey, sentences, prior) {
     }));
   }
   const recipeList = env.RECIPES ? await listAllRecipes2(env.RECIPES) : [];
-  const ranked = await rankParts(env, real, recipeList);
+  const keywordHit = /* @__PURE__ */ new Map();
+  for (const s of real) {
+    const r = nodeResults[s];
+    if (r && (r.status === "found" || r.status === "resolved")) {
+      keywordHit.set(s, r.status === "resolved" ? r.substitution?.recipe ?? r.componentId ?? s : r.componentId ?? s);
+    }
+  }
+  const ranked = await rankParts(env, real, recipeList, 3, keywordHit);
   const SURE = 0.65, SURE_MARGIN = 0.1, WEAK = 0.5, CONFIRM = 0.5;
   const items = real.map((sentence) => {
     const r = nodeResults[sentence];
@@ -34672,6 +35958,7 @@ async function buildIntentReport(env, apiKey, sentences, prior) {
       verdict,
       ...semantic,
       use: { kind, id, config: { [sentence]: { component: id } } },
+      ...kind === "component" && branchHintFor(id) ? { branch_hint: branchHintFor(id) } : {},
       next: `${note}config \u5BEB ${JSON.stringify(sentence)}: { component: ${JSON.stringify(id)} }\uFF0C\u7167 input_schema\uFF0Fpayload_hint \u586B payload`
     });
     const kw = r && (r.status === "found" || r.status === "resolved") ? r : void 0;
@@ -34718,13 +36005,13 @@ async function buildIntentReport(env, apiKey, sentences, prior) {
 var cypherRouter = new Hono2();
 var VALID_TARGETS = /* @__PURE__ */ new Set(["component", "recipe", "workflow", "template"]);
 cypherRouter.post("/cypher/search", async (c) => {
-  const body = await c.req.json();
-  const rawTriplets = body?.triplets;
-  const target = typeof body?.target === "string" ? body.target : void 0;
+  const body2 = await c.req.json();
+  const rawTriplets = body2?.triplets;
+  const target = typeof body2?.target === "string" ? body2.target : void 0;
   if (target !== void 0 && !VALID_TARGETS.has(target)) {
     return c.json({ error: `target \u53EA\u63A5\u53D7 component\uFF0Frecipe\uFF0Fworkflow\uFF0Ftemplate\uFF0C\u6536\u5230\u300C${target}\u300D` }, 400);
   }
-  const query = typeof body?.query === "string" ? body.query.trim() : "";
+  const query = typeof body2?.query === "string" ? body2.query.trim() : "";
   if (query && query.includes(">>") && !target) {
     const sentences = splitIntent(query);
     if (sentences.length === 0) return c.json({ error: "\u610F\u5716\u88E1\u6C92\u6709\u53EF\u641C\u7684\u53E5\u5B50" }, 400);
@@ -34743,7 +36030,7 @@ cypherRouter.post("/cypher/search", async (c) => {
   if (!Array.isArray(rawTriplets) || rawTriplets.length === 0) {
     return c.json({ error: "triplets \u5FC5\u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u6216\u7D66 query + target \u505A\u540D\u5B57\u641C\u5C0B\uFF09" }, 400);
   }
-  const mode = body?.mode === "compile" ? "compile" : "discover";
+  const mode = body2?.mode === "compile" ? "compile" : "discover";
   if (target && mode === "compile") {
     return c.json({ error: "mode=compile\uFF08\u8907\u88FD\u8DEF\u5F91\uFF09\u4E0D\u67E5\u5EAB\uFF0C\u4E0D\u63A5\u53D7 target\uFF1B\u8981\u6307\u5B9A\u641C\u5C0B\u5C0D\u8C61\u8ACB\u7528 discover\uFF08\u9810\u8A2D\uFF09" }, 400);
   }
@@ -34780,23 +36067,23 @@ cypherRouter.post("/cypher/search", async (c) => {
   }
 });
 cypherRouter.post("/cypher/execute", async (c) => {
-  const body = await c.req.json();
-  if (!Array.isArray(body?.triplets) || body.triplets.length === 0) {
+  const body2 = await c.req.json();
+  if (!Array.isArray(body2?.triplets) || body2.triplets.length === 0) {
     return c.json({ error: "triplets \u5FC5\u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
   }
-  const graphId = typeof body.graph_id === "string" ? body.graph_id : `triplet-exec-${Date.now()}`;
-  const graphName = typeof body.graph_name === "string" ? body.graph_name : "Triplet Execution";
+  const graphId = typeof body2.graph_id === "string" ? body2.graph_id : `triplet-exec-${Date.now()}`;
+  const graphName = typeof body2.graph_name === "string" ? body2.graph_name : "Triplet Execution";
   const now2 = /* @__PURE__ */ new Date();
   const timestamp = now2.toISOString();
   const versionId = `execute-v1-${now2.getFullYear()}${String(now2.getMonth() + 1).padStart(2, "0")}${String(now2.getDate()).padStart(2, "0")}-${String(now2.getHours()).padStart(2, "0")}${String(now2.getMinutes()).padStart(2, "0")}${String(now2.getSeconds()).padStart(2, "0")}`;
   const apiKey = c.req.header("X-Arcrun-API-Key") ?? void 0;
   try {
     const result = await handleCypherExecute(
-      body.triplets,
-      body.context,
+      body2.triplets,
+      body2.context,
       graphId,
       graphName,
-      body.config,
+      body2.config,
       c.env,
       (p) => c.executionCtx.waitUntil(p),
       apiKey
@@ -34832,8 +36119,8 @@ validateRouter.post("/validate", async (c) => {
   const start = Date.now();
   const apiKey = c.req.header("X-Arcrun-API-Key");
   const userAgent = c.req.header("User-Agent") ?? void 0;
-  const body = await c.req.json();
-  const parsed = graphSchema.safeParse(body);
+  const body2 = await c.req.json();
+  const parsed = graphSchema.safeParse(body2);
   if (!parsed.success) {
     recordTelemetry(c.env, apiKey, {
       event_type: "validation_error",
@@ -35220,9 +36507,9 @@ init_webhook_handlers();
 
 // cypher-executor/src/actions/webhook-graph-resolver.ts
 init_schemas();
-async function resolveWebhookGraph(body, description, env) {
-  if (Array.isArray(body.triplets) && body.triplets.length > 0) {
-    const parsed = parseTriplets(body.triplets);
+async function resolveWebhookGraph(body2, description, env) {
+  if (Array.isArray(body2.triplets) && body2.triplets.length > 0) {
+    const parsed = parseTriplets(body2.triplets);
     if (!parsed) return { resolvedGraph: {}, error: "\u7121\u6CD5\u89E3\u6790 triplets" };
     const { nodeResults } = await searchNodes(parsed);
     const graphId = `webhook-${Date.now()}`;
@@ -35234,11 +36521,11 @@ async function resolveWebhookGraph(body, description, env) {
     }
     return { resolvedGraph: graph };
   }
-  if (body.graph && typeof body.graph === "object") {
+  if (body2.graph && typeof body2.graph === "object") {
     const graphWithDefaults = {
       id: `webhook-${Date.now()}`,
       name: description || `Webhook ${(/* @__PURE__ */ new Date()).toISOString()}`,
-      ...body.graph
+      ...body2.graph
     };
     const parsed = graphSchema.safeParse(graphWithDefaults);
     if (!parsed.success) {
@@ -35246,11 +36533,11 @@ async function resolveWebhookGraph(body, description, env) {
     }
     return { resolvedGraph: graphWithDefaults };
   }
-  if (body.nodes && body.edges) {
+  if (body2.nodes && body2.edges) {
     const graphWithDefaults = {
       id: `webhook-${Date.now()}`,
       name: description || `Webhook ${(/* @__PURE__ */ new Date()).toISOString()}`,
-      ...body
+      ...body2
     };
     const parsed = graphSchema.safeParse(graphWithDefaults);
     if (!parsed.success) {
@@ -35266,10 +36553,10 @@ init_execution_logger();
 init_failure_evidence();
 var webhooksRouter = new Hono2();
 webhooksRouter.post("/webhooks", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  if (!body) return c.json({ error: "invalid json" }, 400);
-  const description = typeof body.description === "string" ? body.description : "";
-  const resolved = await resolveWebhookGraph(body, description, c.env);
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2) return c.json({ error: "invalid json" }, 400);
+  const description = typeof body2.description === "string" ? body2.description : "";
+  const resolved = await resolveWebhookGraph(body2, description, c.env);
   if (resolved.error) {
     return c.json({ error: resolved.error }, 400);
   }
@@ -35299,9 +36586,9 @@ webhooksRouter.post("/webhooks/:token/trigger", async (c) => {
   if (!record) return c.json({ error: "webhook \u5B9A\u7FA9\u640D\u6BC0" }, 500);
   let triggerContext = {};
   try {
-    const body = await c.req.json().catch(() => null);
-    if (body && typeof body === "object") {
-      triggerContext = body;
+    const body2 = await c.req.json().catch(() => null);
+    if (body2 && typeof body2 === "object") {
+      triggerContext = body2;
     }
   } catch {
   }
@@ -35345,18 +36632,18 @@ webhooksCrudRouter.put("/webhooks/:token", async (c) => {
   if (!raw2) return c.json({ error: "webhook not found" }, 404);
   const existing = await validateAndParseWebhook(raw2);
   if (!existing) return c.json({ error: "webhook \u5B9A\u7FA9\u640D\u6BC0" }, 500);
-  const body = await c.req.json().catch(() => null);
-  if (!body) return c.json({ error: "invalid json" }, 400);
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2) return c.json({ error: "invalid json" }, 400);
   const updatedRecord = {
     graph: existing.graph,
     description: existing.description,
     created_at: existing.created_at
   };
-  if (body.description !== void 0) {
-    updatedRecord.description = typeof body.description === "string" ? body.description : existing.description;
+  if (body2.description !== void 0) {
+    updatedRecord.description = typeof body2.description === "string" ? body2.description : existing.description;
   }
-  if (body.graph !== void 0) {
-    updatedRecord.graph = body.graph;
+  if (body2.graph !== void 0) {
+    updatedRecord.graph = body2.graph;
   }
   await c.env.WEBHOOKS.put(token, JSON.stringify(updatedRecord));
   const baseUrl = new URL(c.req.url).origin;
@@ -35410,170 +36697,6 @@ init_credentials();
 
 // cypher-executor/src/routes/webhooks-named.ts
 init_dist();
-
-// cypher-executor/src/lib/server-timing.ts
-function buildServerTiming(trace) {
-  if (!Array.isArray(trace)) return "";
-  const parts = [];
-  for (const st of trace.slice(0, 60)) {
-    if (typeof st?.nodeId !== "string" || typeof st.duration_ms !== "number" || st.nodeId === "input") continue;
-    const nid = `n_${st.nodeId.replace(/[^A-Za-z0-9_]/g, "_").slice(0, 40)}`;
-    parts.push(`${nid};dur=${st.duration_ms}`);
-    const nested = st.output?.server_timing;
-    if (typeof nested === "string") {
-      for (const m of nested.matchAll(/(kbdb_(?:up|in|gate|d1|rows|wrows|bind));dur=(\d+)/g)) parts.push(`${nid}_${m[1]};dur=${m[2]}`);
-    }
-  }
-  return parts.slice(0, 120).join(", ");
-}
-
-// cypher-executor/src/routes/webhooks-named.ts
-init_webhook_handlers();
-
-// cypher-executor/src/lib/http-response-spec.ts
-var DENY = /* @__PURE__ */ new Set([
-  "content-length",
-  "content-encoding",
-  "transfer-encoding",
-  "connection",
-  "host",
-  "set-cookie",
-  "set-cookie2",
-  "upgrade",
-  "keep-alive",
-  "te",
-  "trailer"
-]);
-function extractHttpSpec(data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const obj = data;
-  const raw2 = obj._http;
-  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return null;
-  const spec = raw2;
-  const status = spec.status;
-  if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) return null;
-  const headers = {};
-  if (spec.headers && typeof spec.headers === "object" && !Array.isArray(spec.headers)) {
-    for (const [k, v] of Object.entries(spec.headers)) {
-      if (typeof v !== "string" && typeof v !== "number") continue;
-      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(k)) continue;
-      if (DENY.has(k.toLowerCase())) continue;
-      const val = String(v);
-      if (/[\r\n]/.test(val)) continue;
-      headers[k] = val;
-    }
-  }
-  let body;
-  if ("body" in spec) {
-    body = spec.body;
-  } else {
-    const { _http: _drop, ...rest } = obj;
-    body = rest;
-  }
-  return { status, headers, body };
-}
-function statusForbidsBody(status) {
-  return status === 204 || status === 205 || status === 304;
-}
-
-// cypher-executor/src/routes/webhooks-named.ts
-init_caller_verify();
-init_schemas();
-init_execution_logger();
-init_failure_evidence();
-init_cron_match();
-init_cron_index();
-init_telemetry();
-init_endpoints();
-
-// cypher-executor/src/lib/trace-summary.ts
-var FAILED_OUTPUT_PREVIEW_CHARS = 2048;
-function isFailedOutput(output) {
-  if (!output || typeof output !== "object") return false;
-  const r = output;
-  return r["success"] === false || "error" in r;
-}
-function preview(output) {
-  if (output === void 0) return void 0;
-  let s;
-  try {
-    s = typeof output === "string" ? output : JSON.stringify(output);
-  } catch {
-    return void 0;
-  }
-  if (typeof s !== "string") return void 0;
-  return s.length > FAILED_OUTPUT_PREVIEW_CHARS ? `${s.slice(0, FAILED_OUTPUT_PREVIEW_CHARS)}\u2026(\u622A\u65B7\uFF0C\u5171 ${s.length} \u5B57\u5143)` : s;
-}
-function summarizeTrace(trace) {
-  if (!Array.isArray(trace)) return trace;
-  return trace.map((raw2) => {
-    if (!raw2 || typeof raw2 !== "object") return raw2;
-    const s = raw2;
-    const id = s.nodeId ?? s.node ?? "";
-    if (s.status && !("output" in s) && !("input" in s)) {
-      return { ...raw2, node: id, nodeId: id };
-    }
-    const failed = Boolean(s.error) || isFailedOutput(s.output);
-    const step = {
-      node: id,
-      nodeId: id,
-      ...s.type !== void 0 ? { type: s.type } : {},
-      status: failed ? "failed" : "success",
-      ...s.duration_ms !== void 0 ? { duration_ms: s.duration_ms } : {},
-      ...s.error ? { error: s.error } : {}
-    };
-    if (failed) {
-      const p = preview(s.output);
-      if (p !== void 0) step.output_preview = p;
-    }
-    return step;
-  });
-}
-function wantsFullTrace(query) {
-  return query("trace") === "full";
-}
-function shapeTraceForResponse(result, full) {
-  if (full || result.trace === void 0) return result;
-  return { ...result, trace: summarizeTrace(result.trace), trace_mode: "summary" };
-}
-
-// cypher-executor/src/lib/inflight-coalesce.ts
-var inflight = /* @__PURE__ */ new Map();
-var JOIN_WINDOW_MS = 3e3;
-var MAX_ENTRIES2 = 256;
-function stableStringify(v) {
-  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
-  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
-  const o = v;
-  return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + stableStringify(o[k])).join(",") + "}";
-}
-function isCoalescable(name, ctx) {
-  return name.startsWith("ahub__") && String(ctx.method ?? "").toUpperCase() === "GET";
-}
-function isAhubWrite(name, ctx) {
-  const m = String(ctx.method ?? "").toUpperCase();
-  return name.startsWith("ahub__") && !!m && m !== "GET" && m !== "HEAD";
-}
-function sealScope(scope) {
-  for (const [k, e] of inflight) if (e.scope === scope) inflight.delete(k);
-}
-async function coalesce(scope, key, run2, now2 = Date.now()) {
-  const fullKey = scope + "\0" + key;
-  const hit = inflight.get(fullKey);
-  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) return { shared: await hit.promise, joined: true };
-  if (inflight.size >= MAX_ENTRIES2) return { shared: await run2(), joined: false };
-  const entry = { startedAt: now2, scope, promise: void 0 };
-  entry.promise = run2();
-  inflight.set(fullKey, entry);
-  const forget = () => {
-    if (inflight.get(fullKey) === entry) inflight.delete(fullKey);
-  };
-  entry.promise.then(forget, forget);
-  return { shared: await entry.promise, joined: false };
-}
-
-// cypher-executor/src/routes/webhooks-named.ts
-init_dataflow_check();
 
 // shared/dataflow-graph/code-fingerprint.mjs
 init_extract();
@@ -35797,14 +36920,14 @@ function extractFunctions(src) {
   }
   return fns;
 }
-async function sha256Hex5(s) {
+async function sha256Hex6(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function fingerprintFunction(fn) {
   const norm = normalizeSource(fn.text);
   const afterName = norm.replace(/^function [\w$]+/, "function");
-  return { fp: (await sha256Hex5(afterName)).slice(0, 16), len: norm.length };
+  return { fp: (await sha256Hex6(afterName)).slice(0, 16), len: norm.length };
 }
 async function fingerprintWorkflow(wf) {
   const w = normalizeWorkflow(wf);
@@ -35884,16 +37007,14 @@ function ticketComment({ fp, wfs, total }) {
   return `\u6307\u7D0B \`${fp}\` \u66F4\u65B0\uFF1A\u73FE\u5728\u51FA\u73FE\u5728 ${wfs} \u689D\u5DE5\u4F5C\u6D41\u3001\u5171 ${total} \u500B code \u7BC0\u9EDE\u3002`;
 }
 
-// cypher-executor/src/lib/code-fingerprint-io.ts
-init_kbdb_proxy();
-init_kbdb_caller();
-init_kbdb_transport();
-init_self_dispatch();
-
 // cypher-executor/src/lib/code-fingerprint-store.ts
 var T_WF = "code_fp_wf";
 var T_FP = "code_fp";
+var T_CFG = "code_fp_cfg";
+var T_ERR = "code_fp_err";
 var SLOTS = {
+  [T_CFG]: ["parent", "updated_by", "updated_at"],
+  [T_ERR]: ["fp", "error", "at"],
   [T_WF]: ["wf", "fps", "updated_at"],
   [T_FP]: ["fp", "name", "len", "wfs", "total", "sample", "ticket", "reported_total", "updated_at"]
 };
@@ -35903,11 +37024,11 @@ var MAX_TICKETS_PER_CALL = 3;
 var MAX_COMMENTS_PER_CALL = 5;
 var COMMENT_GROWTH = 1.2;
 var TICKET_LOGIN = "arcrun-platform";
-async function sha256Hex6(s) {
+async function sha256Hex7(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-var short = async (s, n = 12) => (await sha256Hex6(s)).slice(0, n);
+var short = async (s, n = 12) => (await sha256Hex7(s)).slice(0, n);
 var ensured = /* @__PURE__ */ new Set();
 async function ensureTemplate4(io, name) {
   if (ensured.has(name)) return;
@@ -35957,7 +37078,7 @@ var parseMap = (s) => {
   }
 };
 async function recordCodeFingerprints(io, results, opts = {}) {
-  const sum2 = { workflows: results.length, skipped_unchanged: 0, reads: 0, writes: 0, tickets_opened: [], tickets_commented: [], errors: [] };
+  const sum2 = { workflows: results.length, skipped_unchanged: 0, reads: 0, writes: 0, tickets_opened: [], tickets_commented: [], ticket_notes: [], ticket_failed: [], errors: [] };
   const counter = { reads: 0, writes: 0 };
   const now2 = (opts.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()))();
   const th = await short(io.tenant);
@@ -36038,15 +37159,37 @@ async function recordCodeFingerprints(io, results, opts = {}) {
     sum2.writes = wcount.writes;
     sum2.reads = counter.reads;
     const min = opts.minWorkflows ?? DEFAULT_MIN_WORKFLOWS;
-    const ready = touched.filter((t) => !knownComponentOf(t.fp) && Number(t.vals.wfs) >= min).sort((a, b) => Number(b.vals.wfs) * Number(b.vals.len) - Number(a.vals.wfs) * Number(a.vals.len));
-    let opened = 0, commented = 0;
+    const touchedIds = new Set(touched.map((t) => t.id));
+    const carried = [];
+    for (const fp of allFps) {
+      const id = fpId(fp), vals = aggRecs.get(id)?.values;
+      if (vals && !touchedIds.has(id) && !vals.ticket) carried.push({ fp, id, vals });
+    }
+    const ready = [...touched, ...carried].filter((t) => !knownComponentOf(t.fp) && Number(t.vals.wfs) >= min).sort((a, b) => Number(b.vals.wfs) * Number(b.vals.len) - Number(a.vals.wfs) * Number(a.vals.len));
+    let opened = 0, commented = 0, failed = 0;
     const repo = opts.ticketRepo ?? "inkstone/Arcrun";
+    const errId = (fp) => `cfe~${th}~${fp}`;
+    let errRecs = /* @__PURE__ */ new Map();
+    const pending = ready.filter((t) => !t.vals.ticket).slice(0, 200);
+    if (pending.length) {
+      await ensureTemplate4(io, T_ERR);
+      errRecs = await batchGet(io, pending.map((t) => errId(t.fp)), counter).catch(() => /* @__PURE__ */ new Map());
+    }
+    let parent = opts.ticketParent || void 0;
+    let parentWhy = parent ? "" : "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u8A2D\u5B9A\u958B\u7968\u8981\u639B\u7684\u7238\u7238\u7968";
+    if (ready.some((t) => !t.vals.ticket)) {
+      const cfg = await readConfiguredParent(io);
+      if (cfg) {
+        parent = cfg;
+        parentWhy = "";
+      }
+    }
     for (const t of ready) {
       const v = t.vals;
       const wfs = Number(v.wfs), total = Number(v.total);
       if (!v.ticket) {
-        if (opened >= MAX_TICKETS_PER_CALL) continue;
-        const r = await openTicket(io, repo, opts.ticketParent, {
+        if (opened + failed >= MAX_TICKETS_PER_CALL) continue;
+        const r = await openTicket(io, repo, parent, parentWhy, {
           fp: t.fp,
           name: v.name,
           len: Number(v.len),
@@ -36054,17 +37197,23 @@ async function recordCodeFingerprints(io, results, opts = {}) {
           total,
           sample: v.sample
         });
-        if (r.skipped) {
-          sum2.ticket_skipped = r.skipped;
-          break;
-        }
         if (!r.ref) {
-          sum2.errors.push(`\u958B\u7968 ${t.fp}: ${r.error}`);
+          const why = r.skipped ? `step=issue_create\uFF1A${r.skipped}` : `step=issue_create\uFF1A${r.error}`;
+          const text = `${why}\uFF5Cticket_parent=${parent ?? "\u672A\u8A2D\u5B9A"}`;
+          failed++;
+          sum2.ticket_failed.push({ fp: t.fp, error: text });
+          await writeErr(io, th, t.fp, text, now2, errRecs.has(errId(t.fp))).catch((e) => sum2.errors.push(msg(e)));
+          if (r.skipped) {
+            sum2.ticket_skipped = r.skipped;
+            break;
+          }
           continue;
         }
         opened++;
         sum2.tickets_opened.push({ fp: t.fp, ref: r.ref });
+        if (r.parent_note) sum2.ticket_notes.push(`${r.ref}\uFF1A${r.parent_note}`);
         await writeRec(io, T_FP, t.id, { ...v, ticket: r.ref, reported_total: String(total) }, true, counter).catch((e) => sum2.errors.push(msg(e)));
+        if (errRecs.get(errId(t.fp))?.values.error) await writeErr(io, th, t.fp, "", now2, true).catch((e) => sum2.errors.push(msg(e)));
       } else if (total >= Math.ceil(Number(v.reported_total || 0) * COMMENT_GROWTH) && total !== Number(v.reported_total || 0)) {
         if (commented >= MAX_COMMENTS_PER_CALL) continue;
         const ok = await commentTicket(io, v.ticket, ticketComment({ fp: t.fp, wfs, total }));
@@ -36083,11 +37232,38 @@ async function recordCodeFingerprints(io, results, opts = {}) {
   }
   return sum2;
 }
+async function writeErr(io, th, fp, error, at, exists = false) {
+  await ensureTemplate4(io, T_ERR);
+  await writeRec(io, T_ERR, `cfe~${th}~${fp}`, { fp, error, at }, exists, { writes: 0 });
+}
+async function cfgRecordId(tenant2) {
+  return `cfc~${await short(tenant2)}`;
+}
+async function fpIdPrefix(tenant2) {
+  return `cfp~${await short(tenant2)}~`;
+}
+var PARENT_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
+async function readConfiguredParent(io) {
+  try {
+    await ensureTemplate4(io, T_CFG);
+    const id = await cfgRecordId(io.tenant);
+    const got = await batchGet(io, [id], { reads: 0 });
+    return (got.get(id)?.values.parent ?? "").trim();
+  } catch {
+    return null;
+  }
+}
+async function writeConfiguredParent(io, parent, by, now2 = (/* @__PURE__ */ new Date()).toISOString()) {
+  await ensureTemplate4(io, T_CFG);
+  const id = await cfgRecordId(io.tenant);
+  const exists = (await batchGet(io, [id], { reads: 0 })).has(id);
+  await writeRec(io, T_CFG, id, { parent, updated_by: by, updated_at: now2 }, exists, { writes: 0 });
+}
 var msg = (e) => e instanceof Error ? e.message : String(e);
 var sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
 async function platformToken(tenant2) {
-  const tok = "ahubapp_" + await sha256Hex6(`${TICKET_LOGIN}:${tenant2}`);
-  return { tok, hash: await sha256Hex6(tok) };
+  const tok = "ahubapp_" + await sha256Hex7(`${TICKET_LOGIN}:${tenant2}`);
+  return { tok, hash: await sha256Hex7(tok) };
 }
 async function callAhub(io, wf, envelope) {
   const res = await io.ahub(wf, envelope);
@@ -36106,23 +37282,45 @@ async function withToken(io, wf, build) {
   }
   return r;
 }
-async function openTicket(io, repo, parent, info) {
+async function openTicket(io, repo, parent, parentWhy, info) {
   const [owner, name] = repo.split("/");
-  const body = {
+  const mk = (withParent, note2) => ({
     title: ticketTitle({ name: info.name, wfs: info.wfs }),
-    body: ticketBody(info),
+    body: ticketBody(info) + (note2 ? `
+
+> \u26A0 \u9019\u5F35\u7968\u6C92\u6709\u639B\u7238\u7238\uFF08\u610F\u5716\uFF09\uFF1A${note2}\u3002\u8981\u8B93\u4E4B\u5F8C\u65B0\u958B\u7684\u7968\u639B\u4E0A\uFF1APUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF1B\u9019\u4E00\u5F35\u8ACB\u5230 AHub \u624B\u52D5\u6307\u5B9A\u7238\u7238\u3002` : ""),
     event_key: `code-fp:${info.fp}`,
     proposer: TICKET_LOGIN,
-    ...parent ? { parent } : {}
+    ...withParent ? { parent: withParent } : {}
+  });
+  const send0 = (body2) => withToken(io, "issue_create", (token) => ({ method: "POST", path: `/repos/${repo}/issues`, params: { owner, repo: name }, query: {}, body: body2, token }));
+  const send = async (body2) => {
+    const first = await send0(body2);
+    const cands = first.status === 409 ? first.body.candidates : void 0;
+    if (!Array.isArray(cands) || cands.length === 0) return first;
+    const compared = cands.map((c) => String(c.ref ?? "").trim()).filter(Boolean).map((ref) => ({ ref, reason: `\u9019\u662F\u7A0B\u5F0F\u78BC\u6307\u7D0B ${info.fp}\uFF08\u51FD\u5F0F ${info.name}\uFF09\u7684\u81EA\u52D5\u958B\u7968\uFF1B${ref} \u8655\u7406\u7684\u662F\u53E6\u4E00\u6BB5\u4E0D\u540C\u7684 code\uFF0C\u4E0D\u662F\u540C\u4E00\u500B\u6307\u7D0B` }));
+    return compared.length ? send0({ ...body2, compared }) : first;
   };
-  const r = await withToken(io, "issue_create", (token) => ({ method: "POST", path: `/repos/${repo}/issues`, params: { owner, repo: name }, query: {}, body, token }));
+  let note = parentWhy;
+  let r = await send(mk(parent, note));
+  let parentMissing = "";
+  if (r.status === 422 && parent) {
+    note = `\u7238\u7238\u7968 ${parent} \u5728\u9019\u53F0\u5BE6\u4F8B\u7684 AHub \u627E\u4E0D\u5230\uFF08${String(r.body.message ?? "").slice(0, 80)}\uFF09`;
+    parentMissing = note;
+    r = await send(mk(void 0, note));
+  }
   if (r.status === 404) return { skipped: "AHub \u6C92\u88DD\u6216\u6C92\u6709 " + repo };
   if (r.status >= 200 && r.status < 300) {
     const n = Number(r.body.number);
     const ref = Number.isFinite(n) && n > 0 ? `${repo}#${n}` : String(r.body.ref ?? "");
-    return ref ? { ref } : { error: "\u958B\u7968\u56DE\u61C9\u6C92\u6709\u7968\u865F" };
+    return ref ? { ref, ...note ? { parent_note: note } : {} } : { error: "\u958B\u7968\u56DE\u61C9\u6C92\u6709\u7968\u865F" };
   }
-  return { error: `HTTP ${r.status} ${String(r.body.message ?? "").slice(0, 120)}` };
+  const msg2 = String(r.body.message ?? "").slice(0, 120);
+  if (parentMissing) return { error: `${parentMissing}\uFF1B\u4E0D\u639B\u7238\u7238\u91CD\u958B\u4E5F\u5931\u6557\uFF08AHub \u539F\u8A71\uFF1AHTTP ${r.status} ${msg2}\uFF09` };
+  if (r.status === 422 && !parent) {
+    return { error: `\u9019\u53F0 AHub \u8981\u6C42\u6BCF\u5F35\u7968\u639B\u4E00\u500B\u610F\u5716\uFF08\u7238\u7238\u7968\uFF09\uFF0C\u800C\u9019\u88E1\u9084\u6C92\u8A2D\u5B9A\u3002\u5148 PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF08AHub \u539F\u8A71\uFF1A${msg2}\uFF09` };
+  }
+  return { error: `HTTP ${r.status} ${msg2}` };
 }
 async function commentTicket(io, ref, text) {
   const m = /^([^/]+)\/([^#]+)#(\d+)$/.exec(ref);
@@ -36131,7 +37329,170 @@ async function commentTicket(io, ref, text) {
   return r.status >= 200 && r.status < 300;
 }
 
+// cypher-executor/src/routes/webhooks-named.ts
+init_server_timing();
+init_webhook_handlers();
+
+// cypher-executor/src/lib/http-response-spec.ts
+var DENY = /* @__PURE__ */ new Set([
+  "content-length",
+  "content-encoding",
+  "transfer-encoding",
+  "connection",
+  "host",
+  "set-cookie",
+  "set-cookie2",
+  "upgrade",
+  "keep-alive",
+  "te",
+  "trailer"
+]);
+function extractHttpSpec(data) {
+  const direct = extractFrom(data);
+  if (direct) return direct;
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const o = data;
+    const extra = Object.keys(o).filter((k) => k !== "success" && k !== "data");
+    if (extra.length === 0 && o.data && typeof o.data === "object" && !Array.isArray(o.data)) return extractFrom(o.data);
+  }
+  return null;
+}
+function extractFrom(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const obj = data;
+  const raw2 = obj._http;
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return null;
+  const spec = raw2;
+  const status = spec.status;
+  if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) return null;
+  const headers = {};
+  if (spec.headers && typeof spec.headers === "object" && !Array.isArray(spec.headers)) {
+    for (const [k, v] of Object.entries(spec.headers)) {
+      if (typeof v !== "string" && typeof v !== "number") continue;
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(k)) continue;
+      if (DENY.has(k.toLowerCase())) continue;
+      const val = String(v);
+      if (/[\r\n]/.test(val)) continue;
+      headers[k] = val;
+    }
+  }
+  let body2;
+  if ("body" in spec) {
+    body2 = spec.body;
+  } else {
+    const { _http: _drop, ...rest } = obj;
+    body2 = rest;
+  }
+  return { status, headers, body: body2 };
+}
+function statusForbidsBody(status) {
+  return status === 204 || status === 205 || status === 304;
+}
+
+// cypher-executor/src/routes/webhooks-named.ts
+init_caller_verify();
+init_schemas();
+init_execution_logger();
+init_failure_evidence();
+init_cron_match();
+init_cron_index();
+init_telemetry();
+init_endpoints();
+
+// cypher-executor/src/lib/trace-summary.ts
+var FAILED_OUTPUT_PREVIEW_CHARS = 2048;
+function isFailedOutput(output) {
+  if (!output || typeof output !== "object") return false;
+  const r = output;
+  return r["success"] === false || "error" in r;
+}
+function preview(output) {
+  if (output === void 0) return void 0;
+  let s;
+  try {
+    s = typeof output === "string" ? output : JSON.stringify(output);
+  } catch {
+    return void 0;
+  }
+  if (typeof s !== "string") return void 0;
+  return s.length > FAILED_OUTPUT_PREVIEW_CHARS ? `${s.slice(0, FAILED_OUTPUT_PREVIEW_CHARS)}\u2026(\u622A\u65B7\uFF0C\u5171 ${s.length} \u5B57\u5143)` : s;
+}
+function summarizeTrace(trace) {
+  if (!Array.isArray(trace)) return trace;
+  return trace.map((raw2) => {
+    if (!raw2 || typeof raw2 !== "object") return raw2;
+    const s = raw2;
+    const id = s.nodeId ?? s.node ?? "";
+    if (s.status && !("output" in s) && !("input" in s)) {
+      return { ...raw2, node: id, nodeId: id };
+    }
+    const failed = Boolean(s.error) || isFailedOutput(s.output);
+    const step = {
+      node: id,
+      nodeId: id,
+      ...s.type !== void 0 ? { type: s.type } : {},
+      status: failed ? "failed" : "success",
+      ...s.duration_ms !== void 0 ? { duration_ms: s.duration_ms } : {},
+      ...s.error ? { error: s.error } : {}
+    };
+    if (failed) {
+      const p = preview(s.output);
+      if (p !== void 0) step.output_preview = p;
+    }
+    return step;
+  });
+}
+function wantsFullTrace(query) {
+  return query("trace") === "full";
+}
+function shapeTraceForResponse(result, full) {
+  if (full || result.trace === void 0) return result;
+  return { ...result, trace: summarizeTrace(result.trace), trace_mode: "summary" };
+}
+
+// cypher-executor/src/lib/inflight-coalesce.ts
+var inflight = /* @__PURE__ */ new Map();
+var JOIN_WINDOW_MS = 3e3;
+var MAX_ENTRIES2 = 256;
+function stableStringify(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+  const o = v;
+  return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + stableStringify(o[k])).join(",") + "}";
+}
+function isCoalescable(name, ctx) {
+  return name.startsWith("ahub__") && String(ctx.method ?? "").toUpperCase() === "GET";
+}
+function isAhubWrite(name, ctx) {
+  const m = String(ctx.method ?? "").toUpperCase();
+  return name.startsWith("ahub__") && !!m && m !== "GET" && m !== "HEAD";
+}
+function sealScope(scope) {
+  for (const [k, e] of inflight) if (e.scope === scope) inflight.delete(k);
+}
+async function coalesce(scope, key, run2, now2 = Date.now()) {
+  const fullKey = scope + "\0" + key;
+  const hit = inflight.get(fullKey);
+  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) return { shared: await hit.promise, joined: true };
+  if (inflight.size >= MAX_ENTRIES2) return { shared: await run2(), joined: false };
+  const entry = { startedAt: now2, scope, promise: void 0 };
+  entry.promise = run2();
+  inflight.set(fullKey, entry);
+  const forget = () => {
+    if (inflight.get(fullKey) === entry) inflight.delete(fullKey);
+  };
+  entry.promise.then(forget, forget);
+  return { shared: await entry.promise, joined: false };
+}
+
+// cypher-executor/src/routes/webhooks-named.ts
+init_dataflow_check();
+
 // cypher-executor/src/lib/code-fingerprint-io.ts
+init_kbdb_proxy();
+init_kbdb_caller();
+init_kbdb_transport();
+init_self_dispatch();
 function fpEnabled(env) {
   return !/^(0|off|false|no)$/i.test(String(env.CODE_FP_MODE ?? "").trim());
 }
@@ -36168,13 +37529,75 @@ async function noteCodeFingerprints(env, tenant2, origin2, results) {
     return await recordCodeFingerprints(makeFpIO(env, tenant2, origin2), results, {
       minWorkflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
       ticketRepo: env.CODE_FP_TICKET_REPO || void 0,
-      ticketParent: env.CODE_FP_TICKET_PARENT || "inkstone/InkStoneCo#376",
+      // 沒有內建預設：爸爸票是每個實例自己的設定（見 store 檔頭），這裡只是環境變數的後備
+      ticketParent: env.CODE_FP_TICKET_PARENT || void 0,
       ...Number(env.CODE_FP_WRITE_BUDGET) > 0 ? { writeBudget: Number(env.CODE_FP_WRITE_BUDGET) } : {}
     });
   } catch (e) {
     console.error("[code-fingerprint] failed", e instanceof Error ? e.message : String(e));
     return null;
   }
+}
+function noticesOf(sum2) {
+  if (!sum2) return [];
+  const out = [];
+  for (const t of sum2.tickets_opened) out.push(`\u9019\u6BB5 code \u5728\u591A\u689D\u5DE5\u4F5C\u6D41\u91CD\u8907\u51FA\u73FE\uFF0C\u5DF2\u958B\u7968 ${t.ref} \u8981\u6C42\u505A\u6210\u96F6\u4EF6`);
+  for (const n of sum2.ticket_notes) out.push(`\u6C92\u6709\u639B\u4E0A\u7238\u7238\uFF1A${n}`);
+  for (const f of sum2.ticket_failed) out.push(`\u7F3A\u53E3\u5DF2\u8A18\u5E33\uFF0C\u4F46\u6C92\u958B\u51FA\u7968\uFF08\u6307\u7D0B ${f.fp}\uFF09\uFF1A${f.error}\u3002\u8A2D\u597D\u7238\u7238\u7968\uFF08PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF09\u6216\u6392\u9664\u539F\u56E0\u5F8C\uFF0C\u4E0B\u4E00\u6B21\u63A8\u9001\u6703\u81EA\u52D5\u88DC\u958B\uFF1B\u539F\u56E0\u4E5F\u5728 GET /workflows/code-fingerprints \u8A72\u5217\u7684 last_error`);
+  return out;
+}
+function hasCandidates(results) {
+  return results.some((r) => [...r.functions.keys()].some((fp) => !knownComponentOf(fp)));
+}
+async function readFingerprintReport(env, tenant2, origin2) {
+  const io = makeFpIO(env, tenant2, origin2);
+  const prefix = await fpIdPrefix(tenant2);
+  const fps = [];
+  let workflows = 0;
+  for (let offset = 0; offset < 2e3; offset += 500) {
+    const res = await io.kbdb(`/records/by-template/${T_FP}?limit=500&offset=${offset}`);
+    if (!res.ok) {
+      await res.arrayBuffer().catch(() => void 0);
+      if (res.status === 404) break;
+      throw new Error(`by-template ${T_FP} \u2192 ${res.status}`);
+    }
+    const b = await res.json().catch(() => null);
+    const recs = b?.records ?? [];
+    for (const r of recs) if (r.record_id.startsWith(prefix)) {
+      const v = r.values ?? {};
+      fps.push({ fp: v.fp, name: v.name, len: Number(v.len), workflows: Number(v.wfs), nodes: Number(v.total), ticket: v.ticket || null, reported_total: Number(v.reported_total || 0), known_component: knownComponentOf(String(v.fp)) ?? null, updated_at: v.updated_at });
+    }
+    if (recs.length < 500) break;
+  }
+  const errs = /* @__PURE__ */ new Map();
+  const er = await io.kbdb(`/records/by-template/${T_ERR}?limit=500`);
+  if (er.ok) {
+    const b = await er.json().catch(() => null);
+    const epre = `cfe~${prefix.slice(4, -1)}~`;
+    for (const r of b?.records ?? []) if (r.record_id.startsWith(epre) && r.values?.error) errs.set(String(r.values.fp), r.values.error);
+  } else await er.arrayBuffer().catch(() => void 0);
+  for (const f of fps) f.last_error = f.ticket ? null : errs.get(String(f.fp)) ?? null;
+  const wp = `/records/by-template/${T_WF}?limit=500`;
+  const wr = await io.kbdb(wp);
+  if (wr.ok) {
+    const b = await wr.json().catch(() => null);
+    const wpre = `cfw~${prefix.slice(4, -1)}~`;
+    workflows = (b?.records ?? []).filter((r) => r.record_id.startsWith(wpre)).length;
+  } else await wr.arrayBuffer().catch(() => void 0);
+  fps.sort((a, b) => Number(b.workflows) - Number(a.workflows));
+  const configured = await readConfiguredParent(io);
+  const parent = configured || env.CODE_FP_TICKET_PARENT || "";
+  return {
+    tenant_scope: "record_id \u524D\u7DB4\uFF08\u79DF\u6236\u540D\u7684\u96DC\u6E4A\uFF09\uFF1B\u9019\u4E9B record \u6C92\u6709 owner_id\uFF08\u7CFB\u7D71\u8A18\u5E33\uFF09\uFF0C\u6240\u4EE5 /kbdb/records/by-template/code_fp \u6C38\u9060\u662F 0 \u7B46",
+    ticket_parent: parent || null,
+    ticket_parent_source: configured ? "instance_setting" : env.CODE_FP_TICKET_PARENT ? "env" : "unset",
+    min_workflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
+    workflows_tracked: workflows,
+    fingerprints: fps
+  };
+}
+async function setTicketParent(env, tenant2, origin2, parent, by) {
+  await writeConfiguredParent(makeFpIO(env, tenant2, origin2), parent, by);
 }
 async function noteAppInstallFingerprints(env, tenant2, origin2, decl) {
   if (!fpEnabled(env)) return null;
@@ -36502,33 +37925,33 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
   if (!apiKey) {
     return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
   }
-  const body = await c.req.json().catch(() => null);
-  if (!body?.name || !body.graph) {
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2?.name || !body2.graph) {
     return c.json({ error: "\u7F3A\u5C11\u5FC5\u8981\u6B04\u4F4D\uFF1Aname, graph" }, 400);
   }
-  const displayName = typeof body.display_name === "string" ? body.display_name.trim() : "";
-  if (body.display_name !== void 0 && typeof body.display_name !== "string") {
+  const displayName = typeof body2.display_name === "string" ? body2.display_name.trim() : "";
+  if (body2.display_name !== void 0 && typeof body2.display_name !== "string") {
     return c.json({ error: "display_name \u8981\u662F\u5B57\u4E32" }, 400);
   }
   if ([...displayName].length > 60) {
     return c.json({ error: "display_name \u6700\u9577 60 \u5B57" }, 400);
   }
-  if (typeof body.description !== "string" || body.description.trim() === "") {
+  if (typeof body2.description !== "string" || body2.description.trim() === "") {
     return c.json({
       error: "description \u5FC5\u586B\uFF1A\u8ACB\u64CD\u76E4\u7684 AI \u64DA\u5BE6\u5BEB\u4E00\u53E5\u300C\u9019\u5DE5\u4F5C\u6D41\u80FD\u505A\u4EC0\u9EBC\u300D\uFF08\u5982\u300C\u547C\u53EB\u53EF Upsert Google Sheets\u300D\uFF09\uFF0C\u7528\u6236\u53EF\u518D\u6539\u3002\u4F9B\u8A9E\u610F\u641C\u5C0B\u7528\uFF0C\u4E0D\u662F\u5BEB\u6587\u7AE0\u3002",
       requires: "description"
     }, 400);
   }
-  const name = body.name.trim();
+  const name = body2.name.trim();
   if (!/^[\w-]+$/.test(name)) {
     return c.json({ error: "workflow name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u3001\u5E95\u7DDA\u548C\u9023\u5B57\u865F" }, 400);
   }
-  let graph = body.graph;
-  if (Array.isArray(body.graph.flow) && !Array.isArray(body.graph.nodes)) {
-    const rawConfig = body.config ?? body.graph.config;
+  let graph = body2.graph;
+  if (Array.isArray(body2.graph.flow) && !Array.isArray(body2.graph.nodes)) {
+    const rawConfig = body2.config ?? body2.graph.config;
     try {
       graph = await compileCypherBinding(
-        body.graph.flow,
+        body2.graph.flow,
         rawConfig,
         name,
         name,
@@ -36542,7 +37965,7 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
       return c.json({ error: "\u5716\u5B9A\u7FA9\u7DE8\u8B6F\u5F8C\u4ECD\u7121\u6548\uFF0C\u8ACB\u6AA2\u67E5 flow \u4E09\u5143\u7D44\u8207 config", details: compiled.error.issues }, 400);
     }
   }
-  const security = runSecurityScan(c.env, [{ name, graph, config: body.config }], { selfOrigins: [new URL(c.req.url).origin] });
+  const security = runSecurityScan(c.env, [{ name, graph, config: body2.config }], { selfOrigins: [new URL(c.req.url).origin] });
   if (!security.ok) {
     return c.json({
       error: securityError(security),
@@ -36551,10 +37974,10 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
       next_actions: securityNextActions(security)
     }, 422);
   }
-  const dataflow = await runDataflowCheck(c.env, apiKey, [{ name, graph, config: body.config }], {
+  const dataflow = await runDataflowCheck(c.env, apiKey, [{ name, graph, config: body2.config }], {
     selfOrigin: new URL(c.req.url).origin
   });
-  if (body.check === "strict" && dataflow.checked && !dataflow.ok && body.force !== true) {
+  if (body2.check === "strict" && dataflow.checked && !dataflow.ok && body2.force !== true) {
     return c.json({
       error: `\u6C92\u6709\u5B58\uFF1A\u9019\u652F\u5DE5\u4F5C\u6D41\u6709 ${dataflow.errors.length} \u500B\u8B80\u5BEB\uFF0F\u547C\u53EB\u7684\u554F\u984C\uFF0C\u63A8\u4E0A\u53BB\u6703\u4E00\u76F4\u7A7A\u8F49\u3002\u4FEE\u597D\u518D\u63A8\uFF1B\u78BA\u5B9A\u8981\u63A8\u5C31\u5E36 force: true\u3002`,
       dataflow,
@@ -36563,16 +37986,16 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
   }
   let intentGate = null;
   let intentGateError = "";
-  if (body.check === "strict" || body.check === "report") {
+  if (body2.check === "strict" || body2.check === "report") {
     try {
       const prevRaw = await c.env.WEBHOOKS.get(kvKey(apiKey, name)).catch(() => null);
-      intentGate = await checkIntentGate(c.env, apiKey, { name, graph, config: body.config }, prevRaw ? JSON.parse(prevRaw) : null);
+      intentGate = await checkIntentGate(c.env, apiKey, { name, graph, config: body2.config }, prevRaw ? JSON.parse(prevRaw) : null);
     } catch (e) {
       intentGateError = e instanceof Error ? e.message : String(e);
       console.error("[intent-gate]", intentGateError);
     }
   }
-  if (intentGate && !intentGate.ok && body.check === "strict") {
+  if (intentGate && !intentGate.ok && body2.check === "strict") {
     const gaps = gapsOf(intentGate);
     if (gaps.length && fpEnabled(c.env)) {
       c.executionCtx.waitUntil(gapFingerprints(name, gaps).then((fp) => noteCodeFingerprints(c.env, apiKey, new URL(c.req.url).origin, [fp])).catch(() => void 0));
@@ -36584,14 +38007,14 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
       next_actions: intentGate.unresolved.map((i) => i.message)
     }, 422);
   }
-  const codeFp = fpEnabled(c.env) ? await fingerprintSubjects([{ name, graph, config: body.config }]) : [];
+  const codeFp = fpEnabled(c.env) ? await fingerprintSubjects([{ name, graph, config: body2.config }]) : [];
   const replaceable = hintsOf(codeFp);
   const cronExpr = extractCronExpr(graph);
   const record = {
     name,
     graph,
-    config: body.config,
-    description: body.description.trim(),
+    config: body2.config,
+    description: body2.description.trim(),
     // R1：已驗非空（見上），存 trim 後的值
     ...displayName ? { display_name: displayName } : {},
     created_at: (/* @__PURE__ */ new Date()).toISOString(),
@@ -36635,7 +38058,14 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
     agent_user_agent: c.req.header("User-Agent") ?? void 0
   }, c.executionCtx);
   const baseUrl = new URL(c.req.url).origin;
-  if (codeFp.length) c.executionCtx.waitUntil(noteCodeFingerprints(c.env, apiKey, baseUrl, codeFp).then(() => void 0));
+  let fpNotices = [];
+  if (codeFp.length) {
+    const fpRun = noteCodeFingerprints(c.env, apiKey, baseUrl, codeFp);
+    c.executionCtx.waitUntil(fpRun.then(() => void 0));
+    if (hasCandidates(codeFp)) {
+      fpNotices = noticesOf(await Promise.race([fpRun, new Promise((r) => setTimeout(() => r(null), 2500))]));
+    }
+  }
   return c.json({
     name,
     webhook_url: `${baseUrl}/webhooks/named/${name}/trigger`,
@@ -36643,7 +38073,7 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
     created_at: record.created_at,
     // Arcrun#292：公開觸發是設計（無需金鑰即可 POST）；帶憑證的工作流據此在 push 輸出明講
     public_trigger: true,
-    credentials_used: extractCredentialNames({ graph, config: body.config }),
+    credentials_used: extractCredentialNames({ graph, config: body2.config }),
     // Arcrun#339：讀寫／呼叫檢查（存了不代表沒問題——errors 不是空的就是會空轉）
     dataflow,
     ...security.notices.length ? { security_notices: security.notices } : {},
@@ -36652,24 +38082,47 @@ webhooksNamedRouter.post("/webhooks/named", async (c) => {
     ...security.advice.length ? { advice: security.advice } : {},
     // inkstone/Arcrun#565：指紋對到已有引擎零件的 code（只提醒、不改你的工作流）
     ...replaceable.length ? { replaceable_code: replaceable } : {},
+    ...fpNotices.length ? { code_fingerprint: { notices: fpNotices } } : {},
     // #141 閘 ②：strict 擋下的在上面回了；這裡只剩 report（提醒）、或查不成的誠實標示
     ...intentGate && (!intentGate.ok || intentGate.checked) ? { intent_gate: intentGate } : {},
     ...intentGateError ? { intent_gate_skipped: `\u9598\u2461\u9019\u6B21\u6C92\u67E5\u6210\uFF08${intentGateError.slice(0, 120)}\uFF09\uFF0C\u7167\u653E\u884C\u8655\u7406` } : {},
     // Arcrun#564：跟現有工作流結構相同／相近（同一個 App 的兄弟不算）
     ...twinRes ? { structure_twins: { twins: twinRes.twins, queries: twinRes.queries } } : {},
-    ...dataflow.errors.length || security.advice.length || replaceable.length || twinNext.length || intentGate?.unresolved.length ? { next_actions: [...dataflow.errors.length ? dataflowNextActions(dataflow) : [], ...adviceActions(security.advice), ...replaceable.map((h) => h.message), ...intentGate?.unresolved.map((i) => i.message) ?? [], ...twinNext] } : {}
+    ...dataflow.errors.length || security.advice.length || replaceable.length || fpNotices.length || twinNext.length || intentGate?.unresolved.length ? { next_actions: [...dataflow.errors.length ? dataflowNextActions(dataflow) : [], ...adviceActions(security.advice), ...replaceable.map((h) => h.message), ...fpNotices, ...intentGate?.unresolved.map((i) => i.message) ?? [], ...twinNext] } : {}
   }, 201);
+});
+webhooksNamedRouter.get("/workflows/code-fingerprints", async (c) => {
+  const apiKey = c.req.header("X-Arcrun-API-Key");
+  if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+  try {
+    return c.json(await readFingerprintReport(c.env, apiKey, new URL(c.req.url).origin));
+  } catch (e) {
+    return c.json({ error: `\u8B80\u4E0D\u5230\u6307\u7D0B\u8A18\u5E33\uFF1A${e instanceof Error ? e.message : String(e)}\uFF08\u9019\u662F\u8B80\u4E0D\u5230\uFF0C\u4E0D\u662F\u6C92\u6709\uFF09` }, 502);
+  }
+});
+webhooksNamedRouter.put("/workflows/code-fingerprints/config", async (c) => {
+  const apiKey = c.req.header("X-Arcrun-API-Key");
+  if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+  const body2 = await c.req.json().catch(() => null);
+  const parent = typeof body2?.ticket_parent === "string" ? body2.ticket_parent.trim() : null;
+  if (parent === null || parent !== "" && !PARENT_RE.test(parent)) return c.json({ error: "ticket_parent \u8981\u662F owner/repo#N\uFF08\u4F8B inkstone/InkStoneCo#376\uFF09\uFF0C\u6216\u7A7A\u5B57\u4E32\uFF1D\u6E05\u6389" }, 422);
+  try {
+    await setTicketParent(c.env, apiKey, new URL(c.req.url).origin, parent, c.req.header("X-Arcrun-Actor") ?? "api");
+    return c.json({ ticket_parent: parent || null, note: parent ? "\u4E4B\u5F8C\u65B0\u958B\u7684\u300C\u8A72\u505A\u6210\u96F6\u4EF6\u300D\u7968\u6703\u639B\u9019\u500B\u7238\u7238\uFF1B\u5DF2\u958B\u7684\u7968\u4E0D\u52D5\u3002\u82E5\u9019\u53F0 AHub \u627E\u4E0D\u5230\u5B83\uFF0C\u7968\u7167\u958B\u3001\u4E0D\u639B\u7238\u7238\u4E26\u5728\u63A8\u9001\u56DE\u61C9\u8AAA\u660E\u3002" : "\u5DF2\u6E05\u6389\uFF1A\u4E4B\u5F8C\u958B\u7968\u4E0D\u639B\u7238\u7238\u3002" });
+  } catch (e) {
+    return c.json({ error: `\u6C92\u5B58\u6210\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
+  }
 });
 webhooksNamedRouter.post("/workflows/intent-check", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => null);
-  const name = typeof body?.name === "string" && body.name.trim() ? body.name.trim() : "dry_run";
-  const graph = body?.graph ?? (Array.isArray(body?.flow) ? { flow: body.flow, config: body.config } : null);
+  const body2 = await c.req.json().catch(() => null);
+  const name = typeof body2?.name === "string" && body2.name.trim() ? body2.name.trim() : "dry_run";
+  const graph = body2?.graph ?? (Array.isArray(body2?.flow) ? { flow: body2.flow, config: body2.config } : null);
   if (!graph) return c.json({ error: "\u7F3A\u5C11 graph\uFF08\u6216 flow\uFF0Bconfig\uFF09" }, 400);
-  const prevRaw = body?.name ? await c.env.WEBHOOKS.get(kvKey(apiKey, name)).catch(() => null) : null;
+  const prevRaw = body2?.name ? await c.env.WEBHOOKS.get(kvKey(apiKey, name)).catch(() => null) : null;
   try {
-    const gate = await checkIntentGate(c.env, apiKey, { name, graph, config: body?.config }, prevRaw ? JSON.parse(prevRaw) : null);
+    const gate = await checkIntentGate(c.env, apiKey, { name, graph, config: body2?.config }, prevRaw ? JSON.parse(prevRaw) : null);
     return c.json({ ...gate, next_actions: gate.unresolved.map((i) => i.message) });
   } catch (e) {
     return c.json({ error: `\u9598\u2461\u6AA2\u67E5\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
@@ -36687,10 +38140,10 @@ webhooksNamedRouter.get("/workflows/dataflow", async (c) => {
 webhooksNamedRouter.post("/workflows/needs-match", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => null);
-  const needs = typeof body?.needs === "string" ? body.needs.trim() : "";
+  const body2 = await c.req.json().catch(() => null);
+  const needs = typeof body2?.needs === "string" ? body2.needs.trim() : "";
   if (!needs) return c.json({ error: "needs \u5FC5\u586B\uFF1A\u4E00\u53E5\u8A71\u5BEB\u300C\u9700\u8981\u54EA\u4E9B\u7D50\u69CB\u300D\uFF08\u4F8B\uFF1A\u6BCF\u65E5\u7D00\u9304\u4E00\u500B\u6578\u5B57\uFF09" }, 400);
-  return c.json(await matchNeeds(c.env, apiKey, needs, typeof body?.exclude_prefix === "string" ? body.exclude_prefix : ""));
+  return c.json(await matchNeeds(c.env, apiKey, needs, typeof body2?.exclude_prefix === "string" ? body2.exclude_prefix : ""));
 });
 webhooksNamedRouter.get("/workflows/search", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
@@ -36737,16 +38190,16 @@ webhooksNamedRouter.post("/workflows/backfill-search-entries", async (c) => {
 });
 webhooksNamedRouter.post("/webhooks/named/migrate-cron-index", async (c) => {
   const list = await c.env.WEBHOOKS.list({ prefix: "cron-idx:" });
-  let migrated = 0, skipped = 0;
+  let migrated = 0, skipped2 = 0;
   const errors = [];
   for (const k of list.keys) {
     if (k.name === CRON_INDEX_KEY) {
-      skipped++;
+      skipped2++;
       continue;
     }
     const parts = k.name.split(":");
     if (parts.length < 3) {
-      skipped++;
+      skipped2++;
       continue;
     }
     const apiKey = parts[1];
@@ -36754,12 +38207,12 @@ webhooksNamedRouter.post("/webhooks/named/migrate-cron-index", async (c) => {
     try {
       const raw2 = await c.env.WEBHOOKS.get(k.name, "text");
       if (!raw2) {
-        skipped++;
+        skipped2++;
         continue;
       }
       const idx = JSON.parse(raw2);
       if (!idx.cron_expr) {
-        skipped++;
+        skipped2++;
         continue;
       }
       await updateCronIndexEntry(c.env.WEBHOOKS, apiKey, name, idx.cron_expr);
@@ -36768,7 +38221,7 @@ webhooksNamedRouter.post("/webhooks/named/migrate-cron-index", async (c) => {
       errors.push(`${k.name}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  return c.json({ success: errors.length === 0, migrated, skipped, errors });
+  return c.json({ success: errors.length === 0, migrated, skipped: skipped2, errors });
 });
 webhooksNamedRouter.post("/webhooks/named/:name/trigger", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
@@ -36793,9 +38246,9 @@ async function triggerNamed(c, apiKey, name) {
   }
   let triggerContext = {};
   try {
-    const body = await c.req.json().catch(() => null);
-    if (body && typeof body === "object") {
-      triggerContext = body;
+    const body2 = await c.req.json().catch(() => null);
+    if (body2 && typeof body2 === "object") {
+      triggerContext = body2;
     }
   } catch {
   }
@@ -36838,8 +38291,8 @@ function queryStringContext(c) {
   return { ...c.req.query() };
 }
 async function bodyContext(c) {
-  const body = await c.req.json().catch(() => null);
-  return body && typeof body === "object" ? body : {};
+  const body2 = await c.req.json().catch(() => null);
+  return body2 && typeof body2 === "object" ? body2 : {};
 }
 async function queryNamed(c, apiKey, name, triggerContext) {
   if (isAhubWrite(name, triggerContext)) sealScope(apiKey);
@@ -36911,13 +38364,15 @@ async function queryNamedRun(c, apiKey, name, triggerContext) {
     );
   }
   const timing = buildServerTiming(result.trace);
+  const rowsUsed = kbdbRowsFromTrace(result.trace);
   return new Response(httpSpec && statusForbidsBody(httpSpec.status) ? null : serialized, {
     status: httpSpec?.status ?? 200,
     headers: {
       ...httpSpec?.headers ?? {},
       "Content-Type": "application/json; charset=UTF-8",
       "X-Arcrun-Duration-Ms": String(result.duration_ms),
-      ...timing ? { "Server-Timing": timing } : {}
+      ...timing ? { "Server-Timing": timing } : {},
+      ...rowsUsed ? { "X-KBDB-Rows-Read": String(rowsUsed.read), "X-KBDB-Rows-Written": String(rowsUsed.written) } : {}
     }
   });
 }
@@ -37017,7 +38472,7 @@ async function kFetch2(env, path, init) {
     throw new PlatformUserStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex7(input) {
+async function sha256Hex8(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -37061,8 +38516,8 @@ function toUser(recordId, v) {
 async function findByHash2(env, field, hash) {
   const res = await kFetch2(env, `/records/by-source/${TEMPLATE}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(hash)}`);
   if (!res.ok) throw new EphemeralStoreError(`GET /records/by-source(${TEMPLATE}) \u2192 ${res.status}`, res.status);
-  const body = await res.json().catch(() => null);
-  const id = body?.record_ids?.[0];
+  const body2 = await res.json().catch(() => null);
+  const id = body2?.record_ids?.[0];
   if (!id) return null;
   const rec = await kFetch2(env, `/records/${encodeURIComponent(id)}`);
   if (rec.status === 404) return null;
@@ -37071,20 +38526,20 @@ async function findByHash2(env, field, hash) {
   return recBody?.record ?? null;
 }
 async function findPlatformUserByProvider(env, provider, providerId) {
-  const hash = await sha256Hex7(`${provider}:${providerId}`);
+  const hash = await sha256Hex8(`${provider}:${providerId}`);
   const found = await findByHash2(env, "provider_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function findPlatformUserByApiKey(env, apiKey) {
-  const hash = await sha256Hex7(apiKey);
+  const hash = await sha256Hex8(apiKey);
   const found = await findByHash2(env, "api_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function createPlatformUser(env, input) {
   await ensureTemplate5(env);
   const values = {
-    provider_key_hash: await sha256Hex7(`${input.provider}:${input.provider_id}`),
-    api_key_hash: await sha256Hex7(input.api_key),
+    provider_key_hash: await sha256Hex8(`${input.provider}:${input.provider_id}`),
+    api_key_hash: await sha256Hex8(input.api_key),
     email: input.email,
     display_name: input.display_name,
     avatar_url: input.avatar_url ?? "",
@@ -37096,8 +38551,8 @@ async function createPlatformUser(env, input) {
   };
   const res = await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: TEMPLATE, values }) });
   if (!res.ok) throw new PlatformUserStoreError(`POST /records(${TEMPLATE}) \u2192 ${res.status}`);
-  const body = await res.json().catch(() => null);
-  const recordId = body?.record?.record_id;
+  const body2 = await res.json().catch(() => null);
+  const recordId = body2?.record?.record_id;
   if (!recordId) throw new PlatformUserStoreError("POST /records \u56DE\u61C9\u7F3A record_id");
   return { ...input, record_id: recordId, created_at: values.created_at, revoked: false };
 }
@@ -37107,7 +38562,7 @@ async function updatePlatformUser(env, recordId, patch2) {
   if (patch2.avatar_url !== void 0) values.avatar_url = patch2.avatar_url ?? "";
   if (patch2.api_key !== void 0) {
     values.api_key = patch2.api_key;
-    values.api_key_hash = await sha256Hex7(patch2.api_key);
+    values.api_key_hash = await sha256Hex8(patch2.api_key);
   }
   if (patch2.revoked !== void 0) values.revoked = String(patch2.revoked);
   if (Object.keys(values).length === 0) return;
@@ -37472,13 +38927,13 @@ init_paused_runs();
 init_run_scratch();
 var resumeRouter = new Hono2();
 resumeRouter.post("/workflows/resume", async (c) => {
-  let body;
+  let body2;
   try {
-    body = await c.req.json();
+    body2 = await c.req.json();
   } catch {
     return c.json({ error: "request body \u5FC5\u9808\u70BA JSON" }, 400);
   }
-  const taskId = typeof body.task_id === "string" ? body.task_id : void 0;
+  const taskId = typeof body2.task_id === "string" ? body2.task_id : void 0;
   if (!taskId) {
     return c.json({ error: "task_id \u5FC5\u586B" }, 400);
   }
@@ -37491,12 +38946,12 @@ resumeRouter.post("/workflows/resume", async (c) => {
     });
   }
   const callbackResult = {
-    success: body.success ?? true,
-    data: body.data,
-    error: body.error
+    success: body2.success ?? true,
+    data: body2.data,
+    error: body2.error
   };
   const loader = createComponentLoader(c.env);
-  const executor = new GraphExecutor(loader, void 0, c.env, state.api_key);
+  const executor = new GraphExecutor(loader, createWorkflowLoader(c.env, state.api_key), c.env, state.api_key);
   const start = Date.now();
   try {
     const result = await executor.resumeFromPaused({
@@ -38606,8 +40061,8 @@ init_dist();
 var artifactsRouter = new Hono2();
 var MAX_RAW_BYTES = 1e6;
 var TOKEN_MAX_TTL = 3600;
-function err2(c, status, code, message2) {
-  return c.json({ success: false, errors: [{ code, message: message2 }] }, status);
+function err2(c, status, code, message3) {
+  return c.json({ success: false, errors: [{ code, message: message3 }] }, status);
 }
 var UNAVAILABLE = "\u9019\u500B CF \u5E33\u865F\u6C92\u6709\u958B Artifacts\uFF08\u6216\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u7D81\u4E0A\u5B83\uFF09\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\uFF0F\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u9700\u8981\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002";
 async function repoOf(c, name) {
@@ -38733,13 +40188,13 @@ artifactsRouter.get("/artifacts/repos/:repo/refs", async (c) => {
 artifactsRouter.post("/artifacts/repos/:repo/credential", async (c) => {
   const r = await repoOf(c, c.req.param("repo"));
   if (isRes(r)) return r;
-  const body = await c.req.json().catch(() => ({}));
-  const scope = body.scope === "write" ? "write" : "read";
-  const ttl = Math.min(TOKEN_MAX_TTL, Math.max(60, Math.floor(Number(body.ttl)) || 600));
+  const body2 = await c.req.json().catch(() => ({}));
+  const scope = body2.scope === "write" ? "write" : "read";
+  const ttl = Math.min(TOKEN_MAX_TTL, Math.max(60, Math.floor(Number(body2.ttl)) || 600));
   try {
     const info = await r.h.info();
     const t = await r.h.createToken(scope, ttl);
-    console.log(`[artifacts] credential issued repo=${info.name} scope=${scope} ttl=${ttl} by=${String(body.by ?? "").slice(0, 80)}`);
+    console.log(`[artifacts] credential issued repo=${info.name} scope=${scope} ttl=${ttl} by=${String(body2.by ?? "").slice(0, 80)}`);
     return c.json({
       success: true,
       repo: info.name,
@@ -38757,9 +40212,9 @@ artifactsRouter.post("/artifacts/repos/:repo/credential", async (c) => {
 artifactsRouter.post("/artifacts/repos/:repo/commit", async (c) => {
   const r = await repoOf(c, c.req.param("repo"));
   if (isRes(r)) return r;
-  const body = await c.req.json().catch(() => null);
-  if (!body || typeof body !== "object") return err2(c, 400, "bad_body", "body \u8981\u662F JSON");
-  const by = body.by && typeof body.by === "object" ? body.by : {};
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2 || typeof body2 !== "object") return err2(c, 400, "bad_body", "body \u8981\u662F JSON");
+  const by = body2.by && typeof body2.by === "object" ? body2.by : {};
   const name = String(by.name ?? "ahub").replace(/[^\w.@-]/g, "").slice(0, 60) || "ahub";
   const trailer = `
 
@@ -38772,11 +40227,11 @@ AHub-Session: ${String(by.session).replace(/[\r\n]/g, " ").slice(0, 200)}` : ""}
       remote: info.remote,
       token: t.plaintext,
       handle: r.h,
-      branch: String(body.branch ?? ""),
-      from: body.from ? String(body.from) : void 0,
-      message: String(body.message ?? "").trim() + trailer,
+      branch: String(body2.branch ?? ""),
+      from: body2.from ? String(body2.from) : void 0,
+      message: String(body2.message ?? "").trim() + trailer,
       author: { name, email: `${name}@ahub.arcrun` },
-      files: Array.isArray(body.files) ? body.files : []
+      files: Array.isArray(body2.files) ? body2.files : []
     });
     try {
       await r.h.revokeToken(t.id);
@@ -38791,11 +40246,11 @@ AHub-Session: ${String(by.session).replace(/[\r\n]/g, " ").slice(0, 200)}` : ""}
 artifactsRouter.post("/artifacts/repos/:repo/branch", async (c) => {
   const r = await repoOf(c, c.req.param("repo"));
   if (isRes(r)) return r;
-  const body = await c.req.json().catch(() => ({}));
+  const body2 = await c.req.json().catch(() => ({}));
   try {
     const info = await r.h.info();
     const t = await r.h.createToken("write", 120);
-    const out = await createBranch({ remote: info.remote, token: t.plaintext, branch: String(body.branch ?? ""), from: body.from ? String(body.from) : void 0 });
+    const out = await createBranch({ remote: info.remote, token: t.plaintext, branch: String(body2.branch ?? ""), from: body2.from ? String(body2.from) : void 0 });
     try {
       await r.h.revokeToken(t.id);
     } catch {
@@ -39018,10 +40473,10 @@ function parseSprintTaskBoard(md, sprintFile) {
     if (m) {
       current = null;
       const status = classifyBoardMark(m[1]);
-      const body = m[2];
-      const title = cleanBoardTitle(body);
+      const body2 = m[2];
+      const title = cleanBoardTitle(body2);
       if (status === null || !title) continue;
-      current = { title, status, completed_days: extractCompletedDays(body), sprint: sprintFile };
+      current = { title, status, completed_days: extractCompletedDays(body2), sprint: sprintFile };
       tasks.push(current);
       continue;
     }
@@ -39478,10 +40933,10 @@ consoleDashboardRouter.get("/console/triage-data", async (c) => {
 consoleDashboardRouter.post("/console/triage-check", async (c) => {
   const ok = await validateConsoleSession(c.env, c.req.header("authorization"));
   if (!ok) return c.json({ error: "\u9700\u8981\u767B\u5165\uFF08console session\uFF09" }, 401);
-  const body = await c.req.json().catch(() => null);
-  const entryId = typeof body?.entry_id === "string" ? body.entry_id.trim() : "";
+  const body2 = await c.req.json().catch(() => null);
+  const entryId = typeof body2?.entry_id === "string" ? body2.entry_id.trim() : "";
   if (!entryId) return c.json({ error: "entry_id \u5FC5\u586B" }, 400);
-  const action = body?.action === "restore" ? "restore" : "check";
+  const action = body2?.action === "restore" ? "restore" : "check";
   const tenant2 = knowledgeOwner(c.env);
   const { base, headers } = kbdbBase(c.env);
   const got = await fetchJson(
@@ -39615,21 +41070,21 @@ async function exchangeAuthorizationCode(p, fetchFn = fetch) {
   } catch (e) {
     return { ok: false, code: "unreachable", message: `\u9023\u4E0D\u4E0A token \u7DB2\u5740\uFF1A${e instanceof Error ? e.message : String(e)}` };
   }
-  const body = await res.json().catch(() => null);
-  if (!res.ok || !body || body.error) {
-    const code = body?.error || `http_${res.status}`;
+  const body2 = await res.json().catch(() => null);
+  if (!res.ok || !body2 || body2.error) {
+    const code = body2?.error || `http_${res.status}`;
     const hint = OAUTH_ERROR_HINT[code];
-    const desc = body?.error_description ? `\uFF08${body.error_description}\uFF09` : "";
+    const desc = body2?.error_description ? `\uFF08${body2.error_description}\uFF09` : "";
     return { ok: false, code, message: `\u5C0D\u65B9\u62D2\u7D55\uFF1A${hint ?? code}${desc}` };
   }
-  if (!body.refresh_token) {
+  if (!body2.refresh_token) {
     return {
       ok: false,
       code: "no_refresh_token",
       message: "\u5C0D\u65B9\u6C92\u6709\u7D66\u9577\u671F\u6388\u6B0A\uFF08refresh token\uFF09\u3002\u6709\u4E9B\u670D\u52D9\u8981\u5728\u300C\u984D\u5916\u53C3\u6578\u300D\u52A0\u4E0A\u96E2\u7DDA\u6388\u6B0A\u7684\u53C3\u6578\u624D\u6703\u7D66\uFF1B\u4E5F\u53EF\u80FD\u9019\u500B\u670D\u52D9\u7684\u6388\u6B0A\u4E0D\u6703\u904E\u671F\u3001\u4E0D\u8D70 refresh"
     };
   }
-  return { ok: true, refreshToken: body.refresh_token, accessToken: body.access_token ?? "", scope: body.scope ?? "" };
+  return { ok: true, refreshToken: body2.refresh_token, accessToken: body2.access_token ?? "", scope: body2.scope ?? "" };
 }
 function buildOauthRecipe(p) {
   const base = p.apiBaseUrl || new URL(p.tokenUrl).origin;
@@ -39710,35 +41165,35 @@ portalOauthRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    if (!validConnectName(body?.name)) {
+    const body2 = await c.req.json().catch(() => null);
+    if (!validConnectName(body2?.name)) {
       return c.json({ error: "\u9023\u7DDA\u540D\u7A31\uFF1A\u82F1\u6587\u958B\u982D\uFF0C\u53EA\u80FD\u82F1\u6587\u3001\u6578\u5B57\u3001\u5E95\u7DDA" }, 400);
     }
-    let clientId = typeof body?.client_id === "string" ? body.client_id.trim() : "";
-    if (!clientId && validConnectName(body?.name)) {
-      const idName = clientIdName(body.name);
+    let clientId = typeof body2?.client_id === "string" ? body2.client_id.trim() : "";
+    if (!clientId && validConnectName(body2?.name)) {
+      const idName = clientIdName(body2.name);
       const got = await resolveSecretsFromNewHome(c.env, credentialOwner(c.env), [idName]).catch(() => ({}));
       clientId = (got[idName] || "").trim();
     }
     if (!clientId) return c.json({ error: "\u7528\u6236\u7AEF ID \u5FC5\u586B" }, 400);
-    const authorizeUrl = normalizeHttpsUrl(body?.authorize_url);
+    const authorizeUrl = normalizeHttpsUrl(body2?.authorize_url);
     if (!authorizeUrl) return c.json({ error: "\u6388\u6B0A\u7DB2\u5740\u5FC5\u586B\uFF0C\u4E14\u8981\u662F https \u958B\u982D" }, 400);
-    const tokenUrl = normalizeHttpsUrl(body?.token_url);
+    const tokenUrl = normalizeHttpsUrl(body2?.token_url);
     if (!tokenUrl) return c.json({ error: "token \u7DB2\u5740\u5FC5\u586B\uFF0C\u4E14\u8981\u662F https \u958B\u982D" }, 400);
-    const scopes = normalizeScopes(body?.scopes);
+    const scopes = normalizeScopes(body2?.scopes);
     if (!scopes) return c.json({ error: "\u7BC4\u570D\u683C\u5F0F\u4E0D\u5C0D\uFF08\u7A7A\u767D\u5206\u9694\uFF0C\u6BCF\u500B\u4E0D\u542B\u7A7A\u767D\uFF09" }, 400);
-    const extra = normalizeExtraParams(body?.extra_params);
+    const extra = normalizeExtraParams(body2?.extra_params);
     if (extra === null) return c.json({ error: "\u984D\u5916\u53C3\u6578\u683C\u5F0F\u8981\u50CF a=b&c=d\uFF0C\u4E14\u4E0D\u80FD\u84CB\u6389 client_id\uFF0Fredirect_uri\uFF0Fscope\uFF0Fstate \u9019\u4E9B\u5354\u5B9A\u6B04\u4F4D" }, 400);
-    const verifyRaw = typeof body?.verify_url === "string" ? body.verify_url.trim() : "";
+    const verifyRaw = typeof body2?.verify_url === "string" ? body2.verify_url.trim() : "";
     const verifyUrl = verifyRaw ? normalizeHttpsUrl(verifyRaw) : "";
     if (verifyUrl === null) return c.json({ error: "\u9A57\u8B49\u7DB2\u5740\u8981\u662F https \u958B\u982D\uFF08\u6216\u7559\u7A7A\uFF09" }, 400);
-    const apiRaw = typeof body?.api_base_url === "string" ? body.api_base_url.trim() : "";
+    const apiRaw = typeof body2?.api_base_url === "string" ? body2.api_base_url.trim() : "";
     const apiBase = apiRaw ? normalizeHttpsUrl(apiRaw) : "";
     if (apiBase === null) return c.json({ error: "API \u7DB2\u5740\u8981\u662F https \u958B\u982D\uFF08\u6216\u7559\u7A7A\uFF09" }, 400);
-    const credService = typeof body?.service === "string" && body.service.trim() ? body.service.trim() : OAUTH_DEFAULT_CRED_SERVICE;
+    const credService = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : OAUTH_DEFAULT_CRED_SERVICE;
     const owner = credentialOwner(c.env);
-    const name = body.name;
-    const secret = typeof body?.client_secret === "string" ? body.client_secret.trim() : "";
+    const name = body2.name;
+    const secret = typeof body2?.client_secret === "string" ? body2.client_secret.trim() : "";
     const secretName = clientSecretName(name);
     if (secret) {
       try {
@@ -39880,9 +41335,9 @@ portalOauthRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalAdmin(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const code = typeof body?.code === "string" ? body.code : "";
-    const state = typeof body?.state === "string" ? body.state : "";
+    const body2 = await c.req.json().catch(() => null);
+    const code = typeof body2?.code === "string" ? body2.code : "";
+    const state = typeof body2?.state === "string" ? body2.state : "";
     if (!code || !state) return c.json({ error: "\u7F3A\u6388\u6B0A\u78BC" }, 400);
     const r = await completeConnect(c.env, selfOrigin(c), code, state);
     if (!r.ok) return c.json({ error: r.error, ...r.code ? { code: r.code } : {} }, r.status);
@@ -40609,7 +42064,7 @@ async function resolveCatalog(env, fetchImpl = fetch, bundled = APP_CATALOG) {
     sources: reads.map((r) => r.report)
   };
 }
-async function sha256Hex8(buf) {
+async function sha256Hex9(buf) {
   const d = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -40625,7 +42080,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   const buf = await res.arrayBuffer();
   if (buf.byteLength > MAX_PACKAGE_BYTES) return fail2("too_big", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u592A\u5927\u4E86\uFF0C\u4E0D\u50CF\u662F\u4E00\u500B App`, "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u78BA\u8A8D\u3002");
   if (entry.package.sha256) {
-    const got = await sha256Hex8(buf);
+    const got = await sha256Hex9(buf);
     if (got !== entry.package.sha256) {
       return fail2("hash_mismatch", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u8DDF\u76EE\u9304\u4E0A\u5BEB\u7684\u96DC\u6E4A\u5C0D\u4E0D\u4E0A\uFF0C\u6C92\u6709\u5B89\u88DD`, "\u6A94\u6848\u5728\u50B3\u8F38\u4E2D\u88AB\u6539\u904E\u3001\u6216\u4F86\u6E90\u7684\u76EE\u9304\u8207\u6A94\u6848\u4E0D\u540C\u6B65\uFF1B\u6C92\u6709\u52D5\u5230\u4F60\u5DF2\u88DD\u7684\u7248\u672C\u3002\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
     }
@@ -40730,6 +42185,99 @@ async function listAppsWithBuiltins(env, tenant2, base, preloaded) {
   for (const f of r.failed) console.warn(`[builtin-app] \u88DC\u88DD ${f.id} \u5931\u6557\uFF1A${f.error}`);
   if (r.installed.length === 0) return apps;
   return listInstalledApps(env, tenant2);
+}
+
+// cypher-executor/src/lib/app-auto-update.ts
+init_app_system();
+init_permission_core();
+var RETRY_AFTER_FAIL_MS2 = 6e4;
+var RECHECK_CONSENT_MS = 10 * 6e4;
+var MAX_RESUME_STEPS2 = 30;
+var inflight3 = /* @__PURE__ */ new Map();
+var skipped = /* @__PURE__ */ new Map();
+var progress2 = /* @__PURE__ */ new Map();
+function autoUpdateEnabled(env) {
+  return String(env.APP_AUTO_UPDATE ?? "").trim().toLowerCase() !== "off";
+}
+function autoUpdateCandidates(apps, entries, engineVersion) {
+  const out = [];
+  for (const a of apps) {
+    if (a.origin && a.origin !== "market") continue;
+    const info = updateInfo(a.version, a.id, entries, engineVersion);
+    if (!info.update_available || info.engine_blocked) continue;
+    const entry = findCatalogEntry(a.id, entries);
+    if (!entry) continue;
+    out.push({ id: a.id, from: a.version, entry, to: catalogVersion(entry) });
+  }
+  return out;
+}
+async function autoUpdateApps(env, tenant2, apps, entries, coords, now2 = Date.now, fetchImpl = fetch) {
+  const out = { updated: [], skipped: [] };
+  if (!autoUpdateEnabled(env)) return out;
+  const byId = new Map(apps.map((a) => [a.id, a]));
+  for (const cand of autoUpdateCandidates(apps, entries, env.ARCRUN_BUNDLE_VERSION)) {
+    const key = `${tenant2}|${cand.id}|${cand.to}`;
+    const prev = skipped.get(key);
+    if (prev && now2() - prev.at < prev.ttl) {
+      out.skipped.push({ id: cand.id, to: cand.to, reason: "backoff" });
+      continue;
+    }
+    const running = inflight3.get(key);
+    const job = running ?? updateOne(env, tenant2, byId.get(cand.id), cand, coords, now2, fetchImpl);
+    if (!running) inflight3.set(key, job);
+    try {
+      const r = await job;
+      out.updated.push(...r.updated);
+      out.skipped.push(...r.skipped);
+    } finally {
+      if (!running) inflight3.delete(key);
+    }
+  }
+  return out;
+}
+async function updateOne(env, tenant2, installed, cand, coords, now2, fetchImpl) {
+  const key = `${tenant2}|${cand.id}|${cand.to}`;
+  const res = { updated: [], skipped: [] };
+  const skip2 = (reason, ttl, why) => {
+    skipped.set(key, { at: now2(), ttl });
+    console.warn(`[app-auto-update] ${cand.id} ${cand.from}\u2192${cand.to} \u6C92\u6709\u81EA\u52D5\u63DB\uFF1A${why}`);
+    res.skipped.push({ id: cand.id, to: cand.to, reason });
+    return res;
+  };
+  try {
+    let declaration = cand.entry.declaration;
+    if (!declaration && isMarketEntry(cand.entry)) {
+      const got = await fetchMarketDeclaration(cand.entry, fetchImpl);
+      if (!got.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, got.error);
+      declaration = got.declaration;
+    }
+    if (!declaration) return skip2("failed", RETRY_AFTER_FAIL_MS2, "\u76EE\u9304\u689D\u76EE\u6C92\u6709\u5BA3\u544A");
+    const pv = previewAppPermissions(env, declaration, coords);
+    if (!pv.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, `${pv.step}\uFF1A${pv.error}`);
+    if (pv.security) return skip2("unsafe", RECHECK_CONSENT_MS, "\u5B89\u5168\u6383\u63CF\u6709\u547D\u4E2D\uFF0C\u4EA4\u7D66\u4EBA\u770B");
+    const upd = permissionUpdateFor(installed, pv.table);
+    if (!upd || upd.needs_consent) return skip2("needs_consent", RECHECK_CONSENT_MS, "\u65B0\u7248\u591A\u8981\u4E86\u6B0A\u9650\uFF08\u6216\u820A\u7D00\u9304\u6BD4\u5C0D\u4E0D\u4E86\uFF09\uFF0C\u7B49\u7BA1\u7406\u54E1\u5728 Portal \u540C\u610F");
+    const pk = `${tenant2}|${cand.id}`;
+    let resumeFrom = progress2.get(pk)?.from ?? 0;
+    let resumeHash = progress2.get(pk)?.hash;
+    for (let step = 0; step < MAX_RESUME_STEPS2; step++) {
+      const r = await installApp(env, tenant2, declaration, { coords, resumeFrom, resumeHash, origin: "market", catalogAuthor: cand.entry.author });
+      if (!r.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, (r.errors ?? [r.hint ?? "\u5B89\u88DD\u5931\u6557"]).join("\uFF1B"));
+      if (r.in_progress) {
+        resumeFrom = r.resume_from ?? resumeFrom;
+        resumeHash = r.resume_hash;
+        progress2.set(pk, { from: resumeFrom, hash: resumeHash });
+        continue;
+      }
+      progress2.delete(pk);
+      res.updated.push({ id: cand.id, from: cand.from, to: cand.to });
+      console.info(`[app-auto-update] ${cand.id} ${cand.from}\u2192${cand.to} \u5DF2\u81EA\u52D5\u63DB\u4E0A\uFF08\u6C92\u6709\u6B0A\u9650\u5DEE\u7570\uFF09`);
+      return res;
+    }
+    return skip2("failed", RETRY_AFTER_FAIL_MS2, "\u5206\u6BB5\u5B89\u88DD\u8D85\u904E\u4E0A\u9650\uFF0C\u4E0B\u6B21\u6253\u958B Portal \u63A5\u8457\u88DD");
+  } catch (e) {
+    return skip2("failed", RETRY_AFTER_FAIL_MS2, e instanceof Error ? e.message : String(e));
+  }
 }
 
 // cypher-executor/src/routes/portal-data.ts
@@ -40958,8 +42506,8 @@ var SLOTS3 = {
   [T_PROBE_DAY]: ["user_id", "day", "count"]
 };
 var ProofreadStoreError = class extends Error {
-  constructor(message2, status) {
-    super(message2);
+  constructor(message3, status) {
+    super(message3);
     this.status = status;
     this.name = "ProofreadStoreError";
   }
@@ -40973,12 +42521,12 @@ async function kFetch3(env, path, init) {
     throw new ProofreadStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex9(input) {
+async function sha256Hex10(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function shortHash(input) {
-  return (await sha256Hex9(input)).slice(0, 16);
+  return (await sha256Hex10(input)).slice(0, 16);
 }
 var ensured2 = /* @__PURE__ */ new Set();
 async function ensureTemplate6(env, name) {
@@ -41062,7 +42610,7 @@ async function patch(env, id, values) {
 }
 async function upsertByKey(env, template, key, values) {
   await ensureTemplate6(env, template);
-  const k = await sha256Hex9(`${template}:${key}`);
+  const k = await sha256Hex10(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   if (ids[0]) {
     await patch(env, ids[0], values);
@@ -41071,7 +42619,7 @@ async function upsertByKey(env, template, key, values) {
   return create(env, template, { ...values, k });
 }
 async function getByKey(env, template, key) {
-  const k = await sha256Hex9(`${template}:${key}`);
+  const k = await sha256Hex10(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   return ids[0] ? getRec(env, ids[0]) : null;
 }
@@ -41350,8 +42898,8 @@ async function reextractSupplement(env, supplementId, now2 = Date.now()) {
     releaseBody(res);
     return { status: "failed", reason: `\u8B80\u5361\u5931\u6557 HTTP ${res.status}` };
   }
-  const body = await res.json().catch(() => null);
-  const hit = (body?.entries ?? []).find((e) => e.id && typeof e.content === "string" && e.content.includes(paragraph));
+  const body2 = await res.json().catch(() => null);
+  const hit = (body2?.entries ?? []).find((e) => e.id && typeof e.content === "string" && e.content.includes(paragraph));
   if (!hit || !hit.id || typeof hit.content !== "string") {
     await mark("no_match", "\u5361\u4E0A\u5DF2\u627E\u4E0D\u5230\u539F\u6BB5\u843D\uFF08\u53EF\u80FD\u5DF2\u88AB\u91CD\u65B0\u8403\u53D6\uFF09");
     return { status: "no_match", reason: "\u5361\u4E0A\u5DF2\u627E\u4E0D\u5230\u539F\u6BB5\u843D" };
@@ -41436,9 +42984,9 @@ init_ui_surface();
 var FENCE = /(~~~|```)a2ui[ \t]*\r?\n([\s\S]*?)\r?\n?\1/i;
 var ASK_FENCE = /(~~~|```)ask[ \t]*\r?\n([\s\S]*?)\r?\n?\1/i;
 var OPEN_FENCE = /(~~~|```)(a2ui|ask)[\s\S]*$/i;
-function surfaceFromAsk(body) {
+function surfaceFromAsk(body2) {
   const field = (names) => {
-    for (const line of body.split(/\r?\n/)) {
+    for (const line of body2.split(/\r?\n/)) {
       const m = /^\s*[-*]?\s*([^：:]{1,6})[：:]\s*(.*)$/.exec(line);
       if (m && names.includes(m[1].trim())) return m[2].trim();
     }
@@ -41590,10 +43138,10 @@ function buildUserPrompt(question, cards, history) {
   const multiAccount = new Set(cards.map((c) => c.account_id)).size > 1;
   const cardText = cards.length ? cards.map((c, i) => {
     const where3 = multiAccount ? `\u5E33\u865F\u300C${c.account}\u300D\uFF0F\u5EAB\u300C${c.library}\u300D` : `\u5EAB\u300C${c.library}\u300D`;
-    const body = c.content.length > MAX_CARD_CHARS ? `${c.content.slice(0, MAX_CARD_CHARS)}
+    const body2 = c.content.length > MAX_CARD_CHARS ? `${c.content.slice(0, MAX_CARD_CHARS)}
 \uFF08\u4EE5\u4E0B\u7701\u7565\uFF09` : c.content;
     return `[${i + 1}] \u5361\u540D\u300C${c.page_name}\u300D\uFF08${where3}\uFF09
-${body}`;
+${body2}`;
   }).join("\n\n---\n\n") : "\uFF08\u9019\u6B21\u6C92\u6709\u627E\u5230\u4EFB\u4F55\u77E5\u8B58\u5361\uFF09";
   const hist = history.length ? `
 
@@ -41656,7 +43204,7 @@ var RERANK_SYSTEM = [
   '\u53EA\u8F38\u51FA\u4E00\u500B JSON\uFF0C\u683C\u5F0F\uFF1A{"relevant":[3,1]}\uFF1B\u6C92\u6709\u4EFB\u4F55\u7247\u6BB5\u76F8\u95DC\u5C31\u8F38\u51FA {"relevant":[]}\u3002\u4E0D\u8981\u8F38\u51FA\u5176\u4ED6\u6587\u5B57\u3002'
 ].join("\n");
 function buildRerankPrompt(question, passages) {
-  const body = passages.map((p, i) => {
+  const body2 = passages.map((p, i) => {
     const text = p.text.length > RERANK_PASSAGE_CHARS ? `${p.text.slice(0, RERANK_PASSAGE_CHARS)}\u2026` : p.text;
     return `[${i + 1}] ${p.heading ? `\uFF08${p.heading}\uFF09` : ""}
 ${text}`;
@@ -41665,7 +43213,7 @@ ${text}`;
 ${question.trim()}
 
 \uFF1D\uFF1D \u539F\u7A3F\u7247\u6BB5 \uFF1D\uFF1D
-${body}`;
+${body2}`;
 }
 function parseRerankReply(text, count2) {
   let nums = null;
@@ -41739,9 +43287,9 @@ var MAX_TEXT = 4e3;
 function str4(v, max = 200) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
-function parseFormSpec(body) {
-  if (!body || typeof body !== "object") return { ok: false, error: "\u9700\u8981 JSON \u7269\u4EF6\uFF1A{ name, title, fields[] }" };
-  const b = body;
+function parseFormSpec(body2) {
+  if (!body2 || typeof body2 !== "object") return { ok: false, error: "\u9700\u8981 JSON \u7269\u4EF6\uFF1A{ name, title, fields[] }" };
+  const b = body2;
   const name = str4(b.name, 40);
   if (!NAME_RE4.test(name)) return { ok: false, error: "name \u5FC5\u9808\u662F\u5C0F\u5BEB\u82F1\u6587\u5B57\u6BCD\u958B\u982D\u3001\u53EA\u542B\u5C0F\u5BEB\u82F1\u6578\u8207\u5E95\u7DDA\u3001\u6700\u9577 40 \u5B57\uFF08\u4F8B\uFF1Aleave_request\uFF09" };
   const title = str4(b.title, 80);
@@ -42044,10 +43592,10 @@ async function tripletCount(env, owner) {
   try {
     const res = await kbdbFetch2(env, `/records/triplet-stats?${owner === null ? censusQueryAllTenants() : ownerQuery(owner)}`);
     if (!res.ok) return null;
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.stats)) return null;
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.stats)) return null;
     let total = 0;
-    for (const row of body.stats) {
+    for (const row of body2.stats) {
       if (typeof row?.triplet_count !== "number") return null;
       total += row.triplet_count;
     }
@@ -42065,10 +43613,10 @@ async function fuzzyFindNode(env, tenant2, searchTerm, libraries) {
   try {
     const res = await kbdbFetch2(env, `/records/by-template/triplet?${ownerQuery(tenant2)}`);
     if (!res.ok) return null;
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.records)) return null;
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.records)) return null;
     const nodeNames = /* @__PURE__ */ new Set();
-    for (const r of body.records) {
+    for (const r of body2.records) {
       const v = r?.values;
       if (!v || typeof v !== "object") continue;
       const lib = recordLibrary(v);
@@ -42108,12 +43656,12 @@ portalDataRouter.get(
     if (!res.ok) {
       return relayKbdbFailure(res);
     }
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.entries)) {
-      return c.json(body ?? { error: "KBDB \u56DE\u61C9\u4E0D\u662F JSON" }, body ? 200 : 502);
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.entries)) {
+      return c.json(body2 ?? { error: "KBDB \u56DE\u61C9\u4E0D\u662F JSON" }, body2 ? 200 : 502);
     }
-    const entries = filterDeprecatedEntries(body.entries);
-    return c.json({ ...body, entries, count: entries.length });
+    const entries = filterDeprecatedEntries(body2.entries);
+    return c.json({ ...body2, entries, count: entries.length });
   })
 );
 async function proofreadOverlay(env, userId, cards) {
@@ -42181,18 +43729,18 @@ async function retrieveForLibraries(env, libraries, q, opts = {}) {
   if (!res.ok) {
     return { ok: false, res: await relayKbdbFailure(res) };
   }
-  const body = await res.json().catch(() => null);
-  if (!body || !Array.isArray(body.pages)) {
+  const body2 = await res.json().catch(() => null);
+  if (!body2 || !Array.isArray(body2.pages)) {
     return {
       ok: false,
-      res: new Response(JSON.stringify(body ?? { error: "KBDB \u56DE\u61C9\u4E0D\u662F JSON" }), {
-        status: body ? 200 : 502,
+      res: new Response(JSON.stringify(body2 ?? { error: "KBDB \u56DE\u61C9\u4E0D\u662F JSON" }), {
+        status: body2 ? 200 : 502,
         headers: { "Content-Type": "application/json" }
       })
     };
   }
-  const pages = filterDeprecatedEntries(body.pages);
-  const rawCards = Array.isArray(body.cards) ? body.cards : [];
+  const pages = filterDeprecatedEntries(body2.pages);
+  const rawCards = Array.isArray(body2.cards) ? body2.cards : [];
   const cards = rawCards.filter((card) => canReadLibrary(libraries, card.library));
   let withLocation = [];
   if (cards.length > 0) {
@@ -42206,7 +43754,7 @@ async function retrieveForLibraries(env, libraries, q, opts = {}) {
       };
     });
   }
-  const rawPassages = Array.isArray(body.passages) ? body.passages : [];
+  const rawPassages = Array.isArray(body2.passages) ? body2.passages : [];
   let passages = rawPassages.filter((p) => canReadLibrary(libraries, p.library));
   let rerankStats = null;
   if (passages.length > 1) {
@@ -42232,11 +43780,11 @@ async function retrieveForLibraries(env, libraries, q, opts = {}) {
       };
     });
   }
-  const kstats = body.retrieval_stats;
+  const kstats = body2.retrieval_stats;
   return {
     ok: true,
     body: {
-      ...body,
+      ...body2,
       pages,
       pages_count: pages.length,
       cards: withLocation,
@@ -42255,12 +43803,84 @@ portalDataRouter.get(
     const res = await kbdbFetch2(c.env, `/entries/${encodeURIComponent(c.req.param("id"))}`);
     if (res.status === 404) return notFound3(c);
     if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
-    const body = await res.json();
-    const entry = body.entry;
+    const body2 = await res.json();
+    const entry = body2.entry;
     if (!entry) return notFound3(c);
     if (!isOwnedBy(entry.owner_id, knowledgeOwner(c.env))) return notFound3(c);
     if (!canReadLibrary(libraries, entryLibrary(entry))) return notFound3(c);
     return c.json({ success: true, entry });
+  })
+);
+async function treeParentAllowed(c, libraries) {
+  if (libraries.includes("*")) return true;
+  const res = await kbdbFetch2(c.env, `/entries/${encodeURIComponent(c.req.param("id") ?? "")}`);
+  if (!res.ok) return false;
+  const entry = (await res.json()).entry;
+  if (!entry || !isOwnedBy(entry.owner_id, knowledgeOwner(c.env))) return false;
+  let kind = null;
+  try {
+    kind = JSON.parse(entry.metadata_json ?? "null")?.kb_node;
+  } catch {
+  }
+  if (kind !== "library" && kind !== "folder") return false;
+  const m = /^kb:\/\/([^/]+)/.exec(entry.origin ?? "");
+  return !!m && canReadLibrary(libraries, m[1]);
+}
+async function treeProxy(c, action) {
+  const auth = await requirePortalUser(c);
+  if (!auth.ok) return auth.res;
+  const libraries = parseLibraries(auth.user.values.libraries);
+  if (libraries.length === 0) return notFound3(c);
+  if (!await treeParentAllowed(c, libraries)) return notFound3(c);
+  const params = new URLSearchParams({ owner_id: ownerField(knowledgeOwner(c.env)) });
+  for (const k of action === "children" ? ["limit", "content"] : ["max_depth", "limit", "content"]) {
+    const v = c.req.query(k);
+    if (v && /^\d{1,4}$/.test(v)) params.set(k, v);
+  }
+  const res = await kbdbFetch2(c.env, `/entries/${encodeURIComponent(c.req.param("id") ?? "")}/${action}?${params.toString()}`);
+  if (res.status === 404) return notFound3(c);
+  if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
+  return new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } });
+}
+portalDataRouter.get("/portal/data/entries/:id/children", (c) => run(c, () => treeProxy(c, "children")));
+portalDataRouter.get("/portal/data/entries/:id/subtree", (c) => run(c, () => treeProxy(c, "subtree")));
+portalDataRouter.get(
+  "/portal/data/kb-node",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const libraries = parseLibraries(auth.user.values.libraries);
+    const library = (c.req.query("library") || "").trim();
+    if (!library) return c.json({ error: "\u7F3A\u5C11 library \u53C3\u6578" }, 400);
+    if (!canReadLibrary(libraries, library)) return notFound3(c);
+    const params = new URLSearchParams({ library, owner_id: ownerField(knowledgeOwner(c.env)) });
+    const path = c.req.query("path");
+    if (path) params.set("path", path);
+    const res = await kbdbFetch2(c.env, `/entries/kb-node?${params.toString()}`);
+    if (res.status === 404) return notFound3(c);
+    if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
+    return new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } });
+  })
+);
+portalDataRouter.post(
+  "/portal/data/kb-tree-backfill",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    if ((auth.user.values.role ?? "user") !== "admin") {
+      return c.json({ error: "\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5\u88DC\u77E5\u8B58\u5EAB\u7684\u6A39", hint: "\u8ACB\u7BA1\u7406\u54E1\u5728 Portal \u767B\u5165\u5F8C\u518D\u8DD1\u4E00\u6B21\u3002" }, 403);
+    }
+    const body2 = await c.req.json().catch(() => ({}));
+    const library = typeof body2.library === "string" ? body2.library.trim() : "";
+    if (!library) return c.json({ error: "\u7F3A\u5C11 library" }, 400);
+    if (!canReadLibrary(parseLibraries(auth.user.values.libraries), library)) return notFound3(c);
+    const payload = { library, owner_id: ownerField(knowledgeOwner(c.env)) };
+    if (typeof body2.cursor === "string" && /^\d{1,20}:\d{1,20}$/.test(body2.cursor)) payload.cursor = body2.cursor;
+    const limit = Number(body2.limit);
+    if (Number.isFinite(limit) && limit >= 1) payload.limit = Math.min(Math.floor(limit), 500);
+    const res = await kbdbFetch2(c.env, "/entries/kb-tree-backfill", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
+    return new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } });
   })
 );
 async function fetchNeighborsFromKbdb(env, tenant2, node, depth, libraries, directed) {
@@ -42270,8 +43890,8 @@ async function fetchNeighborsFromKbdb(env, tenant2, node, depth, libraries, dire
   if (!libraries.includes("*")) qs.set("library", libraries.join(","));
   if (directed) qs.set("directed", "true");
   const res = await kbdbFetch2(env, `/graph/neighbors/${encodeURIComponent(node)}?${qs.toString()}&${ownerQuery(tenant2)}`);
-  const body = await res.json().catch(() => null);
-  return { ok: res.ok, status: res.status, body };
+  const body2 = await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, body: body2 };
 }
 portalDataRouter.get(
   "/portal/data/graph/neighbors/:name",
@@ -42338,11 +43958,11 @@ portalDataRouter.get(
     if (!res.ok) {
       return relayKbdbFailure(res);
     }
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.records)) {
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.records)) {
       return c.json({ error: "\u4E09\u5143\u7D44\u8B80\u53D6\u5931\u6557\uFF1AKBDB \u56DE\u61C9\u4E0D\u662F\u9810\u671F\u7684 records \u6E05\u55AE" }, 502);
     }
-    const records = body.records;
+    const records = body2.records;
     const EDGE_CAP = 500;
     const seen = /* @__PURE__ */ new Set();
     const edges = [];
@@ -42425,8 +44045,8 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const text = typeof body?.text === "string" ? body.text.trim() : "";
+    const body2 = await c.req.json().catch(() => null);
+    const text = typeof body2?.text === "string" ? body2.text.trim() : "";
     if (!text) return c.json({ error: "\u8ACB\u5148\u5BEB\u4E0B\u4F60\u9047\u5230\u7684\u72C0\u6CC1\u518D\u9001\u51FA" }, 400);
     if (text.length > FEEDBACK_MAX_CHARS) {
       return c.json({ error: `\u56DE\u5831\u5167\u5BB9\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${FEEDBACK_MAX_CHARS} \u5B57\uFF09\uFF0C\u8ACB\u7559\u4E0B\u6700\u95DC\u9375\u7684\u90A3\u5E7E\u53E5` }, 400);
@@ -42436,7 +44056,7 @@ portalDataRouter.post(
     const tenant2 = knowledgeOwner(c.env);
     const v = auth.user.values;
     let diagnostics;
-    if (body?.attach_diagnostics === true) {
+    if (body2?.attach_diagnostics === true) {
       try {
         diagnostics = await buildDiagnostics(c.env, tenant2);
       } catch (e) {
@@ -42452,7 +44072,7 @@ portalDataRouter.post(
         instance: tenant2,
         // workflow 的「作業系統」欄在 Portal 這端＝「他是在哪個畫面、用什麼瀏覽器送的」。
         // 分診的人要的是這個，不是 server 的 runtime。長度夾住，避免 UA 把標題頁面撐爛。
-        os: portalReporterEnv(body?.user_agent, body?.page),
+        os: portalReporterEnv(body2?.user_agent, body2?.page),
         diagnostics,
         // 回報者是誰要寫在票上（票上紅線：不能看起來像機器自己開的）。
         reporter: `${v.display_name ?? ""}${v.email ? `\uFF08${v.email}\uFF09` : ""}`.trim() || "\uFF08\u672A\u5177\u540D\u7684 Portal \u4F7F\u7528\u8005\uFF09"
@@ -42501,10 +44121,10 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if (!uploadEnabled(c.env)) return c.json({ error: "\u6B64\u5BE6\u4F8B\u672A\u555F\u7528\u4E0A\u50B3" }, 404);
-    const body = await c.req.json().catch(() => null);
-    const filename = sanitizeUploadFilename(body?.filename);
+    const body2 = await c.req.json().catch(() => null);
+    const filename = sanitizeUploadFilename(body2?.filename);
     if (!filename) return c.json({ error: "filename \u7121\u6548\uFF08\u4E0D\u53EF\u542B\u8DEF\u5F91\u3001\u4E0D\u53EF\u7A7A\u3001\u9577\u5EA6\u9650 100\uFF09" }, 400);
-    const contentB64 = body?.content_b64;
+    const contentB64 = body2?.content_b64;
     if (typeof contentB64 !== "string" || !contentB64) return c.json({ error: "content_b64 \u5FC5\u586B" }, 400);
     if (contentB64.length > MAX_UPLOAD_B64_CHARS) return c.json({ error: "\u6A94\u6848\u904E\u5927\uFF08\u4E0A\u9650\u7D04 2 MB\uFF09" }, 413);
     const base = (c.env.PORTAL_UPLOAD_GITEA ?? "").replace(/\/$/, "");
@@ -42790,6 +44410,14 @@ portalDataRouter.get(
     const [apps0, catalog] = await Promise.all([listInstalledApps(c.env, tenant2), resolveCatalog(c.env)]);
     const apps = await withBuiltinApps(c, tenant2, apps0);
     const info = (a) => updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION);
+    if (autoUpdateEnabled(c.env) && autoUpdateCandidates(apps, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION).length > 0) {
+      try {
+        c.executionCtx.waitUntil(
+          autoUpdateApps(c.env, String(tenant2), apps, catalog.entries, { namespace: String(tenant2), cypherBase: selfBaseFromRequest(c.env, c.req.url) }).then(() => void 0, (e) => console.warn(`[app-auto-update] ${e instanceof Error ? e.message : String(e)}`))
+        );
+      } catch {
+      }
+    }
     return c.json({
       apps: apps.map((a) => ({ ...summarizeApp(a), ...info(a) })),
       count: apps.length,
@@ -42891,8 +44519,8 @@ portalDataRouter.post(
     if ((auth.user.values.role ?? "user") !== "admin") {
       return c.json({ error: "\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5\u532F\u5165 App", step: "\u6AA2\u67E5\u6B0A\u9650" }, 403);
     }
-    const body = await c.req.json().catch(() => null);
-    const pkg = body && typeof body === "object" && "package" in body ? body.package : body;
+    const body2 = await c.req.json().catch(() => null);
+    const pkg = body2 && typeof body2 === "object" && "package" in body2 ? body2.package : body2;
     if (!pkg) return c.json({ error: "\u6C92\u6709\u6536\u5230 App \u5305", code: "not_a_package", hint: "\u8ACB\u9078\u5F9E\u300C\u532F\u51FA\u300D\u5F97\u5230\u7684\u90A3\u500B\u6A94\u3002" }, 400);
     const checked = checkPackage(pkg);
     if (!checked.ok) return c.json({ error: checked.error, code: checked.code, hint: checked.hint, ...checked.details ? { details: checked.details } : {} }, 400);
@@ -43227,8 +44855,8 @@ portalDataRouter.post(
     if ((auth.user.values.role ?? "user") !== "admin") {
       return c.json({ error: "\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5\u532F\u5165 App", step: "\u6AA2\u67E5\u6B0A\u9650", hint: "\u9019\u53F0\u5BE6\u4F8B\u7684 App \u6E05\u55AE\u662F\u5168\u7AD9\u5171\u7528\u7684\uFF0C\u6240\u4EE5\u8981\u7BA1\u7406\u54E1\u4F86\u532F\u5165\u3002" }, 403);
     }
-    const body = await c.req.json().catch(() => null);
-    const pkg = body && typeof body === "object" && "package" in body ? body.package : body;
+    const body2 = await c.req.json().catch(() => null);
+    const pkg = body2 && typeof body2 === "object" && "package" in body2 ? body2.package : body2;
     if (!pkg) return c.json({ error: "\u6C92\u6709\u6536\u5230 App \u5305", code: "not_a_package", hint: "\u8ACB\u9078\u5F9E\u300C\u532F\u51FA\u300D\u5F97\u5230\u7684\u90A3\u500B\u6A94\u3002" }, 400);
     const tenant2 = knowledgeOwner(c.env);
     const r = await importAppPackage(c.env, String(tenant2), pkg, {
@@ -43266,16 +44894,16 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const g = await workflowsGateAuth(c);
     if (g.res) return g.res;
-    const body = await c.req.json().catch(() => null);
+    const body2 = await c.req.json().catch(() => null);
     const tenant2 = knowledgeOwner(c.env);
-    const wfs = Array.isArray(body?.workflows) ? body.workflows.map(String) : [];
+    const wfs = Array.isArray(body2?.workflows) ? body2.workflows.map(String) : [];
     const scope = await studioScope(c.env, tenant2, showSystemOf(c));
     const hidden = wfs.filter((k) => !scope.hasWf(k));
     if (hidden.length) return notYours(c);
     const r = await packWorkflowsAsApp(c.env, String(tenant2), {
-      name: String(body?.name ?? ""),
-      ...typeof body?.id === "string" ? { id: body.id } : {},
-      ...typeof body?.icon === "string" ? { icon: body.icon } : {},
+      name: String(body2?.name ?? ""),
+      ...typeof body2?.id === "string" ? { id: body2.id } : {},
+      ...typeof body2?.icon === "string" ? { icon: body2.icon } : {},
       workflows: wfs,
       author: String(g.user.values.email ?? g.user.values.name ?? "") || void 0
     }, { namespace: String(tenant2), cypherBase: selfBaseFromRequest(c.env, c.req.url) });
@@ -43288,15 +44916,15 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const g = await workflowsGateAuth(c);
     if (g.res) return g.res;
-    const body = await c.req.json().catch(() => null);
+    const body2 = await c.req.json().catch(() => null);
     const tenant2 = knowledgeOwner(c.env);
-    const from = typeof body?.from === "string" ? body.from : void 0;
+    const from = typeof body2?.from === "string" ? body2.from : void 0;
     if (from && !(await studioScope(c.env, tenant2, showSystemOf(c))).hasWf(from)) return notYours(c);
     const r = await addWorkflowToApp(c.env, String(tenant2), c.req.param("id"), {
       ...from ? { from } : {},
-      ...body?.graph && typeof body.graph === "object" ? { graph: body.graph } : {},
-      ...typeof body?.name === "string" ? { name: body.name } : {},
-      ...typeof body?.description === "string" ? { description: body.description } : {}
+      ...body2?.graph && typeof body2.graph === "object" ? { graph: body2.graph } : {},
+      ...typeof body2?.name === "string" ? { name: body2.name } : {},
+      ...typeof body2?.description === "string" ? { description: body2.description } : {}
     });
     if (!r.ok) return c.json({ error: r.error, code: r.code, ...r.hint ? { hint: r.hint } : {}, ...r.security ? { security: r.security } : {} }, r.code === "unsafe" ? 422 : r.code === "not_found" || r.code === "workflow_not_found" ? 404 : r.code === "not_yours" ? 403 : r.code === "name_taken" ? 409 : r.code === "write_failed" ? 502 : 400);
     return c.json({ added: r.added, app: summarizeApp(r.app), ...r.advice?.length ? { advice: r.advice } : {} });
@@ -43307,8 +44935,8 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const tenant2 = knowledgeOwner(c.env);
     const appId = c.req.param("id");
-    const body = await c.req.json().catch(() => null);
-    const action = typeof body?.action === "string" ? body.action : "";
+    const body2 = await c.req.json().catch(() => null);
+    const action = typeof body2?.action === "string" ? body2.action : "";
     let prefetch;
     const isoAge = isolateAgeMs();
     return (await withKbdbTrace(() => handleAction())).value;
@@ -43320,7 +44948,7 @@ portalDataRouter.post(
       const authMs = Date.now() - tAuth0;
       if (!auth.ok) return auth.res;
       if (!action) return c.json({ error: "action \u5FC5\u586B" }, 400);
-      const payload = body?.payload && typeof body.payload === "object" ? { ...body.payload } : {};
+      const payload = body2?.payload && typeof body2.payload === "object" ? { ...body2.payload } : {};
       delete payload._portal_actor;
       const tSign0 = Date.now();
       const actor = await signPortalActor(c.env, tenant2, { login: auth.user.values.email, role: auth.user.values.role ?? "user" });
@@ -43370,9 +44998,9 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if ((auth.user.values.role ?? "user") !== "admin") return c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403);
-    const body = await c.req.json().catch(() => ({}));
-    const target = body.kind && body.id && (body.kind === "recipe" || body.kind === "workflow") ? { kind: body.kind, id: String(body.id) } : void 0;
-    if ((body.kind || body.id) && !target) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\uFF1B\u6216\u5169\u500B\u90FD\u4E0D\u5E36\uFF1D\u5168\u90E8\u6062\u5FA9\u3002" }, 400);
+    const body2 = await c.req.json().catch(() => ({}));
+    const target = body2.kind && body2.id && (body2.kind === "recipe" || body2.kind === "workflow") ? { kind: body2.kind, id: String(body2.id) } : void 0;
+    if ((body2.kind || body2.id) && !target) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\uFF1B\u6216\u5169\u500B\u90FD\u4E0D\u5E36\uFF1D\u5168\u90E8\u6062\u5FA9\u3002" }, 400);
     const { resetUserLayer: resetUserLayer2 } = await Promise.resolve().then(() => (init_app_userlayer_ops(), app_userlayer_ops_exports));
     const r = await resetUserLayer2(c.env, knowledgeOwner(c.env), c.req.param("id"), ulActor(c, auth.user), target);
     if (!r) return c.json({ error: `\u6C92\u6709\u5B89\u88DD\u9019\u500B App\uFF1A${c.req.param("id")}` }, 404);
@@ -43385,10 +45013,10 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if ((auth.user.values.role ?? "user") !== "admin") return c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403);
-    const body = await c.req.json().catch(() => ({}));
-    if (body.kind !== "recipe" && body.kind !== "workflow" || !body.id) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\u3002" }, 400);
+    const body2 = await c.req.json().catch(() => ({}));
+    if (body2.kind !== "recipe" && body2.kind !== "workflow" || !body2.id) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\u3002" }, 400);
     const { keepUserItem: keepUserItem2 } = await Promise.resolve().then(() => (init_app_userlayer_ops(), app_userlayer_ops_exports));
-    const r = await keepUserItem2(c.env, knowledgeOwner(c.env), c.req.param("id"), body.kind, String(body.id), ulActor(c, auth.user));
+    const r = await keepUserItem2(c.env, knowledgeOwner(c.env), c.req.param("id"), body2.kind, String(body2.id), ulActor(c, auth.user));
     if (!r.ok) return c.json({ error: r.error, code: r.code }, 404);
     return c.json(r);
   })
@@ -43399,9 +45027,9 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if ((auth.user.values.role ?? "user") !== "admin") return c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403);
-    const body = await c.req.json().catch(() => ({}));
+    const body2 = await c.req.json().catch(() => ({}));
     const { rollbackUserLayer: rollbackUserLayer2 } = await Promise.resolve().then(() => (init_app_userlayer_ops(), app_userlayer_ops_exports));
-    const r = await rollbackUserLayer2(c.env, knowledgeOwner(c.env), c.req.param("id"), ulActor(c, auth.user), typeof body.n === "number" ? body.n : void 0);
+    const r = await rollbackUserLayer2(c.env, knowledgeOwner(c.env), c.req.param("id"), ulActor(c, auth.user), typeof body2.n === "number" ? body2.n : void 0);
     if (!r) return c.json({ error: `\u6C92\u6709\u5B89\u88DD\u9019\u500B App\uFF1A${c.req.param("id")}` }, 404);
     if (!r.ok) return c.json({ error: r.error, code: r.code }, r.code === "no_entry" ? 404 : 409);
     return c.json(r);
@@ -43474,11 +45102,11 @@ portalDataRouter.get(
     params.set("limit", "200");
     const res = await kbdbFetch2(c.env, `/entries?${params.toString()}`);
     if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.entries)) {
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.entries)) {
       return c.json({ error: "KBDB \u56DE\u61C9\u4E0D\u662F\u9810\u671F\u7684 entries \u6E05\u55AE" }, 502);
     }
-    const entries = filterDeprecatedEntries(body.entries);
+    const entries = filterDeprecatedEntries(body2.entries);
     if (entries.length === 0) return notFound3(c);
     const libRecords = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE).catch(() => []);
     const libRootRaw = libRecords.find((r) => String(r.values.name ?? "") === library)?.values.root;
@@ -43516,17 +45144,17 @@ portalDataRouter.get(
     if (!res.ok) {
       return relayKbdbFailure(res);
     }
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.libraries)) {
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.libraries)) {
       return c.json({ error: "\u85CF\u66F8\u5730\u5716\u8B80\u53D6\u5931\u6557\uFF1AKBDB \u56DE\u61C9\u4E0D\u662F\u9810\u671F\u7684 libraries \u6E05\u55AE" }, 502);
     }
-    const allowed = body.libraries.filter(
+    const allowed = body2.libraries.filter(
       (l) => typeof l?.library === "string" && canReadLibrary(libraries, l.library)
     );
     if (allowed.length > 0) {
       return c.json({ success: true, libraries: allowed, count: allowed.length, empty_confirmed: false, empty_reason: null });
     }
-    if (body.libraries.length > 0) {
+    if (body2.libraries.length > 0) {
       return c.json({
         success: true,
         libraries: [],
@@ -43600,21 +45228,21 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    if (!body || typeof body.name !== "string" || !body.name.trim() || !Array.isArray(body.slots)) {
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2 || typeof body2.name !== "string" || !body2.name.trim() || !Array.isArray(body2.slots)) {
       return c.json({ error: "name \u8207 slots[] \u5FC5\u586B" }, 400);
     }
     const res = await kbdbFetch2(c.env, "/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: body.name,
-        slots: body.slots,
-        description: typeof body.description === "string" ? body.description : void 0,
+        name: body2.name,
+        slots: body2.slots,
+        description: typeof body2.description === "string" ? body2.description : void 0,
         created_by: knowledgeOwner(c.env),
         // 面向 AI 的入口：欄位形狀跟現有的相同／幾乎相同 → KBDB 回 409 列候選（inkstone/Arcrun#561）
         check_shape: true,
-        compared: Array.isArray(body.compared) ? body.compared : void 0
+        compared: Array.isArray(body2.compared) ? body2.compared : void 0
       })
     });
     if (res.status === 409) return new Response(res.body, { status: 409, headers: { "Content-Type": "application/json" } });
@@ -43662,24 +45290,24 @@ portalDataRouter.get(
       return c.json(over ?? { success: false, code: "limit_exceeded" }, 422);
     }
     if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
-    const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.records)) {
+    const body2 = await res.json().catch(() => null);
+    if (!body2 || !Array.isArray(body2.records)) {
       return c.json({ error: "record \u8B80\u53D6\u5931\u6557\uFF1AKBDB \u56DE\u61C9\u4E0D\u662F\u9810\u671F\u7684 records \u6E05\u55AE" }, 502);
     }
-    const records = body.records.filter((r) => canReadRecord(r, tenant2, libraries));
+    const records = body2.records.filter((r) => canReadRecord(r, tenant2, libraries));
     return c.json({
       success: true,
       records,
       count: records.length,
       // 上游這一頁給了幾筆、被這層的庫權限濾掉幾筆——分得出「沒有下一頁」與「這一頁你看不到」。
-      page_size: body.records.length,
-      filtered_out: body.records.length - records.length,
-      limit: body.limit,
-      offset: body.offset,
-      total: body.total,
+      page_size: body2.records.length,
+      filtered_out: body2.records.length - records.length,
+      limit: body2.limit,
+      offset: body2.offset,
+      total: body2.total,
       // 名字對不上要講出來（inkstone/InkStoneCo#273）：KBDB 已經標了 template 不存在，
       // 這一層不准把它吞掉變成一個看起來正常的「0 筆」——MCP kbdb_query 靠這幾欄回明確錯誤。
-      ...body.template_exists === false ? { template_exists: false, error_code: body.error_code, did_you_mean: body.did_you_mean ?? [], hint: body.hint } : {}
+      ...body2.template_exists === false ? { template_exists: false, error_code: body2.error_code, did_you_mean: body2.did_you_mean ?? [], hint: body2.hint } : {}
     });
   })
 );
@@ -43693,8 +45321,8 @@ portalDataRouter.get(
     const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(c.req.param("recordId"))}`);
     if (res.status === 404) return notFound3(c);
     if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
-    const body = await res.json().catch(() => null);
-    const record = body?.record;
+    const body2 = await res.json().catch(() => null);
+    const record = body2?.record;
     if (!record) return notFound3(c);
     if (!canReadRecord(record, knowledgeOwner(c.env), libraries)) return notFound3(c);
     return c.json({ success: true, record });
@@ -43709,11 +45337,11 @@ portalDataRouter.post(
     if (libraries.length === 0) {
       return c.json({ error: "\u6B64\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u7121\u6CD5\u5BEB\u5165" }, 403);
     }
-    const body = await c.req.json().catch(() => null);
-    if (!body || typeof body.template !== "string" || !body.template.trim() || !body.values || typeof body.values !== "object") {
+    const body2 = await c.req.json().catch(() => null);
+    if (!body2 || typeof body2.template !== "string" || !body2.template.trim() || !body2.values || typeof body2.values !== "object") {
       return c.json({ error: "template \u8207 values \u5FC5\u586B" }, 400);
     }
-    const values = body.values;
+    const values = body2.values;
     const targetLib = recordLibrary(values);
     if (targetLib !== null && !canReadLibrary(libraries, targetLib)) {
       return c.json({ error: `\u7121\u300C${targetLib}\u300D\u5EAB\u7684\u6B0A\u9650\uFF0C\u4E0D\u80FD\u5BEB\u5165\u8A72\u5EAB` }, 403);
@@ -43721,7 +45349,7 @@ portalDataRouter.post(
     const res = await kbdbFetch2(c.env, "/records", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ template: body.template, values, owner_id: ownerField(knowledgeOwner(c.env)) })
+      body: JSON.stringify({ template: body2.template, values, owner_id: ownerField(knowledgeOwner(c.env)) })
     });
     return res.ok ? new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } }) : relayKbdbFailure(res);
   })
@@ -43794,15 +45422,15 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => null);
-    const question = typeof body?.question === "string" ? body.question.trim().slice(0, 500) : "";
+    const body2 = await c.req.json().catch(() => null);
+    const question = typeof body2?.question === "string" ? body2.question.trim().slice(0, 500) : "";
     if (!question) return c.json({ error: "question \u5FC5\u586B" }, 400);
-    const history = sanitizeHistory(body?.history);
+    const history = sanitizeHistory(body2?.history);
     const q = normalizeCjkQuery(retrievalQuery(question, history));
     c.header("Cache-Control", "no-store");
     const libraries = parseLibraries(auth.user.values.libraries);
     const selfLabel = "\u672C\u5E33\u865F";
-    const scope = Array.isArray(body?.scope) ? new Set(body.scope.filter((x) => typeof x === "string")) : null;
+    const scope = Array.isArray(body2?.scope) ? new Set(body2.scope.filter((x) => typeof x === "string")) : null;
     if (scope && scope.size === 0) return c.json({ error: "\u8ACB\u81F3\u5C11\u9078\u4E00\u500B\u8981\u67E5\u7684\u7BC4\u570D" }, 400);
     const skipSelf = scope !== null && !scope.has("self");
     const selfP = skipSelf ? Promise.resolve({ ok: false, detail: "", skipped: true }) : libraries.length === 0 ? Promise.resolve({ ok: false, detail: "\u9019\u500B\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1\u3002" }) : retrieveForLibraries(c.env, libraries, q).then(async (r) => r.ok ? { ok: true, cards: toChatCards(r.body.cards, selfLabel, "self", r.body.passages) } : { ok: false, detail: `\u672C\u5E33\u865F\u77E5\u8B58\u5EAB\u8B80\u53D6\u5931\u6557\uFF08HTTP ${r.res.status}\uFF09` });
@@ -43909,8 +45537,8 @@ portalDataRouter.post(
     if (parseLibraries(auth.user.values.libraries).length === 0) {
       return c.json({ error: "\u4F60\u7684\u5E33\u865F\u9084\u6C92\u6709\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u767C\u51FA\u53BB\u7684\u9023\u7D50\u78BC\u67E5\u4E0D\u5230\u6771\u897F\u3002" }, 400);
     }
-    const body = await c.req.json().catch(() => ({}));
-    const label = typeof body.label === "string" && body.label.trim() ? body.label.trim() : "\u672A\u547D\u540D\u9023\u7D50";
+    const body2 = await c.req.json().catch(() => ({}));
+    const label = typeof body2.label === "string" && body2.label.trim() ? body2.label.trim() : "\u672A\u547D\u540D\u9023\u7D50";
     const { key, key_id } = await issueLinkKey(
       c.env,
       { recordId: auth.user.recordId, name: accountLabelOf(auth.user.values) },
@@ -43936,8 +45564,8 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => ({}));
-    const parsed = typeof body.code === "string" ? decodeLinkCode(body.code) : null;
+    const body2 = await c.req.json().catch(() => ({}));
+    const parsed = typeof body2.code === "string" ? decodeLinkCode(body2.code) : null;
     if (!parsed) return c.json({ error: "\u9080\u8ACB\u78BC\u6216\u9023\u7D50\u78BC\u683C\u5F0F\u4E0D\u5C0D\uFF1A\u8ACB\u6574\u6BB5\u8907\u88FD\u516C\u53F8\u7BA1\u7406\u54E1\u7D66\u4F60\u7684\u90A3\u4E32\u5B57\uFF08arl1. \u958B\u982D\uFF09" }, 400);
     if (parsed.baseUrl === new URL(c.req.url).origin) {
       return c.json({ error: "\u9019\u662F\u672C\u5E33\u865F\u81EA\u5DF1\u7684\u9023\u7D50\u78BC\uFF0C\u4E0D\u7528\u9023\u7D50\u81EA\u5DF1" }, 400);
@@ -43950,7 +45578,7 @@ portalDataRouter.post(
     if (!who.ok) return c.json({ error: `\u5C0D\u65B9\u5E33\u865F\u9A57\u8B49\u5931\u6557\uFF1A${who.detail}`, reason: who.reason }, 400);
     const remoteAccount = typeof who.body.account === "string" ? who.body.account : "";
     const company = typeof parsed.company === "string";
-    const label = typeof body.label === "string" && body.label.trim() ? body.label.trim() : parsed.company || remoteAccount || new URL(parsed.baseUrl).hostname;
+    const label = typeof body2.label === "string" && body2.label.trim() ? body2.label.trim() : parsed.company || remoteAccount || new URL(parsed.baseUrl).hostname;
     const saved = await saveLink(c.env, auth.user.recordId, { baseUrl: parsed.baseUrl, key: parsed.key, label, remoteAccount, company }).catch((e) => linkSaveFailure(c, e));
     if (saved instanceof Response) return saved;
     const { link, replaced } = saved;
@@ -43963,11 +45591,11 @@ portalDataRouter.post(
   (c) => run(c, async () => {
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
-    const body = await c.req.json().catch(() => ({}));
-    const email = String(body.email ?? "").trim().toLowerCase();
-    const password = String(body.password ?? "");
+    const body2 = await c.req.json().catch(() => ({}));
+    const email = String(body2.email ?? "").trim().toLowerCase();
+    const password = String(body2.password ?? "");
     if (!email || !password) return c.json({ error: "\u8ACB\u586B\u5C0D\u65B9\u5E33\u865F\u7684 Email \u548C\u5BC6\u78BC" }, 400);
-    const norm = normalizePortalUrl(typeof body.url === "string" ? body.url : "");
+    const norm = normalizePortalUrl(typeof body2.url === "string" ? body2.url : "");
     if ("error" in norm) return c.json({ error: norm.error }, 400);
     const self = new URL(c.req.url).origin;
     if (norm.baseUrl === self) return c.json({ error: "\u9019\u662F\u672C\u5E33\u865F\u81EA\u5DF1\u7684\u7DB2\u5740\uFF0C\u4E0D\u7528\u9023\u7D50\u81EA\u5DF1" }, 400);
@@ -43977,7 +45605,7 @@ portalDataRouter.post(
     }
     const r = await connectByLogin(norm.baseUrl, email, password, self);
     if (!r.ok) return c.json({ error: r.error }, r.status);
-    const label = typeof body.label === "string" && body.label.trim() ? body.label.trim() : r.account || new URL(norm.baseUrl).hostname;
+    const label = typeof body2.label === "string" && body2.label.trim() ? body2.label.trim() : r.account || new URL(norm.baseUrl).hostname;
     const saved = await saveLink(c.env, auth.user.recordId, { baseUrl: norm.baseUrl, key: r.key, label, remoteAccount: r.account }).catch((e) => linkSaveFailure(c, e));
     if (saved instanceof Response) return saved;
     const { link, replaced } = saved;
@@ -43988,16 +45616,16 @@ portalDataRouter.post(
 portalDataRouter.post(
   "/portal/link/connect",
   (c) => run(c, async () => {
-    const body = await c.req.json().catch(() => null);
-    const email = String(body?.email ?? "").trim().toLowerCase();
-    const password = String(body?.password ?? "");
+    const body2 = await c.req.json().catch(() => null);
+    const email = String(body2?.email ?? "").trim().toLowerCase();
+    const password = String(body2?.password ?? "");
     if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
     const who = await loginForLink(c, email, password);
     if (!who.ok) return who.res;
     if (parseLibraries(who.values.libraries).length === 0) {
       return c.json({ error: "\u9019\u500B\u5E33\u865F\u9084\u6C92\u6709\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u9023\u904E\u53BB\u67E5\u4E0D\u5230\u6771\u897F\u2014\u2014\u8ACB\u5148\u8ACB\u7BA1\u7406\u54E1\u6388\u6B0A" }, 400);
     }
-    const source = typeof body?.from === "string" ? normalizeBaseUrl(body.from) : null;
+    const source = typeof body2?.from === "string" ? normalizeBaseUrl(body2.from) : null;
     const { key, key_id, label } = await issueLoginLinkKey(c.env, { recordId: who.recordId, name: accountLabelOf(who.values) }, source);
     await recordAudit(c.env, { actorId: who.recordId, actor: who.values.email ?? "", action: "link_key_issue", target: key_id, detail: label });
     return c.json({ success: true, key, account: accountLabelOf(who.values) });
@@ -44086,9 +45714,9 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if (!ruleIsAdmin(auth)) return c.json(SRC_ADMIN_ONLY, 403);
-    const body = await c.req.json().catch(() => null);
+    const body2 = await c.req.json().catch(() => null);
     await withBuiltinApps(c, knowledgeOwner(c.env), await listInstalledApps(c.env, knowledgeOwner(c.env)));
-    const r = await addSource(c.env, knowledgeOwner(c.env), ruleActor(auth), body ?? {});
+    const r = await addSource(c.env, knowledgeOwner(c.env), ruleActor(auth), body2 ?? {});
     if (!r.ok) return srcFail(c, r);
     return c.json({ source: r.source }, 201);
   })
@@ -44110,9 +45738,9 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if (!ruleIsAdmin(auth)) return c.json(SRC_ADMIN_ONLY, 403);
-    const body = await c.req.json().catch(() => null);
-    if (body?.dir !== "up" && body?.dir !== "down") return c.json({ error: "dir \u8981\u662F up \u6216 down" }, 400);
-    const r = await moveSource(c.env, knowledgeOwner(c.env), c.req.param("id"), body.dir);
+    const body2 = await c.req.json().catch(() => null);
+    if (body2?.dir !== "up" && body2?.dir !== "down") return c.json({ error: "dir \u8981\u662F up \u6216 down" }, 400);
+    const r = await moveSource(c.env, knowledgeOwner(c.env), c.req.param("id"), body2.dir);
     if (!r.ok) return srcFail(c, r);
     return c.json({ ok: true });
   })
@@ -44147,8 +45775,8 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if (!ruleIsAdmin(auth)) return c.json(SRC_ADMIN_ONLY, 403);
-    const body = await c.req.json().catch(() => null);
-    const r = await approveUpstream(c.env, knowledgeOwner(c.env), c.req.param("id"), ruleActor(auth), body?.hash);
+    const body2 = await c.req.json().catch(() => null);
+    const r = await approveUpstream(c.env, knowledgeOwner(c.env), c.req.param("id"), ruleActor(auth), body2?.hash);
     if (!r.ok) return srcFail(c, r);
     return c.json({ source: r.source });
   })
@@ -44159,8 +45787,8 @@ portalDataRouter.post(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     if (!ruleIsAdmin(auth)) return c.json(SRC_ADMIN_ONLY, 403);
-    const body = await c.req.json().catch(() => null);
-    const r = await rejectUpstream(c.env, knowledgeOwner(c.env), c.req.param("id"), body?.hash);
+    const body2 = await c.req.json().catch(() => null);
+    const r = await rejectUpstream(c.env, knowledgeOwner(c.env), c.req.param("id"), body2?.hash);
     if (!r.ok) return srcFail(c, r);
     return c.json({ source: r.source });
   })
@@ -44184,7 +45812,7 @@ portalDataRouter.get(
     if (sourceIdOf(c.req.param("app")) !== null) return c.json({ title: "\u898F\u7AE0\u4F86\u6E90", log: [] });
     const app2 = await getInstalledApp(c.env, knowledgeOwner(c.env), c.req.param("app"));
     if (!app2?.rulebook) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u672C\u898F\u7AE0" }, 404);
-    return c.json({ title: app2.rulebook.title?.trim() || RULEBOOK_DEFAULT_TITLE, log: bookLog(app2) });
+    return c.json({ title: rulebookTitle(app2.rulebook), log: bookLog(app2) });
   })
 );
 portalDataRouter.get(
@@ -44214,7 +45842,7 @@ portalDataRouter.get(
         steps: g ? buildFlowSteps(g.nodes, g.edges, null) : null
       };
     }
-    return c.json({ book: app2.rulebook.title?.trim() || RULEBOOK_DEFAULT_TITLE, app_id: app2.id, ...d, guard, origin: { layer: "company", layer_label: "\u516C\u53F8", repo: app2.rulebook.title?.trim() || RULEBOOK_DEFAULT_TITLE }, can_approve: ruleIsAdmin(auth) });
+    return c.json({ book: rulebookTitle(app2.rulebook), app_id: app2.id, ...d, guard, origin: { layer: "company", layer_label: "\u516C\u53F8", repo: rulebookTitle(app2.rulebook) }, can_approve: ruleIsAdmin(auth) });
   })
 );
 portalDataRouter.post(
@@ -44228,8 +45856,8 @@ portalDataRouter.post(
       const sd = await readSourceSection(c.env, tenant2, srcId, c.req.param("sec"));
       if (!sd) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u4E00\u689D\uFF08\u4F86\u6E90\u53EF\u80FD\u5DF2\u88AB\u79FB\u9664\uFF09" }, 404);
       if (!sd.can_propose) return c.json({ error: "\u9019\u4E00\u689D\u4F86\u81EA GitHub\uFF0FGitLab\u3002\u5C0D\u5916\u90E8\u4E3B\u6A5F\u7684\u5BEB\u5165\u8981\u4EBA\u958B\u9598\uFF0CArcrun \u4E0D\u6703\u81EA\u52D5\u66FF\u4F60\u958B PR\uFF1B\u8ACB\u628A\u4FEE\u6539\u5EFA\u8B70\u4EA4\u7D66\u4E0A\u6E38\u7DAD\u8B77\u7684\u4EBA\uFF0C\u4E0A\u6E38\u6539\u597D\u5F8C\u6309\u300C\u91CD\u65B0\u8B80\u53D6\u300D\u3002", code: "external_host" }, 403);
-      const body2 = await c.req.json().catch(() => null);
-      const instruction2 = typeof body2?.instruction === "string" ? body2.instruction.trim() : "";
+      const body3 = await c.req.json().catch(() => null);
+      const instruction2 = typeof body3?.instruction === "string" ? body3.instruction.trim() : "";
       if (!instruction2) return c.json({ error: "\u8ACB\u5148\u8AAA\u4E00\u53E5\u4F60\u60F3\u600E\u9EBC\u6539" }, 400);
       if (instruction2.length > 500) return c.json({ error: "\u9019\u53E5\u8A71\u592A\u9577\u4E86\uFF0C\u8ACB\u7E2E\u77ED\u5230 500 \u5B57\u5167" }, 400);
       const config2 = await readExtractAiConfig(c.env).catch(() => void 0);
@@ -44245,8 +45873,8 @@ portalDataRouter.post(
     }
     const app2 = await getInstalledApp(c.env, tenant2, c.req.param("app"));
     if (!app2?.rulebook) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u672C\u898F\u7AE0" }, 404);
-    const body = await c.req.json().catch(() => null);
-    const instruction = typeof body?.instruction === "string" ? body.instruction.trim() : "";
+    const body2 = await c.req.json().catch(() => null);
+    const instruction = typeof body2?.instruction === "string" ? body2.instruction.trim() : "";
     if (!instruction) return c.json({ error: "\u8ACB\u5148\u8AAA\u4E00\u53E5\u4F60\u60F3\u600E\u9EBC\u6539" }, 400);
     if (instruction.length > 500) return c.json({ error: "\u9019\u53E5\u8A71\u592A\u9577\u4E86\uFF0C\u8ACB\u7E2E\u77ED\u5230 500 \u5B57\u5167" }, 400);
     const d = await readPageDetail(c.env, tenant2, app2, c.req.param("sec"));
@@ -44324,9 +45952,9 @@ portalCompanyRouter.post(
     if ((rec.values.libraries ?? "").replace(/[\s\[\]"]/g, "") === "") {
       return c.json({ error: "\u9019\u4F4D\u540C\u4EC1\u9084\u6C92\u6709\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u52A0\u5165\u4E4B\u5F8C\u67E5\u4E0D\u5230\u6771\u897F\u2014\u2014\u8ACB\u5148\u66FF\u4ED6\u958B\u653E\u5EAB" }, 400);
     }
-    const body = await c.req.json().catch(() => null);
+    const body2 = await c.req.json().catch(() => null);
     const origin2 = new URL(c.req.url).origin;
-    const companyName = (typeof body?.company_name === "string" && body.company_name.trim() ? body.company_name.trim() : new URL(origin2).hostname).slice(0, 60);
+    const companyName = (typeof body2?.company_name === "string" && body2.company_name.trim() ? body2.company_name.trim() : new URL(origin2).hostname).slice(0, 60);
     const adminName = (auth.user.values.email ?? "") || (auth.user.values.display_name ?? "") || "\u7BA1\u7406\u54E1";
     const { key, key_id, label } = await issueCompanyInvite(
       c.env,
@@ -44407,8 +46035,8 @@ async function readCard(env, library, pageName) {
   params.set("owner_id", ownerField(knowledgeOwner(env)));
   const res = await kbdbFetch2(env, `/entries?${params.toString()}`);
   if (!res.ok) return null;
-  const body = await res.json().catch(() => null);
-  const entries = filterDeprecatedEntries(Array.isArray(body?.entries) ? body.entries : []);
+  const body2 = await res.json().catch(() => null);
+  const entries = filterDeprecatedEntries(Array.isArray(body2?.entries) ? body2.entries : []);
   if (entries.length === 0) return null;
   const content = entries.map((e) => String(e.content ?? "")).join("\n");
   let source_path = "";
@@ -44830,8 +46458,8 @@ portalNoteImagesRouter.post(
       releaseBody(res);
       return c.json({ error: `\u5716\u7247\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
     }
-    const body = await res.json().catch(() => null);
-    const id = body?.record?.record_id;
+    const body2 = await res.json().catch(() => null);
+    const id = body2?.record?.record_id;
     if (!id) return c.json({ error: "\u77E5\u8B58\u5EAB\u6C92\u6709\u56DE\u5716\u7247\u7DE8\u865F\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66" }, 502);
     return c.json({ ok: true, id, url: `/portal/data/note-images/${encodeURIComponent(id)}`, markdown: `![${name}](kbimg:${id})`, mime, size: bytes.length });
   })
@@ -44848,10 +46476,10 @@ portalNoteImagesRouter.get(
       releaseBody(res);
       return c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5716\u7247" }, 404);
     }
-    const body = await res.json().catch(() => null);
-    const v = body?.record?.values;
+    const body2 = await res.json().catch(() => null);
+    const v = body2?.record?.values;
     const mime = v?.mime ?? "";
-    if (!v || body?.record?.template && body.record.template !== NOTE_IMAGE_TEMPLATE || !ALLOWED.has(mime) || typeof v.data !== "string") {
+    if (!v || body2?.record?.template && body2.record.template !== NOTE_IMAGE_TEMPLATE || !ALLOWED.has(mime) || typeof v.data !== "string") {
       return c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5716\u7247" }, 404);
     }
     const bytes = decodeB64(v.data);
@@ -45178,8 +46806,8 @@ async function getRec2(env, id) {
     releaseBody(res);
     throw new Error(`KBDB /records/${id} \u2192 ${res.status}`);
   }
-  const body = await res.json().catch(() => null);
-  return body?.record ?? null;
+  const body2 = await res.json().catch(() => null);
+  return body2?.record ?? null;
 }
 async function activeUserCount(env) {
   const users = await listRecordsByTemplate(env, "portal_user");
@@ -45246,8 +46874,8 @@ async function listMine(env, email) {
     releaseBody(res);
     throw new Error(`KBDB by-template/${PUBLIC_PAGE_TEMPLATE} \u2192 ${res.status}`);
   }
-  const body = await res.json().catch(() => null);
-  return (body?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX));
+  const body2 = await res.json().catch(() => null);
+  return (body2?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX));
 }
 portalPublishRouter.get(
   "/portal/data/publish",
@@ -45307,8 +46935,8 @@ portalPublishRouter.post(
     }
     const note = typeof b?.comment === "string" ? b.comment.trim() : "";
     if ([...note].length > MAX_NOTE_CHARS) return c.json({ error: `\u4F60\u7684\u8A71\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_NOTE_CHARS} \u5B57\uFF09`, code: "comment_too_long" }, 413);
-    const body = stripTitleLine(text, pageName);
-    const html = renderCardHtml(body, { images });
+    const body2 = stripTitleLine(text, pageName);
+    const html = renderCardHtml(body2, { images });
     if (html.length > MAX_SNAPSHOT_BYTES) return c.json({ error: "\u9019\u5F35\u5361\u9023\u540C\u5716\u7247\u592A\u5927\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "snapshot_too_large" }, 413);
     await ensureTemplates(c.env);
     const email = String(auth.user.values.email ?? "");
@@ -45317,7 +46945,7 @@ portalPublishRouter.post(
     const existing = mine.find((r) => r.values.library === library && r.values.page_name === pageName);
     const handle2 = await ownerHandle(portalTenant(c.env), email);
     const ownerName = String(auth.user.values.display_name ?? "").trim().slice(0, 40) || "AR \u4F7F\u7528\u8005";
-    const base = { kind: "card", title: pageName, summary: plainSummary(note || body), html, note, owner_handle: handle2, owner_name: ownerName, library, page_name: pageName, publisher: email, updated_at: now2, revoked_at: "" };
+    const base = { kind: "card", title: pageName, summary: plainSummary(note || body2), html, note, owner_handle: handle2, owner_name: ownerName, library, page_name: pageName, publisher: email, updated_at: now2, revoked_at: "" };
     if (existing) {
       const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(existing.record_id)}`, { method: "PATCH", body: JSON.stringify({ values: base }) });
       if (!res.ok) {
@@ -45387,13 +47015,13 @@ async function readSnapshot(env, code) {
     if (res.status === 404) return { rec: null, rowsRead };
     throw new Error(`KBDB \u2192 ${res.status}`);
   }
-  const body = await res.json().catch(() => null);
-  const rec = body?.record;
+  const body2 = await res.json().catch(() => null);
+  const rec = body2?.record;
   if (!rec || rec.record_id !== PUBLIC_RECORD_PREFIX + code || typeof rec.values?.html !== "string" || rec.values.kind !== "card") return { rec: null, rowsRead };
   return { rec, rowsRead };
 }
-function htmlResponse(body, status, extra = {}) {
-  return new Response(body, { status, headers: { ...PUBLIC_PAGE_HEADERS, ...extra } });
+function htmlResponse(body2, status, extra = {}) {
+  return new Response(body2, { status, headers: { ...PUBLIC_PAGE_HEADERS, ...extra } });
 }
 publicPageRouter.get("/p/:code", async (c) => {
   const code = c.req.param("code");
@@ -45486,8 +47114,8 @@ publicPageRouter.get("/u/:handle", async (c) => {
     return htmlResponse(renderGonePage(false), 503, { "Cache-Control": "no-store", "Retry-After": "5" });
   }
   const rowsRead = res.headers.get("x-kbdb-rows-read");
-  const body = await res.json().catch(() => null);
-  const recs = (body?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX));
+  const body2 = await res.json().catch(() => null);
+  const recs = (body2?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX));
   if (recs.length === 0 && page === 1) return htmlResponse(renderGonePage(false), 404, { "Cache-Control": "no-store" });
   const origin2 = selfBaseFromRequest(c.env, c.req.url);
   const live = recs.filter((r) => !(r.values.revoked_at ?? "").trim()).sort((a, b) => String(b.values.published_at ?? "").localeCompare(String(a.values.published_at ?? "")));
@@ -45525,11 +47153,11 @@ var portalActorRouter = new Hono2();
 portalActorRouter.post("/portal/actor/verify", async (c) => {
   const tenant2 = c.req.header("X-Arcrun-API-Key");
   if (!tenant2) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => null);
-  let actor = body?.actor;
-  if (actor === void 0 && typeof body?.proof === "string") {
+  const body2 = await c.req.json().catch(() => null);
+  let actor = body2?.actor;
+  if (actor === void 0 && typeof body2?.proof === "string") {
     try {
-      actor = JSON.parse(body.proof);
+      actor = JSON.parse(body2.proof);
     } catch {
       actor = null;
     }
@@ -45560,9 +47188,9 @@ function requireApiKey(c) {
 appsRouter.post("/apps/install", async (c) => {
   const apiKey = requireApiKey(c);
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => null);
-  if (!body) return c.json({ error: "\u7121\u6548\u7684 JSON body" }, 400);
-  const declared = body;
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2) return c.json({ error: "\u7121\u6548\u7684 JSON body" }, 400);
+  const declared = body2;
   const gate = checkEngineMin(typeof declared.engine_min === "string" ? declared.engine_min : void 0, c.env.ARCRUN_BUNDLE_VERSION);
   if (gate) return c.json({ error: gate.error, code: "engine_too_old", hint: gate.hint, needs: gate.needs, have: gate.have }, 409);
   const prev = typeof declared.id === "string" ? await getInstalledApp(c.env, apiKey, declared.id) : null;
@@ -45571,7 +47199,7 @@ appsRouter.post("/apps/install", async (c) => {
     warnings.push(`\u7248\u672C\u5012\u9000\uFF1A\u9019\u6B21\u9001\u7684\u662F v${String(declared.version)}\uFF0C\u5DF2\u88DD\u7684\u662F v${prev.version}\u3002\u5DF2\u7167\u4F60\u9001\u7684\u5167\u5BB9\u8986\u84CB\uFF1B\u82E5\u4E0D\u662F\u6709\u610F\u9000\u7248\uFF0C\u8ACB\u91CD\u9001\u8F03\u65B0\u7684\u5BA3\u544A\u3002`);
   }
   const resumeFrom = Number(c.req.query("from") ?? "0") || 0;
-  const result = await installApp(c.env, apiKey, body, {
+  const result = await installApp(c.env, apiKey, body2, {
     coords: { namespace: apiKey, cypherBase: selfBaseFromRequest(c.env, c.req.url) },
     // inkstone/Arcrun#429：從 CLI／AI 推上來的新 App＝使用者自己做的（工作室第一層）。已經裝了的 App 維持它原本的來路——
     // 重推市集裝來的／舊的 App 不會悄悄變成「我做的」；想改別人的，先在 App 工作室「複製一份」。
@@ -45579,7 +47207,7 @@ appsRouter.post("/apps/install", async (c) => {
     resumeFrom,
     resumeHash: c.req.query("h")
   });
-  if (result.ok && !result.in_progress) c.executionCtx.waitUntil(noteAppInstallFingerprints(c.env, apiKey, new URL(c.req.url).origin, body).then(() => void 0));
+  if (result.ok && !result.in_progress) c.executionCtx.waitUntil(noteAppInstallFingerprints(c.env, apiKey, new URL(c.req.url).origin, body2).then(() => void 0));
   if (!result.ok && result.security) {
     return c.json({
       error: (result.errors ?? ["\u5B89\u5168\u6383\u63CF\u6C92\u904E"]).join("\uFF1B"),
@@ -45621,9 +47249,9 @@ appsRouter.get("/apps/:id/export", async (c) => {
 appsRouter.post("/apps/import", async (c) => {
   const apiKey = requireApiKey(c);
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => null);
-  if (!body) return c.json({ error: "\u7121\u6548\u7684 JSON body", code: "not_a_package", hint: "\u8ACB\u9001\u5F9E\u300C\u532F\u51FA\u300D\u5F97\u5230\u7684\u90A3\u500B\u6A94\u3002" }, 400);
-  const r = await importAppPackage(c.env, apiKey, body, {
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2) return c.json({ error: "\u7121\u6548\u7684 JSON body", code: "not_a_package", hint: "\u8ACB\u9001\u5F9E\u300C\u532F\u51FA\u300D\u5F97\u5230\u7684\u90A3\u500B\u6A94\u3002" }, 400);
+  const r = await importAppPackage(c.env, apiKey, body2, {
     coords: { namespace: apiKey, cypherBase: selfBaseFromRequest(c.env, c.req.url) },
     engineVersion: c.env.ARCRUN_BUNDLE_VERSION,
     resumeFrom: Number(c.req.query("from") ?? "0") || 0,
@@ -45686,9 +47314,9 @@ appsRouter.get("/apps/:id/user-layer", async (c) => {
 appsRouter.post("/apps/:id/user-layer/reset", async (c) => {
   const apiKey = requireApiKey(c);
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => ({}));
-  const target = body.kind && body.id && (body.kind === "recipe" || body.kind === "workflow") ? { kind: body.kind, id: String(body.id) } : void 0;
-  if ((body.kind || body.id) && !target) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\uFF1B\u6216\u5169\u500B\u90FD\u4E0D\u5E36\uFF1D\u5168\u90E8\u6062\u5FA9\u3002", code: "bad_target" }, 400);
+  const body2 = await c.req.json().catch(() => ({}));
+  const target = body2.kind && body2.id && (body2.kind === "recipe" || body2.kind === "workflow") ? { kind: body2.kind, id: String(body2.id) } : void 0;
+  if ((body2.kind || body2.id) && !target) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\uFF1B\u6216\u5169\u500B\u90FD\u4E0D\u5E36\uFF1D\u5168\u90E8\u6062\u5FA9\u3002", code: "bad_target" }, 400);
   const r = await resetUserLayer(c.env, apiKey, c.req.param("id"), actorOf(c.req), target);
   if (!r) return c.json({ error: `\u6C92\u6709\u5B89\u88DD\u9019\u500B App\uFF1A${c.req.param("id")}`, code: "not_found" }, 404);
   return c.json({
@@ -45699,17 +47327,17 @@ appsRouter.post("/apps/:id/user-layer/reset", async (c) => {
 appsRouter.post("/apps/:id/user-layer/keep", async (c) => {
   const apiKey = requireApiKey(c);
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => ({}));
-  if (body.kind !== "recipe" && body.kind !== "workflow" || !body.id) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\u3002", code: "bad_target" }, 400);
-  const r = await keepUserItem(c.env, apiKey, c.req.param("id"), body.kind, String(body.id), actorOf(c.req));
+  const body2 = await c.req.json().catch(() => ({}));
+  if (body2.kind !== "recipe" && body2.kind !== "workflow" || !body2.id) return c.json({ error: "kind \u8981\u662F recipe \u6216 workflow\uFF0C\u4E26\u4E14\u8981\u5E36 id\u3002", code: "bad_target" }, 400);
+  const r = await keepUserItem(c.env, apiKey, c.req.param("id"), body2.kind, String(body2.id), actorOf(c.req));
   if (!r.ok) return c.json({ error: r.error, code: r.code }, 404);
   return c.json(r);
 });
 appsRouter.post("/apps/:id/user-layer/rollback", async (c) => {
   const apiKey = requireApiKey(c);
   if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  const body = await c.req.json().catch(() => ({}));
-  const r = await rollbackUserLayer(c.env, apiKey, c.req.param("id"), actorOf(c.req), typeof body.n === "number" ? body.n : void 0);
+  const body2 = await c.req.json().catch(() => ({}));
+  const r = await rollbackUserLayer(c.env, apiKey, c.req.param("id"), actorOf(c.req), typeof body2.n === "number" ? body2.n : void 0);
   if (!r) return c.json({ error: `\u6C92\u6709\u5B89\u88DD\u9019\u500B App\uFF1A${c.req.param("id")}`, code: "not_found" }, 404);
   if (!r.ok) return c.json({ error: r.error, code: r.code }, r.code === "no_entry" ? 404 : 409);
   return c.json(r);
@@ -45782,9 +47410,9 @@ storageRouter.post("/storage/import-kv", async (c) => {
   if (!expected) return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u9A57\u8B49\u642C\u9077\u8ACB\u6C42" }, 503);
   const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
   if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
-  const body = await c.req.json().catch(() => null);
-  const ns = String(body?.namespace ?? "");
-  const entries = Array.isArray(body?.entries) ? body.entries : null;
+  const body2 = await c.req.json().catch(() => null);
+  const ns = String(body2?.namespace ?? "");
+  const entries = Array.isArray(body2?.entries) ? body2.entries : null;
   if (!ns || !entries) return c.json({ error: "body \u9700\u8981 {namespace, entries:[{key,value}]}" }, 400);
   if (entries.some((e) => typeof e?.key !== "string" || typeof e?.value !== "string")) {
     return c.json({ error: "entries \u6BCF\u4E00\u7B46\u90FD\u8981\u6709\u5B57\u4E32 key \u8207\u5B57\u4E32 value" }, 400);
@@ -45868,6 +47496,25 @@ internalCronRouter.post("/internal/cron/tick", async (c) => {
   return c.json({ success: true, scheduled_at: new Date(scheduledTime).toISOString() });
 });
 
+// cypher-executor/src/routes/internal-bg.ts
+init_dist();
+init_bg_dispatch();
+init_component_loader();
+var internalBgRouter = new Hono2();
+internalBgRouter.post("/internal/bg-run", async (c) => {
+  const text = await c.req.text();
+  const v = await verifyBackground(c.env, c.req.raw.headers, text);
+  if (!v.ok) return c.json({ success: false, error: v.error }, v.status);
+  const env = c.env;
+  const ec = c.executionCtx;
+  runInChain({ depth: v.meta.depth, t0: v.meta.t0 }, () => {
+    ec.waitUntil(
+      runTriggeredWorkflow(env, ec, v.body.workflow_name, v.body.api_key, { ...v.body.input, _triggered_by: "trigger_workflow" }).catch((e) => console.error("[bg-run] fail", v.body.workflow_name, e))
+    );
+  });
+  return c.json({ success: true, status: "accepted", workflow: v.body.workflow_name, depth: v.meta.depth }, 202);
+});
+
 // cypher-executor/src/routes/ui-components.ts
 init_dist();
 init_ui_surface();
@@ -45935,10 +47582,10 @@ uiComponentsRouter.get("/ui/components/:id", (c) => {
 });
 uiComponentsRouter.get("/ui/catalog", (c) => c.json(a2uiCatalog()));
 uiComponentsRouter.post("/ui/surface/validate", async (c) => {
-  const body = await c.req.json().catch(() => null);
-  if (!body || typeof body !== "object") return c.json({ success: false, ok: false, errors: ["\u8ACB\u6C42\u5167\u5BB9\u8981\u662F JSON\uFF1A{ surface, actions? }"] }, 400);
-  const actions = Array.isArray(body.actions) && body.actions.every((a) => typeof a === "string") ? body.actions : ["reply"];
-  const errors = validateUiSurface(body.surface, actions);
+  const body2 = await c.req.json().catch(() => null);
+  if (!body2 || typeof body2 !== "object") return c.json({ success: false, ok: false, errors: ["\u8ACB\u6C42\u5167\u5BB9\u8981\u662F JSON\uFF1A{ surface, actions? }"] }, 400);
+  const actions = Array.isArray(body2.actions) && body2.actions.every((a) => typeof a === "string") ? body2.actions : ["reply"];
+  const errors = validateUiSurface(body2.surface, actions);
   return c.json({ success: errors.length === 0, ok: errors.length === 0, errors, actions }, errors.length === 0 ? 200 : 422);
 });
 
@@ -46104,6 +47751,7 @@ app.use("*", async (c, next) => {
 app.use("*", cypherTenantAuth);
 app.route("/", ruleUpstreamHookRouter);
 app.route("/", internalCronRouter);
+app.route("/", internalBgRouter);
 app.route("/", helpRouter);
 app.route("/", docsRouter);
 app.route("/", healthRouter);

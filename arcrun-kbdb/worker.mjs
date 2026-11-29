@@ -87,13 +87,12 @@ async function templateNamesOf(db, entryIds) {
   for (let i = 0; i < ids.length; i += 90) {
     const chunk = ids.slice(i, i + 90);
     const res = await db.all(
-      `SELECT b.src_id AS src_id, t.name AS name
+      `SELECT b.src_id AS src_id, t.name AS name, b.rowid AS rid
          FROM entries b JOIN templates t ON t.id = b.dst_id
-        WHERE b.src_id IN (${chunk.map(() => "?").join(",")}) AND b.rel_id = '${SYS_BELONGS}'
-        ORDER BY b.rowid`,
+        WHERE b.src_id IN (${chunk.map(() => "?").join(",")}) AND b.rel_id = '${SYS_BELONGS}'`,
       [...chunk]
     );
-    for (const r of res.results ?? []) {
+    for (const r of [...res.results ?? []].sort((a, b) => a.rid - b.rid)) {
       const list = out.get(r.src_id) ?? [];
       list.push(r.name);
       out.set(r.src_id, list);
@@ -1605,6 +1604,7 @@ var init_card_row = __esm({
 // kbdb/src/actions/record-crud.ts
 var record_crud_exports = {};
 __export(record_crud_exports, {
+  GHOST_MIN_AGE_SEC: () => GHOST_MIN_AGE_SEC,
   RecordExistsError: () => RecordExistsError,
   SYS_BELONGS: () => SYS_BELONGS,
   SYS_FIELD_OF: () => SYS_FIELD_OF,
@@ -1735,6 +1735,16 @@ async function updateTemplate(db, id, patch) {
   await db.run(`UPDATE templates SET ${cols.join(", ")} WHERE id = ?`, [...params, id]);
   if (patch.slots !== void 0) await ensureFieldEntries(db, id, patch.slots);
   return getTemplate(db, id);
+}
+async function isAbandonedClaim(db, recordId) {
+  const row = await db.first(
+    "SELECT fmt, src_id, created_at FROM entries WHERE id = ?",
+    [recordId]
+  );
+  if (!row || row.fmt === 1 || row.src_id) return false;
+  if (await recordBelongs(db, recordId)) return false;
+  if (row.created_at == null) return false;
+  return Math.floor(Date.now() / 1e3) - Number(row.created_at) >= GHOST_MIN_AGE_SEC;
 }
 function derivedCellIds(recordId, slot) {
   return { value: `${recordId}~v~${slot}`, relation: `${recordId}~r~${slot}` };
@@ -2004,7 +2014,8 @@ async function createRecord(db, input) {
     const claim = await db.run(claimStmt.sql, claimStmt.params);
     if (claim.meta?.changes !== 1) {
       if (claim.meta?.changes === void 0) throw new Error("create_only needs a storage driver that reports meta.changes");
-      throw new RecordExistsError(recordId);
+      if (!await isAbandonedClaim(db, recordId)) throw new RecordExistsError(recordId);
+      if (placement?.placed) await db.run("UPDATE entries SET parent_id = ? WHERE id = ? AND parent_id IS NULL", [placement.parent_id, recordId]);
     }
   }
   await db.batch(nonCardCreateStatements(ctx, input, claimStmt, !input.create_only));
@@ -2377,7 +2388,7 @@ async function planEditRelation(db, recordId, slot, edit, opts) {
     }
   };
 }
-var kindTemplateIds, RecordExistsError, RELATION_MAX_PER_CALL, RELATION_MAX_KEY_LEN, D1_PARAM_CAP;
+var kindTemplateIds, RecordExistsError, GHOST_MIN_AGE_SEC, RELATION_MAX_PER_CALL, RELATION_MAX_KEY_LEN, D1_PARAM_CAP;
 var init_record_crud = __esm({
   "kbdb/src/actions/record-crud.ts"() {
     "use strict";
@@ -2397,6 +2408,7 @@ var init_record_crud = __esm({
         this.recordId = recordId;
       }
     };
+    GHOST_MIN_AGE_SEC = 60;
     RELATION_MAX_PER_CALL = 100;
     RELATION_MAX_KEY_LEN = 512;
     D1_PARAM_CAP = 99;
@@ -2485,6 +2497,18 @@ var init_brake_settings = __esm({
 function isPermClass(v) {
   return typeof v === "string" && PERM_CLASSES.includes(v);
 }
+function nodeMetaOf(metadataJson) {
+  if (typeof metadataJson !== "string" || !metadataJson) return null;
+  try {
+    const o = JSON.parse(metadataJson);
+    if (o && typeof o === "object" && !Array.isArray(o)) {
+      const m = o.node_meta;
+      if (m && typeof m === "object" && !Array.isArray(m)) return m;
+    }
+  } catch {
+  }
+  return null;
+}
 function digit(ch) {
   return ch === void 0 ? 0 : ALPHA.indexOf(ch);
 }
@@ -2505,6 +2529,11 @@ function keyBetween(a, b) {
   if (a !== null && a.endsWith(ALPHA[0]) || b !== null && b.endsWith(ALPHA[0])) throw new TreeError("bad_sort_key", "sort_key \u4E0D\u80FD\u4EE5 0 \u7D50\u5C3E");
   return midpoint(a ?? "", b);
 }
+async function hiddenFromOwner(db, id, owner) {
+  const row = await db.first("SELECT owner_id FROM entries WHERE id = ?", [id]);
+  if (!row) return null;
+  return row.owner_id !== owner;
+}
 async function nodeExists(db, id, owner) {
   const row = await db.first(
     "SELECT id, parent_id, owner_id FROM entries WHERE id = ? AND src_id IS NULL",
@@ -2514,8 +2543,8 @@ async function nodeExists(db, id, owner) {
   if (owner !== void 0 && row.owner_id !== owner) return null;
   return row;
 }
-async function decorate(db, rows, withContent) {
-  const named = await withTemplates(db, rows);
+async function decorate(db, rows, withContent, withTemplate = true, withMeta = false) {
+  const named = withTemplate ? await withTemplates(db, rows) : rows.map((r) => ({ ...r, template: null }));
   return named.map((r) => {
     const n2 = {
       id: String(r.id),
@@ -2532,23 +2561,37 @@ async function decorate(db, rows, withContent) {
       updated_at: Number(r.updated_at)
     };
     if (withContent) n2.content = r.content ?? null;
+    if (withMeta) n2.meta = nodeMetaOf(r.metadata_json);
     return n2;
   });
+}
+async function nodesOf(db, ids, opts = {}) {
+  const uniq2 = [...new Set(ids.filter((x) => typeof x === "string" && x))];
+  if (uniq2.length === 0) throw new TreeError("bad_request", "ids \u5FC5\u586B\uFF08\u81F3\u5C11\u4E00\u500B id\uFF09");
+  if (uniq2.length > 90) throw new TreeError("too_many_ids", "\u4E00\u6B21\u6700\u591A 90 \u500B id\uFF1B\u8ACB\u5206\u6279");
+  const r = await db.all(
+    `SELECT ${NODE_COLS}${opts.meta ? ", e.metadata_json" : ""} FROM entries e WHERE e.id IN (${uniq2.map(() => "?").join(",")})`,
+    uniq2
+  );
+  const rows = (r.results ?? []).filter((x) => !opts.owner || x.owner_id === opts.owner);
+  const nodes = await decorate(db, rows, false, opts.template !== false, !!opts.meta);
+  const got = new Set(nodes.map((n2) => n2.id));
+  return { rows_read: r.meta?.rows_read ?? null, data: { nodes, missing: uniq2.filter((x) => !got.has(x)) } };
 }
 async function childrenOf(db, id, opts = {}) {
   if (!await nodeExists(db, id, opts.owner)) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
   const limit = Math.min(Math.max(opts.limit ?? SUBTREE_DEFAULT_LIMIT, 1), SUBTREE_MAX_LIMIT);
   const r = await db.all(
-    `SELECT ${NODE_COLS}${opts.content ? ", e.content" : ""} FROM entries e WHERE e.parent_id = ? ${ORDER} LIMIT ?`,
+    `SELECT ${NODE_COLS}${opts.content ? ", e.content" : ""}${opts.meta ? ", e.metadata_json" : ""} FROM entries e WHERE e.parent_id = ? ${ORDER} LIMIT ?`,
     [id, limit]
   );
-  return { rows_read: r.meta?.rows_read ?? null, data: await decorate(db, r.results ?? [], !!opts.content) };
+  return { rows_read: r.meta?.rows_read ?? null, data: await decorate(db, r.results ?? [], !!opts.content, true, !!opts.meta) };
 }
 async function subtreeOf(db, id, opts = {}) {
   if (!await nodeExists(db, id, opts.owner)) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
   const maxDepth = Math.min(Math.max(Math.floor(opts.maxDepth ?? SUBTREE_DEFAULT_DEPTH), 0), SUBTREE_MAX_DEPTH);
   const limit = Math.min(Math.max(Math.floor(opts.limit ?? SUBTREE_DEFAULT_LIMIT), 1), SUBTREE_MAX_LIMIT);
-  const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at, ${src}.rowid AS rid${opts.content ? `, ${src}.content` : ""}`;
+  const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at, ${src}.rowid AS rid${opts.content ? `, ${src}.content` : ""}${opts.meta ? `, ${src}.metadata_json` : ""}`;
   const r = await db.all(
     `WITH RECURSIVE sub AS (
        SELECT ${cols("b")}, 0 AS depth FROM entries b WHERE b.id = ?1
@@ -2561,7 +2604,7 @@ async function subtreeOf(db, id, opts = {}) {
   const rows = r.results ?? [];
   const truncated = rows.length > limit;
   const kept = truncated ? rows.slice(0, limit) : rows;
-  const nodes = (await decorate(db, kept, !!opts.content)).map((n2, i) => ({ ...n2, depth: Number(kept[i].depth) }));
+  const nodes = (await decorate(db, kept, !!opts.content, opts.template !== false, !!opts.meta)).map((n2, i) => ({ ...n2, depth: Number(kept[i].depth) }));
   const byId = new Map(nodes.map((n2) => [n2.id, n2]));
   for (const n2 of nodes) {
     if (n2.id === id) continue;
@@ -2580,19 +2623,20 @@ async function subtreeOf(db, id, opts = {}) {
   return { rows_read: r.meta?.rows_read ?? null, data: { root: byId.get(id), nodes, truncated: deeper, max_depth: maxDepth } };
 }
 async function ancestorsOf(db, id, opts = {}) {
-  if (!await nodeExists(db, id, opts.owner)) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
-  const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at${opts.content ? `, ${src}.content` : ""}`;
+  const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at${opts.content ? `, ${src}.content` : ""}${opts.meta ? `, ${src}.metadata_json` : ""}`;
   const r = await db.all(
     `WITH RECURSIVE anc AS (
-       SELECT ${cols("b")}, 0 AS depth FROM entries b WHERE b.id = ?1
+       SELECT ${cols("b")}, 0 AS depth FROM entries b WHERE b.id = ?1 AND b.src_id IS NULL AND (?3 IS NULL OR b.owner_id = ?3)
        UNION ALL
        SELECT ${cols("e")}, anc.depth + 1 FROM entries e JOIN anc ON e.id = anc.parent_id WHERE anc.depth < ?2
      )
-     SELECT * FROM anc WHERE depth > 0 ORDER BY depth`,
-    [id, ANCESTORS_MAX_DEPTH]
+     SELECT * FROM anc`,
+    [id, ANCESTORS_MAX_DEPTH, opts.owner ?? null]
   );
-  const rows = r.results ?? [];
-  const nodes = await decorate(db, rows, !!opts.content);
+  const all = [...r.results ?? []].sort((a, b) => Number(a.depth) - Number(b.depth));
+  if (all.length === 0 || Number(all[0].depth) !== 0) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
+  const rows = all.slice(1);
+  const nodes = await decorate(db, rows, !!opts.content, opts.template !== false, !!opts.meta);
   return { rows_read: r.meta?.rows_read ?? null, data: nodes };
 }
 async function assertNoCycle(db, id, newParentId) {
@@ -9283,6 +9327,7 @@ async function fillCardPassages(env, db, input) {
 init_maintenance_quota();
 init_d1();
 init_tree();
+init_tree();
 
 // kbdb/src/actions/tree-actions.ts
 init_kind();
@@ -9293,21 +9338,72 @@ var isLeafDone = (s) => s === "closed" || s === "done";
 var isDoneish = (s) => isLeafDone(s) || s === READY_STATUS;
 var rr = (m) => m?.rows_read ?? 0;
 async function rootOf(db, id, opts = {}) {
-  if (!await nodeExists(db, id, opts.owner)) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
   const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at`;
   const r = await db.all(
     `WITH RECURSIVE anc AS (
-       SELECT ${cols("b")}, 0 AS depth FROM entries b WHERE b.id = ?1
+       SELECT ${cols("b")}, 0 AS depth FROM entries b WHERE b.id = ?1 AND b.src_id IS NULL AND (?3 IS NULL OR b.owner_id = ?3)
        UNION ALL
        SELECT ${cols("e")}, anc.depth + 1 FROM entries e JOIN anc ON e.id = anc.parent_id WHERE anc.depth < ?2
      )
-     SELECT * FROM anc ORDER BY depth`,
-    [id, ANCESTORS_MAX_DEPTH]
+     SELECT * FROM anc`,
+    [id, ANCESTORS_MAX_DEPTH, opts.owner ?? null]
   );
-  const rows = r.results ?? [];
+  const rows = [...r.results ?? []].sort((a, b) => Number(a.depth) - Number(b.depth));
+  if (rows.length === 0 || Number(rows[0].depth) !== 0) throw new TreeError("not_found", `\u7BC0\u9EDE ${id} \u4E0D\u5B58\u5728`, 404);
   const top = rows[rows.length - 1];
   const [root] = await decorate(db, [top], false);
   return { rows_read: r.meta?.rows_read ?? null, data: { root, depth: rows.length - 1, path: rows.map((x) => String(x.id)).reverse() } };
+}
+var MANY_MAX_IDS = 90;
+var MANY_DEFAULT_LIMIT = 1e3;
+async function childrenOfMany(db, ids, opts = {}) {
+  const uniq2 = [...new Set(ids.filter((x) => typeof x === "string" && x))];
+  if (uniq2.length === 0) throw new TreeError("bad_request", "ids \u5FC5\u586B\uFF08\u81F3\u5C11\u4E00\u500B id\uFF09");
+  if (uniq2.length > MANY_MAX_IDS) throw new TreeError("too_many_ids", `\u4E00\u6B21\u6700\u591A ${MANY_MAX_IDS} \u500B id\uFF08D1 \u55AE\u53E5\u53C3\u6578\u4E0A\u9650\uFF09\uFF1B\u8ACB\u5206\u6279`);
+  const maxDepth = Math.min(Math.max(Math.floor(opts.maxDepth ?? 1), 1), SUBTREE_MAX_DEPTH);
+  const limit = Math.min(Math.max(Math.floor(opts.limit ?? MANY_DEFAULT_LIMIT), 1), SUBTREE_MAX_LIMIT);
+  const cols = (src) => `${src}.id, ${src}.parent_id, ${src}.sort_key, ${src}.task_status, ${src}.origin, ${src}.created_by, ${src}.perm_class, ${src}.owner_id, ${src}.page_name, ${src}.created_at, ${src}.updated_at, ${src}.rowid AS rid${opts.content ? `, ${src}.content` : ""}${opts.meta ? `, ${src}.metadata_json` : ""}`;
+  const ph = uniq2.map((_, i) => `?${i + 4}`).join(",");
+  const r = await db.all(
+    `WITH RECURSIVE sub AS (
+       SELECT ${cols("b")}, 0 AS depth, b.id AS top FROM entries b WHERE b.id IN (${ph}) AND b.src_id IS NULL AND (?3 IS NULL OR b.owner_id = ?3)
+       UNION ALL
+       SELECT ${cols("e")}, sub.depth + 1, sub.top FROM entries e JOIN sub ON e.parent_id = sub.id WHERE sub.depth < ?1
+     )
+     SELECT * FROM sub ORDER BY depth, sort_key IS NULL, sort_key, created_at, rid LIMIT ?2`,
+    [maxDepth, limit + uniq2.length + 1, opts.owner ?? null, ...uniq2]
+  );
+  const rows = r.results ?? [];
+  const truncated0 = rows.length > limit + uniq2.length;
+  const kept = truncated0 ? rows.slice(0, limit + uniq2.length) : rows;
+  const kidRows = kept.filter((x) => Number(x.depth) > 0);
+  const named = await decorate(db, kidRows, !!opts.content, opts.template !== false, !!opts.meta);
+  const groups = /* @__PURE__ */ new Map();
+  const missing = [];
+  for (const x of kept) if (Number(x.depth) === 0) groups.set(String(x.id), { id: String(x.id), task_status: x.task_status ?? null, children: [] });
+  const decorated = named.map((n2, i) => ({ ...n2, depth: Number(kidRows[i].depth), top: String(kidRows[i].top) }));
+  for (const n2 of decorated) {
+    const g = groups.get(n2.top);
+    if (g) {
+      const { top: _t, ...node } = n2;
+      g.children.push(node);
+    }
+  }
+  for (const id of uniq2) if (!groups.has(id)) missing.push(id);
+  let deeper = truncated0;
+  let readExtra = 0;
+  if (!deeper && maxDepth < SUBTREE_MAX_DEPTH) {
+    const edge = decorated.filter((n2) => n2.depth === maxDepth && groups.has(n2.top)).map((n2) => n2.id);
+    let extra = 0;
+    for (let i = 0; i < edge.length && !deeper; i += MANY_MAX_IDS) {
+      const chunk = edge.slice(i, i + MANY_MAX_IDS);
+      const more = await db.all(`SELECT 1 AS x FROM entries WHERE parent_id IN (${chunk.map(() => "?").join(",")}) LIMIT 1`, chunk);
+      extra += rr(more.meta);
+      deeper = (more.results ?? []).length > 0;
+    }
+    readExtra = extra;
+  }
+  return { rows_read: (r.meta?.rows_read ?? 0) + readExtra, data: { groups: uniq2.filter((id) => groups.has(id)).map((id) => groups.get(id)), missing, truncated: deeper, max_depth: maxDepth } };
 }
 function progressOf(closed, total, rootDone) {
   return { open: total - closed, closed, total, percent: total ? Math.round(closed * 100 / total) : rootDone ? 100 : 0 };
@@ -10643,6 +10739,22 @@ entryRoutes.post("/find-same", async (c) => {
   });
   return c.json({ success: true, ...r });
 });
+entryRoutes.post("/children-many", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || !Array.isArray(body.ids)) return c.json({ success: false, error: "ids \u5FC5\u586B\uFF08id \u9663\u5217\uFF09", code: "bad_request" }, 400);
+  try {
+    const r = await childrenOfMany(dbOf(c.env), body.ids.filter((x) => typeof x === "string"), {
+      owner: typeof body.owner_id === "string" && body.owner_id ? body.owner_id : void 0,
+      maxDepth: typeof body.max_depth === "number" ? body.max_depth : void 0,
+      limit: typeof body.limit === "number" ? body.limit : void 0,
+      content: body.content === true || body.content === 1,
+      template: body.template === false || body.template === 0 ? false : void 0
+    });
+    return c.json({ success: true, ...r.data, rows_read: r.rows_read });
+  } catch (err) {
+    return treeActionError(c, err);
+  }
+});
 entryRoutes.get("/:id/root", async (c) => {
   try {
     const r = await rootOf(dbOf(c.env), c.req.param("id"), { owner: c.req.query("owner_id") || void 0 });
@@ -10662,7 +10774,8 @@ entryRoutes.get("/:id/rollup", async (c) => {
 entryRoutes.post("/:id/settle", async (c) => {
   try {
     const id = c.req.param("id");
-    const owner = c.req.query("owner_id") || void 0;
+    const bodyOwner = (await c.req.json().catch(() => null))?.owner_id;
+    const owner = c.req.query("owner_id") || (typeof bodyOwner === "string" && bodyOwner ? bodyOwner : void 0);
     const roll = await rollupOf(dbOf(c.env), id, { owner });
     const s = await settleUp(dbOf(c.env), id);
     return c.json({ success: true, settled: s.changed, rollup: roll.data, rows_read: (roll.rows_read ?? 0) + s.rows_read });
@@ -10694,7 +10807,8 @@ entryRoutes.get("/:id/subtree", async (c) => {
       owner: c.req.query("owner_id") || void 0,
       content: c.req.query("content") === "1",
       maxDepth: treeNum(c.req.query("max_depth")),
-      limit: treeNum(c.req.query("limit"))
+      limit: treeNum(c.req.query("limit")),
+      template: c.req.query("template") === "0" ? false : void 0
     });
     return c.json({ success: true, root: r.data.root, nodes: r.data.nodes, count: r.data.nodes.length, truncated: r.data.truncated, max_depth: r.data.max_depth, rows_read: r.rows_read });
   } catch (err) {
@@ -10704,7 +10818,7 @@ entryRoutes.get("/:id/subtree", async (c) => {
 });
 entryRoutes.get("/:id/ancestors", async (c) => {
   try {
-    const r = await ancestorsOf(dbOf(c.env), c.req.param("id"), { owner: c.req.query("owner_id") || void 0, content: c.req.query("content") === "1" });
+    const r = await ancestorsOf(dbOf(c.env), c.req.param("id"), { owner: c.req.query("owner_id") || void 0, content: c.req.query("content") === "1", template: c.req.query("template") === "0" ? false : void 0 });
     return c.json({ success: true, ancestors: r.data, count: r.data.length, rows_read: r.rows_read });
   } catch (err) {
     if (err instanceof TreeError) return treeErrorResponse(c, err);
@@ -10860,6 +10974,8 @@ entryRoutes.put("/:id", async (c) => {
 });
 entryRoutes.patch("/:id", async (c) => {
   const body = await c.req.json().catch(() => ({}));
+  const patchOwner = c.req.query("owner_id");
+  if (patchOwner && await hiddenFromOwner(dbOf(c.env), c.req.param("id"), patchOwner) === true) return c.json({ success: false, error: "not found" }, 404);
   const nodeBadPatch = nodeFieldsGate(c, body);
   if (nodeBadPatch) return nodeBadPatch;
   let entry;
@@ -10970,6 +11086,7 @@ init_record_crud();
 // kbdb/src/actions/node-op.ts
 init_kind();
 init_tree();
+var NODE_META_MAX = 6e3;
 var ID_RE = /^[A-Za-z0-9_.~-]{1,128}$/;
 var STATUS_RE = /^[A-Za-z0-9_.-]{1,32}$/;
 function validateNodeOp(o) {
@@ -10980,6 +11097,13 @@ function validateNodeOp(o) {
   for (const k of ["origin", "created_by"]) {
     if (o[k] !== void 0 && o[k] !== null && (typeof o[k] !== "string" || o[k].length > 300)) return `${k} \u8981\u662F\u5B57\u4E32\uFF08\u6700\u9577 300\uFF09\u6216 null`;
   }
+  if (o.meta !== void 0 && o.meta !== null) {
+    if (typeof o.meta !== "object" || Array.isArray(o.meta)) return "meta \u8981\u662F\u7269\u4EF6\u6216 null";
+    for (const [k, v] of Object.entries(o.meta)) {
+      if (!/^[A-Za-z0-9_]{1,40}$/.test(k) || typeof v !== "string") return "meta \u7684\u6BCF\u4E00\u683C\u8981\u662F \u540D\u5B57(\u82F1\u6578\u5E95\u7DDA)\u2192\u5B57\u4E32";
+    }
+    if (JSON.stringify({ node_meta: o.meta }).length > NODE_META_MAX) return `meta \u592A\u5927\uFF08\u6700\u9577 ${NODE_META_MAX} \u5B57\u5143\uFF09`;
+  }
   return null;
 }
 async function planNodeOp(db, o, ownerId) {
@@ -10989,7 +11113,8 @@ async function planNodeOp(db, o, ownerId) {
   );
   if (row) {
     const rel = row.tpl_id === null ? await db.first("SELECT 1 AS x FROM entries WHERE src_id = ? LIMIT 1", [o.id]) : { x: 1 };
-    if (rel || row.content !== null || row.metadata_json !== null || row.page_name !== null) throw new Error(`${o.id} \u4E0D\u662F\u6A39\u7BC0\u9EDE\uFF08\u5B83\u6709\u5167\u6587\uFF0Fmetadata\uFF0F\u9801\u540D\uFF09\uFF1Anode \u53EA\u80FD\u52D5\u88F8\u8EAB\u5206\u7684\u7BC0\u9EDE\uFF0C\u4E0D\u80FD\u6539\u77E5\u8B58\u5361\u6216 record \u7684\u7238\u7238`);
+    const metaOnly = row.metadata_json === null || nodeMetaOf(row.metadata_json) !== null && Object.keys(JSON.parse(row.metadata_json)).length === 1;
+    if (rel || row.content !== null || !metaOnly || row.page_name !== null) throw new Error(`${o.id} \u4E0D\u662F\u6A39\u7BC0\u9EDE\uFF08\u5B83\u6709\u5167\u6587\uFF0Fmetadata\uFF0F\u9801\u540D\uFF09\uFF1Anode \u53EA\u80FD\u52D5\u88F8\u8EAB\u5206\u7684\u7BC0\u9EDE\uFF0C\u4E0D\u80FD\u6539\u77E5\u8B58\u5361\u6216 record \u7684\u7238\u7238`);
     if ((row.owner_id ?? null) !== (ownerId ?? null)) throw new Error(`${o.id} \u5C6C\u65BC\u5225\u7684\u79DF\u6236\uFF08owner_mismatch\uFF09`);
   }
   if (o.parent_id) {
@@ -11008,7 +11133,7 @@ async function planNodeOp(db, o, ownerId) {
   const stmts = [];
   let result;
   if (!row) {
-    const base = { id: o.id, owner_id: ownerId, parent_id: o.parent_id ?? null, task_status: o.task_status ?? null, origin: o.origin ?? void 0, created_by: o.created_by ?? void 0 };
+    const base = { id: o.id, owner_id: ownerId, parent_id: o.parent_id ?? null, task_status: o.task_status ?? null, origin: o.origin ?? void 0, created_by: o.created_by ?? void 0, metadata_json: o.meta ? JSON.stringify({ node_meta: o.meta }) : void 0 };
     stmts.push(entryRowStatement(base, { ignore: true }));
     result = { id: o.id, parent_id: base.parent_id, task_status: base.task_status, created: true, changed: true };
   } else {
@@ -11033,12 +11158,19 @@ async function planNodeOp(db, o, ownerId) {
       sets.push("created_by = ?");
       params.push(o.created_by ?? null);
     }
+    if (has("meta")) {
+      const nextJson = o.meta ? JSON.stringify({ node_meta: o.meta }) : null;
+      if (nextJson !== row.metadata_json) {
+        sets.push("metadata_json = ?");
+        params.push(nextJson);
+      }
+    }
     if (sets.length) stmts.push({ sql: `UPDATE entries SET ${sets.join(", ")}, updated_at = unixepoch() WHERE id = ? AND src_id IS NULL`, params: [...params, o.id] });
     result = { id: o.id, parent_id: next.parent_id, task_status: next.task_status, created: false, changed: sets.length > 0 };
   }
   return { stmts, finish: async () => result };
 }
-var TREE_READ_OPS = ["ancestors", "children", "rollup", "root"];
+var TREE_READ_OPS = ["ancestors", "children", "rollup", "root", "children_many", "subtree", "nodes_many"];
 function isTreeReadPath(p) {
   return p === "/_tree" || p.startsWith("/_tree?");
 }
@@ -11047,7 +11179,12 @@ function checkTreeRead(p) {
   const op = q.get("op");
   const id = q.get("id");
   if (!op || !TREE_READ_OPS.includes(op)) return `op \u53EA\u80FD\u662F ${TREE_READ_OPS.join("\uFF0F")}`;
-  if (!id || !ID_RE.test(id)) return "id \u5FC5\u586B\uFF08\u7BC0\u9EDE id\uFF09";
+  if (op === "children_many" || op === "nodes_many") {
+    const ids = (q.get("ids") ?? "").split(",").filter(Boolean);
+    if (ids.length === 0) return "ids \u5FC5\u586B\uFF08\u7BC0\u9EDE id\uFF0C\u9017\u865F\u5206\u9694\uFF09";
+    if (ids.length > MANY_MAX_IDS) return `ids \u4E00\u683C\u6700\u591A ${MANY_MAX_IDS} \u500B`;
+    if (!ids.every((x) => ID_RE.test(x))) return "ids \u88E1\u6709\u4E0D\u5408\u6CD5\u7684\u7BC0\u9EDE id";
+  } else if (!id || !ID_RE.test(id)) return "id \u5FC5\u586B\uFF08\u7BC0\u9EDE id\uFF09";
   for (const k of ["limit", "max_depth"]) {
     const v = q.get(k);
     if (v !== null && !/^[0-9]{1,5}$/.test(v)) return `${k} \u8981\u662F\u6574\u6578`;
@@ -11058,18 +11195,32 @@ async function runTreeRead(db, p, owner) {
   const q = new URL(`http://kbdb.local${p}`).searchParams;
   const op = q.get("op");
   const id = q.get("id");
+  const template = q.get("template") === "0" ? false : void 0;
+  const meta = q.get("meta") === "1";
   const num2 = (k) => {
     const v = q.get(k);
     return v === null ? void 0 : Number(v);
   };
   try {
     if (op === "ancestors") {
-      const r2 = await ancestorsOf(db, id, { owner });
+      const r2 = await ancestorsOf(db, id, { owner, meta, template });
       return { success: true, op, id, nodes: r2.data, rows_read: r2.rows_read };
     }
     if (op === "children") {
-      const r2 = await childrenOf(db, id, { owner, limit: num2("limit") });
+      const r2 = await childrenOf(db, id, { owner, limit: num2("limit"), meta });
       return { success: true, op, id, nodes: r2.data, rows_read: r2.rows_read };
+    }
+    if (op === "children_many") {
+      const r2 = await childrenOfMany(db, (q.get("ids") ?? "").split(",").filter(Boolean), { owner, maxDepth: num2("max_depth"), limit: num2("limit"), template, meta });
+      return { success: true, op, ...r2.data, rows_read: r2.rows_read };
+    }
+    if (op === "subtree") {
+      const r2 = await subtreeOf(db, id, { owner, maxDepth: num2("max_depth"), limit: num2("limit"), template, meta });
+      return { success: true, op, id, ...r2.data, rows_read: r2.rows_read };
+    }
+    if (op === "nodes_many") {
+      const r2 = await nodesOf(db, (q.get("ids") ?? "").split(",").filter(Boolean), { owner, template, meta });
+      return { success: true, op, ...r2.data, rows_read: r2.rows_read };
     }
     if (op === "root") {
       const r2 = await rootOf(db, id, { owner });
@@ -11078,7 +11229,7 @@ async function runTreeRead(db, p, owner) {
     const r = await rollupOf(db, id, { owner, maxDepth: num2("max_depth"), limit: num2("limit") });
     return { success: true, op, ...r.data, rows_read: r.rows_read };
   } catch (e) {
-    if (e instanceof TreeError && e.code === "not_found") return { success: true, op, id, found: false, nodes: [], open: 0, closed: 0, total: 0, by_status: {}, children: [], rows_read: null };
+    if (e instanceof TreeError && e.code === "not_found") return { success: true, op, id, found: false, nodes: [], groups: [], missing: [], open: 0, closed: 0, total: 0, by_status: {}, children: [], rows_read: null };
     if (e instanceof TreeError) return { success: false, status: e.status, code: e.code, error: e.message };
     throw e;
   }
