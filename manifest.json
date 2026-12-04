@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.375",
- "fingerprint": "632cfa58c5b28b91e2c7e2998277f72052a28269edfa132467252d3416f481f4",
+ "release": "1.4.379",
+ "fingerprint": "7f59df1f1b733be3bd4bbe5c4f4a6014b25ec0119688f358f46879f31a41d860",
  "built": "2026-12-04",
- "source": "Arcrun@2b820f5ef027",
+ "source": "Arcrun@37ce6eeaebc5",
  "daemon": {
   "version": "0.18.126",
   "built": "20261204-1300",
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2253537,
+   "js_bytes": 2273284,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -284,10 +284,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "8df8ccae32981f83c4d85ef56f0fadf3f68b147f",
-   "source_content_sha256": "d1ae53215d89ed36033fa31d9a6ce84fc6909345d2f33a895efe67f2730ad69b",
-   "sha256": "d1ae53215d89ed36033fa31d9a6ce84fc6909345d2f33a895efe67f2730ad69b",
-   "bytes": 2253537
+   "source_commit": "37ce6eeaebc5bf7c1979c9f68390dff224ae4495",
+   "source_content_sha256": "169a4099a74a18bec71cdf2d946c4bac94c9ce6b3dcd21a7004201bf59d9fd36",
+   "sha256": "169a4099a74a18bec71cdf2d946c4bac94c9ce6b3dcd21a7004201bf59d9fd36",
+   "bytes": 2273284
   },
   {
    "name": "arcrun-date-ops",
@@ -625,7 +625,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2195956,
+   "js_bytes": 2187073,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -638,10 +638,10 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "2b820f5ef0275bbdc43db60caae03ab7e24424f3",
-   "source_content_sha256": "78708b89a8087d61981bb76ce40e88937c5089ab921ee9613a512f9765b01ae9",
-   "sha256": "78708b89a8087d61981bb76ce40e88937c5089ab921ee9613a512f9765b01ae9",
-   "bytes": 2195956
+   "source_commit": "37ce6eeaebc5bf7c1979c9f68390dff224ae4495",
+   "source_content_sha256": "3ac452305c823ce7aed53cb52d44c87ea7e6b15ef38882890d43084fcb6f083f",
+   "sha256": "3ac452305c823ce7aed53cb52d44c87ea7e6b15ef38882890d43084fcb6f083f",
+   "bytes": 2187073
   },
   {
    "name": "arcrun-set",
@@ -1057,7 +1057,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2253537,
+   "js_bytes": 2273284,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1108,8 +1108,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "8df8ccae32981f83c4d85ef56f0fadf3f68b147f",
-   "source_content_sha256": "d1ae53215d89ed36033fa31d9a6ce84fc6909345d2f33a895efe67f2730ad69b",
+   "source_commit": "37ce6eeaebc5bf7c1979c9f68390dff224ae4495",
+   "source_content_sha256": "169a4099a74a18bec71cdf2d946c4bac94c9ce6b3dcd21a7004201bf59d9fd36",
    "first_install": true
   },
   {
@@ -1428,7 +1428,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2195956,
+   "js_bytes": 2187073,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -1441,8 +1441,8 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "2b820f5ef0275bbdc43db60caae03ab7e24424f3",
-   "source_content_sha256": "78708b89a8087d61981bb76ce40e88937c5089ab921ee9613a512f9765b01ae9",
+   "source_commit": "37ce6eeaebc5bf7c1979c9f68390dff224ae4495",
+   "source_content_sha256": "3ac452305c823ce7aed53cb52d44c87ea7e6b15ef38882890d43084fcb6f083f",
    "first_install": true
   },
   {
@@ -2026,5 +2026,5 @@
  },
  "payload_fingerprint": "565f58d013ff476663c83d136938a38f8ca63dc9f620c330a961fe9f9a572c03",
  "fingerprint_daemon": "0.18.126",
- "fingerprint_apps": "e811d9ee097892ed2f71d69eb6f6874c421816e0f5dba7a3ad102aa49bdf160c"
+ "fingerprint_apps": "2e7f9ee426880097cd6ab8172878defe2340f225f032ffd46ebe11ba8624268d"
 }

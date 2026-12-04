@@ -2628,6 +2628,61 @@ var init_credential_verify = __esm({
   }
 });
 
+// cypher-executor/src/lib/app-portal-reads.ts
+function patternToRegex(p) {
+  return new RegExp("^" + p.split("/").map((s) => s.startsWith(":") ? "[^/]+" : s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("/") + "$");
+}
+function isAllowedPortalRead(path) {
+  return PORTAL_READ_ALLOW.some((p) => p === path || patternToRegex(p).test(path));
+}
+function validatePortalReads(v, actionNames) {
+  if (v === void 0) return [];
+  if (!Array.isArray(v)) return ["portal_reads \u5FC5\u9808\u662F\u9663\u5217"];
+  const errs = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of v) {
+    const o = e;
+    if (!o || typeof o !== "object" || typeof o.name !== "string" || !/^[a-z][a-z0-9_]{0,40}$/.test(o.name) || typeof o.path !== "string") {
+      errs.push("portal_reads \u6BCF\u4E00\u9805\u8981\u662F { name\uFF08\u5C0F\u5BEB\u82F1\u6578\u5E95\u7DDA\uFF09, path }");
+      continue;
+    }
+    if (seen.has(o.name)) errs.push(`portal_reads \u7684\u300C${o.name}\u300D\u91CD\u8907`);
+    seen.add(o.name);
+    if (actionNames.includes(o.name)) errs.push(`portal_reads \u7684\u300C${o.name}\u300D\u8207\u5DE5\u4F5C\u6D41\u52D5\u4F5C\u540C\u540D\uFF08\u52D5\u4F5C\u540D\u53EA\u80FD\u6709\u4E00\u500B\u4F86\u6E90\uFF09`);
+    if (!isAllowedPortalRead(o.path)) errs.push(`portal_reads \u7684\u300C${o.name}\u300D\u6307\u5411\u4E0D\u5728\u5F15\u64CE\u767D\u540D\u55AE\u7684\u7AEF\u9EDE\uFF1A${o.path}\uFF08\u53EA\u653E\u884C\u552F\u8B80\u7684 Portal \u8CC7\u6599\u7AEF\u9EDE\uFF09`);
+  }
+  return errs;
+}
+function buildPortalReadUrl(decl, payload) {
+  if (!isAllowedPortalRead(decl.path)) return null;
+  const params = payload.params && typeof payload.params === "object" ? payload.params : {};
+  let bad = false;
+  const path = decl.path.split("/").map((s) => {
+    if (!s.startsWith(":")) return s;
+    const v = params[s.slice(1)];
+    if (typeof v !== "string" && typeof v !== "number") {
+      bad = true;
+      return s;
+    }
+    return encodeURIComponent(String(v));
+  }).join("/");
+  if (bad) return null;
+  const q = new URLSearchParams();
+  const query = payload.query && typeof payload.query === "object" ? payload.query : {};
+  for (const [k, v] of Object.entries(query)) if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") q.set(k, String(v));
+  const qs = q.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+var PORTAL_READ_ALLOW;
+var init_app_portal_reads = __esm({
+  "cypher-executor/src/lib/app-portal-reads.ts"() {
+    "use strict";
+    PORTAL_READ_ALLOW = [
+      "/portal/data/graph/overview"
+    ];
+  }
+});
+
 // cypher-executor/src/lib/builtin-ids.ts
 function isBuiltinApp(id) {
   return BUILTIN_APP_IDS.includes(id);
@@ -2636,7 +2691,7 @@ var BUILTIN_APP_IDS;
 var init_builtin_ids = __esm({
   "cypher-executor/src/lib/builtin-ids.ts"() {
     "use strict";
-    BUILTIN_APP_IDS = ["notes"];
+    BUILTIN_APP_IDS = ["kb", "kb_search", "kb_map", "notes"];
   }
 });
 
@@ -4099,6 +4154,10 @@ var init_app_glyphs = __esm({
       compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1 5.1-2.1Z"/>'
     };
     EMOJI_GLYPH = {
+      "\u{1F4DA}": "kb",
+      "\u{1F50E}": "search",
+      "\u{1F578}\uFE0F": "graph",
+      "\u{1F578}": "graph",
       "\u{1F4C4}": "doc",
       "\u{1F5D2}\uFE0F": "note",
       "\u{1F5D2}": "note",
@@ -17777,6 +17836,7 @@ function leanOfApp(app2) {
       workflows.push({ name: w.name, wf_key: w.wf_key });
     }
   }
+  const reads = Array.isArray(app2.portal_reads) ? app2.portal_reads.filter((r) => r && typeof r.name === "string" && typeof r.path === "string").map((r) => ({ name: r.name, path: r.path })) : [];
   const engineMin = app2.declared && typeof app2.declared.engine_min === "string" ? app2.declared.engine_min : void 0;
   return {
     id: app2.id,
@@ -17785,7 +17845,8 @@ function leanOfApp(app2) {
     status: "active",
     actions,
     workflows,
-    ...engineMin ? { declared: { engine_min: engineMin } } : {}
+    ...engineMin ? { declared: { engine_min: engineMin } } : {},
+    ...reads.length ? { portal_reads: reads } : {}
   };
 }
 function parseLeanApp(raw2) {
@@ -18647,6 +18708,8 @@ function validateAppDeclaration(raw2) {
       errors.push("\u9019\u500B App \u6C92\u6709\u81EA\u5DF1\u7684\u9996\u9801\u5716\u793A\u8207\u756B\u9762\uFF1Aentry:'kb'\uFF08\u53EA\u5728\u77E5\u8B58\u5EAB\u88E1\u51FA\u73FE\uFF09\u4E0D\u518D\u653E\u884C\u3002\u4F7F\u7528\u8005\u770B\u5F97\u5230\u7684 App \u4E00\u5F8B\u8981\u6709\u9996\u9801\u5716\u793A\u8207\u756B\u9762\u2014\u2014\u62FF\u6389 entry\uFF0C\u4E26\u88DC\u4E0A ui\uFF08\u756B\u9762\uFF09");
     } else if (hasUi) errors.push("entry \u662F 'kb' \u7684\u5167\u5EFA\u529F\u80FD\u4E0D\u80FD\u518D\u5E36 ui");
   }
+  errors.push(...validatePortalReads(d.portal_reads, Array.isArray(d.workflows) ? d.workflows.map((w) => String(w?.name)) : []));
+  if (d.access !== void 0 && d.access !== "graph") errors.push("access \u53EA\u80FD\u5BEB 'graph'\uFF08\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u77E5\u8B58\u7E3D\u5716\u7684\u4EBA\u770B\uFF09\uFF0C\u4E0D\u5BEB\uFF1D\u4EBA\u4EBA\u770B\u5F97\u5230");
   if (d.entry === void 0 && hasRulebook && !hasWorkflows && !hasUi) {
     errors.push("\u5E36\u898F\u7AE0\u7684 App \u8981\u6709\u81EA\u5DF1\u7684\u756B\u9762\uFF08ui\uFF09\uFF1A\u4F7F\u7528\u8005\u6253\u958B\u5B83\u8981\u770B\u5F97\u5230\u6771\u897F\uFF0C\u4E0D\u80FD\u53EA\u51FA\u73FE\u5728\u5225\u7684 App \u88E1");
   }
@@ -19509,6 +19572,8 @@ ${securityText(scan)}`],
     ui_style: uiHtml ? decl.ui?.style ?? DEFAULT_APP_UI_STYLE : void 0,
     keeps_data: decl.keeps_data,
     ...decl.entry === "kb" && isBuiltinApp(decl.id) ? { entry: "kb" } : {},
+    ...decl.access === "graph" ? { access: "graph" } : {},
+    ...decl.portal_reads?.length ? { portal_reads: decl.portal_reads } : {},
     ...wantedRecipes.length || wantedCreds.length ? { requires: { recipes: wantedRecipes.map((r) => String(r.canonical_id).trim().toLowerCase()), credentials: wantedCreds } } : {},
     ...mcp ? { mcp } : {},
     ...permissions ? { permissions } : {},
@@ -19666,14 +19731,13 @@ function summarizeApp(app2) {
   const rules = app2.id === RULES_APP_ID;
   const name = studio ? STUDIO_APP_NAME : rules ? RULES_APP_NAME : app2.name;
   const icon = studio ? STUDIO_APP_ICON : app2.icon;
-  const kbNative = isBuiltinApp(app2.id);
   return {
     id: app2.id,
     name,
     icon,
-    builtin: kbNative,
-    kb_native: kbNative,
-    ...kbNative && app2.entry === "kb" ? { entry: "kb" } : {},
+    builtin: isBuiltinApp(app2.id),
+    ...app2.entry === "kb" && isBuiltinApp(app2.id) ? { entry: "kb" } : {},
+    ...app2.access === "graph" ? { access: "graph" } : {},
     origin: app2.origin ?? "market",
     tier: studioTierOf(app2),
     ...app2.author ? { author: app2.author } : {},
@@ -19693,6 +19757,7 @@ function detailApp(app2) {
   const studio = app2.id === FLOW_CANVAS_APP_ID;
   return {
     builtin: isBuiltinApp(app2.id),
+    ...app2.entry === "kb" && isBuiltinApp(app2.id) ? { entry: "kb" } : {},
     id: app2.id,
     name: studio ? STUDIO_APP_NAME : app2.id === RULES_APP_ID ? RULES_APP_NAME : app2.name,
     icon: studio ? STUDIO_APP_ICON : app2.icon,
@@ -19721,6 +19786,7 @@ var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, ID_RE, SKILL_TEM
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
+    init_app_portal_reads();
     init_builtin_ids();
     init_dataflow_graph();
     init_code_node_baseline();
@@ -24221,6 +24287,30 @@ var catalog_default = {
   ],
   apps: [
     {
+      id: "kb",
+      name: "\u77E5\u8B58\u5EAB",
+      icon: "\u{1F4DA}",
+      summary: "\u4F60\u7684\u77E5\u8B58\u5EAB\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\u3001\u77E5\u8B58\u5361\u8207\u7B46\u8A18\uFF0C\u5728\u9019\u88E1\u8B80\u3001\u5BEB\u3001\u6574\u7406\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u50CF\u5176\u4ED6 App \u4E00\u6A23\u55AE\u7368\u66F4\u65B0\u3002",
+      author: "Arcrun \u5167\u5EFA",
+      declaration: "declarations/kb.json"
+    },
+    {
+      id: "kb_search",
+      name: "\u77E5\u8B58\u5EAB\u641C\u5C0B",
+      icon: "\u{1F50E}",
+      summary: "\u5728\u77E5\u8B58\u5EAB\u88E1\u641C\u5C0B\uFF0C\u9644\u51FA\u8655\u8207\u6AA2\u7D22\u904E\u7A0B\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
+      author: "Arcrun \u5167\u5EFA",
+      declaration: "declarations/kb_search.json"
+    },
+    {
+      id: "kb_map",
+      name: "\u77E5\u8B58\u7E3D\u5716",
+      icon: "\u{1F578}\uFE0F",
+      summary: "\u5168\u5EAB\u4E09\u5143\u7D44\u95DC\u806F\u5716\uFF0C\u770B\u77E5\u8B58\u4E4B\u9593\u600E\u9EBC\u9023\u8D77\u4F86\uFF1B\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u7E3D\u5716\u7684\u4EBA\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
+      author: "Arcrun \u5167\u5EFA",
+      declaration: "declarations/kb_map.json"
+    },
+    {
       id: "notes",
       name: "\u7B46\u8A18",
       icon: "\u{1F4DD}",
@@ -25900,6 +25990,186 @@ var company_rules_default = {
   notes: "\u898F\u7AE0\u662F\u4E00\u500B\u6709\u81EA\u5DF1\u9996\u9801\u5716\u793A\u7684 App\uFF1A\u6253\u958B\u770B\u5230\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u540D\u5B57\u4E00\u5F8B\u53EB\u300C\u898F\u7AE0\u300D\u3002\u5DF2\u88DD\u7684\u5BE6\u4F8B\uFF0C\u689D\u6587\u8207\u639B\u8F09\u7684\u4F86\u6E90\u4E00\u689D\u90FD\u4E0D\u6703\u6389\u3002"
 };
 
+// app-market/declarations/kb.json
+var kb_default = {
+  id: "kb",
+  name: "\u77E5\u8B58\u5EAB",
+  icon: "\u{1F4DA}",
+  version: "1.0.0",
+  ui: {
+    html: '<div style="padding:20px"><p>\u4F60\u7684\u77E5\u8B58\u5EAB\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\u3001\u77E5\u8B58\u5361\u3001\u7B46\u8A18\uFF0C\u5728\u9019\u88E1\u8B80\u3001\u5BEB\u3001\u6574\u7406\u3002</p><p><a href="#/kb">\u958B\u555F\u77E5\u8B58\u5EAB</a></p></div>'
+  },
+  notes: "\u7B2C\u4E00\u7248\uFF1A\u77E5\u8B58\u5EAB\u7684\u5165\u53E3\u5F9E Portal \u5BEB\u6B7B\u7684\u78DA\u584A\u8B8A\u6210\u4E00\u822C App\u2014\u2014\u8DDF\u5176\u4ED6 App \u4E00\u6A23\u6709\u7248\u672C\u3001\u8D70\u5E02\u96C6\u4E0A\u67B6\u3001\u80FD\u55AE\u7368\u66F4\u65B0\uFF1B\u65B0\u88DD\u7684 AR \u81EA\u52D5\u88DD\u597D\u3002\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002"
+};
+
+// app-market/declarations/kb_search.json
+var kb_search_default = {
+  id: "kb_search",
+  name: "\u77E5\u8B58\u5EAB\u641C\u5C0B",
+  icon: "\u{1F50E}",
+  version: "1.0.0",
+  ui: {
+    html: '<div style="padding:20px"><p>\u5728\u77E5\u8B58\u5EAB\u88E1\u641C\u5C0B\uFF0C\u9644\u51FA\u8655\u8207\u6AA2\u7D22\u904E\u7A0B\u3002</p><p><a href="#/search">\u958B\u555F\u77E5\u8B58\u5EAB\u641C\u5C0B</a></p></div>'
+  },
+  notes: "\u7B2C\u4E00\u7248\uFF1A\u77E5\u8B58\u5EAB\u7684\u5165\u53E3\u5F9E Portal \u5BEB\u6B7B\u7684\u78DA\u584A\u8B8A\u6210\u4E00\u822C App\u2014\u2014\u8DDF\u5176\u4ED6 App \u4E00\u6A23\u6709\u7248\u672C\u3001\u8D70\u5E02\u96C6\u4E0A\u67B6\u3001\u80FD\u55AE\u7368\u66F4\u65B0\uFF1B\u65B0\u88DD\u7684 AR \u81EA\u52D5\u88DD\u597D\u3002\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002"
+};
+
+// app-market/declarations/kb_map.json
+var kb_map_default = {
+  id: "kb_map",
+  name: "\u77E5\u8B58\u7E3D\u5716",
+  icon: "\u{1F578}\uFE0F",
+  version: "1.1.0",
+  access: "graph",
+  notes: "1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u7E3D\u5716\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u7E3D\u5716\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1B\u9EDE\u7BC0\u9EDE\u4ECD\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002",
+  portal_reads: [
+    {
+      name: "graph_overview",
+      path: "/portal/data/graph/overview"
+    }
+  ],
+  ui: {
+    html: `<style>
+  .kbmap-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 14px }
+  .kbmap-head .t { font-size:19px; letter-spacing:.14em; font-weight:600 }
+  .kbmap-head .m { font-size:14px; color:rgba(var(--ink-rgb),.5) }
+  .muted { color:rgba(var(--ink-rgb),.5) }
+  .err { color:var(--bad, #b04a2f) }
+  .mapbox { position: relative; border-radius: 14px; background: var(--well); border: 1px solid rgba(var(--ink-rgb),.1); overflow: hidden; }
+  .mapbox svg { display: block; width: 100%; height: auto; }
+  .mapnode { cursor: pointer; }
+  .mapnode circle { fill: rgba(var(--ok-rgb),.12); stroke: rgba(var(--ok-rgb),.45); stroke-width: 1.4; transition: stroke-width .15s; }
+  .mapnode.hub circle { fill: rgba(var(--amber-rgb),.2); stroke: rgba(var(--amber-rgb),.65); }
+  .mapnode:hover circle { stroke-width: 3; }
+  .mapnode text { font-size: 12.5px; fill: var(--ink); pointer-events: none; }
+  .mapedge { stroke: rgba(var(--ink-rgb),.18); stroke-width: 1; stroke-dasharray: 4 4; }
+  .kbmap-note { margin-top:12px; font-size:13.5px; color:rgba(var(--ink-rgb),.5) }
+</style>
+<div class="kbmap-head"><span class="t">\u7E3D\u5716</span><span class="m" id="map-meta"></span></div>
+<div id="map-box"></div>
+<div class="kbmap-note">\u9EDE\u7BC0\u9EDE\u53EF\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002\u9019\u5F35\u5716\u7531\u77E5\u8B58\u5EAB\u7684\u4E09\u5143\u7D44\u5373\u6642\u7B97\u51FA\u2014\u2014\u540C\u4E00\u4EFD\u5730\u5716\u7684\u6587\u5B57\u7248\uFF08\u7D66 AI \u6CE8\u5165\u7528\u7684\u7E3D\u5EAB\u76EE\u9304\uFF09\u5B58\u5728\u77E5\u8B58\u5EAB\u7684 00-MAP.md\u3002</div>
+<script>
+(function () {
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  // \u8B80\u4E0D\u5230\u5C31\u660E\u8AAA\u300C\u8B80\u4E0D\u5230\u300D\u2014\u2014\u6A19\u984C\u5217\u7D55\u4E0D\u7559\u8457 0 \u6216\u820A\u6578\u5B57\uFF08Arcrun#100\uFF1A0 \u53EA\u51C6\u5728\u5F8C\u7AEF\u78BA\u8A8D\u904E\u771F\u7684\u662F 0 \u7684\u6642\u5019\u51FA\u73FE\uFF09\u3002
+  function unavailable(html) {
+    $('map-meta').textContent = '\u8B80\u4E0D\u5230';
+    $('map-box').innerHTML = '<div class="err" style="padding:30px 10px">' + html + '</div>';
+  }
+  function load() {
+    $('map-meta').textContent = '';
+    $('map-box').innerHTML = '<div class="muted" style="padding:30px 10px">\u8F09\u5165\u7E3D\u5716\u4E2D\u2026</div>';
+    // \u8CC7\u6599\u4F86\u81EA\u5F15\u64CE\u7684\u552F\u8B80\u52D5\u4F5C graph_overview\uFF08\u5BA3\u544A\u5728\u9019\u500B App \u7684 portal_reads\uFF1B\u7AEF\u9EDE\u908F\u8F2F\u53EA\u6709 Portal \u5F8C\u7AEF\u90A3\u4E00\u4EFD\uFF09
+    window.arcrunApp.action('graph_overview', {}).then(function (x) {
+      if (!x || !x.ok) { unavailable(esc((x && x.d && x.d.error) || ('\u7E3D\u5716\u8F09\u5165\u5931\u6557\uFF08HTTP ' + (x && x.status) + '\uFF09'))); return; }
+      var d = (x.d && x.d.result) || {};
+      if (!Array.isArray(d.nodes) || !Array.isArray(d.edges)) { unavailable('\u95DC\u806F\u8CC7\u6599\u8B80\u53D6\u5931\u6557'); return; }
+      var nodes = d.nodes, edges = d.edges;
+      var total = typeof d.triplets_total === 'number' ? d.triplets_total : null;
+      if (!nodes.length && d.empty_confirmed !== true) {
+        unavailable(d.empty_reason === 'scope_mismatch'
+          ? '\u8B80\u4E0D\u5230\u4F60\u9019\u500B\u5E33\u865F\u7684\u95DC\u806F\u8CC7\u6599\u2014\u2014\u77E5\u8B58\u5EAB\u88E1\u6709\u4E09\u5143\u7D44' + (total ? '\uFF08\u672C\u5E33\u865F\u7BC4\u570D\u7B97\u5230 ' + total.toLocaleString() + ' \u689D\uFF09' : '') + '\uFF0C\u4F46\u9019\u5F35\u5716\u4E00\u689D\u90FD\u62BD\u4E0D\u51FA\u4F86\u3002<br>'
+            + '<b>\u9019\u4E0D\u662F\u300C\u9084\u6C92\u6709\u95DC\u806F\u300D\uFF0C\u4E0D\u7528\u53BB\u4E0A\u50B3\u6587\u4EF6</b>\uFF1B\u6BD4\u8F03\u50CF\u8CC7\u6599\u7684\u6B78\u5C6C\u7BC4\u570D\u5C0D\u4E0D\u4E0A\uFF0C\u8ACB\u901A\u77E5\u7BA1\u7406\u54E1\u3002'
+          : '\u8B80\u4E0D\u5230\u77E5\u8B58\u5EAB\u7684\u95DC\u806F\u8CC7\u6599\uFF0C\u7121\u6CD5\u78BA\u8A8D\u5EAB\u88E1\u6709\u6C92\u6709\u95DC\u806F\u3002<br>'
+            + '<b>\u9019\u4E0D\u662F\u300C\u9084\u6C92\u6709\u95DC\u806F\u300D\uFF0C\u4E0D\u7528\u53BB\u4E0A\u50B3\u6587\u4EF6</b>\u2014\u2014\u662F\u9019\u6B21\u8B80\u53D6\u5931\u6557\uFF0C\u8ACB\u7A0D\u5F8C\u91CD\u6574\u6216\u901A\u77E5\u7BA1\u7406\u54E1\u3002');
+        return;
+      }
+      $('map-meta').textContent = nodes.length + ' \u500B\u5BE6\u9AD4\u30FB' + edges.length + ' \u689D\u95DC\u806F'
+        + (total !== null && d.truncated ? '\uFF08\u5168\u5EAB\u5171 ' + total.toLocaleString() + ' \u689D\uFF0C\u5DF2\u9054\u55AE\u6B21\u4E0A\u9650\uFF09' : d.truncated ? '\u30FB\u5DF2\u9054\u4E0A\u9650' : '');
+      if (!nodes.length) { $('map-box').innerHTML = '<div class="muted" style="padding:30px 10px">\u5C1A\u7121\u95DC\u806F</div>'; return; }
+      render(nodes, edges);
+    }).catch(function (e) { unavailable('\u8ACB\u6C42\u5931\u6557\uFF1A' + esc((e && e.message) || e)); });
+  }
+  function render(nodes, edges) {
+    var N = nodes.length, idx = {}, el = [];
+    nodes.forEach(function (n, i) { idx[n.name] = i; });
+    edges.forEach(function (e) {
+      var a = idx[e.subject], b = idx[e.object];
+      if (a == null || b == null || a === b) return;
+      el.push([a, b, e.predicate || '']);
+    });
+    // \u56FA\u5B9A\u7A2E\u5B50 PRNG\uFF08mulberry32\uFF09\uFF1A\u540C\u4E00\u5EAB\u6BCF\u6B21\u9577\u4E00\u6A23\uFF0C\u91CD\u6574\u4E0D\u6703\u8DF3\u4F4D
+    var seed = 42;
+    function rnd() {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var W = 1000, H = Math.max(480, Math.min(760, 200 + N * 14));
+    var px = [], py = [];
+    for (var i = 0; i < N; i++) {
+      var ang = 2 * Math.PI * i / N;
+      var rad = Math.min(W, H) * (0.22 + 0.2 * rnd());
+      px.push(W / 2 + rad * Math.cos(ang));
+      py.push(H / 2 + rad * Math.sin(ang) * 0.75);
+    }
+    // \u529B\u5C0E\u5411\uFF1A\u65A5\u529B\uFF08\u5168\u5C0D\uFF09\uFF0B\u5F48\u7C27\uFF08\u908A\uFF09\uFF0B\u5411\u5FC3\uFF0C260 \u8F2A\u9000\u706B
+    var K = Math.max(75, Math.sqrt(W * H / Math.max(N, 1)) * 0.9);
+    for (var it = 0; it < 260; it++) {
+      var cool = Math.max(0.06, 1 - it / 260);
+      var fx = [], fy = [];
+      for (var a1 = 0; a1 < N; a1++) { fx.push(0); fy.push(0); }
+      for (var a2 = 0; a2 < N; a2++) {
+        for (var b2 = a2 + 1; b2 < N; b2++) {
+          var dx = px[a2] - px[b2], dy = py[a2] - py[b2];
+          var d2 = dx * dx + dy * dy + 0.01;
+          var f = Math.min(28, (K * K) / d2 * 2.2);
+          var d = Math.sqrt(d2);
+          fx[a2] += dx / d * f; fy[a2] += dy / d * f;
+          fx[b2] -= dx / d * f; fy[b2] -= dy / d * f;
+        }
+      }
+      el.forEach(function (e) {
+        var dx = px[e[0]] - px[e[1]], dy = py[e[0]] - py[e[1]];
+        var d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+        var f = (d - K) * 0.045;
+        fx[e[0]] -= dx / d * f; fy[e[0]] -= dy / d * f;
+        fx[e[1]] += dx / d * f; fy[e[1]] += dy / d * f;
+      });
+      for (var m = 0; m < N; m++) {
+        fx[m] += (W / 2 - px[m]) * 0.012;
+        fy[m] += (H / 2 - py[m]) * 0.012;
+        px[m] += Math.max(-14, Math.min(14, fx[m])) * cool;
+        py[m] += Math.max(-14, Math.min(14, fy[m])) * cool;
+      }
+    }
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (var q = 0; q < N; q++) {
+      minX = Math.min(minX, px[q]); maxX = Math.max(maxX, px[q]);
+      minY = Math.min(minY, py[q]); maxY = Math.max(maxY, py[q]);
+    }
+    var PAD = 70;
+    var vb = (minX - PAD) + ' ' + (minY - PAD) + ' ' + (maxX - minX + PAD * 2) + ' ' + (maxY - minY + PAD * 2);
+    var maxDeg = 1;
+    nodes.forEach(function (n) { maxDeg = Math.max(maxDeg, n.degree || 1); });
+    var svg = '<svg viewBox="' + vb + '" preserveAspectRatio="xMidYMid meet">';
+    el.forEach(function (e) {
+      svg += '<line class="mapedge" x1="' + px[e[0]].toFixed(1) + '" y1="' + py[e[0]].toFixed(1) +
+        '" x2="' + px[e[1]].toFixed(1) + '" y2="' + py[e[1]].toFixed(1) + '"><title>' +
+        esc(nodes[e[0]].name + ' \u2014' + (e[2] || '\u95DC\u806F') + '\u2192 ' + nodes[e[1]].name) + '</title></line>';
+    });
+    nodes.forEach(function (n, i2) {
+      var deg = n.degree || 1;
+      var r = 9 + Math.sqrt(deg) * 5;
+      var hub = deg >= Math.max(3, maxDeg * 0.6) ? ' hub' : '';
+      // \u9EDE\u7BC0\u9EDE\uFF1D\u9023\u7D50\u5230 Portal \u7684\u5716\u8B5C\u641C\u5C0B\uFF08#/search/graph/<\u540D\u7A31>\uFF09\uFF1B\u6C99\u7BB1\u88E1\u7684\u9023\u7D50\u7531\u6A4B\u4EA4\u7D66 Portal \u63DB\u9801
+      svg += '<a href="#/search/graph/' + encodeURIComponent(n.name) + '"><g class="mapnode' + hub + '" data-mapnode="' + esc(n.name) + '">' +
+        '<circle cx="' + px[i2].toFixed(1) + '" cy="' + py[i2].toFixed(1) + '" r="' + r.toFixed(1) + '"><title>' + esc(n.name + '\u30FB' + deg + ' \u689D\u95DC\u806F') + '</title></circle>' +
+        '<text x="' + px[i2].toFixed(1) + '" y="' + (py[i2] + r + 15).toFixed(1) + '" text-anchor="middle">' + esc(n.name.length > 14 ? n.name.slice(0, 14) + '\u2026' : n.name) + '</text></g></a>';
+    });
+    svg += '</svg>';
+    $('map-box').innerHTML = '<div class="mapbox">' + svg +
+      '<div style="position:absolute;right:12px;bottom:10px;font-size:11.5px;color:rgba(var(--ink-rgb),.35)">\u254C \u77E5\u8B58\u5EAB\u7E3D\u5716\uFF08\u9EDE\u7BC0\u9EDE\u770B\u9130\u5C45\uFF09</div></div>';
+  }
+  load();
+})();
+<\/script>
+`
+  }
+};
+
 // cypher-executor/src/lib/app-catalog.ts
 var marketRow = (id) => {
   const r = catalog_default.apps.find((a) => a.id === id);
@@ -25921,7 +26191,13 @@ var builtinEntry = (id, declaration) => {
     ...typeof r.engine_min === "string" ? { engine_min: r.engine_min } : {}
   };
 };
-var APP_CATALOG = [builtinEntry("notes", notes_default), builtinEntry("company_rules", company_rules_default)];
+var APP_CATALOG = [
+  builtinEntry("kb", kb_default),
+  builtinEntry("kb_search", kb_search_default),
+  builtinEntry("kb_map", kb_map_default),
+  builtinEntry("notes", notes_default),
+  builtinEntry("company_rules", company_rules_default)
+];
 for (const id of BUILTIN_APP_IDS) {
   if (!APP_CATALOG.some((e) => e.id === id)) throw new Error(`builtin-ids.ts \u7684\u5167\u5EFA App\u300C${id}\u300D\u5728 app-catalog.ts \u7684 APP_CATALOG \u88E1\u6C92\u6709\u689D\u76EE`);
 }
@@ -25985,7 +26261,6 @@ function catalogListing(installed, entries = APP_CATALOG, engineVersion) {
       ...gate ? { engine_blocked: { needs: gate.needs, have: gate.have, note: engineGateNote(gate) } } : {},
       source: isMarketEntry(e) ? "market" : "bundled",
       builtin: isBuiltinApp(e.id),
-      kb_native: isBuiltinApp(e.id),
       ...e.notes ? { notes: e.notes } : {}
     };
   });
@@ -42819,6 +43094,7 @@ portalOauthRouter.post(
 );
 
 // cypher-executor/src/routes/portal-data.ts
+init_app_portal_reads();
 init_dist();
 init_credentials();
 init_portal_actor();
@@ -43091,6 +43367,7 @@ async function declarationFromInstalled(env, tenant2, app2, coords) {
     ...skills.length ? { skills } : {},
     ...app2.rulebook ? { rulebook: app2.rulebook } : {},
     ...app2.entry === "kb" ? { entry: "kb" } : {},
+    ...app2.portal_reads?.length ? { portal_reads: app2.portal_reads } : {},
     actions: app2.actions,
     ...data.length ? { data } : {},
     ...recipes.length || credentials.length ? { requires: { ...recipes.length ? { recipes } : {}, ...credentials.length ? { credentials } : {} } } : {},
@@ -43659,6 +43936,20 @@ async function listAppsWithBuiltins(env, tenant2, base, preloaded) {
   for (const f of r.failed) console.warn(`[builtin-app] \u88DC\u88DD ${f.id} \u5931\u6557\uFF1A${f.error}`);
   if (r.installed.length === 0) return apps;
   return listInstalledApps(env, tenant2);
+}
+
+// cypher-executor/src/lib/app-listing.ts
+init_builtin_ids();
+function listingMetaOf(id, installed) {
+  const decl = APP_CATALOG.find((e) => e.id === id)?.declaration;
+  const entry = isBuiltinApp(id) ? installed?.entry ?? decl?.entry : void 0;
+  const access = installed?.access ?? decl?.access;
+  return { id, ...entry ? { entry } : {}, ...access ? { access } : {} };
+}
+function isListed(meta, viewer) {
+  if (meta.entry === "kb") return false;
+  if (meta.access === "graph" && !viewer.graphAllowed) return false;
+  return true;
 }
 
 // cypher-executor/src/lib/app-auto-update.ts
@@ -46344,6 +46635,10 @@ portalDataRouter.get(
     return c.json({ glyphs: APP_GLYPH_BODIES });
   })
 );
+async function listingViewer(env, user, metas) {
+  if (!metas.some((m) => m.access === "graph")) return { graphAllowed: false };
+  return { graphAllowed: await hasGraphAccess(env, parseLibraries(user.values.libraries)) };
+}
 function withBuiltinApps(c, tenant2, apps) {
   return listAppsWithBuiltins(c.env, tenant2, selfBaseFromRequest(c.env, c.req.url), apps);
 }
@@ -46364,11 +46659,13 @@ portalDataRouter.get(
       } catch {
       }
     }
+    const viewer = await listingViewer(c.env, auth.user, apps);
+    const shown = apps.filter((a) => isListed(listingMetaOf(a.id, a), viewer));
     return c.json({
-      apps: apps.map((a) => ({ ...summarizeApp(a), ...info2(a) })),
-      count: apps.length,
+      apps: shown.map((a) => ({ ...summarizeApp(a), ...info2(a) })),
+      count: shown.length,
       // #140：要先更新平台才裝得進去的不算「可更新」（紅點只在用戶真能動手時亮）。
-      updates_available: apps.filter((a) => {
+      updates_available: shown.filter((a) => {
         const u = info2(a);
         return u.update_available && !u.engine_blocked;
       }).length
@@ -46382,13 +46679,16 @@ portalDataRouter.get(
     if (!auth.ok) return auth.res;
     const tenant2 = knowledgeOwner(c.env);
     const engineCurrent = c.env.ARCRUN_BUNDLE_VERSION ?? "";
-    const [latest2, apps, daemonReports, siblings, catalog] = await Promise.all([
+    const [latest2, apps0, daemonReports, siblings, catalog] = await Promise.all([
       fetchInstallerLatest(c.env),
       listInstalledApps(c.env, tenant2),
       listDaemonReports(c.env),
       probeSiblingVersions(c.env),
       resolveCatalog(c.env)
     ]);
+    const allApps = await withBuiltinApps(c, tenant2, apps0);
+    const viewer = await listingViewer(c.env, auth.user, allApps);
+    const apps = allApps.filter((a) => isListed(listingMetaOf(a.id, a), viewer));
     const center = buildUpdateCenter({
       laggingComponents: assessConsistency(engineCurrent, siblings).lagging,
       engineCurrent: c.env.ARCRUN_BUNDLE_VERSION ?? "",
@@ -46396,7 +46696,7 @@ portalDataRouter.get(
       apps: apps.map((a) => ({ id: a.id, name: a.name, version: a.version, ...updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION) })),
       daemonReports,
       marketSources: catalog.sources,
-      rules: pendingFromApps(apps)
+      rules: pendingFromApps(allApps)
     });
     return c.json({ success: true, ...center });
   })
@@ -46414,7 +46714,10 @@ portalDataRouter.get(
     const credCheck = await findMissingCredentials(c.env, tenant2, [...wanted.values()]);
     const missingNames = new Set(credCheck.missing.map((m) => m.name));
     const catalog = await resolveCatalog(c.env);
-    const listing = catalogListing(installed, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION).map((e) => {
+    const allListing = catalogListing(installed, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION);
+    const metas = allListing.map((e) => listingMetaOf(e.id, installedApps.find((a) => a.id === e.id)));
+    const viewer = await listingViewer(c.env, auth.user, metas);
+    const listing = allListing.filter((_, i) => isListed(metas[i], viewer)).map((e) => {
       const inst = installedApps.find((a) => a.id === e.id);
       if (!inst?.requires?.credentials?.length) return e;
       return {
@@ -46900,6 +47203,24 @@ portalDataRouter.post(
       const actor = await signPortalActor(c.env, tenant2, { login: auth.user.values.email, role: auth.user.values.role ?? "user" });
       const signMs = Date.now() - tSign0;
       if (actor) payload._portal_actor = actor;
+      const pre = prefetch ?? prefetchAppAction(c.env, tenant2, appId, action, c.executionCtx);
+      const readDecl = (await pre.app)?.status === "active" ? (await pre.app)?.portal_reads?.find((r) => r.name === action) : void 0;
+      if (readDecl) {
+        const rel = buildPortalReadUrl(readDecl, payload);
+        if (!rel) return c.json({ error: "\u9019\u500B\u552F\u8B80\u52D5\u4F5C\u7684\u53C3\u6578\u4E0D\u5C0D" }, 400);
+        const h = new Headers();
+        for (const [k, v] of c.req.raw.headers) if (!["content-length", "content-type", "host"].includes(k.toLowerCase())) h.set(k, v);
+        const res = await portalDataRouter.fetch(new Request(new URL(rel, c.req.url).toString(), { method: "GET", headers: h }), c.env, c.executionCtx);
+        const text = await res.text();
+        let body3 = null;
+        try {
+          body3 = JSON.parse(text);
+        } catch {
+          body3 = null;
+        }
+        if (!res.ok) return c.json({ error: body3?.error ?? `\u8B80\u53D6\u5931\u6557\uFF08HTTP ${res.status}\uFF09`, ...body3 && typeof body3 === "object" ? { detail: body3 } : {} }, res.status);
+        return c.json({ ok: true, result: body3 });
+      }
       const result = await runAppAction(c.env, tenant2, appId, action, payload, c.executionCtx, prefetch);
       const rowsAll = kbdbRowsTotal(currentKbdbMarks(), result.timing);
       c.header("Server-Timing", [["iso_age", isoAge], ["auth", authMs], ["sign", signMs], ...result.timing ?? [], ["kbdb_rows_total", rowsAll.read], ["kbdb_wrows_total", rowsAll.written]].map(([n, d]) => `${n};dur=${d}`).join(", ") + ", " + kbdbMarksToTiming(currentKbdbMarks()).join(", "));
