@@ -3858,6 +3858,15 @@ var init_code_ratchet = __esm({
   }
 });
 
+// shared/dataflow-graph/content-limit.mjs
+var ENGINE_DEFAULT_CODE_OUTPUT;
+var init_content_limit = __esm({
+  "shared/dataflow-graph/content-limit.mjs"() {
+    init_extract();
+    ENGINE_DEFAULT_CODE_OUTPUT = 1024 * 1024;
+  }
+});
+
 // shared/dataflow-graph/declarations.mjs
 var init_declarations = __esm({
   "shared/dataflow-graph/declarations.mjs"() {
@@ -3993,6 +4002,7 @@ var init_dataflow_graph = __esm({
     init_security();
     init_advice();
     init_code_ratchet();
+    init_content_limit();
     init_declarations();
     init_platform_io_generated();
   }
@@ -4017,7 +4027,7 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.79.0",
+          version: "0.95.0",
           code_nodes: 491
         },
         company_rules: {
@@ -4041,7 +4051,7 @@ var init_code_node_baseline = __esm({
           code_nodes: 17
         },
         notes: {
-          version: "1.6.0",
+          version: "1.9.0",
           code_nodes: 20
         },
         paper: {
@@ -4051,6 +4061,10 @@ var init_code_node_baseline = __esm({
         releases: {
           version: "0.1.2",
           code_nodes: 6
+        },
+        shortlink: {
+          version: "0.1.0",
+          code_nodes: 0
         }
       }
     };
@@ -4947,28 +4961,10 @@ var init_kbdb_proxy = __esm({
   }
 });
 
-// cypher-executor/src/types.ts
-async function kvGetNodeOutput(store2, nodeId) {
-  try {
-    const val = await store2.kv.get(`${store2.runId}:node:${nodeId}`, "json");
-    return val;
-  } catch {
-    return void 0;
-  }
-}
-async function kvSetNodeOutput(store2, nodeId, output) {
-  try {
-    await store2.kv.put(
-      `${store2.runId}:node:${nodeId}`,
-      JSON.stringify(output),
-      { expirationTtl: 3600 }
-    );
-  } catch {
-  }
-}
+// cypher-executor/src/graph-types.ts
 var WorkflowPaused, ExecutionError;
-var init_types = __esm({
-  "cypher-executor/src/types.ts"() {
+var init_graph_types = __esm({
+  "cypher-executor/src/graph-types.ts"() {
     "use strict";
     WorkflowPaused = class extends Error {
       task_id;
@@ -4996,6 +4992,1283 @@ var init_types = __esm({
         this.trace = trace;
       }
     };
+  }
+});
+
+// cypher-executor/src/types.ts
+var init_types = __esm({
+  "cypher-executor/src/types.ts"() {
+    "use strict";
+    init_graph_types();
+  }
+});
+
+// cypher-executor/src/component-ids.ts
+var LOGIC_COMPONENT_IDS, PURE_COMPUTE_WASM_IDS, PURE_WASM_COMPONENT_IDS, BUILTIN_COMPONENT_IDS, WASM_HTTP_RUNNER_IDS, RUNTIME_NATIVE_COMPONENT_IDS;
+var init_component_ids = __esm({
+  "cypher-executor/src/component-ids.ts"() {
+    "use strict";
+    LOGIC_COMPONENT_IDS = [
+      "if_control",
+      "switch",
+      "foreach_control",
+      "filter",
+      "merge",
+      "try_catch",
+      "set",
+      "array_ops",
+      "string_ops",
+      "number_ops",
+      "date_ops",
+      "validate_json"
+    ];
+    PURE_COMPUTE_WASM_IDS = [
+      "hash",
+      "check_fields",
+      "signoff_parse"
+    ];
+    PURE_WASM_COMPONENT_IDS = /* @__PURE__ */ new Set([
+      ...LOGIC_COMPONENT_IDS,
+      ...PURE_COMPUTE_WASM_IDS
+    ]);
+    BUILTIN_COMPONENT_IDS = [
+      "comp_passthrough",
+      "comp_uppercase",
+      "comp_counter",
+      "wait"
+    ];
+    WASM_HTTP_RUNNER_IDS = /* @__PURE__ */ new Set([
+      "http_request",
+      "fetch_relay",
+      "code",
+      "cron",
+      "auth_static_key",
+      "auth_service_account",
+      "auth_oauth2",
+      "auth_mtls",
+      ...PURE_COMPUTE_WASM_IDS
+    ]);
+    RUNTIME_NATIVE_COMPONENT_IDS = /* @__PURE__ */ new Set([
+      "trigger_workflow",
+      ...BUILTIN_COMPONENT_IDS,
+      ...LOGIC_COMPONENT_IDS,
+      ...WASM_HTTP_RUNNER_IDS
+    ]);
+  }
+});
+
+// cypher-executor/src/lib/recipe-output-parser.ts
+function isResumablePending(result) {
+  if (!result || typeof result !== "object") return null;
+  const r = result;
+  if (r.pending !== true) return null;
+  if (typeof r.task_id !== "string" || !r.task_id) return null;
+  return { task_id: r.task_id };
+}
+function parseRecipeOutput(result, format, requiredFields) {
+  if (format !== "json" || !result || typeof result !== "object") return result;
+  const r = result;
+  const text = r.data?.text ?? r.text;
+  if (typeof text !== "string") return result;
+  let jsonText = String(text).trim();
+  const fenceMatch = jsonText.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/);
+  if (fenceMatch) jsonText = fenceMatch[1].trim();
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (requiredFields && parsed && typeof parsed === "object") {
+      const missing = requiredFields.filter((f) => !(f in parsed));
+      if (missing.length > 0) {
+        return { success: false, error: `recipe output \u7F3A\u6B04\u4F4D: ${missing.join(", ")}`, raw: parsed };
+      }
+    }
+    return { success: true, data: parsed, ...parsed && typeof parsed === "object" ? parsed : {} };
+  } catch (e) {
+    return { success: false, error: `recipe output JSON parse \u5931\u6557: ${e instanceof Error ? e.message : String(e)}`, raw_text: text };
+  }
+}
+var init_recipe_output_parser = __esm({
+  "cypher-executor/src/lib/recipe-output-parser.ts"() {
+    "use strict";
+  }
+});
+
+// cypher-executor/src/lib/magic-vars.ts
+function isoWeekNumber(d) {
+  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = (target.getUTCDay() + 6) % 7;
+  target.setUTCDate(target.getUTCDate() - dayNum + 3);
+  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4));
+  const weekNum = 1 + Math.round(
+    ((target.getTime() - firstThursday.getTime()) / 864e5 - 3 + (firstThursday.getUTCDay() + 6) % 7) / 7
+  );
+  return { year: target.getUTCFullYear(), week: weekNum };
+}
+function pad2(n) {
+  return n.toString().padStart(2, "0");
+}
+function buildMagicVars(now2 = /* @__PURE__ */ new Date()) {
+  const iso = now2.toISOString();
+  const yyyy = now2.getUTCFullYear();
+  const mm = pad2(now2.getUTCMonth() + 1);
+  const dd = pad2(now2.getUTCDate());
+  const hh = pad2(now2.getUTCHours());
+  const mi = pad2(now2.getUTCMinutes());
+  const ss = pad2(now2.getUTCSeconds());
+  const yesterday = new Date(now2.getTime() - 864e5);
+  const yMm = pad2(yesterday.getUTCMonth() + 1);
+  const yDd = pad2(yesterday.getUTCDate());
+  const { year: isoYear, week: isoWeek } = isoWeekNumber(now2);
+  return {
+    // 日期 / 時間（UTC）
+    _today: `${yyyy}-${mm}-${dd}`,
+    // 2026-05-16
+    _yesterday: `${yesterday.getUTCFullYear()}-${yMm}-${yDd}`,
+    // 2026-05-15
+    _now: iso,
+    // ISO 8601
+    _now_unix: now2.getTime(),
+    // unix ms
+    _now_unix_s: Math.floor(now2.getTime() / 1e3),
+    // unix sec
+    // 個別欄位（給 path / page_name 拼）
+    _year: yyyy,
+    _month: mm,
+    _day: dd,
+    _hour: hh,
+    _minute: mi,
+    _second: ss,
+    // ISO 週（roadmap weekly archive 必備）
+    _iso_week: `${isoYear}-W${pad2(isoWeek)}`,
+    // 2026-W20
+    _iso_week_num: isoWeek,
+    _iso_year: isoYear,
+    // 簡單時間 slot（cron-friendly）
+    _yyyymm: `${yyyy}${mm}`,
+    // 202605
+    _yyyymmdd: `${yyyy}${mm}${dd}`,
+    // 20260516
+    // 週幾（0=週日，1=週一 ... 6=週六；ISO 風格在 _iso_weekday）
+    _weekday: now2.getUTCDay(),
+    _iso_weekday: (now2.getUTCDay() + 6) % 7 + 1
+    // 1=Mon...7=Sun
+  };
+}
+var init_magic_vars = __esm({
+  "cypher-executor/src/lib/magic-vars.ts"() {
+    "use strict";
+  }
+});
+
+// cypher-executor/src/lib/kbdb-records-shape.ts
+function kbdbRecordsKind(endpoint) {
+  if (typeof endpoint !== "string") return null;
+  const m = /\/kbdb\/records(\/[^?#{]*)?/.exec(endpoint);
+  if (!m) return null;
+  const tail = m[1] ?? "";
+  if (tail === "/multi-read") return "multi-read";
+  if (tail === "/batch-write") return "write-batch";
+  return "record";
+}
+function unstring(v) {
+  let x = v;
+  for (let i = 0; i < 2 && typeof x === "string"; i++) {
+    const t = x.trim();
+    if (!(t.startsWith("{") || t.startsWith("["))) break;
+    try {
+      x = JSON.parse(t);
+    } catch {
+      break;
+    }
+  }
+  return x;
+}
+function isShell(v) {
+  return isObj(v) && typeof v.status === "number" && "data" in v && !("records" in v) && !("record" in v);
+}
+function body(v) {
+  let x = unstring(v);
+  if (isShell(x)) x = unstring(x.data);
+  return x;
+}
+function withRecords(v) {
+  if (isObj(v) && !Array.isArray(v.records) && isObj(v.record)) return { ...v, records: [v.record] };
+  return v;
+}
+function normalizeKbdbRecordsData(data, kind) {
+  const d = unstring(data);
+  if (!isObj(d)) return d;
+  if (kind === "multi-read") {
+    if (!Array.isArray(d.results)) return d;
+    return { ...d, results: d.results.map((x) => withRecords(body(x))) };
+  }
+  if (kind === "write-batch") {
+    if (!Array.isArray(d.results)) return d;
+    return { ...d, results: d.results.map((x) => isObj(x) && "body" in x ? { ...x, body: unstring(x.body) } : x) };
+  }
+  return withRecords(d);
+}
+function flattenSingleLapMulti(iterResults) {
+  if (iterResults.length !== 1) return null;
+  const r = iterResults[0];
+  if (!isObj(r) || r.shape !== MULTI_SHAPE) return null;
+  const d = r.data;
+  return isObj(d) && Array.isArray(d.results) ? d.results : null;
+}
+var isObj, MULTI_SHAPE;
+var init_kbdb_records_shape = __esm({
+  "cypher-executor/src/lib/kbdb-records-shape.ts"() {
+    "use strict";
+    isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    MULTI_SHAPE = "kbdb-multi";
+  }
+});
+
+// cypher-executor/src/lib/trace-redaction.ts
+function redactionMarker(label) {
+  return `[redacted:${label}]`;
+}
+var MIN_SUBSTRING_LEN, MAX_DEPTH, TraceRedactor;
+var init_trace_redaction = __esm({
+  "cypher-executor/src/lib/trace-redaction.ts"() {
+    "use strict";
+    MIN_SUBSTRING_LEN = 4;
+    MAX_DEPTH = 64;
+    TraceRedactor = class {
+      /** 真身 → 標記用的 label。用 Map 讓同一個值只登記一次。 */
+      labels = /* @__PURE__ */ new Map();
+      /** 依長度由長到短排序的真身清單（先換長的，避免長值被短值切碎）。 */
+      sortedCache = null;
+      /**
+       * 登記一個「不准出現在 trace 裡」的真身。
+       * 非字串、空字串、純空白一律忽略（那些不是秘密，拿去比對只會誤傷）。
+       */
+      add(value, label) {
+        if (typeof value !== "string") return;
+        if (value.trim().length === 0) return;
+        if (this.labels.has(value)) return;
+        this.labels.set(value, label);
+        this.sortedCache = null;
+      }
+      /** 登記一整個 `{ name: 真身 }` map；label 由 name 決定。 */
+      addRecord(record, label) {
+        if (!record || typeof record !== "object") return;
+        for (const [key, value] of Object.entries(record)) this.add(value, label(key));
+      }
+      /** 目前登記了幾個真身（0 = 這次執行沒用到任何 credential，redact 直接短路）。 */
+      get size() {
+        return this.labels.size;
+      }
+      /** 把一個字串裡所有登記過的真身換成標記。 */
+      redactString(input) {
+        if (this.labels.size === 0) return input;
+        let out = input;
+        for (const secret of this.sorted()) {
+          const marker = redactionMarker(this.labels.get(secret));
+          if (secret.length < MIN_SUBSTRING_LEN) {
+            if (out === secret) out = marker;
+            continue;
+          }
+          if (out.includes(secret)) out = out.split(secret).join(marker);
+        }
+        return out;
+      }
+      /**
+       * 深走一個值，回傳「同形狀但值被遮過」的副本。
+       * 沒登記任何真身時原樣回傳同一個 reference（零成本，不影響 99% 的執行）。
+       */
+      redact(value) {
+        if (this.labels.size === 0) return value;
+        return this.walk(value, /* @__PURE__ */ new WeakMap(), 0);
+      }
+      sorted() {
+        if (this.sortedCache === null) {
+          this.sortedCache = [...this.labels.keys()].sort((a, b) => b.length - a.length);
+        }
+        return this.sortedCache;
+      }
+      walk(value, seen, depth) {
+        if (typeof value === "string") return this.redactString(value);
+        if (value === null || typeof value !== "object") return value;
+        if (value instanceof Date) return value;
+        if (depth >= MAX_DEPTH) return redactionMarker("depth-limit");
+        const cached = seen.get(value);
+        if (cached !== void 0) return cached;
+        if (Array.isArray(value)) {
+          const out2 = [];
+          seen.set(value, out2);
+          for (const item2 of value) out2.push(this.walk(item2, seen, depth + 1));
+          return out2;
+        }
+        const out = {};
+        seen.set(value, out);
+        for (const [key, child] of Object.entries(value)) {
+          out[this.redactString(key)] = this.walk(child, seen, depth + 1);
+        }
+        return out;
+      }
+    };
+  }
+});
+
+// cypher-executor/src/graph-executor-core.ts
+function foreachWidth(requested, itemCount) {
+  if (typeof requested !== "number" || !Number.isFinite(requested)) return 1;
+  return Math.max(1, Math.min(Math.floor(requested), MAX_FOREACH_CONCURRENCY, itemCount));
+}
+async function runBounded(items, width, run2) {
+  const results = new Array(items.length);
+  let next = 0;
+  let failed = false;
+  let firstError;
+  const lane = async () => {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try {
+        results[i] = await run2(items[i]);
+      } catch (e) {
+        if (!failed) {
+          failed = true;
+          firstError = e;
+        }
+        return;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: width }, lane));
+  if (failed) throw firstError;
+  return results;
+}
+function jsonPrefix(value, limit) {
+  const out = { s: "" };
+  if (!appendPrefix(value, limit, out)) return JSON.stringify(value).slice(0, limit);
+  return out.s.length > limit ? out.s.slice(0, limit) : out.s;
+}
+function appendPrefix(v, limit, out) {
+  if (out.s.length >= limit) return true;
+  if (typeof v === "string") {
+    out.s += JSON.stringify(v.length > limit ? v.slice(0, limit) : v);
+    return true;
+  }
+  if (v === null || typeof v === "number" || typeof v === "boolean") {
+    out.s += JSON.stringify(v);
+    return true;
+  }
+  if (typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  if (Array.isArray(v)) {
+    if (typeof v.toJSON === "function") return false;
+    out.s += "[";
+    for (let i = 0; i < v.length; i++) {
+      if (i > 0) out.s += ",";
+      if (out.s.length >= limit) return true;
+      const item2 = v[i];
+      if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") out.s += "null";
+      else if (!appendPrefix(item2, limit, out)) return false;
+    }
+    out.s += "]";
+    return true;
+  }
+  if (proto !== Object.prototype && proto !== null || typeof v.toJSON === "function") return false;
+  out.s += "{";
+  let first = true;
+  for (const k of Object.keys(v)) {
+    const item2 = v[k];
+    if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") continue;
+    if (!first) out.s += ",";
+    first = false;
+    out.s += JSON.stringify(k) + ":";
+    if (out.s.length >= limit) return true;
+    if (!appendPrefix(item2, limit, out)) return false;
+    if (out.s.length >= limit) return true;
+  }
+  out.s += "}";
+  return true;
+}
+function propagateCtx(context, upstreamResult, upstreamNodeId) {
+  const baseCtx = typeof context === "object" && context !== null ? context : {};
+  const baseResult = typeof upstreamResult === "object" && upstreamResult !== null ? upstreamResult : {};
+  return {
+    ...baseCtx,
+    ...baseResult,
+    [upstreamNodeId]: upstreamResult
+  };
+}
+function interpolateString(s, ctx, m) {
+  if (s.indexOf("{{") === -1) return s;
+  const single = s.match(/^\s*\{\{([\w.]+)\}\}\s*$/);
+  if (single) {
+    const val = getNestedValue(ctx, single[1]);
+    if (val === void 0) return missingRef(single[1], ctx, m, s, void 0);
+    return val;
+  }
+  return s.replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
+    const val = getNestedValue(ctx, key);
+    if (val === void 0) return missingRef(key, ctx, m, `{{${key}}}`, "");
+    if (typeof val === "string") return val;
+    return JSON.stringify(val);
+  });
+}
+function missingRef(key, ctx, m, literal, empty) {
+  if (!m) return literal;
+  if (m.keepLiteral) return literal;
+  const head = key.split(".")[0];
+  if (head === "credential") return literal;
+  if (!(head in ctx) && !m.nodeIds.includes(head) && m.nodeIds.some((id) => id !== "input" && looksLikeTypo(head, id))) m.hard.add(key);
+  return empty;
+}
+function looksLikeTypo(a, b) {
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 2) return false;
+  const prev0 = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let prev = prev0;
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length] <= 2;
+}
+function interpolateValue(v, ctx, m) {
+  if (typeof v === "string") return interpolateString(v, ctx, m);
+  if (Array.isArray(v)) return v.map((item2) => interpolateValue(item2, ctx, m));
+  if (v !== null && typeof v === "object") {
+    const result = {};
+    for (const [k, val] of Object.entries(v)) {
+      const r = interpolateValue(val, ctx, m);
+      if (r !== void 0) result[k] = r;
+    }
+    return result;
+  }
+  return v;
+}
+function interpolateData(data, ctx, m) {
+  if (!data) return {};
+  return interpolateValue(data, ctx, m);
+}
+function getNestedValue(ctx, path) {
+  const parts = path.split(".");
+  let cur = ctx;
+  for (const p of parts) {
+    if (cur === null || cur === void 0) return void 0;
+    if (typeof cur !== "object") return void 0;
+    cur = cur[p];
+  }
+  return cur;
+}
+function readBranch(result) {
+  if (!result || typeof result !== "object") return void 0;
+  const r = result;
+  const data = r.data && typeof r.data === "object" ? r.data : void 0;
+  const named = data?.branch ?? r.branch;
+  if (typeof named === "string") return named;
+  const bool = data?.result ?? r.result;
+  if (typeof bool === "boolean") return bool ? "true" : "false";
+  return void 0;
+}
+function liftCodeNodeFailure(componentId, result) {
+  if (componentId !== "code" || !result || typeof result !== "object") return result;
+  const r = result;
+  if (r.success === false) return result;
+  const data = r.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return result;
+  const d = data;
+  if (d.success !== false) return result;
+  const err3 = typeof d.error === "string" && d.error ? d.error : typeof d.message === "string" && d.message ? d.message : "code \u7BC0\u9EDE\u56DE\u50B3 success:false";
+  return { ...r, success: false, error: err3 };
+}
+function isFailure(result) {
+  if (!result || typeof result !== "object") return false;
+  const r = result;
+  return r["success"] === false || "error" in r;
+}
+function deriveExecutionVerdict(graph, trace) {
+  const onFailFrom = new Set(
+    graph.edges.filter((e) => e.type === "ON_FAIL").map((e) => e.from)
+  );
+  for (const step of trace) {
+    if (onFailFrom.has(step.nodeId)) continue;
+    if (step.error) {
+      return { success: false, failedNode: step.nodeId, error: step.error };
+    }
+    if (isFailure(step.output)) {
+      const out = step.output;
+      const err3 = typeof out.error === "string" ? out.error : `\u7BC0\u9EDE ${step.nodeId} \u56DE\u50B3 success:false${describeFailedOutput(out) ? `\uFF1A${describeFailedOutput(out)}` : ""}`;
+      return { success: false, failedNode: step.nodeId, error: err3 };
+    }
+  }
+  return { success: true };
+}
+function evaluateCondition(condition, context) {
+  if (!context || typeof context !== "object") return false;
+  const ctx = context;
+  const expr = condition.replace(/result\./g, "").replace(/ctx\./g, "");
+  const eqMatch = expr.match(/^(\w+)\s*===?\s*(.+)$/);
+  if (eqMatch) {
+    const key2 = eqMatch[1];
+    const rawVal = eqMatch[2].trim();
+    const expected = rawVal === "true" ? true : rawVal === "false" ? false : rawVal.replace(/['"]/g, "");
+    return ctx[key2] === expected;
+  }
+  const gtMatch = expr.match(/^(\w+)\s*>\s*(\d+)$/);
+  if (gtMatch) {
+    return Number(ctx[gtMatch[1]]) > Number(gtMatch[2]);
+  }
+  const key = expr.trim();
+  if (key && key in ctx) return !!ctx[key];
+  return true;
+}
+function resolveWhenOperand(raw2, ctx) {
+  const t = raw2.trim();
+  const single = t.match(/^\{\{([\w.]+)\}\}$/);
+  if (single) return getNestedValue(ctx, single[1]);
+  const interpolated = t.replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
+    const v = getNestedValue(ctx, key);
+    return v === void 0 || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
+  });
+  return interpolated.replace(/^(["'])(.*)\1$/, "$2");
+}
+function whenTruthy(v) {
+  if (v === void 0 || v === null || v === false || v === 0 || v === "") return false;
+  if (typeof v === "string") {
+    const s = v.trim().toLowerCase();
+    return !(s === "" || s === "false" || s === "0" || s === "null" || s === "undefined");
+  }
+  if (Array.isArray(v)) return v.length > 0;
+  return true;
+}
+function evaluateWhen(expr, ctx) {
+  const e = expr.trim();
+  if (/\s(\|\||&&)\s/.test(e) && /\b(any)\(/.test(e)) {
+    return splitWhen(e, "||").some((orPart) => splitWhen(orPart, "&&").every((t) => evaluateWhen(t, ctx)));
+  }
+  const menM = e.match(/^(!?)\s*mentions\(\s*(\{\{[\w.]+\}\})\s*((?:,[^,()]+)+)\)$/);
+  if (menM) {
+    const hit = whenMentions(resolveWhenOperand(menM[2], ctx), menM[3].split(",").map((w) => w.trim()).filter((w) => w !== ""));
+    return menM[1] === "!" ? !hit : hit;
+  }
+  const anyM = e.match(/^(!?)\s*any\(\s*(\{\{[\w.]+\}\})\s*,\s*([\s\S]+)\)$/);
+  if (anyM) {
+    const hit = whenAny(resolveWhenOperand(anyM[2], ctx), anyM[3].trim(), ctx);
+    return anyM[1] === "!" ? !hit : hit;
+  }
+  const m = e.match(/^(.*?)\s*(===|!==|==|!=|>=|<=|>|<)\s*(.*)$/s);
+  if (m && m[1] !== "") {
+    const l = resolveWhenOperand(m[1], ctx), r = resolveWhenOperand(m[3], ctx);
+    const op = m[2];
+    if (op === "==" || op === "===" || op === "!=" || op === "!==") {
+      const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+      const same = str5(l) === str5(r);
+      return op === "==" || op === "===" ? same : !same;
+    }
+    const a = typeof l === "number" ? l : parseFloat(String(l)), b = typeof r === "number" ? r : parseFloat(String(r));
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
+  }
+  if (e.startsWith("!")) return !whenTruthy(resolveWhenOperand(e.slice(1), ctx));
+  return whenTruthy(resolveWhenOperand(e, ctx));
+}
+function splitWhen(e, op) {
+  const out = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < e.length; i++) {
+    const c = e[i];
+    if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && c === " " && e.startsWith(op, i + 1) && e[i + 1 + op.length] === " ") {
+      out.push(e.slice(start, i));
+      start = i + 2 + op.length;
+      i = start - 1;
+    }
+  }
+  out.push(e.slice(start));
+  return out.map((x) => x.trim());
+}
+function whenMentions(v, words2) {
+  if (v === void 0 || v === null || words2.length === 0) return false;
+  const texts = [typeof v === "string" ? v : JSON.stringify(v)];
+  if (typeof v === "string" && /^\s*[[{]/.test(v)) {
+    try {
+      texts.push(JSON.stringify(JSON.parse(v)));
+    } catch {
+    }
+  }
+  return texts.some((t) => words2.some((w) => t.includes(w)));
+}
+function whenAny(arrRaw, pred, ctx) {
+  let arr = arrRaw;
+  if (typeof arr === "string") {
+    try {
+      arr = JSON.parse(arr);
+    } catch {
+      return false;
+    }
+  }
+  if (!Array.isArray(arr)) return false;
+  const pm = pred.match(/^([\w.]+)\s*(===|!==|==|!=|>=|<=|>|<|\bcontains\b)\s*([\s\S]*)$/);
+  const path = pm ? pm[1] : pred.trim();
+  if (!pm && !/^[\w.]+$/.test(path)) return false;
+  const rhs = pm ? resolveWhenOperand(pm[3], ctx) : void 0;
+  const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+  return arr.some((raw2) => {
+    let el = raw2;
+    if (typeof el === "string" && /^\s*[[{]/.test(el)) {
+      try {
+        el = JSON.parse(el);
+      } catch {
+      }
+    }
+    const v = path === "." ? el : getNestedValue(el, path);
+    if (!pm) return whenTruthy(v);
+    const op = pm[2];
+    if (op === "contains") return str5(v).includes(str5(rhs));
+    if (op === "==" || op === "===") return str5(v) === str5(rhs);
+    if (op === "!=" || op === "!==") return str5(v) !== str5(rhs);
+    const a = typeof v === "number" ? v : parseFloat(String(v)), b = typeof rhs === "number" ? rhs : parseFloat(String(rhs));
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
+  });
+}
+function resolveForeachItems(spec, ctx) {
+  if (Array.isArray(spec)) return spec;
+  if (typeof spec !== "string") return [];
+  const single = spec.trim().match(/^\{\{([\w.]+)\}\}$/);
+  let v = single ? getNestedValue(ctx, single[1]) : spec;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(v) ? v : [];
+}
+function getIterableFromContext(context, key) {
+  if (!context || typeof context !== "object") return [];
+  const variants = [
+    key + "s",
+    key.replace(/y$/, "ies"),
+    key.replace(/(s|x|z|ch|sh)$/, "$1es"),
+    key
+  ];
+  const obj = context;
+  for (const v of variants) {
+    if (Array.isArray(obj[v])) return obj[v];
+  }
+  for (const val of Object.values(obj)) {
+    if (val !== null && typeof val === "object" && !Array.isArray(val)) {
+      for (const v of variants) {
+        const nested = val[v];
+        if (Array.isArray(nested)) return nested;
+      }
+    }
+  }
+  return [];
+}
+var MAX_SUBFLOW_DEPTH, GraphExecutorCore, MAX_FOREACH_CONCURRENCY, FOREACH_SKIPPED;
+var init_graph_executor_core = __esm({
+  "cypher-executor/src/graph-executor-core.ts"() {
+    "use strict";
+    init_failure_evidence();
+    init_graph_types();
+    init_component_ids();
+    init_recipe_output_parser();
+    init_magic_vars();
+    init_kbdb_records_shape();
+    init_trace_redaction();
+    MAX_SUBFLOW_DEPTH = 5;
+    GraphExecutorCore = class _GraphExecutorCore {
+      loader;
+      workflowLoader;
+      host;
+      apiKey;
+      recordComponentReference;
+      // kbdb-base §7.1+§7.5.h：本次執行用到的 recipe **key**（uuid 優先，舊資料 fallback canonical_id）。
+      usedRecipeKeys = /* @__PURE__ */ new Set();
+      // resumable workflow（SDD: resumable-workflow/design.md）
+      currentGraph;
+      currentRunId;
+      // inkstone/Arcrun#197：本次執行解出來的 credential 真身名單。
+      // 遮在產地＝六個出口一次補齊；每次 execute / resumeFromPaused 進入時重建，不跨執行殘留。
+      redactor = new TraceRedactor();
+      // inkstone/arcrun-rag#196：本次執行的 step-level 遙測先收在這裡，執行結束寫成一筆。
+      nodeSteps = [];
+      /** inkstone/Arcrun#585：子流程呼叫鏈（由外到內的工作流名），擋遞迴與限深度。 */
+      subflowChain = [];
+      withSubflowChain(chain) {
+        this.subflowChain = chain;
+        return this;
+      }
+      constructor(loader, workflowLoader, host2, apiKey) {
+        this.loader = loader;
+        this.workflowLoader = workflowLoader;
+        this.host = host2;
+        this.apiKey = apiKey;
+      }
+      /** 建立子流程執行器（子類可覆寫以保留宿主上下文）。 */
+      createSubExecutor(chain) {
+        return new _GraphExecutorCore(this.loader, this.workflowLoader, this.host, this.apiKey).withSubflowChain(chain);
+      }
+      /**
+       * inkstone/Arcrun#536 第三輪：只預讀「一定會走到」的 recipe 節點（沿無條件邊，加上每條分支之後都會走到的）。
+       */
+      prewarmRecipes(graph) {
+        if (!this.host?.prewarmRecipes) return;
+        const outs = /* @__PURE__ */ new Map();
+        for (const e of graph.edges) {
+          const l = outs.get(e.from);
+          if (l) l.push(e);
+          else outs.set(e.from, [e]);
+        }
+        const memo = /* @__PURE__ */ new Map();
+        const sureFrom = (id, path) => {
+          const known = memo.get(id);
+          if (known) return known;
+          const res = /* @__PURE__ */ new Set([id]);
+          if (path.has(id)) return res;
+          path.add(id);
+          const es = outs.get(id) ?? [];
+          for (const e of es) {
+            if ((e.type === "PIPE" || e.type === "ON_SUCCESS" || e.type === "FOREACH" || e.type === "CONTINUE") && !e.when) {
+              for (const x of sureFrom(e.to, path)) res.add(x);
+            }
+          }
+          const groups = /* @__PURE__ */ new Map();
+          for (const e of es) {
+            if (e.type === "ON_BRANCH" || e.type === "ON_TRUE" || e.type === "ON_FALSE" || e.type === "IF") {
+              const key = `${e.type}:${e.branch ?? ""}`;
+              const g = groups.get(key) ?? /* @__PURE__ */ new Set();
+              for (const x of sureFrom(e.to, path)) g.add(x);
+              groups.set(key, g);
+            }
+          }
+          if (groups.size > 1) {
+            const all = [...groups.values()];
+            for (const x of all[0]) if (all.every((g) => g.has(x))) res.add(x);
+          }
+          path.delete(id);
+          memo.set(id, res);
+          return res;
+        };
+        const hasIncoming = new Set(graph.edges.map((e) => e.to));
+        const sure = /* @__PURE__ */ new Set();
+        for (const n of graph.nodes) if (!hasIncoming.has(n.id)) for (const x of sureFrom(n.id, /* @__PURE__ */ new Set())) sure.add(x);
+        const ids = /* @__PURE__ */ new Set();
+        for (const n of graph.nodes) {
+          if (!sure.has(n.id)) continue;
+          const id = n.type === "Component" ? n.componentId : void 0;
+          if (!id || RUNTIME_NATIVE_COMPONENT_IDS.has(id)) continue;
+          if (id.startsWith("http://") || id.startsWith("https://") || id.startsWith("cmp_")) continue;
+          ids.add(id);
+        }
+        if (ids.size > 0) this.host.prewarmRecipes(ids);
+      }
+      async executeCore(graph, initialContext, outputStore) {
+        const trace = [];
+        this.redactor = new TraceRedactor();
+        this.currentGraph = graph;
+        this.currentRunId = outputStore?.runId ?? `${graph.id}-${Date.now()}`;
+        const ctxWithMagic = {
+          ...initialContext,
+          ...buildMagicVars(),
+          ...this.apiKey !== void 0 ? { _tenant: this.apiKey } : {}
+        };
+        this.prewarmRecipes(graph);
+        const hasIncoming = new Set(graph.edges.map((e) => e.to));
+        const startNodes = graph.nodes.filter((n) => !hasIncoming.has(n.id));
+        if (startNodes.length === 0) {
+          return { data: ctxWithMagic, trace };
+        }
+        const fanIn = /* @__PURE__ */ new Map();
+        for (const node of graph.nodes) {
+          const inDeg = graph.edges.filter((e) => e.to === node.id).length;
+          if (inDeg > 1) {
+            fanIn.set(node.id, { ctx: { ...ctxWithMagic }, remaining: inDeg });
+          }
+        }
+        this.nodeSteps = [];
+        let results;
+        try {
+          results = await Promise.all(
+            startNodes.map(
+              (node) => this.executeNode(node, graph, ctxWithMagic, /* @__PURE__ */ new Set(), trace, fanIn, outputStore)
+            )
+          );
+        } finally {
+          this.flushNodeSteps(graph);
+        }
+        let mergedResult;
+        if (results.length === 1) {
+          mergedResult = results[0];
+        } else {
+          mergedResult = results.reduce(
+            (acc, r) => ({
+              ...acc,
+              ...typeof r === "object" && r !== null ? r : {}
+            }),
+            {}
+          );
+        }
+        return { data: this.redactor.redact(mergedResult), trace };
+      }
+      /**
+       * 從 paused state 繼續執行 workflow（純核心版，接收 NodeOutputStore）
+       * SDD: resumable-workflow/design.md §3.2
+       */
+      async resumeFromPausedCore(args) {
+        const { graph, paused_node_id, paused_context, prior_trace, outputStore } = args;
+        let { callback_result } = args;
+        this.redactor = new TraceRedactor();
+        callback_result = parseRecipeOutput(
+          callback_result,
+          args.recipe_output_format,
+          args.recipe_output_required_fields
+        );
+        this.currentGraph = graph;
+        this.currentRunId = outputStore?.runId ?? `${graph.id}-resume-${Date.now()}`;
+        const trace = [...prior_trace];
+        if (outputStore) {
+          await outputStore.setNodeOutput(paused_node_id, callback_result);
+        }
+        const mergedContext = {
+          ...paused_context,
+          ...callback_result && typeof callback_result === "object" ? callback_result : {},
+          [paused_node_id]: callback_result
+        };
+        if (outputStore) {
+          if (!mergedContext._kv_outputs) mergedContext._kv_outputs = {};
+          mergedContext._kv_outputs[paused_node_id] = callback_result;
+        }
+        const downstreamEdges = graph.edges.filter((e) => e.from === paused_node_id);
+        if (downstreamEdges.length === 0) {
+          return { data: this.redactor.redact(callback_result), trace };
+        }
+        const fanIn = /* @__PURE__ */ new Map();
+        for (const node of graph.nodes) {
+          const inDeg = graph.edges.filter((e) => e.to === node.id).length;
+          if (inDeg > 1) {
+            fanIn.set(node.id, { ctx: { ...mergedContext }, remaining: inDeg });
+          }
+        }
+        const visited = /* @__PURE__ */ new Set([`${paused_node_id}:${JSON.stringify(paused_context).slice(0, 50)}`]);
+        const downstreamNodes = downstreamEdges.map((e) => graph.nodes.find((n) => n.id === e.to)).filter((n) => !!n);
+        this.nodeSteps = [];
+        let results;
+        try {
+          results = await Promise.all(
+            downstreamNodes.map(
+              (node) => this.executeNode(node, graph, mergedContext, visited, trace, fanIn, outputStore)
+            )
+          );
+        } finally {
+          this.flushNodeSteps(graph);
+        }
+        let mergedResult;
+        if (results.length === 1) {
+          mergedResult = results[0];
+        } else {
+          mergedResult = results.reduce(
+            (acc, r) => ({
+              ...acc,
+              ...typeof r === "object" && r !== null ? r : {}
+            }),
+            {}
+          );
+        }
+        return { data: this.redactor.redact(mergedResult), trace };
+      }
+      /** 把本次收集的 step-level 遙測交給宿主寫成一筆（成功、失敗、暫停都寫）。 */
+      flushNodeSteps(graph) {
+        const steps = this.nodeSteps;
+        this.nodeSteps = [];
+        if (this.host?.flushNodeSteps && steps.length > 0) this.host.flushNodeSteps(graph.name, steps);
+      }
+      async executeNode(node, graph, context, visited, trace, fanIn, outputStore) {
+        const nodeKey = `${node.id}:${jsonPrefix(context, 50)}`;
+        if (visited.has(nodeKey)) return context;
+        visited.add(nodeKey);
+        const start = Date.now();
+        let result = context;
+        let nodeInput = context;
+        const usedCreds = /* @__PURE__ */ new Set();
+        try {
+          switch (node.type) {
+            case "Input":
+              result = node.data ?? context;
+              nodeInput = result;
+              break;
+            case "Component": {
+              if (!node.componentId) throw new Error(`\u7BC0\u9EDE ${node.id} \u7F3A\u5C11 componentId`);
+              const runner = await this.loader(node.componentId);
+              const ctx = context;
+              const authoredData = node.data ?? {};
+              if (this.host?.credentialNamesIn) {
+                for (const n of this.host.credentialNamesIn(authoredData)) usedCreds.add(n);
+              }
+              const dataWithCredentials = this.host?.resolveCredentialRefs ? await this.host.resolveCredentialRefs(authoredData, this.redactor) : authoredData;
+              const unresolvedRefs = {
+                hard: /* @__PURE__ */ new Set(),
+                nodeIds: graph.nodes.map((n) => n.id),
+                keepLiteral: !!this.host?.allowUnresolvedRefs
+              };
+              const resolvedData = interpolateData(dataWithCredentials, ctx, unresolvedRefs);
+              if (unresolvedRefs.hard.size > 0) {
+                const missing = [...unresolvedRefs.hard];
+                throw new Error(
+                  `unresolved_ref\uFF1A\u7BC0\u9EDE ${node.id} \u7684\u53D6\u503C ${missing.map((k) => `{{${k}}}`).join("\u3001")} \u6307\u5411\u4E0D\u5B58\u5728\u7684\u4E0A\u6E38\u7BC0\u9EDE\u540D\u5B57\uFF08\u7591\u4F3C\u62FC\u932F\u7BC0\u9EDE id\uFF09\u3002\u8ACB\u6AA2\u67E5\u7BC0\u9EDE\u540D\u5B57\u62FC\u5BEB\uFF1B\u9078\u586B\u8F38\u5165\u6C92\u7D66\u4E0D\u7B97\u932F\uFF08\u6703\u662F\u300C\u6C92\u6709\u503C\u300D\uFF09\u3002\u820A\u5DE5\u4F5C\u6D41\u82E5\u78BA\u5BE6\u4F9D\u8CF4\u300C\u89E3\u4E0D\u51FA\u5C31\u539F\u6A23\u50B3\u5B57\u9762\u300D\uFF0C\u53EF\u5728\u5BE6\u4F8B\u8A2D ARCRUN_UNRESOLVED_REF=allow \u66AB\u6642\u6062\u5FA9\u820A\u884C\u70BA\u3002`
+                );
+              }
+              let mergedContext = {
+                ...ctx,
+                ...resolvedData
+              };
+              if (node.componentId === "claude_api" && this.host?.publicBaseUrl) {
+                mergedContext.callback_url = `${this.host.publicBaseUrl()}/workflows/resume`;
+              }
+              if (typeof resolvedData.recipe === "string" && this.host?.expandPromptRecipe) {
+                try {
+                  const expanded = await this.host.expandPromptRecipe(resolvedData.recipe, ctx);
+                  mergedContext = {
+                    ...mergedContext,
+                    prompt: expanded.prompt,
+                    model: expanded.model,
+                    _recipe_output_format: expanded.output_format,
+                    _recipe_output_required_fields: expanded.output_required_fields
+                  };
+                } catch (e) {
+                  throw new Error(`recipe \u5C55\u958B\u5931\u6557 (${resolvedData.recipe}): ${e instanceof Error ? e.message : String(e)}`);
+                }
+              }
+              if (this.host?.tryAuthDispatch) {
+                const dispatched = await this.host.tryAuthDispatch(node.componentId, mergedContext, this.redactor, usedCreds);
+                if (dispatched) {
+                  mergedContext = dispatched;
+                }
+              }
+              if (this.host?.resolveUsedRecipeKey && !WASM_HTTP_RUNNER_IDS.has(node.componentId)) {
+                try {
+                  const recipeKey = await this.host.resolveUsedRecipeKey(node.componentId);
+                  if (recipeKey) this.usedRecipeKeys.add(recipeKey);
+                } catch {
+                }
+              }
+              if (this.host?.enrichHttpRequest && node.componentId === "http_request") {
+                mergedContext = await this.host.enrichHttpRequest(mergedContext, this.redactor);
+              }
+              nodeInput = mergedContext;
+              result = await runner(mergedContext);
+              if (usedCreds.size > 0 && this.host?.noteCredentialRejection) {
+                await this.host.noteCredentialRejection(usedCreds, { output: result });
+              }
+              const pending = isResumablePending(result);
+              if (pending && this.host?.canPersistPausedRun && this.host.persistPausedRun && this.currentGraph && this.currentRunId) {
+                trace.push({
+                  nodeId: node.id,
+                  type: node.type,
+                  input: this.redactor.redact(nodeInput),
+                  output: this.redactor.redact(result),
+                  duration_ms: Date.now() - start
+                });
+                await this.host.persistPausedRun(pending.task_id, {
+                  run_id: this.currentRunId,
+                  graph: this.currentGraph,
+                  paused_node_id: node.id,
+                  paused_context: this.redactor.redact(context),
+                  paused_pending_result: this.redactor.redact(result),
+                  trace_so_far: trace,
+                  api_key: this.apiKey,
+                  expires_at: Date.now() + 24 * 60 * 60 * 1e3,
+                  recipe_output_format: mergedContext._recipe_output_format,
+                  recipe_output_required_fields: mergedContext._recipe_output_required_fields
+                });
+                throw new WorkflowPaused(pending.task_id, this.currentRunId, node.id, trace);
+              }
+              result = parseRecipeOutput(
+                result,
+                mergedContext._recipe_output_format,
+                mergedContext._recipe_output_required_fields
+              );
+              result = liftCodeNodeFailure(node.componentId, result);
+              if (outputStore && result !== null && result !== void 0 && graph.edges.some((e) => e.from === node.id && e.type === "PIPE")) {
+                await outputStore.setNodeOutput(node.id, result);
+              }
+              void this.recordComponentReference?.(node.componentId, graph.id).catch(() => {
+              });
+              break;
+            }
+            case "Output":
+              result = context;
+              break;
+          }
+        } catch (e) {
+          if (e instanceof WorkflowPaused) throw e;
+          const errMsg = this.redactor.redactString(e.message || String(e));
+          if (usedCreds.size > 0 && this.host?.noteCredentialRejection) {
+            await this.host.noteCredentialRejection(usedCreds, { error: errMsg });
+          }
+          const duration_ms2 = Date.now() - start;
+          trace.push({
+            nodeId: node.id,
+            type: node.type,
+            input: this.redactor.redact(nodeInput),
+            output: null,
+            error: errMsg,
+            duration_ms: duration_ms2
+          });
+          if (node.type === "Component") {
+            this.nodeSteps.push({ component_id: node.componentId, duration_ms: duration_ms2, ok: false, error_code: "node_error" });
+          }
+          if (e instanceof ExecutionError) throw e;
+          throw new ExecutionError(
+            `Node ${node.id} failed: ${errMsg}`,
+            node.id,
+            this.redactor.redact(nodeInput),
+            trace
+          );
+        }
+        const duration_ms = Date.now() - start;
+        trace.push({
+          nodeId: node.id,
+          type: node.type,
+          input: this.redactor.redact(nodeInput),
+          output: this.redactor.redact(result),
+          duration_ms
+        });
+        if (node.type === "Component") {
+          this.nodeSteps.push({ component_id: node.componentId, duration_ms, ok: true });
+        }
+        let ownResult = result;
+        let returnValue = ownResult;
+        const outEdges = graph.edges.filter((e) => e.from === node.id);
+        for (const edge of outEdges) {
+          const nextNode = graph.nodes.find((n) => n.id === edge.to);
+          if (!nextNode) continue;
+          if (edge.when !== void 0 && edge.type !== "FOREACH" && !evaluateWhen(edge.when, propagateCtx(context, ownResult, node.id))) continue;
+          switch (edge.type) {
+            case "PIPE": {
+              const pipeContext = propagateCtx(context, ownResult, node.id);
+              if (outputStore) {
+                const kvOutput = await outputStore.getNodeOutput(node.id);
+                if (kvOutput !== void 0) {
+                  if (!pipeContext._kv_outputs) pipeContext._kv_outputs = {};
+                  pipeContext._kv_outputs[node.id] = kvOutput;
+                }
+              }
+              const fanInState = fanIn.get(nextNode.id);
+              if (fanInState) {
+                Object.assign(fanInState.ctx, pipeContext);
+                fanInState.remaining--;
+                if (fanInState.remaining === 0) {
+                  returnValue = await this.executeNode(nextNode, graph, fanInState.ctx, visited, trace, fanIn, outputStore);
+                }
+              } else {
+                returnValue = await this.executeNode(nextNode, graph, pipeContext, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "ON_SUCCESS": {
+              if (!isFailure(ownResult)) {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "ON_FAIL": {
+              if (isFailure(ownResult)) {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "IF": {
+              const passes = evaluateCondition(edge.condition ?? "true", ownResult);
+              if (passes) {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "ON_TRUE": {
+              if (readBranch(ownResult) === "true") {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "ON_FALSE": {
+              if (readBranch(ownResult) === "false") {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "ON_BRANCH": {
+              const actual = readBranch(ownResult);
+              if (edge.branch !== void 0 && actual !== void 0 && actual === edge.branch) {
+                const mergedCtx = propagateCtx(context, ownResult, node.id);
+                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              }
+              break;
+            }
+            case "FOREACH": {
+              const iteratorKey = edge.iterator ?? "item";
+              let items;
+              if (edge.items !== void 0) {
+                items = resolveForeachItems(edge.items, propagateCtx(context, ownResult, node.id));
+              } else {
+                items = getIterableFromContext(ownResult, iteratorKey);
+                if (items.length === 0) {
+                  items = getIterableFromContext(context, iteratorKey);
+                }
+              }
+              const iterResults = [];
+              let skippedByWhen = 0;
+              const baseForeachCtx = propagateCtx(context, ownResult, node.id);
+              const runItem = async (item2) => {
+                const itemContext = {
+                  ...baseForeachCtx,
+                  [iteratorKey]: item2
+                };
+                if (edge.when !== void 0 && !evaluateWhen(edge.when, itemContext)) {
+                  skippedByWhen++;
+                  return FOREACH_SKIPPED;
+                }
+                return this.executeNode(nextNode, graph, itemContext, /* @__PURE__ */ new Set(), trace, fanIn, outputStore);
+              };
+              const width = foreachWidth(edge.concurrency, items.length);
+              if (width <= 1) {
+                for (const item2 of items) iterResults.push(await runItem(item2));
+              } else {
+                iterResults.push(...await runBounded(items, width, runItem));
+              }
+              if (skippedByWhen > 0) {
+                for (let i = iterResults.length - 1; i >= 0; i--) if (iterResults[i] === FOREACH_SKIPPED) iterResults.splice(i, 1);
+              }
+              if (iterResults.length > 0) {
+                const failures = iterResults.filter(
+                  (r) => r !== null && typeof r === "object" && r.success === false
+                );
+                if (failures.length === iterResults.length) {
+                  const first = failures[0];
+                  throw new Error(
+                    `FOREACH \u6240\u6709 ${iterResults.length} \u9805\u76EE\u5747\u5931\u6557\uFF08\u9996\u9805\uFF1A${describeFailedOutput(first) || "\u672A\u77E5\u932F\u8AA4"}\uFF09`
+                  );
+                }
+              }
+              const outResults = flattenSingleLapMulti(iterResults) ?? iterResults;
+              returnValue = {
+                ...ownResult,
+                results: outResults,
+                ...edge.when !== void 0 ? { skipped: skippedByWhen } : {}
+              };
+              if (ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult)) {
+                ownResult = { ...ownResult, results: outResults };
+              }
+              context = {
+                ...typeof context === "object" && context !== null ? context : {},
+                [nextNode.id]: { results: outResults }
+              };
+              break;
+            }
+            case "CALLS_SUBFLOW": {
+              const subWorkflowId = (nextNode.componentId?.replace("workflow://", "") ?? nextNode.id).replace(/@.*$/, "");
+              const subFail = (msg2) => {
+                const m = this.redactor.redactString(msg2);
+                trace.push({ nodeId: nextNode.id, type: nextNode.type, input: this.redactor.redact(ownResult), output: null, error: m, duration_ms: 0 });
+                throw new ExecutionError(`Node ${nextNode.id} failed: ${m}`, nextNode.id, this.redactor.redact(ownResult), trace);
+              };
+              if (!this.workflowLoader) subFail(`\u547C\u53EB\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A\u9019\u500B\u57F7\u884C\u5668\u6C92\u6709\u63A5\u5DE5\u4F5C\u6D41\u8F09\u5165\u5668\uFF08\u6C92\u6709\u79DF\u6236\u8EAB\u5206\uFF0C\u8B80\u4E0D\u5230\u5B50\u5DE5\u4F5C\u6D41\uFF09`);
+              const self = [this.currentGraph?.id, this.currentGraph?.name, ...this.subflowChain].filter((x) => !!x);
+              if (self.includes(subWorkflowId)) {
+                subFail(`\u5B50\u6D41\u7A0B\u905E\u8FF4\uFF1A\u300C${subWorkflowId}\u300D\u5DF2\u5728\u547C\u53EB\u93C8\u4E0A\uFF08${[...self, subWorkflowId].join(" \u2192 ")}\uFF09\uFF0C\u5DF2\u64CB\u4E0B`);
+              }
+              if (this.subflowChain.length > MAX_SUBFLOW_DEPTH) {
+                subFail(`\u5B50\u6D41\u7A0B\u547C\u53EB\u592A\u6DF1\uFF1A\u8D85\u904E\u4E0A\u9650 ${MAX_SUBFLOW_DEPTH} \u5C64\uFF08${[...this.subflowChain, subWorkflowId].join(" \u2192 ")}\uFF09`);
+              }
+              let subGraph;
+              try {
+                subGraph = await this.workflowLoader(subWorkflowId);
+              } catch (e) {
+                return subFail(`\u8B80\u4E0D\u5230\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\uFF1A${e?.message ?? String(e)}`);
+              }
+              const subExecutor = this.createSubExecutor([
+                ...this.currentGraph?.name ? [this.currentGraph.name] : [],
+                ...this.subflowChain,
+                subWorkflowId
+              ]);
+              const subInput = ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult) ? ownResult : { input: ownResult };
+              let subResult;
+              const subStore = outputStore?.fork ? outputStore.fork(`${subGraph.id}-${Date.now()}`) : outputStore;
+              try {
+                subResult = await subExecutor.executeCore(subGraph, subInput, subStore);
+              } catch (e) {
+                if (e instanceof WorkflowPaused) throw e;
+                if (e instanceof ExecutionError) {
+                  for (const t of e.trace ?? []) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
+                }
+                return subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${e?.message ?? String(e)}`);
+              }
+              for (const t of subResult.trace) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
+              for (const k of subExecutor.usedRecipeKeys) this.usedRecipeKeys.add(k);
+              const subVerdict = deriveExecutionVerdict(subGraph, subResult.trace);
+              if (!subVerdict.success) {
+                subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${subVerdict.error ?? "\u7BC0\u9EDE\u5931\u6557"}${subVerdict.failedNode ? `\uFF08\u7BC0\u9EDE ${subVerdict.failedNode}\uFF09` : ""}`);
+              }
+              returnValue = {
+                ...subInput,
+                ...subResult.data !== null && typeof subResult.data === "object" && !Array.isArray(subResult.data) ? subResult.data : { subflow_result: subResult.data }
+              };
+              break;
+            }
+            case "ON_CLICK": {
+              const mergedCtx = propagateCtx(context, ownResult, node.id);
+              returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, outputStore);
+              break;
+            }
+            case "IS_A": {
+              break;
+            }
+            case "CONTAINS":
+            case "HAS_STYLE":
+            case "HAS_BEHAVIOR": {
+              break;
+            }
+            case "CONTINUE":
+              break;
+          }
+        }
+        return returnValue;
+      }
+    };
+    MAX_FOREACH_CONCURRENCY = 6;
+    FOREACH_SKIPPED = /* @__PURE__ */ Symbol("foreach-skipped");
+  }
+});
+
+// cypher-executor/src/lib/node-output-store.ts
+function createKvNodeOutputStore(runId, kv) {
+  return {
+    runId,
+    async getNodeOutput(nodeId) {
+      try {
+        const val = await kv.get(`${runId}:node:${nodeId}`, "json");
+        return val;
+      } catch {
+        return void 0;
+      }
+    },
+    async setNodeOutput(nodeId, output) {
+      try {
+        await kv.put(`${runId}:node:${nodeId}`, JSON.stringify(output), { expirationTtl: 3600 });
+      } catch {
+      }
+    },
+    fork(newRunId) {
+      return createKvNodeOutputStore(newRunId, kv);
+    }
+  };
+}
+var init_node_output_store = __esm({
+  "cypher-executor/src/lib/node-output-store.ts"() {
+    "use strict";
   }
 });
 
@@ -10941,172 +12214,45 @@ async function consumePausedRun(kv, taskId) {
   }
   return state;
 }
-function isResumablePending(result) {
-  if (!result || typeof result !== "object") return null;
-  const r = result;
-  if (r.pending !== true) return null;
-  if (typeof r.task_id !== "string" || !r.task_id) return null;
-  return { task_id: r.task_id };
+function newApprovalCode() {
+  const b = new Uint8Array(12);
+  crypto.getRandomValues(b);
+  return APPROVAL_CODE_PREFIX + [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
-function parseRecipeOutput(result, format, requiredFields) {
-  if (format !== "json" || !result || typeof result !== "object") return result;
-  const r = result;
-  const text = r.data?.text ?? r.text;
-  if (typeof text !== "string") return result;
-  let jsonText = String(text).trim();
-  const fenceMatch = jsonText.match(/^```(?:json)?\s*\n([\s\S]*?)\n```$/);
-  if (fenceMatch) jsonText = fenceMatch[1].trim();
-  try {
-    const parsed = JSON.parse(jsonText);
-    if (requiredFields && parsed && typeof parsed === "object") {
-      const missing = requiredFields.filter((f) => !(f in parsed));
-      if (missing.length > 0) {
-        return { success: false, error: `recipe output \u7F3A\u6B04\u4F4D: ${missing.join(", ")}`, raw: parsed };
-      }
-    }
-    return { success: true, data: parsed, ...parsed && typeof parsed === "object" ? parsed : {} };
-  } catch (e) {
-    return { success: false, error: `recipe output JSON parse \u5931\u6557: ${e instanceof Error ? e.message : String(e)}`, raw_text: text };
-  }
+async function persistApproval(kv, tenant2, approval, now2 = Date.now()) {
+  const code = newApprovalCode();
+  await persistPausedRun(kv, code, {
+    run_id: `approval-${code}`,
+    graph: { id: `approval-${approval.wf_key}`, name: approval.wf_key, nodes: [], edges: [] },
+    paused_node_id: "approval",
+    paused_context: {},
+    paused_pending_result: { pending: true, awaiting: "human_approval" },
+    trace_so_far: [],
+    api_key: tenant2,
+    expires_at: now2 + APPROVAL_TTL_MS,
+    approval
+  });
+  return code;
 }
-var KEY_PREFIX2, IDX_PREFIX, TTL_SECONDS;
+async function takeApproval(kv, code, login, now2 = Date.now()) {
+  const state = await loadPausedRun(kv, code);
+  if (!state?.approval) return { ok: false, reason: "gone" };
+  if (state.approval.login.trim().toLowerCase() !== login.trim().toLowerCase()) return { ok: false, reason: "not_yours" };
+  const taken = await consumePausedRun(kv, code);
+  if (!taken?.approval) return { ok: false, reason: "gone" };
+  if (taken.expires_at < now2) return { ok: false, reason: "expired" };
+  return { ok: true, approval: taken.approval };
+}
+var APPROVAL_TTL_MS, KEY_PREFIX2, IDX_PREFIX, TTL_SECONDS, APPROVAL_CODE_PREFIX;
 var init_paused_runs = __esm({
   "cypher-executor/src/lib/paused-runs.ts"() {
     "use strict";
+    init_recipe_output_parser();
+    APPROVAL_TTL_MS = 15 * 60 * 1e3;
     KEY_PREFIX2 = "paused_run:";
     IDX_PREFIX = "paused_idx:";
     TTL_SECONDS = 24 * 60 * 60;
-  }
-});
-
-// cypher-executor/src/lib/magic-vars.ts
-function isoWeekNumber(d) {
-  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const dayNum = (target.getUTCDay() + 6) % 7;
-  target.setUTCDate(target.getUTCDate() - dayNum + 3);
-  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4));
-  const weekNum = 1 + Math.round(
-    ((target.getTime() - firstThursday.getTime()) / 864e5 - 3 + (firstThursday.getUTCDay() + 6) % 7) / 7
-  );
-  return { year: target.getUTCFullYear(), week: weekNum };
-}
-function pad2(n) {
-  return n.toString().padStart(2, "0");
-}
-function buildMagicVars(now2 = /* @__PURE__ */ new Date()) {
-  const iso = now2.toISOString();
-  const yyyy = now2.getUTCFullYear();
-  const mm = pad2(now2.getUTCMonth() + 1);
-  const dd = pad2(now2.getUTCDate());
-  const hh = pad2(now2.getUTCHours());
-  const mi = pad2(now2.getUTCMinutes());
-  const ss = pad2(now2.getUTCSeconds());
-  const yesterday = new Date(now2.getTime() - 864e5);
-  const yMm = pad2(yesterday.getUTCMonth() + 1);
-  const yDd = pad2(yesterday.getUTCDate());
-  const { year: isoYear, week: isoWeek } = isoWeekNumber(now2);
-  return {
-    // 日期 / 時間（UTC）
-    _today: `${yyyy}-${mm}-${dd}`,
-    // 2026-05-16
-    _yesterday: `${yesterday.getUTCFullYear()}-${yMm}-${yDd}`,
-    // 2026-05-15
-    _now: iso,
-    // ISO 8601
-    _now_unix: now2.getTime(),
-    // unix ms
-    _now_unix_s: Math.floor(now2.getTime() / 1e3),
-    // unix sec
-    // 個別欄位（給 path / page_name 拼）
-    _year: yyyy,
-    _month: mm,
-    _day: dd,
-    _hour: hh,
-    _minute: mi,
-    _second: ss,
-    // ISO 週（roadmap weekly archive 必備）
-    _iso_week: `${isoYear}-W${pad2(isoWeek)}`,
-    // 2026-W20
-    _iso_week_num: isoWeek,
-    _iso_year: isoYear,
-    // 簡單時間 slot（cron-friendly）
-    _yyyymm: `${yyyy}${mm}`,
-    // 202605
-    _yyyymmdd: `${yyyy}${mm}${dd}`,
-    // 20260516
-    // 週幾（0=週日，1=週一 ... 6=週六；ISO 風格在 _iso_weekday）
-    _weekday: now2.getUTCDay(),
-    _iso_weekday: (now2.getUTCDay() + 6) % 7 + 1
-    // 1=Mon...7=Sun
-  };
-}
-var init_magic_vars = __esm({
-  "cypher-executor/src/lib/magic-vars.ts"() {
-    "use strict";
-  }
-});
-
-// cypher-executor/src/lib/kbdb-records-shape.ts
-function kbdbRecordsKind(endpoint) {
-  if (typeof endpoint !== "string") return null;
-  const m = /\/kbdb\/records(\/[^?#{]*)?/.exec(endpoint);
-  if (!m) return null;
-  const tail = m[1] ?? "";
-  if (tail === "/multi-read") return "multi-read";
-  if (tail === "/batch-write") return "write-batch";
-  return "record";
-}
-function unstring(v) {
-  let x = v;
-  for (let i = 0; i < 2 && typeof x === "string"; i++) {
-    const t = x.trim();
-    if (!(t.startsWith("{") || t.startsWith("["))) break;
-    try {
-      x = JSON.parse(t);
-    } catch {
-      break;
-    }
-  }
-  return x;
-}
-function isShell(v) {
-  return isObj(v) && typeof v.status === "number" && "data" in v && !("records" in v) && !("record" in v);
-}
-function body(v) {
-  let x = unstring(v);
-  if (isShell(x)) x = unstring(x.data);
-  return x;
-}
-function withRecords(v) {
-  if (isObj(v) && !Array.isArray(v.records) && isObj(v.record)) return { ...v, records: [v.record] };
-  return v;
-}
-function normalizeKbdbRecordsData(data, kind) {
-  const d = unstring(data);
-  if (!isObj(d)) return d;
-  if (kind === "multi-read") {
-    if (!Array.isArray(d.results)) return d;
-    return { ...d, results: d.results.map((x) => withRecords(body(x))) };
-  }
-  if (kind === "write-batch") {
-    if (!Array.isArray(d.results)) return d;
-    return { ...d, results: d.results.map((x) => isObj(x) && "body" in x ? { ...x, body: unstring(x.body) } : x) };
-  }
-  return withRecords(d);
-}
-function flattenSingleLapMulti(iterResults) {
-  if (iterResults.length !== 1) return null;
-  const r = iterResults[0];
-  if (!isObj(r) || r.shape !== MULTI_SHAPE) return null;
-  const d = r.data;
-  return isObj(d) && Array.isArray(d.results) ? d.results : null;
-}
-var isObj, MULTI_SHAPE;
-var init_kbdb_records_shape = __esm({
-  "cypher-executor/src/lib/kbdb-records-shape.ts"() {
-    "use strict";
-    isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-    MULTI_SHAPE = "kbdb-multi";
+    APPROVAL_CODE_PREFIX = "apv_";
   }
 });
 
@@ -11130,1111 +12276,131 @@ var init_telemetry = __esm({
   }
 });
 
-// cypher-executor/src/lib/trace-redaction.ts
-function redactionMarker(label) {
-  return `[redacted:${label}]`;
-}
-var MIN_SUBSTRING_LEN, MAX_DEPTH, TraceRedactor;
-var init_trace_redaction = __esm({
-  "cypher-executor/src/lib/trace-redaction.ts"() {
-    "use strict";
-    MIN_SUBSTRING_LEN = 4;
-    MAX_DEPTH = 64;
-    TraceRedactor = class {
-      /** 真身 → 標記用的 label。用 Map 讓同一個值只登記一次。 */
-      labels = /* @__PURE__ */ new Map();
-      /** 依長度由長到短排序的真身清單（先換長的，避免長值被短值切碎）。 */
-      sortedCache = null;
-      /**
-       * 登記一個「不准出現在 trace 裡」的真身。
-       * 非字串、空字串、純空白一律忽略（那些不是秘密，拿去比對只會誤傷）。
-       */
-      add(value, label) {
-        if (typeof value !== "string") return;
-        if (value.trim().length === 0) return;
-        if (this.labels.has(value)) return;
-        this.labels.set(value, label);
-        this.sortedCache = null;
-      }
-      /** 登記一整個 `{ name: 真身 }` map；label 由 name 決定。 */
-      addRecord(record, label) {
-        if (!record || typeof record !== "object") return;
-        for (const [key, value] of Object.entries(record)) this.add(value, label(key));
-      }
-      /** 目前登記了幾個真身（0 = 這次執行沒用到任何 credential，redact 直接短路）。 */
-      get size() {
-        return this.labels.size;
-      }
-      /** 把一個字串裡所有登記過的真身換成標記。 */
-      redactString(input) {
-        if (this.labels.size === 0) return input;
-        let out = input;
-        for (const secret of this.sorted()) {
-          const marker = redactionMarker(this.labels.get(secret));
-          if (secret.length < MIN_SUBSTRING_LEN) {
-            if (out === secret) out = marker;
-            continue;
-          }
-          if (out.includes(secret)) out = out.split(secret).join(marker);
-        }
-        return out;
-      }
-      /**
-       * 深走一個值，回傳「同形狀但值被遮過」的副本。
-       * 沒登記任何真身時原樣回傳同一個 reference（零成本，不影響 99% 的執行）。
-       */
-      redact(value) {
-        if (this.labels.size === 0) return value;
-        return this.walk(value, /* @__PURE__ */ new WeakMap(), 0);
-      }
-      sorted() {
-        if (this.sortedCache === null) {
-          this.sortedCache = [...this.labels.keys()].sort((a, b) => b.length - a.length);
-        }
-        return this.sortedCache;
-      }
-      walk(value, seen, depth) {
-        if (typeof value === "string") return this.redactString(value);
-        if (value === null || typeof value !== "object") return value;
-        if (value instanceof Date) return value;
-        if (depth >= MAX_DEPTH) return redactionMarker("depth-limit");
-        const cached = seen.get(value);
-        if (cached !== void 0) return cached;
-        if (Array.isArray(value)) {
-          const out2 = [];
-          seen.set(value, out2);
-          for (const item2 of value) out2.push(this.walk(item2, seen, depth + 1));
-          return out2;
-        }
-        const out = {};
-        seen.set(value, out);
-        for (const [key, child] of Object.entries(value)) {
-          out[this.redactString(key)] = this.walk(child, seen, depth + 1);
-        }
-        return out;
-      }
-    };
-  }
-});
-
 // cypher-executor/src/graph-executor.ts
-function foreachWidth(requested, itemCount) {
-  if (typeof requested !== "number" || !Number.isFinite(requested)) return 1;
-  return Math.max(1, Math.min(Math.floor(requested), MAX_FOREACH_CONCURRENCY, itemCount));
-}
-async function runBounded(items, width, run2) {
-  const results = new Array(items.length);
-  let next = 0;
-  let failed = false;
-  let firstError;
-  const lane = async () => {
-    while (!failed && next < items.length) {
-      const i = next++;
-      try {
-        results[i] = await run2(items[i]);
-      } catch (e) {
-        if (!failed) {
-          failed = true;
-          firstError = e;
-        }
-        return;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: width }, lane));
-  if (failed) throw firstError;
-  return results;
-}
 function allowUnresolvedRefs(env) {
   return env?.ARCRUN_UNRESOLVED_REF === "allow";
 }
-function jsonPrefix(value, limit) {
-  const out = { s: "" };
-  if (!appendPrefix(value, limit, out)) return JSON.stringify(value).slice(0, limit);
-  return out.s.length > limit ? out.s.slice(0, limit) : out.s;
-}
-function appendPrefix(v, limit, out) {
-  if (out.s.length >= limit) return true;
-  if (typeof v === "string") {
-    out.s += JSON.stringify(v.length > limit ? v.slice(0, limit) : v);
-    return true;
-  }
-  if (v === null || typeof v === "number" || typeof v === "boolean") {
-    out.s += JSON.stringify(v);
-    return true;
-  }
-  if (typeof v !== "object") return false;
-  const proto = Object.getPrototypeOf(v);
-  if (Array.isArray(v)) {
-    if (typeof v.toJSON === "function") return false;
-    out.s += "[";
-    for (let i = 0; i < v.length; i++) {
-      if (i > 0) out.s += ",";
-      if (out.s.length >= limit) return true;
-      const item2 = v[i];
-      if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") out.s += "null";
-      else if (!appendPrefix(item2, limit, out)) return false;
-    }
-    out.s += "]";
-    return true;
-  }
-  if (proto !== Object.prototype && proto !== null || typeof v.toJSON === "function") return false;
-  out.s += "{";
-  let first = true;
-  for (const k of Object.keys(v)) {
-    const item2 = v[k];
-    if (item2 === void 0 || typeof item2 === "function" || typeof item2 === "symbol") continue;
-    if (!first) out.s += ",";
-    first = false;
-    out.s += JSON.stringify(k) + ":";
-    if (out.s.length >= limit) return true;
-    if (!appendPrefix(item2, limit, out)) return false;
-    if (out.s.length >= limit) return true;
-  }
-  out.s += "}";
-  return true;
-}
-function propagateCtx(context, upstreamResult, upstreamNodeId) {
-  const baseCtx = typeof context === "object" && context !== null ? context : {};
-  const baseResult = typeof upstreamResult === "object" && upstreamResult !== null ? upstreamResult : {};
+function createCloudflareHost(env, apiKey, isOwnKbdbAuthEnabled) {
   return {
-    ...baseCtx,
-    ...baseResult,
-    [upstreamNodeId]: upstreamResult
+    allowUnresolvedRefs: allowUnresolvedRefs(env),
+    prewarmRecipes(componentIds) {
+      const kv = env?.RECIPES;
+      if (!kv) return;
+      const bundler = kv;
+      for (const id of componentIds) {
+        bundler.prefetchRecipeBundle?.(id);
+        void resolveAuthRecipe(id, kv).catch(() => void 0);
+        void resolveRecipe(id, kv).catch(() => void 0);
+      }
+    },
+    credentialNamesIn(data) {
+      return credentialNamesIn(data);
+    },
+    async resolveCredentialRefs(authoredData, redactor) {
+      if (!env || !apiKey) return authoredData;
+      return resolveCredentialRefs(authoredData, env, apiKey, redactor);
+    },
+    publicBaseUrl() {
+      return publicBaseUrl(env ?? {});
+    },
+    async expandPromptRecipe(recipeName, ctx) {
+      if (!env?.RECIPES) {
+        throw new Error("\u7F3A\u5C11 RECIPES \u5132\u5B58\uFF0C\u7121\u6CD5\u5C55\u958B prompt recipe");
+      }
+      return expandPromptRecipe(
+        recipeName,
+        ctx,
+        env,
+        apiKey ?? ""
+      );
+    },
+    async tryAuthDispatch(componentId, mergedContext, redactor, usedCreds) {
+      if (!env || !apiKey) return null;
+      return tryAuthDispatch(componentId, mergedContext, env, apiKey, redactor, usedCreds);
+    },
+    async resolveUsedRecipeKey(componentId) {
+      if (!env?.RECIPES) return null;
+      const apiRecipe = await resolveRecipe(componentId, env.RECIPES);
+      return apiRecipe ? apiRecipe.uuid ?? apiRecipe.canonical_id : null;
+    },
+    async enrichHttpRequest(mergedContext, redactor) {
+      if (!isOwnKbdbAuthEnabled() || !env || !apiKey) return mergedContext;
+      return withOwnKbdbAuth(mergedContext, env, apiKey, (k) => redactor.addRecord({ kbdb_proxy_key: k }, (name) => `credential:${name}`));
+    },
+    async noteCredentialRejection(usedCreds, info2) {
+      if (!env || !apiKey) return;
+      await noteCredentialRejection(env, apiKey, usedCreds, info2);
+    },
+    get canPersistPausedRun() {
+      return !!env?.EXEC_CONTEXT;
+    },
+    async persistPausedRun(taskId, state) {
+      if (!env?.EXEC_CONTEXT) return;
+      await persistPausedRun(env.EXEC_CONTEXT, taskId, state);
+    },
+    flushNodeSteps(graphName, steps) {
+      if (env && steps.length > 0) {
+        recordNodeSteps(env, apiKey, graphName, steps);
+      }
+    }
   };
 }
-function interpolateString(s, ctx, m) {
-  if (s.indexOf("{{") === -1) return s;
-  const single = s.match(/^\s*\{\{([\w.]+)\}\}\s*$/);
-  if (single) {
-    const val = getNestedValue(ctx, single[1]);
-    if (val === void 0) return missingRef(single[1], ctx, m, s, void 0);
-    return val;
-  }
-  return s.replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
-    const val = getNestedValue(ctx, key);
-    if (val === void 0) return missingRef(key, ctx, m, `{{${key}}}`, "");
-    if (typeof val === "string") return val;
-    return JSON.stringify(val);
-  });
-}
-function missingRef(key, ctx, m, literal, empty) {
-  if (!m) return literal;
-  if (m.keepLiteral) return literal;
-  const head = key.split(".")[0];
-  if (head === "credential") return literal;
-  if (!(head in ctx) && !m.nodeIds.includes(head) && m.nodeIds.some((id) => id !== "input" && looksLikeTypo(head, id))) m.hard.add(key);
-  return empty;
-}
-function looksLikeTypo(a, b) {
-  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 2) return false;
-  const prev0 = Array.from({ length: b.length + 1 }, (_, i) => i);
-  let prev = prev0;
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    prev = cur;
-  }
-  return prev[b.length] <= 2;
-}
-function interpolateValue(v, ctx, m) {
-  if (typeof v === "string") return interpolateString(v, ctx, m);
-  if (Array.isArray(v)) return v.map((item2) => interpolateValue(item2, ctx, m));
-  if (v !== null && typeof v === "object") {
-    const result = {};
-    for (const [k, val] of Object.entries(v)) {
-      const r = interpolateValue(val, ctx, m);
-      if (r !== void 0) result[k] = r;
-    }
-    return result;
-  }
-  return v;
-}
-function interpolateData(data, ctx, m) {
-  if (!data) return {};
-  return interpolateValue(data, ctx, m);
-}
-function getNestedValue(ctx, path) {
-  const parts = path.split(".");
-  let cur = ctx;
-  for (const p of parts) {
-    if (cur === null || cur === void 0) return void 0;
-    if (typeof cur !== "object") return void 0;
-    cur = cur[p];
-  }
-  return cur;
-}
-function readBranch(result) {
-  if (!result || typeof result !== "object") return void 0;
-  const r = result;
-  const data = r.data && typeof r.data === "object" ? r.data : void 0;
-  const named = data?.branch ?? r.branch;
-  if (typeof named === "string") return named;
-  const bool = data?.result ?? r.result;
-  if (typeof bool === "boolean") return bool ? "true" : "false";
-  return void 0;
-}
-function liftCodeNodeFailure(componentId, result) {
-  if (componentId !== "code" || !result || typeof result !== "object") return result;
-  const r = result;
-  if (r.success === false) return result;
-  const data = r.data;
-  if (!data || typeof data !== "object" || Array.isArray(data)) return result;
-  const d = data;
-  if (d.success !== false) return result;
-  const err3 = typeof d.error === "string" && d.error ? d.error : typeof d.message === "string" && d.message ? d.message : "code \u7BC0\u9EDE\u56DE\u50B3 success:false";
-  return { ...r, success: false, error: err3 };
-}
-function isFailure(result) {
-  if (!result || typeof result !== "object") return false;
-  const r = result;
-  return r["success"] === false || "error" in r;
-}
-function deriveExecutionVerdict(graph, trace) {
-  const onFailFrom = new Set(
-    graph.edges.filter((e) => e.type === "ON_FAIL").map((e) => e.from)
-  );
-  for (const step of trace) {
-    if (onFailFrom.has(step.nodeId)) continue;
-    if (step.error) {
-      return { success: false, failedNode: step.nodeId, error: step.error };
-    }
-    if (isFailure(step.output)) {
-      const out = step.output;
-      const err3 = typeof out.error === "string" ? out.error : `\u7BC0\u9EDE ${step.nodeId} \u56DE\u50B3 success:false${describeFailedOutput(out) ? `\uFF1A${describeFailedOutput(out)}` : ""}`;
-      return { success: false, failedNode: step.nodeId, error: err3 };
-    }
-  }
-  return { success: true };
-}
-function evaluateCondition(condition, context) {
-  if (!context || typeof context !== "object") return false;
-  const ctx = context;
-  const expr = condition.replace(/result\./g, "").replace(/ctx\./g, "");
-  const eqMatch = expr.match(/^(\w+)\s*===?\s*(.+)$/);
-  if (eqMatch) {
-    const key2 = eqMatch[1];
-    const rawVal = eqMatch[2].trim();
-    const expected = rawVal === "true" ? true : rawVal === "false" ? false : rawVal.replace(/['"]/g, "");
-    return ctx[key2] === expected;
-  }
-  const gtMatch = expr.match(/^(\w+)\s*>\s*(\d+)$/);
-  if (gtMatch) {
-    return Number(ctx[gtMatch[1]]) > Number(gtMatch[2]);
-  }
-  const key = expr.trim();
-  if (key && key in ctx) return !!ctx[key];
-  return true;
-}
-function resolveWhenOperand(raw2, ctx) {
-  const t = raw2.trim();
-  const single = t.match(/^\{\{([\w.]+)\}\}$/);
-  if (single) return getNestedValue(ctx, single[1]);
-  const interpolated = t.replace(/\{\{([\w.]+)\}\}/g, (_, key) => {
-    const v = getNestedValue(ctx, key);
-    return v === void 0 || v === null ? "" : typeof v === "string" ? v : JSON.stringify(v);
-  });
-  return interpolated.replace(/^(["'])(.*)\1$/, "$2");
-}
-function whenTruthy(v) {
-  if (v === void 0 || v === null || v === false || v === 0 || v === "") return false;
-  if (typeof v === "string") {
-    const s = v.trim().toLowerCase();
-    return !(s === "" || s === "false" || s === "0" || s === "null" || s === "undefined");
-  }
-  if (Array.isArray(v)) return v.length > 0;
-  return true;
-}
-function evaluateWhen(expr, ctx) {
-  const e = expr.trim();
-  if (/\s(\|\||&&)\s/.test(e) && /\b(any)\(/.test(e)) {
-    return splitWhen(e, "||").some((orPart) => splitWhen(orPart, "&&").every((t) => evaluateWhen(t, ctx)));
-  }
-  const menM = e.match(/^(!?)\s*mentions\(\s*(\{\{[\w.]+\}\})\s*((?:,[^,()]+)+)\)$/);
-  if (menM) {
-    const hit = whenMentions(resolveWhenOperand(menM[2], ctx), menM[3].split(",").map((w) => w.trim()).filter((w) => w !== ""));
-    return menM[1] === "!" ? !hit : hit;
-  }
-  const anyM = e.match(/^(!?)\s*any\(\s*(\{\{[\w.]+\}\})\s*,\s*([\s\S]+)\)$/);
-  if (anyM) {
-    const hit = whenAny(resolveWhenOperand(anyM[2], ctx), anyM[3].trim(), ctx);
-    return anyM[1] === "!" ? !hit : hit;
-  }
-  const m = e.match(/^(.*?)\s*(===|!==|==|!=|>=|<=|>|<)\s*(.*)$/s);
-  if (m && m[1] !== "") {
-    const l = resolveWhenOperand(m[1], ctx), r = resolveWhenOperand(m[3], ctx);
-    const op = m[2];
-    if (op === "==" || op === "===" || op === "!=" || op === "!==") {
-      const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
-      const same = str5(l) === str5(r);
-      return op === "==" || op === "===" ? same : !same;
-    }
-    const a = typeof l === "number" ? l : parseFloat(String(l)), b = typeof r === "number" ? r : parseFloat(String(r));
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-    return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
-  }
-  if (e.startsWith("!")) return !whenTruthy(resolveWhenOperand(e.slice(1), ctx));
-  return whenTruthy(resolveWhenOperand(e, ctx));
-}
-function splitWhen(e, op) {
-  const out = [];
-  let depth = 0, start = 0;
-  for (let i = 0; i < e.length; i++) {
-    const c = e[i];
-    if (c === "(") depth++;
-    else if (c === ")") depth = Math.max(0, depth - 1);
-    else if (depth === 0 && c === " " && e.startsWith(op, i + 1) && e[i + 1 + op.length] === " ") {
-      out.push(e.slice(start, i));
-      start = i + 2 + op.length;
-      i = start - 1;
-    }
-  }
-  out.push(e.slice(start));
-  return out.map((x) => x.trim());
-}
-function whenMentions(v, words2) {
-  if (v === void 0 || v === null || words2.length === 0) return false;
-  const texts = [typeof v === "string" ? v : JSON.stringify(v)];
-  if (typeof v === "string" && /^\s*[[{]/.test(v)) {
-    try {
-      texts.push(JSON.stringify(JSON.parse(v)));
-    } catch {
-    }
-  }
-  return texts.some((t) => words2.some((w) => t.includes(w)));
-}
-function whenAny(arrRaw, pred, ctx) {
-  let arr = arrRaw;
-  if (typeof arr === "string") {
-    try {
-      arr = JSON.parse(arr);
-    } catch {
-      return false;
-    }
-  }
-  if (!Array.isArray(arr)) return false;
-  const pm = pred.match(/^([\w.]+)\s*(===|!==|==|!=|>=|<=|>|<|\bcontains\b)\s*([\s\S]*)$/);
-  const path = pm ? pm[1] : pred.trim();
-  if (!pm && !/^[\w.]+$/.test(path)) return false;
-  const rhs = pm ? resolveWhenOperand(pm[3], ctx) : void 0;
-  const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
-  return arr.some((raw2) => {
-    let el = raw2;
-    if (typeof el === "string" && /^\s*[[{]/.test(el)) {
-      try {
-        el = JSON.parse(el);
-      } catch {
-      }
-    }
-    const v = path === "." ? el : getNestedValue(el, path);
-    if (!pm) return whenTruthy(v);
-    const op = pm[2];
-    if (op === "contains") return str5(v).includes(str5(rhs));
-    if (op === "==" || op === "===") return str5(v) === str5(rhs);
-    if (op === "!=" || op === "!==") return str5(v) !== str5(rhs);
-    const a = typeof v === "number" ? v : parseFloat(String(v)), b = typeof rhs === "number" ? rhs : parseFloat(String(rhs));
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
-    return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
-  });
-}
-function resolveForeachItems(spec, ctx) {
-  if (Array.isArray(spec)) return spec;
-  if (typeof spec !== "string") return [];
-  const single = spec.trim().match(/^\{\{([\w.]+)\}\}$/);
-  let v = single ? getNestedValue(ctx, single[1]) : spec;
-  if (typeof v === "string") {
-    try {
-      v = JSON.parse(v);
-    } catch {
-      return [];
-    }
-  }
-  return Array.isArray(v) ? v : [];
-}
-function getIterableFromContext(context, key) {
-  if (!context || typeof context !== "object") return [];
-  const variants = [
-    key + "s",
-    // paragraph → paragraphs
-    key.replace(/y$/, "ies"),
-    // entity → entities
-    key.replace(/(s|x|z|ch|sh)$/, "$1es"),
-    // box → boxes
-    key
-    // singular fallback
-  ];
-  const obj = context;
-  for (const v of variants) {
-    if (Array.isArray(obj[v])) return obj[v];
-  }
-  for (const val of Object.values(obj)) {
-    if (val !== null && typeof val === "object" && !Array.isArray(val)) {
-      for (const v of variants) {
-        const nested = val[v];
-        if (Array.isArray(nested)) return nested;
-      }
-    }
-  }
-  return [];
-}
-var MAX_SUBFLOW_DEPTH, GraphExecutor, MAX_FOREACH_CONCURRENCY, FOREACH_SKIPPED;
+var GraphExecutor;
 var init_graph_executor = __esm({
   "cypher-executor/src/graph-executor.ts"() {
     "use strict";
-    init_failure_evidence();
-    init_types();
+    init_graph_executor_core();
+    init_node_output_store();
     init_auth_dispatcher();
     init_kbdb_proxy_key();
-    init_component_loader();
     init_recipe_expander();
     init_recipes();
     init_paused_runs();
-    init_magic_vars();
-    init_kbdb_records_shape();
     init_telemetry();
-    init_trace_redaction();
     init_endpoints();
-    MAX_SUBFLOW_DEPTH = 5;
-    GraphExecutor = class _GraphExecutor {
-      loader;
-      workflowLoader;
+    GraphExecutor = class _GraphExecutor extends GraphExecutorCore {
       env;
-      apiKey;
-      /** #399：http_request 打自己這台要驗身分的路由時，引擎替租戶補憑證。入口本身都已驗過身分（或是 token 能力網址），所以預設開。 */
+      /** #399：http_request 打自己這台要驗身分的路由時，引擎替租戶補憑證。預設開。 */
       ownKbdbAuth = true;
       enableOwnKbdbAuth() {
         this.ownKbdbAuth = true;
         return this;
       }
-      recordComponentReference;
-      // kbdb-base §7.1+§7.5.h：本次執行用到的 recipe **key**（uuid 優先，舊資料 fallback canonical_id）。
-      // 判定單位是「工作流執行」（n8n execution）：執行結束後由 executeWebhookGraph 一次性把這組 key
-      // 各記成功/失敗到 KBDB 市場星數（per-uuid → 能區分同 canonical 的不同作者版本，§7.5.5）。執行中只收集。
-      usedRecipeKeys = /* @__PURE__ */ new Set();
-      // resumable workflow（SDD: resumable-workflow/design.md）
-      // 暫停時持久化 state 用，需在 execute 進入時設定
-      currentGraph;
-      currentRunId;
-      // inkstone/Arcrun#197：本次執行解出來的 credential 真身名單。
-      // 唯一用途＝把值寫進「除錯面」（trace / failed_input / 錯誤訊息 / 回傳的 data）之前
-      // 換成標記。每次 execute / resumeFromPaused 進入時重建，不跨執行殘留。
-      //
-      // 🔴 為什麼遮在這裡而不是在各個 route：trace 只有這一個產地，
-      // 而它的消費端有五個（POST /execute、cypher-handlers、webhook-handlers、
-      // GET /executions/:task_id、POST /workflows/resume）＋ 一個持久化端（paused KV）。
-      // 遮在產地＝六個出口一次補齊；遮在出口＝下一個新出口又會漏。
-      redactor = new TraceRedactor();
-      // inkstone/arcrun-rag#196：本次執行的 step-level 遙測先收在這裡，執行結束寫成一筆。
-      // 原本每個 Component 節點各打一次 fetch，佔掉免費層每次呼叫 50 子請求的額度。
-      nodeSteps = [];
-      /** inkstone/Arcrun#585：子流程呼叫鏈（由外到內的工作流名），擋遞迴與限深度。子執行器由父執行器帶入。 */
-      subflowChain = [];
-      withSubflowChain(chain) {
-        this.subflowChain = chain;
-        return this;
-      }
       constructor(loader, workflowLoader, env, apiKey) {
-        this.loader = loader;
-        this.workflowLoader = workflowLoader;
+        let ownAuth = true;
+        const host2 = createCloudflareHost(env, apiKey, () => ownAuth);
+        super(loader, workflowLoader, host2, apiKey);
         this.env = env;
-        this.apiKey = apiKey;
+        this.host = createCloudflareHost(env, apiKey, () => this.ownKbdbAuth);
+        void ownAuth;
       }
-      /**
-       * inkstone/Arcrun#536 第三輪：冷的 isolate 上，每個 recipe 節點要序列讀好幾趟 KBDB（auth recipe→安裝索引→recipe 本體），
-       * 節點又一個接一個跑 ⇒ 冷的第一下要等「節點數×趟數」個 KBDB 往返（每趟冷時約 0.3 秒）。
-       * 開跑前就把圖上所有 recipe 節點的定義同時讀起來（走 isolate 快取＋同請求共用，後面真正要用時已在手上或已在路上）。
-       * 只預讀「一定會走到」的節點（沿無條件邊，加上每條分支之後都會走到的）；只有某一條分支才走得到的不做，
-       * 以免替沒走到的分支多讀（D1 讀取列數不增加的鐵律）。讀失敗一律吞掉：預讀只是加速，不是正確性依賴。
-       */
-      prewarmRecipes(graph) {
-        const kv = this.env?.RECIPES;
-        if (!kv) return;
-        const outs = /* @__PURE__ */ new Map();
-        for (const e of graph.edges) {
-          const l = outs.get(e.from);
-          if (l) l.push(e);
-          else outs.set(e.from, [e]);
-        }
-        const memo = /* @__PURE__ */ new Map();
-        const sureFrom = (id, path) => {
-          const known = memo.get(id);
-          if (known) return known;
-          const res = /* @__PURE__ */ new Set([id]);
-          if (path.has(id)) return res;
-          path.add(id);
-          const es = outs.get(id) ?? [];
-          for (const e of es) {
-            if ((e.type === "PIPE" || e.type === "ON_SUCCESS" || e.type === "FOREACH" || e.type === "CONTINUE") && !e.when) {
-              for (const x of sureFrom(e.to, path)) res.add(x);
-            }
-          }
-          const groups = /* @__PURE__ */ new Map();
-          for (const e of es) {
-            if (e.type === "ON_BRANCH" || e.type === "ON_TRUE" || e.type === "ON_FALSE" || e.type === "IF") {
-              const key = `${e.type}:${e.branch ?? ""}`;
-              const g = groups.get(key) ?? /* @__PURE__ */ new Set();
-              for (const x of sureFrom(e.to, path)) g.add(x);
-              groups.set(key, g);
-            }
-          }
-          if (groups.size > 1) {
-            const all = [...groups.values()];
-            for (const x of all[0]) if (all.every((g) => g.has(x))) res.add(x);
-          }
-          path.delete(id);
-          memo.set(id, res);
-          return res;
-        };
-        const hasIncoming = new Set(graph.edges.map((e) => e.to));
-        const sure = /* @__PURE__ */ new Set();
-        for (const n of graph.nodes) if (!hasIncoming.has(n.id)) for (const x of sureFrom(n.id, /* @__PURE__ */ new Set())) sure.add(x);
-        const ids = /* @__PURE__ */ new Set();
-        for (const n of graph.nodes) {
-          if (!sure.has(n.id)) continue;
-          const id = n.type === "Component" ? n.componentId : void 0;
-          if (!id || RUNTIME_NATIVE_COMPONENT_IDS.has(id)) continue;
-          if (id.startsWith("http://") || id.startsWith("https://") || id.startsWith("cmp_")) continue;
-          ids.add(id);
-        }
-        const bundler = kv;
-        for (const id of ids) {
-          bundler.prefetchRecipeBundle?.(id);
-          void resolveAuthRecipe(id, kv).catch(() => void 0);
-          void resolveRecipe(id, kv).catch(() => void 0);
-        }
+      createSubExecutor(chain) {
+        return new _GraphExecutor(this.loader, this.workflowLoader, this.env, this.apiKey).withSubflowChain(chain);
       }
       async execute(graph, initialContext, kvNamespace) {
-        const trace = [];
-        this.redactor = new TraceRedactor();
-        const kvStore = kvNamespace ? { runId: `${graph.id}-${Date.now()}`, kv: kvNamespace } : void 0;
-        this.currentGraph = graph;
-        this.currentRunId = kvStore?.runId ?? `${graph.id}-${Date.now()}`;
-        const ctxWithMagic = {
-          ...initialContext,
-          ...buildMagicVars(),
-          ...this.apiKey !== void 0 ? { _tenant: this.apiKey } : {}
-        };
-        this.prewarmRecipes(graph);
-        const hasIncoming = new Set(graph.edges.map((e) => e.to));
-        const startNodes = graph.nodes.filter((n) => !hasIncoming.has(n.id));
-        if (startNodes.length === 0) {
-          return { data: ctxWithMagic, trace };
-        }
-        const fanIn = /* @__PURE__ */ new Map();
-        for (const node of graph.nodes) {
-          const inDeg = graph.edges.filter((e) => e.to === node.id).length;
-          if (inDeg > 1) {
-            fanIn.set(node.id, { ctx: { ...ctxWithMagic }, remaining: inDeg });
-          }
-        }
-        this.nodeSteps = [];
-        let results;
-        try {
-          results = await Promise.all(
-            startNodes.map(
-              (node) => this.executeNode(node, graph, ctxWithMagic, /* @__PURE__ */ new Set(), trace, fanIn, kvStore)
-            )
-          );
-        } finally {
-          this.flushNodeSteps(graph);
-        }
-        let mergedResult;
-        if (results.length === 1) {
-          mergedResult = results[0];
-        } else {
-          mergedResult = results.reduce(
-            (acc, r) => ({
-              ...acc,
-              ...typeof r === "object" && r !== null ? r : {}
-            }),
-            {}
-          );
-        }
-        return { data: this.redactor.redact(mergedResult), trace };
+        const runId = `${graph.id}-${Date.now()}`;
+        const outputStore = kvNamespace ? createKvNodeOutputStore(runId, kvNamespace) : void 0;
+        return this.executeCore(graph, initialContext, outputStore);
       }
-      /**
-       * 從 paused state 繼續執行 workflow
-       * SDD: resumable-workflow/design.md §3.2
-       *
-       * 流程：
-       * 1. 把 paused_node 當已執行（result = callbackResult，注入進 context）
-       * 2. 找出 paused_node 的所有下游節點當新起點
-       * 3. 執行下游節點直到結束（或再次 paused）
-       */
       async resumeFromPaused(args) {
-        const { graph, paused_node_id, paused_context, prior_trace, kvNamespace } = args;
-        let { callback_result } = args;
-        this.redactor = new TraceRedactor();
-        callback_result = parseRecipeOutput(
-          callback_result,
-          args.recipe_output_format,
-          args.recipe_output_required_fields
-        );
-        this.currentGraph = graph;
-        this.currentRunId = `${graph.id}-resume-${Date.now()}`;
-        const trace = [...prior_trace];
-        const kvStore = kvNamespace ? { runId: this.currentRunId, kv: kvNamespace } : void 0;
-        if (kvStore) {
-          await kvSetNodeOutput(kvStore, paused_node_id, callback_result);
-        }
-        const mergedContext = {
-          ...paused_context,
-          ...callback_result && typeof callback_result === "object" ? callback_result : {},
-          [paused_node_id]: callback_result
-        };
-        if (kvStore) {
-          if (!mergedContext._kv_outputs) mergedContext._kv_outputs = {};
-          mergedContext._kv_outputs[paused_node_id] = callback_result;
-        }
-        const downstreamEdges = graph.edges.filter((e) => e.from === paused_node_id);
-        if (downstreamEdges.length === 0) {
-          return { data: this.redactor.redact(callback_result), trace };
-        }
-        const fanIn = /* @__PURE__ */ new Map();
-        for (const node of graph.nodes) {
-          const inDeg = graph.edges.filter((e) => e.to === node.id).length;
-          if (inDeg > 1) {
-            fanIn.set(node.id, { ctx: { ...mergedContext }, remaining: inDeg });
-          }
-        }
-        const visited = /* @__PURE__ */ new Set([`${paused_node_id}:${JSON.stringify(paused_context).slice(0, 50)}`]);
-        const downstreamNodes = downstreamEdges.map((e) => graph.nodes.find((n) => n.id === e.to)).filter((n) => !!n);
-        this.nodeSteps = [];
-        let results;
-        try {
-          results = await Promise.all(
-            downstreamNodes.map(
-              (node) => this.executeNode(node, graph, mergedContext, visited, trace, fanIn, kvStore)
-            )
-          );
-        } finally {
-          this.flushNodeSteps(graph);
-        }
-        let mergedResult;
-        if (results.length === 1) {
-          mergedResult = results[0];
-        } else {
-          mergedResult = results.reduce(
-            (acc, r) => ({
-              ...acc,
-              ...typeof r === "object" && r !== null ? r : {}
-            }),
-            {}
-          );
-        }
-        return { data: this.redactor.redact(mergedResult), trace };
-      }
-      /** 把本次收集的 step-level 遙測寫成一筆（成功、失敗、暫停都寫）。 */
-      flushNodeSteps(graph) {
-        const steps = this.nodeSteps;
-        this.nodeSteps = [];
-        if (this.env && steps.length > 0) recordNodeSteps(this.env, this.apiKey, graph.name, steps);
-      }
-      async executeNode(node, graph, context, visited, trace, fanIn, kvStore) {
-        const nodeKey = `${node.id}:${jsonPrefix(context, 50)}`;
-        if (visited.has(nodeKey)) return context;
-        visited.add(nodeKey);
-        const start = Date.now();
-        let result = context;
-        let nodeInput = context;
-        const usedCreds = /* @__PURE__ */ new Set();
-        try {
-          switch (node.type) {
-            case "Input":
-              result = node.data ?? context;
-              nodeInput = result;
-              break;
-            case "Component": {
-              if (!node.componentId) throw new Error(`\u7BC0\u9EDE ${node.id} \u7F3A\u5C11 componentId`);
-              const runner = await this.loader(node.componentId);
-              const ctx = context;
-              const authoredData = node.data ?? {};
-              for (const n of credentialNamesIn(authoredData)) usedCreds.add(n);
-              const dataWithCredentials = this.env && this.apiKey ? await resolveCredentialRefs(authoredData, this.env, this.apiKey, this.redactor) : authoredData;
-              const unresolvedRefs = { hard: /* @__PURE__ */ new Set(), nodeIds: graph.nodes.map((n) => n.id), keepLiteral: allowUnresolvedRefs(this.env) };
-              const resolvedData = interpolateData(dataWithCredentials, ctx, unresolvedRefs);
-              if (unresolvedRefs.hard.size > 0) {
-                const missing = [...unresolvedRefs.hard];
-                throw new Error(
-                  `unresolved_ref\uFF1A\u7BC0\u9EDE ${node.id} \u7684\u53D6\u503C ${missing.map((k) => `{{${k}}}`).join("\u3001")} \u6307\u5411\u4E0D\u5B58\u5728\u7684\u4E0A\u6E38\u7BC0\u9EDE\u540D\u5B57\uFF08\u7591\u4F3C\u62FC\u932F\u7BC0\u9EDE id\uFF09\u3002\u8ACB\u6AA2\u67E5\u7BC0\u9EDE\u540D\u5B57\u62FC\u5BEB\uFF1B\u9078\u586B\u8F38\u5165\u6C92\u7D66\u4E0D\u7B97\u932F\uFF08\u6703\u662F\u300C\u6C92\u6709\u503C\u300D\uFF09\u3002\u820A\u5DE5\u4F5C\u6D41\u82E5\u78BA\u5BE6\u4F9D\u8CF4\u300C\u89E3\u4E0D\u51FA\u5C31\u539F\u6A23\u50B3\u5B57\u9762\u300D\uFF0C\u53EF\u5728\u5BE6\u4F8B\u8A2D ARCRUN_UNRESOLVED_REF=allow \u66AB\u6642\u6062\u5FA9\u820A\u884C\u70BA\u3002`
-                );
-              }
-              let mergedContext = {
-                ...ctx,
-                ...resolvedData
-              };
-              if (node.componentId === "claude_api") {
-                mergedContext.callback_url = `${publicBaseUrl(this.env ?? {})}/workflows/resume`;
-              }
-              if (typeof resolvedData.recipe === "string" && this.env?.RECIPES) {
-                try {
-                  const expanded = await expandPromptRecipe(
-                    resolvedData.recipe,
-                    ctx,
-                    this.env,
-                    this.apiKey ?? ""
-                  );
-                  mergedContext = {
-                    ...mergedContext,
-                    prompt: expanded.prompt,
-                    model: expanded.model,
-                    _recipe_output_format: expanded.output_format,
-                    _recipe_output_required_fields: expanded.output_required_fields
-                  };
-                } catch (e) {
-                  throw new Error(`recipe \u5C55\u958B\u5931\u6557 (${resolvedData.recipe}): ${e instanceof Error ? e.message : String(e)}`);
-                }
-              }
-              if (this.env && this.apiKey) {
-                const dispatched = await tryAuthDispatch(node.componentId, mergedContext, this.env, this.apiKey, this.redactor, usedCreds);
-                if (dispatched) {
-                  mergedContext = dispatched;
-                }
-              }
-              if (this.env?.RECIPES && !WASM_HTTP_RUNNER_IDS.has(node.componentId)) {
-                try {
-                  const apiRecipe = await resolveRecipe(node.componentId, this.env.RECIPES);
-                  if (apiRecipe) this.usedRecipeKeys.add(apiRecipe.uuid ?? apiRecipe.canonical_id);
-                } catch {
-                }
-              }
-              if (this.ownKbdbAuth && this.env && this.apiKey && node.componentId === "http_request") {
-                mergedContext = await withOwnKbdbAuth(mergedContext, this.env, this.apiKey, (k) => this.redactor.addRecord({ kbdb_proxy_key: k }, (name) => `credential:${name}`));
-              }
-              nodeInput = mergedContext;
-              result = await runner(mergedContext);
-              if (usedCreds.size > 0 && this.env && this.apiKey) {
-                await noteCredentialRejection(this.env, this.apiKey, usedCreds, { output: result });
-              }
-              const pending = isResumablePending(result);
-              if (pending && this.env?.EXEC_CONTEXT && this.currentGraph && this.currentRunId) {
-                trace.push({
-                  nodeId: node.id,
-                  type: node.type,
-                  input: this.redactor.redact(nodeInput),
-                  output: this.redactor.redact(result),
-                  duration_ms: Date.now() - start
-                });
-                await persistPausedRun(this.env.EXEC_CONTEXT, pending.task_id, {
-                  run_id: this.currentRunId,
-                  graph: this.currentGraph,
-                  paused_node_id: node.id,
-                  paused_context: this.redactor.redact(context),
-                  paused_pending_result: this.redactor.redact(result),
-                  trace_so_far: trace,
-                  api_key: this.apiKey,
-                  expires_at: Date.now() + 24 * 60 * 60 * 1e3,
-                  recipe_output_format: mergedContext._recipe_output_format,
-                  recipe_output_required_fields: mergedContext._recipe_output_required_fields
-                });
-                throw new WorkflowPaused(pending.task_id, this.currentRunId, node.id, trace);
-              }
-              result = parseRecipeOutput(
-                result,
-                mergedContext._recipe_output_format,
-                mergedContext._recipe_output_required_fields
-              );
-              result = liftCodeNodeFailure(node.componentId, result);
-              if (kvStore && result !== null && result !== void 0 && graph.edges.some((e) => e.from === node.id && e.type === "PIPE")) {
-                await kvSetNodeOutput(kvStore, node.id, result);
-              }
-              void this.recordComponentReference?.(node.componentId, graph.id).catch(() => {
-              });
-              break;
-            }
-            case "Output":
-              result = context;
-              break;
-          }
-        } catch (e) {
-          if (e instanceof WorkflowPaused) throw e;
-          const errMsg = this.redactor.redactString(e.message || String(e));
-          if (usedCreds.size > 0 && this.env && this.apiKey) {
-            await noteCredentialRejection(this.env, this.apiKey, usedCreds, { error: errMsg });
-          }
-          const duration_ms2 = Date.now() - start;
-          trace.push({
-            nodeId: node.id,
-            type: node.type,
-            input: this.redactor.redact(nodeInput),
-            output: null,
-            error: errMsg,
-            duration_ms: duration_ms2
-          });
-          if (node.type === "Component") {
-            this.nodeSteps.push({ component_id: node.componentId, duration_ms: duration_ms2, ok: false, error_code: "node_error" });
-          }
-          if (e instanceof ExecutionError) throw e;
-          throw new ExecutionError(
-            `Node ${node.id} failed: ${errMsg}`,
-            node.id,
-            // #197：`failed_input` 直接進 HTTP 回應（execute.ts / cypher-handlers.ts）
-            this.redactor.redact(nodeInput),
-            trace
-          );
-        }
-        const duration_ms = Date.now() - start;
-        trace.push({
-          nodeId: node.id,
-          type: node.type,
-          input: this.redactor.redact(nodeInput),
-          output: this.redactor.redact(result),
-          duration_ms
+        const runId = `${args.graph.id}-resume-${Date.now()}`;
+        const outputStore = args.kvNamespace ? createKvNodeOutputStore(runId, args.kvNamespace) : void 0;
+        return this.resumeFromPausedCore({
+          graph: args.graph,
+          paused_node_id: args.paused_node_id,
+          paused_context: args.paused_context,
+          callback_result: args.callback_result,
+          prior_trace: args.prior_trace,
+          outputStore,
+          recipe_output_format: args.recipe_output_format,
+          recipe_output_required_fields: args.recipe_output_required_fields
         });
-        if (node.type === "Component") {
-          this.nodeSteps.push({ component_id: node.componentId, duration_ms, ok: true });
-        }
-        let ownResult = result;
-        let returnValue = ownResult;
-        const outEdges = graph.edges.filter((e) => e.from === node.id);
-        for (const edge of outEdges) {
-          const nextNode = graph.nodes.find((n) => n.id === edge.to);
-          if (!nextNode) continue;
-          if (edge.when !== void 0 && edge.type !== "FOREACH" && !evaluateWhen(edge.when, propagateCtx(context, ownResult, node.id))) continue;
-          switch (edge.type) {
-            case "PIPE": {
-              const pipeContext = propagateCtx(context, ownResult, node.id);
-              if (kvStore) {
-                const kvOutput = await kvGetNodeOutput(kvStore, node.id);
-                if (kvOutput !== void 0) {
-                  if (!pipeContext._kv_outputs) pipeContext._kv_outputs = {};
-                  pipeContext._kv_outputs[node.id] = kvOutput;
-                }
-              }
-              const fanInState = fanIn.get(nextNode.id);
-              if (fanInState) {
-                Object.assign(fanInState.ctx, pipeContext);
-                fanInState.remaining--;
-                if (fanInState.remaining === 0) {
-                  returnValue = await this.executeNode(nextNode, graph, fanInState.ctx, visited, trace, fanIn, kvStore);
-                }
-              } else {
-                returnValue = await this.executeNode(nextNode, graph, pipeContext, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "ON_SUCCESS": {
-              if (!isFailure(ownResult)) {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "ON_FAIL": {
-              if (isFailure(ownResult)) {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "IF": {
-              const passes = evaluateCondition(edge.condition ?? "true", ownResult);
-              if (passes) {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            // ── 條件邊（SDD workflow-discovery 3.11 / CP arcrun-usable 步驟 5 缺口①）──
-            // 為什麼要有：`if_control` 回 {result, branch} 卻沒有邊讀得懂它，
-            // AI 照規矩用了零件仍得寫 code 判斷走哪條 ⇒「全變成 code」的根（Arcrun#5）。
-            // 讀法對齊零件 output_schema：優先 data.branch（if_control/switch 的正式形狀），
-            // 相容 top-level branch / result 布林。讀不出分支＝不走（誠實，不亂挑一條）。
-            case "ON_TRUE": {
-              if (readBranch(ownResult) === "true") {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "ON_FALSE": {
-              if (readBranch(ownResult) === "false") {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "ON_BRANCH": {
-              const actual = readBranch(ownResult);
-              if (edge.branch !== void 0 && actual !== void 0 && actual === edge.branch) {
-                const mergedCtx = propagateCtx(context, ownResult, node.id);
-                returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              }
-              break;
-            }
-            case "FOREACH": {
-              const iteratorKey = edge.iterator ?? "item";
-              let items;
-              if (edge.items !== void 0) {
-                items = resolveForeachItems(edge.items, propagateCtx(context, ownResult, node.id));
-              } else {
-                items = getIterableFromContext(ownResult, iteratorKey);
-                if (items.length === 0) {
-                  items = getIterableFromContext(context, iteratorKey);
-                }
-              }
-              const iterResults = [];
-              let skippedByWhen = 0;
-              const baseForeachCtx = propagateCtx(context, ownResult, node.id);
-              const runItem = async (item2) => {
-                const itemContext = {
-                  ...baseForeachCtx,
-                  [iteratorKey]: item2
-                };
-                if (edge.when !== void 0 && !evaluateWhen(edge.when, itemContext)) {
-                  skippedByWhen++;
-                  return FOREACH_SKIPPED;
-                }
-                return this.executeNode(nextNode, graph, itemContext, /* @__PURE__ */ new Set(), trace, fanIn, kvStore);
-              };
-              const width = foreachWidth(edge.concurrency, items.length);
-              if (width <= 1) {
-                for (const item2 of items) iterResults.push(await runItem(item2));
-              } else {
-                iterResults.push(...await runBounded(items, width, runItem));
-              }
-              if (skippedByWhen > 0) {
-                for (let i = iterResults.length - 1; i >= 0; i--) if (iterResults[i] === FOREACH_SKIPPED) iterResults.splice(i, 1);
-              }
-              if (iterResults.length > 0) {
-                const failures = iterResults.filter(
-                  (r) => r !== null && typeof r === "object" && r.success === false
-                );
-                if (failures.length === iterResults.length) {
-                  const first = failures[0];
-                  throw new Error(
-                    `FOREACH \u6240\u6709 ${iterResults.length} \u9805\u76EE\u5747\u5931\u6557\uFF08\u9996\u9805\uFF1A${describeFailedOutput(first) || "\u672A\u77E5\u932F\u8AA4"}\uFF09`
-                  );
-                }
-              }
-              const outResults = flattenSingleLapMulti(iterResults) ?? iterResults;
-              returnValue = {
-                ...ownResult,
-                results: outResults,
-                ...edge.when !== void 0 ? { skipped: skippedByWhen } : {}
-              };
-              if (ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult)) {
-                ownResult = { ...ownResult, results: outResults };
-              }
-              context = {
-                ...typeof context === "object" && context !== null ? context : {},
-                [nextNode.id]: { results: outResults }
-              };
-              break;
-            }
-            case "CALLS_SUBFLOW": {
-              const subWorkflowId = (nextNode.componentId?.replace("workflow://", "") ?? nextNode.id).replace(/@.*$/, "");
-              const subFail = (msg2) => {
-                const m = this.redactor.redactString(msg2);
-                trace.push({ nodeId: nextNode.id, type: nextNode.type, input: this.redactor.redact(ownResult), output: null, error: m, duration_ms: 0 });
-                throw new ExecutionError(`Node ${nextNode.id} failed: ${m}`, nextNode.id, this.redactor.redact(ownResult), trace);
-              };
-              if (!this.workflowLoader) subFail(`\u547C\u53EB\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A\u9019\u500B\u57F7\u884C\u5668\u6C92\u6709\u63A5\u5DE5\u4F5C\u6D41\u8F09\u5165\u5668\uFF08\u6C92\u6709\u79DF\u6236\u8EAB\u5206\uFF0C\u8B80\u4E0D\u5230\u5B50\u5DE5\u4F5C\u6D41\uFF09`);
-              const self = [this.currentGraph?.id, this.currentGraph?.name, ...this.subflowChain].filter((x) => !!x);
-              if (self.includes(subWorkflowId)) {
-                subFail(`\u5B50\u6D41\u7A0B\u905E\u8FF4\uFF1A\u300C${subWorkflowId}\u300D\u5DF2\u5728\u547C\u53EB\u93C8\u4E0A\uFF08${[...self, subWorkflowId].join(" \u2192 ")}\uFF09\uFF0C\u5DF2\u64CB\u4E0B`);
-              }
-              if (this.subflowChain.length > MAX_SUBFLOW_DEPTH) {
-                subFail(`\u5B50\u6D41\u7A0B\u547C\u53EB\u592A\u6DF1\uFF1A\u8D85\u904E\u4E0A\u9650 ${MAX_SUBFLOW_DEPTH} \u5C64\uFF08${[...this.subflowChain, subWorkflowId].join(" \u2192 ")}\uFF09`);
-              }
-              let subGraph;
-              try {
-                subGraph = await this.workflowLoader(subWorkflowId);
-              } catch (e) {
-                return subFail(`\u8B80\u4E0D\u5230\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\uFF1A${e?.message ?? String(e)}`);
-              }
-              const subExecutor = new _GraphExecutor(this.loader, this.workflowLoader, this.env, this.apiKey).withSubflowChain([...this.currentGraph?.name ? [this.currentGraph.name] : [], ...this.subflowChain, subWorkflowId]);
-              const subInput = ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult) ? ownResult : { input: ownResult };
-              let subResult;
-              try {
-                subResult = await subExecutor.execute(subGraph, subInput, kvStore?.kv);
-              } catch (e) {
-                if (e instanceof WorkflowPaused) throw e;
-                if (e instanceof ExecutionError) {
-                  for (const t of e.trace ?? []) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
-                }
-                return subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${e?.message ?? String(e)}`);
-              }
-              for (const t of subResult.trace) trace.push({ ...t, nodeId: `${subWorkflowId}/${t.nodeId}` });
-              for (const k of subExecutor.usedRecipeKeys) this.usedRecipeKeys.add(k);
-              const subVerdict = deriveExecutionVerdict(subGraph, subResult.trace);
-              if (!subVerdict.success) {
-                subFail(`\u5B50\u6D41\u7A0B\u300C${subWorkflowId}\u300D\u5931\u6557\uFF1A${subVerdict.error ?? "\u7BC0\u9EDE\u5931\u6557"}${subVerdict.failedNode ? `\uFF08\u7BC0\u9EDE ${subVerdict.failedNode}\uFF09` : ""}`);
-              }
-              returnValue = {
-                ...subInput,
-                ...subResult.data !== null && typeof subResult.data === "object" && !Array.isArray(subResult.data) ? subResult.data : { subflow_result: subResult.data }
-              };
-              break;
-            }
-            case "ON_CLICK": {
-              const mergedCtx = propagateCtx(context, ownResult, node.id);
-              returnValue = await this.executeNode(nextNode, graph, mergedCtx, visited, trace, fanIn, kvStore);
-              break;
-            }
-            case "IS_A": {
-              break;
-            }
-            case "CONTAINS":
-            case "HAS_STYLE":
-            case "HAS_BEHAVIOR": {
-              break;
-            }
-            case "CONTINUE":
-              break;
-          }
-        }
-        return returnValue;
       }
     };
-    MAX_FOREACH_CONCURRENCY = 6;
-    FOREACH_SKIPPED = /* @__PURE__ */ Symbol("foreach-skipped");
   }
 });
 
-// cypher-executor/src/lib/schemas.ts
-function buildGraphSchema() {
-  return z.object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    // inkstone/Arcrun#549：宣告「進圖之前平台先驗呼叫者」，結果放 input._caller（見 lib/caller-verify.ts）。
-    caller: z.union([z.boolean(), z.object({ token_template: z.string().optional(), required: z.boolean().optional() })]).optional(),
-    nodes: z.array(z.object({
-      id: z.string(),
-      type: z.enum(["Input", "Component", "Output"]),
-      componentId: z.string().optional(),
-      label: z.string().optional(),
-      data: z.record(z.unknown()).optional()
-    })),
-    edges: z.array(z.object({
-      from: z.string(),
-      to: z.string(),
-      type: z.enum(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]),
-      condition: z.string().optional(),
-      iterator: z.string().optional(),
-      concurrency: z.number().int().min(1).max(64).optional(),
-      // FOREACH 並行圈數（引擎再夾到 MAX_FOREACH_CONCURRENCY）
-      items: z.union([z.string(), z.array(z.unknown())]).optional(),
-      // FOREACH 直接指定清單（inkstone/Arcrun#572）
-      when: z.string().optional(),
-      // FOREACH 每一圈的條件（inkstone/Arcrun#572）
-      branch: z.string().optional()
-      // ON_BRANCH 的具名分支（SDD workflow-discovery 3.11）
-    }))
-  });
-}
-function buildExecuteSchema() {
-  return z.object({
-    graph: getGraphSchema(),
-    context: z.record(z.unknown()).default({})
-  });
-}
-function getGraphSchema() {
-  return graphSchemaMemo ??= buildGraphSchema();
-}
-function getExecuteSchema() {
-  return executeSchemaMemo ??= buildExecuteSchema();
-}
+// cypher-executor/src/lib/graph-fast-parse.ts
 function parseGraphFast(graph) {
   const FAIL = { success: false };
   if (!isObj2(graph)) return FAIL;
@@ -12283,11 +12449,82 @@ function parseGraphFast(graph) {
   data.edges = edgesOut;
   return { success: true, data };
 }
-var graphSchemaMemo, executeSchemaMemo, graphSchema, executeSchema, NODE_TYPES, EDGE_TYPES, isObj2, optStr;
+var NODE_TYPES, EDGE_TYPES, isObj2, optStr;
+var init_graph_fast_parse = __esm({
+  "cypher-executor/src/lib/graph-fast-parse.ts"() {
+    "use strict";
+    NODE_TYPES = /* @__PURE__ */ new Set(["Input", "Component", "Output"]);
+    EDGE_TYPES = /* @__PURE__ */ new Set([
+      "PIPE",
+      "IF",
+      "FOREACH",
+      "CONTINUE",
+      "IS_A",
+      "ON_SUCCESS",
+      "ON_FAIL",
+      "ON_TRUE",
+      "ON_FALSE",
+      "ON_BRANCH",
+      "ON_CLICK",
+      "CALLS_SUBFLOW",
+      "CONTAINS",
+      "HAS_STYLE",
+      "HAS_BEHAVIOR"
+    ]);
+    isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+    optStr = (v) => v === void 0 || typeof v === "string";
+  }
+});
+
+// cypher-executor/src/lib/schemas.ts
+function buildGraphSchema() {
+  return z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    // inkstone/Arcrun#549：宣告「進圖之前平台先驗呼叫者」，結果放 input._caller（見 lib/caller-verify.ts）。
+    caller: z.union([z.boolean(), z.object({ token_template: z.string().optional(), required: z.boolean().optional() })]).optional(),
+    nodes: z.array(z.object({
+      id: z.string(),
+      type: z.enum(["Input", "Component", "Output"]),
+      componentId: z.string().optional(),
+      label: z.string().optional(),
+      data: z.record(z.unknown()).optional()
+    })),
+    edges: z.array(z.object({
+      from: z.string(),
+      to: z.string(),
+      type: z.enum(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]),
+      condition: z.string().optional(),
+      iterator: z.string().optional(),
+      concurrency: z.number().int().min(1).max(64).optional(),
+      // FOREACH 並行圈數（引擎再夾到 MAX_FOREACH_CONCURRENCY）
+      items: z.union([z.string(), z.array(z.unknown())]).optional(),
+      // FOREACH 直接指定清單（inkstone/Arcrun#572）
+      when: z.string().optional(),
+      // FOREACH 每一圈的條件（inkstone/Arcrun#572）
+      branch: z.string().optional()
+      // ON_BRANCH 的具名分支（SDD workflow-discovery 3.11）
+    }))
+  });
+}
+function buildExecuteSchema() {
+  return z.object({
+    graph: getGraphSchema(),
+    context: z.record(z.unknown()).default({})
+  });
+}
+function getGraphSchema() {
+  return graphSchemaMemo ??= buildGraphSchema();
+}
+function getExecuteSchema() {
+  return executeSchemaMemo ??= buildExecuteSchema();
+}
+var graphSchemaMemo, executeSchemaMemo, graphSchema, executeSchema;
 var init_schemas = __esm({
   "cypher-executor/src/lib/schemas.ts"() {
     "use strict";
     init_lib();
+    init_graph_fast_parse();
     graphSchema = {
       safeParse: (value) => getGraphSchema().safeParse(value),
       parse: (value) => getGraphSchema().parse(value)
@@ -12296,10 +12533,6 @@ var init_schemas = __esm({
       safeParse: (value) => getExecuteSchema().safeParse(value),
       parse: (value) => getExecuteSchema().parse(value)
     };
-    NODE_TYPES = /* @__PURE__ */ new Set(["Input", "Component", "Output"]);
-    EDGE_TYPES = /* @__PURE__ */ new Set(["PIPE", "IF", "FOREACH", "CONTINUE", "IS_A", "ON_SUCCESS", "ON_FAIL", "ON_TRUE", "ON_FALSE", "ON_BRANCH", "ON_CLICK", "CALLS_SUBFLOW", "CONTAINS", "HAS_STYLE", "HAS_BEHAVIOR"]);
-    isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-    optStr = (v) => v === void 0 || typeof v === "string";
   }
 });
 
@@ -16949,6 +17182,7 @@ function validateAppMcp(raw2, workflows) {
           );
         }
         if (tool.read_only !== void 0 && typeof tool.read_only !== "boolean") errors.push(`${label}.read_only \u5FC5\u9808\u662F true\uFF0Ffalse`);
+        if (tool.chat !== void 0 && typeof tool.chat !== "boolean") errors.push(`${label}.chat \u5FC5\u9808\u662F true\uFF0Ffalse\uFF08true\uFF1D\u958B\u7D66 Portal \u5C0D\u8A71\u7A97\u7684\u5C0F\u6A21\u578B\uFF1B\u4E0D\u5BEB\uFF1D\u4E0D\u958B\uFF09`);
         const schemaErrs = validateToolInputSchema(tool.input_schema, `${label}.input_schema`);
         errors.push(...schemaErrs);
         if (tool.map !== void 0) {
@@ -16990,6 +17224,7 @@ function installedMcpOf(appId, mcp) {
     input_schema: t.input_schema,
     wf_key: `${appId}__${t.workflow}`,
     read_only: t.read_only === true,
+    ...t.chat === true ? { chat: true } : {},
     ...t.map ? { map: t.map } : {}
   }));
   const guides = (mcp?.guides ?? []).map((g) => ({ name: g.name, description: g.description, text: g.text }));
@@ -17350,7 +17585,19 @@ function workflowBehavior(w) {
 }
 function pageBehavior(p) {
   if (!p) return "null";
-  return stable({ id: p.id, chapter: p.chapter ?? null, title: p.title, body: p.body, guard: p.guard ?? null, mandatory: !!p.mandatory, direction: p.direction ?? null, source: p.source ?? null });
+  return stable({
+    id: p.id,
+    chapter: p.chapter ?? null,
+    title: p.title,
+    body: p.body,
+    guard: p.guard ?? null,
+    mandatory: !!p.mandatory,
+    direction: p.direction ?? null,
+    value: p.value ?? null,
+    source: p.source ?? null,
+    kind: p.kind ?? null,
+    description: p.description ?? null
+  });
 }
 function sameContent(kind, a, b) {
   if (kind === "page") return pageBehavior(a) === pageBehavior(b);
@@ -17570,6 +17817,18 @@ function validateRulebook(raw2, workflowNames) {
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return ["rulebook \u5FC5\u9808\u662F\u7269\u4EF6"];
   const r = raw2;
   if (r.title !== void 0 && (typeof r.title !== "string" || !r.title.trim() || r.title.length > 40)) errors.push("rulebook.title \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32");
+  const portableNames = [];
+  if (r.workflows !== void 0) {
+    if (!r.workflows || typeof r.workflows !== "object" || Array.isArray(r.workflows)) {
+      errors.push("rulebook.workflows \u5FC5\u9808\u662F\u7269\u4EF6\uFF08\u5DE5\u4F5C\u6D41\u540D \u2192 Cypher \u5716\uFF09");
+    } else {
+      for (const [k, v] of Object.entries(r.workflows)) {
+        if (!v || typeof v !== "object" || Array.isArray(v)) errors.push(`rulebook.workflows.${k} \u5FC5\u9808\u662F\u7269\u4EF6`);
+        else portableNames.push(k);
+      }
+    }
+  }
+  const knownWorkflows = [...workflowNames, ...portableNames];
   if (!Array.isArray(r.sections) || r.sections.length === 0) return [...errors, "rulebook.sections \u5FC5\u9808\u662F\u81F3\u5C11\u4E00\u689D\u7684\u9663\u5217"];
   if (r.sections.length > RULEBOOK_MAX_SECTIONS) errors.push(`rulebook.sections \u6700\u591A ${RULEBOOK_MAX_SECTIONS} \u689D\uFF08\u9019\u4EFD\u6709 ${r.sections.length} \u689D\uFF09`);
   const seen = /* @__PURE__ */ new Set();
@@ -17589,14 +17848,26 @@ function validateRulebook(raw2, workflowNames) {
     if (o.chapter !== void 0 && (typeof o.chapter !== "string" || !o.chapter.trim() || o.chapter.length > 60)) errors.push(`rulebook.sections[${i}].chapter \u5FC5\u9808\u662F 1\uFF5E60 \u5B57\u7684\u5B57\u4E32`);
     if (o.mandatory !== void 0 && typeof o.mandatory !== "boolean") errors.push(`rulebook.sections[${i}].mandatory \u5FC5\u9808\u662F true\uFF0Ffalse`);
     if (o.direction !== void 0 && !RULEBOOK_DIRECTIONS.includes(String(o.direction))) errors.push(`rulebook.sections[${i}].direction \u53EA\u80FD\u662F ${RULEBOOK_DIRECTIONS.join("\uFF0F")}`);
+    if (o.value !== void 0) {
+      const okVal = typeof o.value === "number" || typeof o.value === "string" || Array.isArray(o.value) && o.value.every((v) => typeof v === "string");
+      if (!okVal) errors.push(`rulebook.sections[${i}].value \u5FC5\u9808\u662F\u6578\u5B57\u3001\u5B57\u4E32\u6216\u5B57\u4E32\u9663\u5217`);
+    }
     if (o.source !== void 0 && (typeof o.source !== "string" || !o.source.trim() || o.source.length > 80)) errors.push(`rulebook.sections[${i}].source \u5FC5\u9808\u662F 1\uFF5E80 \u5B57\u7684\u5B57\u4E32\uFF08\u7BC0\u9EDE@\u7248\u672C\uFF09`);
+    if (o.kind !== void 0 && !RULEBOOK_SECTION_KINDS.includes(String(o.kind))) {
+      errors.push(`rulebook.sections[${i}].kind \u53EA\u80FD\u662F ${RULEBOOK_SECTION_KINDS.join("\uFF0F")}`);
+    }
+    if (o.description !== void 0 && (typeof o.description !== "string" || !o.description.trim() || o.description.length > 160)) {
+      errors.push(`rulebook.sections[${i}].description \u5FC5\u9808\u662F 1\uFF5E160 \u5B57\u7684\u5B57\u4E32`);
+    }
     if (o.guard !== void 0) {
       const g = o.guard;
       if (!g || typeof g !== "object" || typeof g.workflow !== "string" || !g.workflow.trim()) errors.push(`rulebook.sections[${i}].guard.workflow \u5FC5\u586B`);
-      else if (!g.workflow.includes("__") && !workflowNames.includes(g.workflow)) {
-        errors.push(`rulebook.sections[${i}].guard.workflow\u300C${g.workflow}\u300D\u627E\u4E0D\u5230\u2014\u2014\u8981\u662F\u9019\u500B App \u5BA3\u544A\u7684\u5DE5\u4F5C\u6D41\u4E4B\u4E00\uFF08${workflowNames.join("\uFF0F") || "\u9019\u4EFD\u5BA3\u544A\u6C92\u6709\u5DE5\u4F5C\u6D41"}\uFF09`);
+      else if (!g.workflow.includes("__") && !knownWorkflows.includes(g.workflow)) {
+        errors.push(`rulebook.sections[${i}].guard.workflow\u300C${g.workflow}\u300D\u627E\u4E0D\u5230\u2014\u2014\u8981\u662F\u9019\u500B App \u5BA3\u544A\u7684\u5DE5\u4F5C\u6D41\u4E4B\u4E00\uFF08${knownWorkflows.join("\uFF0F") || "\u9019\u4EFD\u5BA3\u544A\u6C92\u6709\u5DE5\u4F5C\u6D41"}\uFF09`);
       }
       if (g && g.label !== void 0 && (typeof g.label !== "string" || g.label.length > 40)) errors.push(`rulebook.sections[${i}].guard.label \u5FC5\u9808\u662F 40 \u5B57\u5167\u7684\u5B57\u4E32`);
+      if (g && g.event !== void 0 && (typeof g.event !== "string" || !g.event.trim() || g.event.length > 40)) errors.push(`rulebook.sections[${i}].guard.event \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32`);
+      if (g && g.matcher !== void 0 && (typeof g.matcher !== "string" || g.matcher.length > 120)) errors.push(`rulebook.sections[${i}].guard.matcher \u5FC5\u9808\u662F 120 \u5B57\u5167\u7684\u5B57\u4E32`);
     }
   });
   return errors;
@@ -17618,10 +17889,22 @@ function publisherPage(sec) {
     ...sec.chapter ? { chapter: sec.chapter } : {},
     title: sec.title,
     body: sec.body,
-    ...sec.guard ? { guard: { workflow: sec.guard.workflow, ...sec.guard.label ? { label: sec.guard.label } : {} } } : {},
+    ...sec.guard ? {
+      guard: {
+        workflow: sec.guard.workflow,
+        ...sec.guard.label ? { label: sec.guard.label } : {},
+        ...sec.guard.event ? { event: sec.guard.event } : {},
+        ...sec.guard.matcher ? { matcher: sec.guard.matcher } : {}
+      }
+    } : {},
     ...sec.mandatory ? { mandatory: true } : {},
     ...sec.direction ? { direction: sec.direction } : {},
+    ...sec.value !== void 0 ? { value: sec.value } : {},
     ...sec.source ? { source: sec.source } : {},
+    ...sec.kind ? { kind: sec.kind } : {},
+    ...sec.description ? { description: sec.description } : {},
+    ...sec.targets ? { targets: sec.targets } : {},
+    ...sec.globs ? { globs: sec.globs } : {},
     rev: 1
   };
 }
@@ -17683,7 +17966,7 @@ function parseRewrite(text, fallbackTitle) {
   if (o.body.length > RULEBOOK_MAX_BODY) return null;
   return { title, body: o.body.trim() };
 }
-var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS;
+var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS, RULEBOOK_SECTION_KINDS;
 var init_app_rulebook = __esm({
   "cypher-executor/src/lib/app-rulebook.ts"() {
     "use strict";
@@ -17694,6 +17977,7 @@ var init_app_rulebook = __esm({
     RULEBOOK_MAX_BODY = 3e3;
     SECTION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
     RULEBOOK_DIRECTIONS = ["lower_is_stricter", "higher_is_stricter", "union"];
+    RULEBOOK_SECTION_KINDS = ["rule", "skill", "command", "subagent"];
   }
 });
 
@@ -18263,6 +18547,7 @@ __export(app_system_exports, {
   prefetchAppAction: () => prefetchAppAction,
   putAppKeepingSources: () => putAppKeepingSources,
   readAppFresh: () => readAppFresh,
+  recordAutoUpdateSkip: () => recordAutoUpdateSkip,
   remainingPlaceholders: () => remainingPlaceholders,
   resolveDeclarationPlaceholders: () => resolveDeclarationPlaceholders,
   resolveWorkflowTrigger: () => resolveWorkflowTrigger,
@@ -18732,6 +19017,15 @@ async function putAppKeepingSources(env, tenant2, id, record) {
     out = { ...record, user_layer: rest };
   }
   await appStore(env).put(appKey(tenant2, id), JSON.stringify(out));
+}
+async function recordAutoUpdateSkip(env, tenant2, id, note) {
+  const fresh = await readAppFresh(env, tenant2, id);
+  if (!fresh || fresh.removed) return;
+  const prev = fresh.auto_update_skipped;
+  if (!note && !prev) return;
+  if (note && prev && prev.to === note.to && prev.reason === note.reason && prev.detail === note.detail) return;
+  const { auto_update_skipped: _drop, ...rest } = fresh;
+  await putAppKeepingSources(env, tenant2, id, note ? { ...rest, auto_update_skipped: note } : rest);
 }
 async function listInstalledApps(env, tenant2) {
   const prefix = `${tenant2}:app:`;
@@ -19390,7 +19684,8 @@ function summarizeApp(app2) {
     launch: rules ? "open" : l.launch,
     ...l.run_action && !rules ? { run_action: l.run_action } : {},
     // 自動的那一格要說得出「它什麼時候會自己跑」，使用者才知道它在替他做事。
-    schedules: app2.workflows.map((w) => w.cron_expr).filter((x) => typeof x === "string")
+    schedules: app2.workflows.map((w) => w.cron_expr).filter((x) => typeof x === "string"),
+    ...app2.auto_update_skipped ? { auto_update_skipped: app2.auto_update_skipped } : {}
   };
 }
 function detailApp(app2) {
@@ -20679,7 +20974,7 @@ async function readBodyOnce(res) {
     return text;
   }
 }
-var WASM_HTTP_RUNNER_IDS, LOGIC_BINDING_MAP, RUNTIME_NATIVE_COMPONENT_IDS;
+var LOGIC_BINDING_MAP;
 var init_component_loader = __esm({
   "cypher-executor/src/lib/component-loader.ts"() {
     "use strict";
@@ -20694,37 +20989,7 @@ var init_component_loader = __esm({
     init_bg_dispatch();
     init_kbdb_trace();
     init_kbdb_records_shape();
-    WASM_HTTP_RUNNER_IDS = /* @__PURE__ */ new Set([
-      // 通用 HTTP 零件
-      "http_request",
-      // 串流轉發零件（Arcrun#242）：source_url 回應 body 直接轉送成 dest_url 請求 body，
-      // 大型內容不進 stdin/stdout JSON 通道，用於部署整包 Worker bundle 等場景。
-      "fetch_relay",
-      // 通用 code 零件（sandbox inline JS，Arcrun#10 / 07-thin-shell §3.5 code-node）：獨立 Worker，
-      // URL 走 wasmWorkerUrl 通用推導（arcrun-code.{WORKER_SUBDOMAIN}.workers.dev，
-      // self-hosted 由 WORKER_SUBDOMAIN var 注入自己的 subdomain，無寫死官方域名）。
-      // 漏這行 = workflow 寫 `component: code` 落到 step 8 直接「找不到零件」（#29 發現）。
-      "code",
-      // gmail / telegram / line_notify / google_sheets 已降級為 recipe（2026-05-29 Phase 2）：
-      //   recipe:gmail_send / telegram_send / line_notify_send / google_sheets_read|append
-      //   走 step 6 KV recipe 解析，不再是零件。零件目錄已刪。
-      "cron",
-      // Auth primitives
-      "auth_static_key",
-      "auth_service_account",
-      "auth_oauth2",
-      "auth_mtls",
-      // hash（Arcrun#91，2026-08-13）：純計算零件（sha256/sha1/md5，hex/base64），
-      // 出貨線版本號機制與成品指紋核對用它。no_network_syscall，故不走 LOGIC_BINDING_MAP
-      // 的 Service Binding 路（rule 3.1 禁新增 binding），走這裡的通用 wasmWorkerUrl 推導，
-      // 與 code/cron 同一形狀（獨立 Worker，白名單只是「知道這個 canonical_id 存在」）。
-      "hash",
-      // check_fields（Arcrun#559）：照欄位宣告檢查輸入（必填／型別／長度／選項），不合格 success:false 走 ON_FAIL。
-      // 純計算、無網路 syscall，與 hash 同形狀：走通用 wasmWorkerUrl 推導，不新增 Service Binding（rule 3.1）。
-      "check_fields",
-      // signoff_parse（Arcrun#560）：簽核留言文字的唯一一顆解析零件；純計算，永遠 success:true、結論在 data.ok。
-      "signoff_parse"
-    ]);
+    init_component_ids();
     LOGIC_BINDING_MAP = {
       if_control: "SVC_IF_CONTROL",
       switch: "SVC_SWITCH",
@@ -20732,27 +20997,13 @@ var init_component_loader = __esm({
       filter: "SVC_FILTER",
       merge: "SVC_MERGE",
       try_catch: "SVC_TRY_CATCH",
-      // wait 已於 Arcrun#101（2026-08-12）移進 BUILTIN_COMPONENTS（step 1）——
-      // 等待是 orchestrator 的排程職責，WASI 沙箱裡做不到「不花 CPU 地等」。理由全文見
-      // constants.ts 的 wait 註解。這裡刻意**移除**而非留著：step 1 本來就先於 step 5 命中，
-      // 留下這行只會讓讀者以為 wait 還走 SVC_WAIT（實際永遠走不到）＝誤導人的死路由。
-      // wrangler.toml 的 SVC_WAIT binding 不動（rule 3.1：13 個既有 binding 保留不新增），
-      // 拆綁定要重新部署、與本票無關。
       set: "SVC_SET",
       array_ops: "SVC_ARRAY_OPS",
       string_ops: "SVC_STRING_OPS",
       number_ops: "SVC_NUMBER_OPS",
       date_ops: "SVC_DATE_OPS",
       validate_json: "SVC_VALIDATE_JSON"
-      // ai_transform_compile / ai_transform_run 已刪除（2026-05-29）：
-      // Arcrun 是 AI 呼叫的工具，工作流不該內嵌 AI 節點回頭呼叫 AI（n8n 才需要，因它沒大腦）。
     };
-    RUNTIME_NATIVE_COMPONENT_IDS = /* @__PURE__ */ new Set([
-      "trigger_workflow",
-      ...BUILTIN_COMPONENTS.keys(),
-      ...Object.keys(LOGIC_BINDING_MAP),
-      ...WASM_HTTP_RUNNER_IDS
-    ]);
   }
 });
 
@@ -24041,6 +24292,14 @@ var catalog_default = {
       summary: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF1A\u51FA\u5EE0\u7684\u4E00\u672C\u3001\u5404\u500B\u639B\u4E0A\u4F86\u7684 A \u516C\u53F8\u3001\u884C\u92B7\u90E8\u3001\u500B\u4EBA\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u4E0A\u4E00\u7248\u3002",
       author: "Arcrun \u793A\u7BC4",
       declaration: "declarations/company_rules.json"
+    },
+    {
+      id: "shortlink",
+      name: "\u77ED\u7DB2\u5740",
+      icon: "\u{1F517}",
+      summary: "\u7D66\u4E00\u500B\u7DB2\u5740\u3001\u7BA1\u9053\u3001\u5A92\u4ECB\u3001\u6D3B\u52D5\u540D\uFF0C\u62FF\u56DE\u4E00\u689D https://<\u4F60\u7684\u7DB2\u7AD9>/go/<\u4EE3\u865F> \u77ED\u7DB2\u5740\uFF1B\u9EDE\u4E0B\u53BB\u8F49\u5230\u5E36 UTM \u7684\u539F\u7DB2\u5740\uFF0CGA \u5206\u5F97\u51FA\u662F\u54EA\u500B\u7BA1\u9053\u5E36\u4F86\u7684\u8B80\u8005\u3002\u540C\u6A23\u7684\u8F38\u5165\u6C38\u9060\u540C\u4E00\u500B\u4EE3\u865F\u3002\u5C0D\u7167\u8868\u5B58\u5728\u77E5\u8B58\u5EAB\uFF0C\u65B0\u589E\u4E00\u689D\u5C31\u662F\u5BEB\u4E00\u7B46\uFF0C\u4E0D\u6539\u6A94\u3001\u4E0D\u91CD\u5EFA\u7DB2\u7AD9\u3002\u8F49\u5740\u5165\u53E3\u8981\u5728\u7DB2\u7AD9\u524D\u9762\u63A5\u4E00\u5C0F\u6BB5\u8F49\u63A5\uFF08\u898B App \u8AAA\u660E\uFF09\u3002\u4E0D\u9700\u8981\u4EFB\u4F55\u91D1\u9470\u3002",
+      author: "Arcrun \u5167\u5EFA",
+      declaration: "../workflows/shortlink.app.json"
     }
   ]
 };
@@ -24051,7 +24310,7 @@ var notes_default = {
   name: "\u7B46\u8A18",
   icon: "\u{1F4DD}",
   entry: "kb",
-  version: "1.8.1",
+  version: "1.9.0",
   workflows: [
     {
       name: "create_note",
@@ -24105,6 +24364,10 @@ function provided(v) {
 }
 const content = provided(input.content) ? String(input.content).trim() : '';
 if (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u7B46\u8A18\u81F3\u5C11\u8981\u6709\u5167\u5BB9\uFF09' };
+// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83
+// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002
+const MAX_NOTE_CHARS = 100000;
+if (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58' };
 const now = new Date();
 const rawDate = provided(input.date) ? String(input.date).trim() : now.toISOString().slice(0, 10);
 if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)) {
@@ -24157,7 +24420,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 8192
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24179,7 +24442,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 values: "{{prep.data.values}}",
                 parent_id: "{{prep.data.tree_parent}}",
                 create_only: true
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24202,13 +24466,15 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF1B\u975E 2xx \u5F15\u64CE\u5728\u90A3\u4E00\u7AD9\u5C31\u505C\u4E86\uFF09\u3002\n// \u56DE\u61C9\u672C\u8EAB\u8B80\u4E0D\u51FA\u4F86\u6642\uFF0C\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\u3001\u5B58\u6210\u5169\u4EFD\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nlet v, rid;\nif (body && body.success === true && body.record) { v = body.record.values || {}; rid = body.record.record_id; }\nelse { v = parse(input.wrote) || {}; rid = input.record_id; }\nif (!rid) return { success: false, error: 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nreturn {\n  success: true,\n  record_id: rid,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
               input: {
-                body: "{{write_note.data.body}}"
+                body: "{{write_note.data.body}}",
+                record_id: "{{prep.data.record_id}}",
+                wrote: "{{prep.data.values}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           }
@@ -24277,7 +24543,38 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
+            }
+          },
+          {
+            id: "fetch_notes_30",
+            type: "Component",
+            label: "fetch_notes_30",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/note?limit=30",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              max_bytes: 1048576
+            }
+          },
+          {
+            id: "fetch_notes_3",
+            type: "Component",
+            label: "fetch_notes_3",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/note?limit=3",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24291,7 +24588,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24305,7 +24603,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24314,13 +24613,15 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "filter_sort",
             componentId: "code",
             data: {
-              code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst body = parse(input.body) || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst cbody = parse(input.comments) || {};\nconst cbody2 = parse(input.comments2) || {};\nconst crecs = (Array.isArray(cbody.records) ? cbody.records : []).concat(Array.isArray(cbody2.records) ? cbody2.records : []);\nconst migrated = {};   // \u5DF2\u642C\u9032 comment \u7684\u820A\u56DE\u8986\uFF08cid\uFF1D\u820A note \u8A18\u9304\u7684 id\uFF09\uFF1A\u820A\u7684\u4E0D\u518D\u51FA\u73FE\uFF0C\u514D\u5F97\u540C\u4E00\u5247\u986F\u793A\u5169\u6B21\ncrecs.forEach(function (r) { const cid = r.values && r.values.cid; if (cid) migrated[cid] = true; });\nconst fromComments = crecs.map(function (r) {\n  const v = r.values || {};\n  return { record_id: r.record_id, no: '', date: '', content: v.body || '', created_at: v.created_at || '', edited_at: v.edited_at || '', folder: '',\n           parent_id: v.node || '', author: v.author || '', quote: v.quote || '', quote_pos: v.quote_pos || '', deleted: v.gone === '1' };\n});\nconst all = records.filter(function (r) { return !migrated[r.record_id]; }).map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n}).concat(fromComments);\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), threads: threads };\n",
+              code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\n// \u4E00\u9801 500 \u5247\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\uFF08\u7B46\u8A18\u5F88\u9577\u3001\u52A0\u8D77\u4F86\u8D85\u904E 1 MB\uFF09\u6642\uFF0C\u9000\u5230\u6700\u65B0 30 \u5247\u3001\u518D\u9000\u5230\u6700\u65B0 3 \u5247\uFF1B\n// \u9000\u4E86\u5C31\u56DE truncated:true\uFF0C\u756B\u9762\u8981\u8AAA\u300C\u53EA\u5217\u6700\u65B0\u5E7E\u5247\u300D\uFF0C\u4E0D\u80FD\u8B93\u4EBA\u4EE5\u70BA\u5176\u4ED6\u7684\u4E0D\u898B\u4E86\u3002\nconst bodies = [parse(input.body), parse(input.body_30), parse(input.body_3)];\nlet which = bodies.findIndex(function (b) { return b && Array.isArray(b.records); });\nif (which < 0) which = 0;\nconst body = bodies[which] || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst cbody = parse(input.comments) || {};\nconst cbody2 = parse(input.comments2) || {};\nconst crecs = (Array.isArray(cbody.records) ? cbody.records : []).concat(Array.isArray(cbody2.records) ? cbody2.records : []);\nconst migrated = {};   // \u5DF2\u642C\u9032 comment \u7684\u820A\u56DE\u8986\uFF08cid\uFF1D\u820A note \u8A18\u9304\u7684 id\uFF09\uFF1A\u820A\u7684\u4E0D\u518D\u51FA\u73FE\uFF0C\u514D\u5F97\u540C\u4E00\u5247\u986F\u793A\u5169\u6B21\ncrecs.forEach(function (r) { const cid = r.values && r.values.cid; if (cid) migrated[cid] = true; });\nconst fromComments = crecs.map(function (r) {\n  const v = r.values || {};\n  return { record_id: r.record_id, no: '', date: '', content: v.body || '', created_at: v.created_at || '', edited_at: v.edited_at || '', folder: '',\n           parent_id: v.node || '', author: v.author || '', quote: v.quote || '', quote_pos: v.quote_pos || '', deleted: v.gone === '1' };\n});\nconst all = records.filter(function (r) { return !migrated[r.record_id]; }).map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n}).concat(fromComments);\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), threads: threads, truncated: which > 0 };\n",
               input: {
                 body: "{{fetch_notes.data.body}}",
                 date: "{{input.date}}",
                 actor: "{{input._portal_actor}}",
                 comments: "{{fetch_comments.data.body}}",
-                comments2: "{{fetch_comments2.data.body}}"
+                comments2: "{{fetch_comments2.data.body}}",
+                body_30: "{{fetch_notes_30.data.body}}",
+                body_3: "{{fetch_notes_3.data.body}}"
               },
               limits: {
                 timeout_ms: 3e3,
@@ -24349,6 +24650,26 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             from: "fetch_comments2",
             to: "filter_sort",
             type: "ON_SUCCESS"
+          },
+          {
+            from: "fetch_notes",
+            to: "fetch_notes_30",
+            type: "ON_FAIL"
+          },
+          {
+            from: "fetch_notes_30",
+            to: "fetch_comments",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "fetch_notes_30",
+            to: "fetch_notes_3",
+            type: "ON_FAIL"
+          },
+          {
+            from: "fetch_notes_3",
+            to: "fetch_comments",
+            type: "ON_SUCCESS"
           }
         ]
       }
@@ -24371,7 +24692,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "prep",
             componentId: "code",
             data: {
-              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
+              code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\n// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83\n// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002\nconst MAX_NOTE_CHARS = 100000;\nif (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58' };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
               input: {
                 record_id: "{{input.record_id}}",
                 content: "{{input.content}}",
@@ -24379,7 +24700,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 8192
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24394,7 +24715,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24413,7 +24735,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24437,7 +24759,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                   replaced_at: "{{guard.data.edited_at}}",
                   replaced_by: "{{guard.data.replaced_by}}"
                 }
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24454,7 +24777,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               body_json: {
                 values: "{{guard.data.patch}}"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24477,13 +24801,16 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\u3002\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u6642\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\n// \u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\uFF08\u540C\u4E00\u4EFD\u5167\u6587\u518D\u5B58\u4E00\u6B21\uFF0C\u7248\u672C\u6B77\u53F2\u5C31\u591A\u4E00\u7B46\u4E00\u6A23\u7684\uFF09\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nif (body && body.success === true && body.record) {\n  const v = body.record.values || {};\n  return {\n    success: true,\n    record_id: body.record.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || v.body || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    parent_id: v.parent_id || v.node || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n  };\n}\nif (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nreturn { success: true, record_id: input.record_id, content: input.content || '', edited_at: input.edited_at || '' };\n",
               input: {
-                body: "{{write_note.data.body}}"
+                body: "{{write_note.data.body}}",
+                record_id: "{{guard.data.record_id}}",
+                content: "{{guard.data.content}}",
+                edited_at: "{{guard.data.edited_at}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           }
@@ -24579,7 +24906,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24597,7 +24925,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24632,7 +24960,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               body_json: {
                 values: "{{guard.data.patch}}"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24641,14 +24970,16 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u522A\u9664' };\n}\nconst v = body.record.values || {};\nconst td = parse(input.takedown) || {};\nreturn { success: true, record_id: body.record.record_id, deleted: v.deleted === '1' || v.gone === '1', deleted_at: v.deleted_at || '',\n         cards_taken_down: Number(td.cards) || 0 };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nconst td = parse(input.takedown) || {};\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u522A\u9664' };\n// \u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\uFF1A\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u5C31\u7528\u6211\u5011\u525B\u5BEB\u7684\u6A19\u8A18\u56DE\u5831\uFF0C\u4E0D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u522A\u6389\u300D\u800C\u91CD\u6309\u3002\nif (!(body && body.success === true && body.record)) {\n  if (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u522A\u9664' };\n  return { success: true, record_id: input.record_id, deleted: true, deleted_at: input.deleted_at || '', cards_taken_down: Number(td.cards) || 0 };\n}\nconst v = body.record.values || {};\nreturn { success: true, record_id: body.record.record_id, deleted: v.deleted === '1' || v.gone === '1', deleted_at: v.deleted_at || '',\n         cards_taken_down: Number(td.cards) || 0 };\n",
               input: {
                 body: "{{write_note.data.body}}",
-                takedown: "{{take_down_cards.data.body}}"
+                takedown: "{{take_down_cards.data.body}}",
+                record_id: "{{guard.data.record_id}}",
+                deleted_at: "{{guard.data.deleted_at}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 8192
+                max_output_bytes: 2097152
               }
             }
           }
@@ -24804,7 +25135,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24813,14 +25145,14 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "guard",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst v = body.record && body.record.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u6574\u7406' };\nif (v.parent_id) return { success: false, error: '\u56DE\u8986\u4E0D\u6574\u7406\u6210\u5361\uFF08\u53EA\u6574\u7406\u7368\u7ACB\u7B46\u8A18\uFF09' };\nconst text = String(v.content).trim();\nif (text.length < 10) return { success: false, error: '\u7B46\u8A18\u592A\u77ED\uFF08\u4E0D\u5230 10 \u500B\u5B57\uFF09\uFF0C\u4E0D\u6574\u7406\u6210\u5361' };\n// \u4E0A\u9650\uFF1A\u4E00\u5247\u7B46\u8A18\u518D\u9577\u4E5F\u53EA\u9001\u524D 6000 \u5B57\u7D66\u6A21\u578B\uFF08\u514D\u5F97\u4E00\u5247\u8CBC\u4E86\u6574\u672C\u66F8\u7684\u7B46\u8A18\u628A\u6574\u7406\u62D6\u57AE\uFF09\u3002\nreturn { success: true, record_id: input.record_id, date: v.date, page_name: '\u7B46\u8A18 ' + v.date, text: text.slice(0, 6000) };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst v = body.record && body.record.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u6574\u7406' };\nif (v.parent_id) return { success: false, error: '\u56DE\u8986\u4E0D\u6574\u7406\u6210\u5361\uFF08\u53EA\u6574\u7406\u7368\u7ACB\u7B46\u8A18\uFF09' };\nconst text = String(v.content).trim();\nif (text.length < 10) return { success: false, error: '\u7B46\u8A18\u592A\u77ED\uFF08\u4E0D\u5230 10 \u500B\u5B57\uFF09\uFF0C\u4E0D\u6574\u7406\u6210\u5361' };\n// \u6A21\u578B\u4E00\u6B21\u53EA\u8B80 6000 \u5B57\uFF08\u514D\u5F97\u4E00\u5247\u8CBC\u4E86\u6574\u672C\u9010\u5B57\u7A3F\u7684\u7B46\u8A18\u628A\u6574\u7406\u62D6\u57AE\uFF09\u3002\u9577\u7A3F\u4E0D\u53EA\u9001\u958B\u982D\uFF1A\n// \u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF0C\u6DB5\u84CB\u5168\u6587\uFF0C\u4E2D\u9593\u7528\u300C\u2026\uFF08\u4E2D\u7565\uFF09\u2026\u300D\u6A19\u793A\u2014\u2014\u5361\u4E0D\u6703\u53EA\u8B1B\u958B\u982D\u90A3\u4E00\u6BB5\u3002\nfunction sample(t) {\n  if (t.length <= 6000) return t;\n  const k = 2000, mid = Math.floor((t.length - k) / 2);\n  return t.slice(0, k) + '\\n\u2026\uFF08\u4E2D\u7565\uFF09\u2026\\n' + t.slice(mid, mid + k) + '\\n\u2026\uFF08\u4E2D\u7565\uFF09\u2026\\n' + t.slice(t.length - k);\n}\nreturn { success: true, record_id: input.record_id, date: v.date, page_name: '\u7B46\u8A18 ' + v.date, text: sample(text) };\n",
               input: {
                 body: "{{read_note.data.body}}",
                 record_id: "{{prep.data.record_id}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 16384
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24857,7 +25189,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           },
@@ -24981,7 +25313,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -24999,7 +25332,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           },
@@ -25019,7 +25352,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 values: {
                   folder: "{{guard.data.folder}}"
                 }
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -25028,13 +25362,15 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "extract_note",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true || !body.record) {\n  return { success: false, error: (body && body.error) || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n// \u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\uFF1A\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u5C31\u7528\u6211\u5011\u525B\u5BEB\u7684\u8CC7\u6599\u593E\u56DE\u5831\uFF0C\u4E0D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u642C\u6210\u300D\u800C\u91CD\u6309\u3002\nif (!(body && body.success === true && body.record)) {\n  if (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n  return { success: true, record_id: input.record_id, folder: input.folder || '' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
               input: {
-                body: "{{write_note.data.body}}"
+                body: "{{write_note.data.body}}",
+                record_id: "{{guard.data.record_id}}",
+                folder: "{{guard.data.folder}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 65536
+                max_output_bytes: 2097152
               }
             }
           }
@@ -25107,7 +25443,23 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
+            }
+          },
+          {
+            id: "fetch_versions_few",
+            type: "Component",
+            label: "fetch_versions_few",
+            componentId: "http_request",
+            data: {
+              method: "GET",
+              url: "__CYPHER_BASE__/kbdb/records/by-template/note_version?field=note_id&value={{prep.data.record_id}}&limit=3",
+              headers: {
+                Accept: "application/json",
+                "X-Arcrun-API-Key": "__NAMESPACE__"
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -25116,13 +25468,14 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             label: "extract_versions",
             componentId: "code",
             data: {
-              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (!body || body.success !== true) return { success: false, error: (body && body.error) || '\u8B80\u4E0D\u5230\u9019\u5247\u7B46\u8A18\u7684\u7248\u672C\u6B77\u53F2' };\nconst versions = (Array.isArray(body.records) ? body.records : []).map(function (r) {\n  const v = r.values || {};\n  return { version_id: r.record_id, content: v.content || '', replaced_at: v.replaced_at || '', replaced_by: v.replaced_by || '' };\n}).sort(function (a, b) { return (b.replaced_at || '').localeCompare(a.replaced_at || ''); });\nreturn { success: true, versions: versions, count: versions.length };\n",
+              code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\n// \u5148\u8B80\u6700\u8FD1 100 \u7248\uFF1B\u7B46\u8A18\u5F88\u9577\u6642 100 \u7248\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\uFF0C\u9000\u5230\u6700\u8FD1 3 \u7248\uFF08truncated:true\uFF0C\u756B\u9762\u53EF\u4EE5\u8AAA\u300C\u53EA\u5217\u6700\u8FD1 3 \u7248\u300D\uFF09\u3002\nconst full = parse(input.body);\nconst few = parse(input.body_few);\nconst body = full && full.success === true ? full : few;\nif (!body || body.success !== true) return { success: false, error: (body && body.error) || '\u8B80\u4E0D\u5230\u9019\u5247\u7B46\u8A18\u7684\u7248\u672C\u6B77\u53F2' };\nconst versions = (Array.isArray(body.records) ? body.records : []).map(function (r) {\n  const v = r.values || {};\n  return { version_id: r.record_id, content: v.content || '', replaced_at: v.replaced_at || '', replaced_by: v.replaced_by || '' };\n}).sort(function (a, b) { return (b.replaced_at || '').localeCompare(a.replaced_at || ''); });\nreturn { success: true, versions: versions, count: versions.length, truncated: body !== full };\n",
               input: {
-                body: "{{fetch_versions.data.body}}"
+                body: "{{fetch_versions.data.body}}",
+                body_few: "{{fetch_versions_few.data.body}}"
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 262144
+                max_output_bytes: 2097152
               }
             }
           }
@@ -25140,6 +25493,16 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
           },
           {
             from: "fetch_versions",
+            to: "extract_versions",
+            type: "ON_SUCCESS"
+          },
+          {
+            from: "fetch_versions",
+            to: "fetch_versions_few",
+            type: "ON_FAIL"
+          },
+          {
+            from: "fetch_versions_few",
             to: "extract_versions",
             type: "ON_SUCCESS"
           }
@@ -25169,7 +25532,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           }
         ],
@@ -25258,7 +25622,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               headers: {
                 Accept: "application/json",
                 "X-Arcrun-API-Key": "__NAMESPACE__"
-              }
+              },
+              max_bytes: 1048576
             }
           },
           {
@@ -25293,7 +25658,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
               },
               limits: {
                 timeout_ms: 1e3,
-                max_output_bytes: 2048
+                max_output_bytes: 2097152
               }
             }
           },
@@ -25313,7 +25678,8 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 values: {
                   no: "{{pick.data.no}}"
                 }
-              }
+              },
+              max_bytes: 1048576
             }
           }
         ],
@@ -25412,7 +25778,13 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
     "assign_no"
   ],
   engine_min: "1.4.351",
-  changelog: "1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002"
+  changelog: "1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
+  content_limit: {
+    chars: 1e5,
+    code_output_bytes: 2097152,
+    http_max_bytes: 1048576,
+    note: "\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u6700\u591A 100,000 \u5B57\uFF0C\u9019\u662F\u6574\u500B App \u552F\u4E00\u7684\u627F\u8AFE\uFF1B\u6BCF\u500B\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE max_output_bytes \u8981 \u2265 code_output_bytes\u3001\u6BCF\u500B\u8B80\u5BEB /kbdb/records \u7684 http_request \u7BC0\u9EDE max_bytes \u8981 \u2265 http_max_bytes\uFF08build-feed \u6253\u5305\u6642\u6AA2\u67E5\uFF0Cinkstone/Arcrun#610\uFF09\u3002"
+  }
 };
 
 // app-market/declarations/company_rules.json
@@ -26437,7 +26809,19 @@ async function requirePortalUser(c, onSessionFound) {
   authCacheSet(token, { sessExp: Number.isFinite(sessExp) ? sessExp : Infinity, recordId, values }, startedGen, cacheMs);
   return { ok: true, user: { token, recordId, values } };
 }
-var DAEMON_KEY_PORTAL_PATHS = /^\/portal\/(session|data\/(ask|links|apps|map|library-cards|card|retrieve)(\/|$))/;
+var DAEMON_KEY_PORTAL_PATHS = /^\/portal\/(session|data(\/|$))/;
+var DAEMON_KEY_BLOCKED = [
+  { method: "POST", path: /^\/portal\/data\/apps\/catalog\/[^/]+\/install$/ },
+  { method: "POST", path: /^\/portal\/data\/apps\/(import|pack)$/ },
+  { method: "POST", path: /^\/portal\/data\/apps\/[^/]+\/workflows$/ },
+  { method: "DELETE", path: /^\/portal\/data\/(apps|workflows)\/[^/]+$/ }
+];
+function daemonKeyMayUse(method, pathname) {
+  if (!DAEMON_KEY_PORTAL_PATHS.test(pathname)) return "not_for_this_route";
+  const m = method.toUpperCase();
+  if (DAEMON_KEY_BLOCKED.some((b) => b.method === m && b.path.test(pathname))) return "browser_login_required";
+  return "ok";
+}
 async function requireByDaemonKey(c, token) {
   const reconnect = (reason, status = 401) => ({
     ok: false,
@@ -26446,13 +26830,17 @@ async function requireByDaemonKey(c, token) {
       status
     )
   });
-  if (!DAEMON_KEY_PORTAL_PATHS.test(new URL(c.req.url).pathname)) return reconnect("key_not_for_this_route", 403);
+  const scope = daemonKeyMayUse(c.req.method, new URL(c.req.url).pathname);
+  if (scope === "not_for_this_route") return reconnect("key_not_for_this_route", 403);
   const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, String(knowledgeOwner(c.env)), token);
   if (!v) return reconnect("key_invalid");
   const user = await activeUserByEmail(c.env, v.email);
   if (!user) {
     if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
     return reconnect("account_inactive");
+  }
+  if (scope === "browser_login_required") {
+    return { ok: false, res: c.json({ error: "\u9019\u500B\u52D5\u4F5C\u8981\u5728\u700F\u89BD\u5668\u767B\u5165 Portal \u624D\u80FD\u505A\uFF08\u5C0F\u5E6B\u624B\u7684\u540C\u6B65\u6191\u8B49\u4E0D\u958B\u653E\u5B89\u88DD\uFF0F\u532F\u5165\uFF0F\u79FB\u9664 App\uFF09\u3002", code: "browser_login_required" }, 403) };
   }
   return { ok: true, user };
 }
@@ -29624,6 +30012,20 @@ init_app_userlayer_ops();
 init_app_rulebook();
 var RULE_LAYERS = ["group", "company", "dept", "person"];
 var RULE_LAYER_LABEL = { group: "\u96C6\u5718", company: "\u516C\u53F8", dept: "\u90E8\u9580", person: "\u500B\u4EBA" };
+var RULE_LAYER_CANONICAL = {
+  group: "group",
+  company: "company",
+  dept: "department",
+  person: "personal"
+};
+function normalizeRuleLayer(raw2) {
+  const s = String(raw2 ?? "").trim().toLowerCase();
+  if (s === "group") return "group";
+  if (s === "company") return "company";
+  if (s === "dept" || s === "department") return "dept";
+  if (s === "person" || s === "personal" || s === "employee") return "person";
+  return null;
+}
 var RULE_SOURCES_MAX = 12;
 var RULE_REPO_MAX_CHARS = 7e5;
 var PROPOSALS_MAX = 20;
@@ -29809,21 +30211,112 @@ async function fetchArtifactsRulebook(p, env) {
 function normalizeRulebook(raw2, repo) {
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5FC5\u9808\u662F\u7269\u4EF6` };
   const r = raw2;
+  const portableWorkflows = r.workflows && typeof r.workflows === "object" && !Array.isArray(r.workflows) ? r.workflows : void 0;
   let dropped = 0;
   const sections = Array.isArray(r.sections) ? r.sections.map((s) => {
     if (s && typeof s === "object" && !Array.isArray(s) && s.guard !== void 0) {
+      const g = s.guard;
+      const wfName = g && typeof g === "object" && typeof g.workflow === "string" ? g.workflow.trim() : "";
+      if (portableWorkflows && wfName && Object.prototype.hasOwnProperty.call(portableWorkflows, wfName)) {
+        return s;
+      }
       dropped++;
       const { guard: _g, ...rest } = s;
       return rest;
     }
     return s;
   }) : r.sections;
-  const decl = { ...r.title !== void 0 ? { title: r.title } : {}, sections };
+  const decl = {
+    ...r.title !== void 0 ? { title: r.title } : {},
+    ...portableWorkflows ? { workflows: portableWorkflows } : {},
+    sections
+  };
   const errors = validateRulebook(decl, []);
   if (errors.length) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5167\u5BB9\u6709\u554F\u984C\uFF1A${errors.slice(0, 3).join("\uFF1B")}${errors.length > 3 ? `\uFF08\u9084\u6709 ${errors.length - 3} \u9805\uFF09` : ""}` };
   return { ok: true, repo, decl, dropped_guards: dropped };
 }
 var rank = (l) => RULE_LAYERS.indexOf(l);
+function parseStrictNumber(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.trim());
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+function toStringSet(v, body2) {
+  const items = [];
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const t = String(x ?? "").trim();
+      if (t) items.push(t);
+    }
+  } else if (typeof v === "string" && v.trim()) {
+    for (const part of v.split(/[\n,，、]+/)) {
+      const t = part.trim();
+      if (t) items.push(t);
+    }
+  } else if (body2) {
+    for (const line of body2.split(/\r?\n/)) {
+      const m = line.match(/^\s*[-*•]\s+(.+)$/);
+      if (m && m[1].trim()) items.push(m[1].trim());
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const item2 of items) {
+    if (!seen.has(item2)) {
+      seen.add(item2);
+      out.push(item2);
+    }
+  }
+  return out;
+}
+function buildSourceTag(src, explicitSource) {
+  const layerLabel = RULE_LAYER_LABEL[src.layer];
+  const base = `${layerLabel}\u5C64\xB7${src.repo}${src.version ? `@${src.version}` : ""}`;
+  return explicitSource ? `${explicitSource}\uFF08${base}\uFF09` : base;
+}
+function makeGuardEntries(src, s) {
+  if (!s.guard || !s.guard.workflow) return [];
+  const wf = s.guard.workflow;
+  const graph = s.guard_graph ?? src.workflows?.[wf] ?? src.workflows?.[wf.replace(/^.*__/, "")];
+  return [{
+    workflow: wf,
+    label: s.guard.label || wf.replace(/^.*__/, ""),
+    event: s.guard.event || "PreToolUse",
+    ...s.guard.matcher ? { matcher: s.guard.matcher } : {},
+    layer: src.layer,
+    level: RULE_LAYER_CANONICAL[src.layer],
+    layer_label: RULE_LAYER_LABEL[src.layer],
+    repo: src.repo,
+    source_id: src.source_id,
+    book_id: src.book_id,
+    // 上層（集團／公司／部門）或必守條文的把關工作流一律強制納入，員工層不可移除或關閉
+    mandatory: src.layer !== "person" || !!s.mandatory,
+    source: buildSourceTag(src, s.source),
+    ...graph !== void 0 ? { graph } : {}
+  }];
+}
+function mergeGuardLists(upper, lower) {
+  const result = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const g of upper ?? []) {
+    const k = `${g.event}:${g.workflow}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      result.push({ ...g, mandatory: true });
+    }
+  }
+  for (const g of lower ?? []) {
+    const k = `${g.event}:${g.workflow}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      result.push(g);
+    }
+  }
+  return result;
+}
 function flattenRules(inputs) {
   const sorted = [...inputs].sort((a, b) => rank(a.layer) - rank(b.layer) || a.order - b.order);
   const byId = /* @__PURE__ */ new Map();
@@ -29832,12 +30325,32 @@ function flattenRules(inputs) {
   const tag = (i) => ({ layer: i.layer, layer_label: RULE_LAYER_LABEL[i.layer], repo: i.repo });
   for (const src of sorted) {
     for (const s of src.sections) {
+      const guards = makeGuardEntries(src, s);
       const row = {
         id: s.id,
         chapter: s.chapter ?? "",
         title: s.title,
         mandatory: !!s.mandatory,
-        origin: { ...tag(src), kind: src.kind, book_id: src.book_id, source_id: src.source_id }
+        level: RULE_LAYER_CANONICAL[src.layer],
+        origin: {
+          ...tag(src),
+          level: RULE_LAYER_CANONICAL[src.layer],
+          kind: src.kind,
+          book_id: src.book_id,
+          source_id: src.source_id,
+          ...src.version ? { version: src.version } : {}
+        },
+        ...s.body !== void 0 ? { body: s.body } : {},
+        ...s.direction ? { direction: s.direction } : {},
+        ...s.value !== void 0 ? { value: s.value } : {},
+        ...s.source ? { source: s.source } : {},
+        ...s.kind ? { kind: s.kind } : {},
+        ...s.description ? { description: s.description } : {},
+        ...s.targets ? { targets: s.targets } : {},
+        ...s.globs ? { globs: s.globs } : {},
+        ...s.rev !== void 0 ? { rev: s.rev } : {},
+        ...s.approved_by ? { approved_by: s.approved_by } : {},
+        ...guards.length ? { guards } : {}
       };
       const cur = byId.get(s.id);
       if (!cur) {
@@ -29848,12 +30361,86 @@ function flattenRules(inputs) {
       const by = { layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo };
       if (cur.origin.layer === src.layer) {
         blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "duplicate_same_layer", by });
-      } else if (cur.mandatory) {
-        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "mandatory_above", by });
-      } else {
-        row.overrides = by;
-        byId.set(s.id, row);
+        continue;
       }
+      if (cur.mandatory) {
+        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "mandatory_above", by });
+        continue;
+      }
+      const effDirection = cur.direction || s.direction;
+      if (cur.direction === "lower_is_stricter" || cur.direction === "higher_is_stricter") {
+        const upperVal = parseStrictNumber(cur.value);
+        const lowerVal = parseStrictNumber(s.value);
+        if (upperVal !== null) {
+          if (lowerVal === null) {
+            blocked.push({
+              id: s.id,
+              title: s.title,
+              from: tag(src),
+              reason: "direction_weaker",
+              by,
+              detail: `\u4E0A\u5C64\u8981\u6C42 ${cur.direction}\uFF08\u9580\u6ABB ${upperVal}\uFF09\uFF0C\u4E0B\u5C64\u672A\u63D0\u4F9B\u6709\u6548\u6578\u503C\uFF0C\u7DAD\u6301\u4E0A\u5C64\u8F03\u56B4\u683C\u503C`
+            });
+            continue;
+          }
+          const weaker = cur.direction === "lower_is_stricter" ? lowerVal > upperVal : lowerVal < upperVal;
+          if (weaker) {
+            blocked.push({
+              id: s.id,
+              title: s.title,
+              from: tag(src),
+              reason: "direction_weaker",
+              by,
+              detail: `\u4E0A\u5C64\u9580\u6ABB ${upperVal} \u8F03\u56B4\u683C\uFF08${cur.direction}\uFF09\uFF0C\u4E0B\u5C64 ${lowerVal} \u8F03\u5BEC\u9B06\u5DF2\u64CB\u4E0B`
+            });
+            continue;
+          }
+        }
+        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
+        row.direction = cur.direction;
+        row.overrides = by;
+        if (mergedGuards2.length) row.guards = mergedGuards2;
+        row.merged_from = [
+          ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: cur.value }],
+          { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: s.value }
+        ];
+        byId.set(s.id, row);
+        continue;
+      }
+      if (cur.direction === "union") {
+        const upperSet = toStringSet(cur.value, cur.body);
+        const lowerSet = toStringSet(s.value, s.body);
+        const unionSet = [...upperSet];
+        for (const item2 of lowerSet) {
+          if (!unionSet.includes(item2)) unionSet.push(item2);
+        }
+        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
+        const extraBody = s.body && cur.body && s.body.trim() !== cur.body.trim() ? `${cur.body.trim()}
+
+<!-- ${RULE_LAYER_LABEL[src.layer]}\u5C64\uFF08${src.repo}\uFF09\u8FFD\u52A0 -->
+${s.body.trim()}` : cur.body ?? s.body;
+        byId.set(s.id, {
+          ...row,
+          // 聯集保留上層規則身份並標記已與下層合併，確保上層條目絕不丟失
+          title: cur.title,
+          chapter: cur.chapter || row.chapter,
+          direction: "union",
+          value: unionSet,
+          ...extraBody !== void 0 ? { body: extraBody } : {},
+          overrides: by,
+          ...mergedGuards2.length ? { guards: mergedGuards2 } : {},
+          merged_from: [
+            ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: upperSet }],
+            { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: lowerSet }
+          ]
+        });
+        continue;
+      }
+      const mergedGuards = mergeGuardLists(cur.guards, row.guards);
+      if (effDirection && !row.direction) row.direction = effDirection;
+      if (mergedGuards.length) row.guards = mergedGuards;
+      row.overrides = by;
+      byId.set(s.id, row);
     }
   }
   return { sections: orderIds.map((id) => byId.get(id)), blocked };
@@ -30254,10 +30841,10 @@ function artifactsMirror(env) {
       const h = await open(repo, true);
       let tok = null;
       try {
-        const info = await h.info();
+        const info2 = await h.info();
         tok = await h.createToken("write", 120);
         const res = await pushCommit({
-          remote: info.remote,
+          remote: info2.remote,
           token: tok.plaintext,
           handle: h,
           branch: "main",
@@ -30304,6 +30891,803 @@ function artifactsMirror(env) {
   };
 }
 
+// cypher-executor/src/lib/rule-sources-ops.ts
+init_app_rulebook();
+
+// local-runtime/plugs/codex.json
+var codex_default = {
+  schema_version: "1.0",
+  platform: "codex",
+  description: "Codex CLI Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
+  input_map: {
+    conversation_id: ["session_id", "thread_id", "conversation_id"],
+    workspace: ["cwd", "workspace"],
+    tool_name: ["tool_name"],
+    tool_input: ["tool_input"],
+    user_prompt: ["prompt", "user_prompt"]
+  },
+  tool_map: {
+    Bash: {
+      canonical_tool: "Bash",
+      arg_map: {
+        command: ["command", "cmd"],
+        cwd: ["cwd", "workdir"]
+      }
+    },
+    shell: {
+      canonical_tool: "Bash",
+      arg_map: {
+        command: ["command", "cmd"],
+        cwd: ["cwd", "workdir"]
+      }
+    },
+    Write: {
+      canonical_tool: "Write",
+      arg_map: {
+        file_path: ["file_path", "path"],
+        content: ["content"]
+      }
+    },
+    Edit: {
+      canonical_tool: "Edit",
+      arg_map: {
+        file_path: ["file_path", "path"],
+        old_string: ["old_string"],
+        new_string: ["new_string"]
+      }
+    },
+    Read: {
+      canonical_tool: "Read",
+      arg_map: {
+        file_path: ["file_path", "path"]
+      }
+    }
+  },
+  events: {
+    PreToolUse: {
+      canonical_event: "PreToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              additionalContext: "{{context}}"
+            }
+          }
+        },
+        deny: {
+          exit_code: 2,
+          stderr: "{{reason}}"
+        },
+        ask: {
+          exit_code: 0,
+          stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "ask",
+              permissionDecisionReason: "{{reason}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    PostToolUse: {
+      canonical_event: "PostToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PostToolUse",
+              additionalContext: "{{context}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    SessionStart: {
+      canonical_event: "SessionStart",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "SessionStart",
+              additionalContext: "{{context}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    Stop: {
+      canonical_event: "Stop",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {}
+        },
+        deny: {
+          exit_code: 2,
+          stderr: "{{reason}}"
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    }
+  }
+};
+
+// local-runtime/plugs/antigravity.json
+var antigravity_default = {
+  schema_version: "1.0",
+  platform: "antigravity",
+  description: "Antigravity 2.x Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08camelCase toolCall + Lazy MCP \u5C55\u958B + mailbox \u8DE8\u8F2A\u6CE8\u5165\uFF09",
+  input_map: {
+    conversation_id: ["conversationId", "session_id"],
+    workspace: ["workspaceRoots.0", "cwd"],
+    tool_name: ["toolCall.name", "tool_name"],
+    tool_input: ["toolCall.args", "tool_input"],
+    user_prompt: ["lastUserInput", "prompt"]
+  },
+  tool_map: {
+    run_command: {
+      canonical_tool: "Bash",
+      arg_map: {
+        command: ["CommandLine", "command"],
+        cwd: ["Cwd", "cwd"]
+      }
+    },
+    write_file: {
+      canonical_tool: "Write",
+      arg_map: {
+        file_path: ["Path", "TargetFile", "file_path"],
+        content: ["Content", "CodeContent", "content"]
+      }
+    },
+    write_to_file: {
+      canonical_tool: "Write",
+      arg_map: {
+        file_path: ["Path", "TargetFile", "file_path"],
+        content: ["Content", "CodeContent", "content"]
+      }
+    },
+    edit_file: {
+      canonical_tool: "Edit",
+      arg_map: {
+        file_path: ["Path", "TargetFile", "file_path"],
+        old_string: ["Target", "TargetContent", "old_string"],
+        new_string: ["Replacement", "ReplacementContent", "new_string"]
+      }
+    },
+    replace_file_content: {
+      canonical_tool: "Edit",
+      arg_map: {
+        file_path: ["Path", "TargetFile", "file_path"],
+        old_string: ["Target", "TargetContent", "old_string"],
+        new_string: ["Replacement", "ReplacementContent", "new_string"]
+      }
+    },
+    read_file: {
+      canonical_tool: "Read",
+      arg_map: {
+        file_path: ["Path", "AbsolutePath", "file_path"]
+      }
+    },
+    view_file: {
+      canonical_tool: "Read",
+      arg_map: {
+        file_path: ["Path", "AbsolutePath", "file_path"]
+      }
+    },
+    call_mcp_tool: {
+      canonical_tool: "mcp",
+      arg_map: {},
+      json_parse_fields: ["Arguments"],
+      mcp_expand: {
+        server_field: "ServerName",
+        tool_field: "ToolName",
+        args_field: "Arguments",
+        prefix: "mcp__"
+      }
+    }
+  },
+  events: {
+    PreToolUse: {
+      canonical_event: "PreToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: { decision: "allow" },
+          store_context_in_mailbox: true
+        },
+        deny: {
+          exit_code: 0,
+          stdout: { decision: "deny", reason: "{{reason}}" }
+        },
+        ask: {
+          exit_code: 0,
+          stdout: { decision: "ask", reason: "{{reason}}" }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: { decision: "allow" }
+      }
+    },
+    PostToolUse: {
+      canonical_event: "PostToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          store_context_in_mailbox: true
+        },
+        deny: {
+          exit_code: 0,
+          stdout: {},
+          store_context_in_mailbox: true
+        },
+        ask: {
+          exit_code: 0,
+          stdout: {},
+          store_context_in_mailbox: true
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    PreInvocation: {
+      canonical_event: "PreInvocation",
+      drain_mailbox: true,
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            injectSteps: [
+              {
+                systemMessage: {
+                  systemMessage: "{{context}}"
+                }
+              }
+            ]
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    SessionStart: {
+      canonical_event: "SessionStart",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            injectSteps: [
+              {
+                systemMessage: {
+                  systemMessage: "{{context}}"
+                }
+              }
+            ]
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    Stop: {
+      canonical_event: "Stop",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: { decision: "allow" }
+        },
+        deny: {
+          exit_code: 0,
+          stdout: { decision: "continue", reason: "{{reason}}" }
+        },
+        ask: {
+          exit_code: 0,
+          stdout: { decision: "continue", reason: "{{reason}}" }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: { decision: "allow" }
+      }
+    }
+  }
+};
+
+// local-runtime/plugs/claudecode.json
+var claudecode_default = {
+  schema_version: "1.0",
+  platform: "claudecode",
+  description: "Claude Code Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
+  input_map: {
+    conversation_id: ["session_id"],
+    workspace: ["cwd"],
+    tool_name: ["tool_name"],
+    tool_input: ["tool_input"],
+    user_prompt: ["prompt"]
+  },
+  tool_map: {
+    Bash: {
+      canonical_tool: "Bash",
+      arg_map: {
+        command: ["command"],
+        cwd: ["cwd"]
+      }
+    },
+    Write: {
+      canonical_tool: "Write",
+      arg_map: {
+        file_path: ["file_path"],
+        content: ["content"]
+      }
+    },
+    Edit: {
+      canonical_tool: "Edit",
+      arg_map: {
+        file_path: ["file_path"],
+        old_string: ["old_string"],
+        new_string: ["new_string"]
+      }
+    },
+    Read: {
+      canonical_tool: "Read",
+      arg_map: {
+        file_path: ["file_path"]
+      }
+    }
+  },
+  events: {
+    PreToolUse: {
+      canonical_event: "PreToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              additionalContext: "{{context}}"
+            }
+          }
+        },
+        deny: {
+          exit_code: 2,
+          stderr: "{{reason}}"
+        },
+        ask: {
+          exit_code: 0,
+          stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PreToolUse",
+              permissionDecision: "ask",
+              permissionDecisionReason: "{{reason}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    PostToolUse: {
+      canonical_event: "PostToolUse",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "PostToolUse",
+              additionalContext: "{{context}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    SessionStart: {
+      canonical_event: "SessionStart",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {},
+          context_stdout: {
+            hookSpecificOutput: {
+              hookEventName: "SessionStart",
+              additionalContext: "{{context}}"
+            }
+          }
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    },
+    Stop: {
+      canonical_event: "Stop",
+      outputs: {
+        allow: {
+          exit_code: 0,
+          stdout: {}
+        },
+        deny: {
+          exit_code: 2,
+          stderr: "{{reason}}"
+        }
+      },
+      fail_open: {
+        exit_code: 0,
+        stdout: {}
+      }
+    }
+  }
+};
+
+// cypher-executor/src/lib/rulebook-export.ts
+function safeSlug(raw2, fallback = "rule") {
+  const cleaned = String(raw2 || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return cleaned || fallback;
+}
+function yamlQuote(raw2) {
+  return JSON.stringify(String(raw2 ?? "").replace(/\r?\n/g, " ").trim());
+}
+function formatSourceLabel(sec) {
+  const ver = sec.origin.version ? `@${sec.origin.version}` : "";
+  const base = `${sec.origin.layer_label}\u5C64\xB7${sec.origin.repo}${ver}`;
+  return sec.source ? `${sec.source}\uFF08${base}\uFF09` : base;
+}
+function rulesyncPathFor(sec, usedPaths) {
+  const kind = sec.kind ?? "rule";
+  const baseSlug = safeSlug(sec.id, "rule");
+  let slug2 = baseSlug;
+  let seq = 2;
+  const makePath = (s) => {
+    if (kind === "skill") return `.rulesync/skills/${s}/SKILL.md`;
+    if (kind === "command") return `.rulesync/commands/${s}.md`;
+    if (kind === "subagent") return `.rulesync/subagents/${s}.md`;
+    return `.rulesync/rules/${s}.md`;
+  };
+  while (usedPaths.has(makePath(slug2))) {
+    slug2 = `${baseSlug}-${seq++}`;
+  }
+  const path = makePath(slug2);
+  usedPaths.add(path);
+  return { path, slug: slug2, kind };
+}
+function renderRulesyncDoc(sec, slug2, kind, sourceLabel, guardIds) {
+  const targets2 = Array.isArray(sec.targets) && sec.targets.length > 0 ? sec.targets : ["*"];
+  const targetsYaml = `[${targets2.map((t) => JSON.stringify(t)).join(", ")}]`;
+  const descBase = sec.description?.trim() || `${sec.title}\uFF08${sourceLabel}\uFF09`;
+  const desc = descBase.slice(0, 180);
+  let frontmatter;
+  if (kind === "skill") {
+    frontmatter = [
+      "---",
+      `name: ${slug2}`,
+      `description: ${yamlQuote(desc)}`,
+      `targets: ${targetsYaml}`,
+      "---"
+    ].join("\n");
+  } else if (kind === "subagent") {
+    frontmatter = [
+      "---",
+      `name: ${slug2}`,
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  } else if (kind === "command") {
+    frontmatter = [
+      "---",
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  } else {
+    frontmatter = [
+      "---",
+      "root: true",
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  }
+  const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
+  const metaParts = [
+    `\u4F86\u6E90\uFF1A${sourceLabel}`,
+    `\u5C64\u7D1A\uFF1A${level}`,
+    sec.mandatory ? "\u5FC5\u5B88\uFF1A\u662F\uFF08\u4E0B\u5C64\u4E0D\u53EF\u8986\u5BEB\u6216\u95DC\u9589\uFF09" : "\u5FC5\u5B88\uFF1A\u5426"
+  ];
+  if (sec.direction) {
+    metaParts.push(`\u56B4\u683C\u65B9\u5411\uFF1A${sec.direction}${sec.value !== void 0 ? `\uFF08\u751F\u6548\u503C\uFF1A${Array.isArray(sec.value) ? sec.value.join(", ") : String(sec.value)}\uFF09` : ""}`);
+  }
+  if (guardIds.length > 0) {
+    metaParts.push(`\u52D5\u614B\u628A\u95DC\uFF1A${guardIds.join(", ")}`);
+  }
+  const heading = `# ${sec.id} ${sec.title}`;
+  const metaLine = `> ${metaParts.join(" \uFF5C ")}`;
+  const body2 = (sec.body ?? "").trim() || `\uFF08\u689D\u6587 ${sec.id}\uFF1A${sec.title}\uFF09`;
+  return `${frontmatter}
+${heading}
+
+${metaLine}
+
+${body2}
+`;
+}
+function renderHierarchyOverviewDoc(hierarchy, sections, guards, blocked) {
+  const frontmatter = [
+    "---",
+    "root: true",
+    'targets: ["*"]',
+    `description: ${yamlQuote(`\u898F\u7AE0\u7E3D\u7DB1\u8207\u5C64\u7D1A\u9806\u5E8F\uFF1A${hierarchy.summary}`)}`,
+    "---"
+  ].join("\n");
+  const lines = [
+    frontmatter,
+    "# \u898F\u7AE0\u751F\u6548\u7E3D\u7DB1\uFF08\u5C64\u7D1A\u9806\u5E8F\u8207\u628A\u95DC\u898F\u5247\uFF09",
+    "",
+    `- **\u5C64\u7D1A\u512A\u5148\u5E8F**\uFF1A\u96C6\u5718\uFF08group\uFF09 > \u516C\u53F8\uFF08company\uFF09 > \u90E8\u9580\uFF08department\uFF09 > \u54E1\u5DE5\uFF0F\u500B\u4EBA\uFF08personal\uFF09`,
+    `- **\u76EE\u524D\u6A21\u5F0F**\uFF1A${hierarchy.summary}`,
+    `- **\u8986\u5BEB\u4FDD\u8B77**\uFF1A\u4E0A\u5C64\u6A19\u8A18\u70BA\u5FC5\u5B88\uFF08mandatory\uFF09\u7684\u689D\u6587\u8207\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF0C\u4E0B\u5C64\u4E0D\u5F97\u8986\u5BEB\u3001\u5F31\u5316\u6216\u95DC\u9589\uFF1B\u5E36\u65B9\u5411\u6027\u7684\u689D\u6587\u5F37\u5236\u53D6\u6700\u56B4\u683C\u503C\u3002`,
+    `- **\u52D5\u614B\u628A\u95DC\u88C1\u6C7A\u9806\u5E8F**\uFF1A\`deny > ask > allow\`\uFF08\u4EFB\u4E00\u689D\u516C\u53F8\u628A\u95DC\u56DE\u50B3 \`deny\` \u6642\uFF0C\u500B\u4EBA\u5C64\u4E0D\u5F97\u653E\u884C\uFF09\u3002`,
+    "",
+    `## \u751F\u6548\u689D\u6587\u6E05\u55AE\uFF08\u5171 ${sections.length} \u689D\uFF09`,
+    ...sections.map((s) => `- \`${s.id}\` **${s.title}**\uFF08${s.layer_label}\u5C64\uFF5C\u4F86\u6E90\uFF1A${s.source}${s.mandatory ? "\uFF5C\u5FC5\u5B88" : ""}${s.guard_workflows.length ? `\uFF5C\u628A\u95DC\uFF1A${s.guard_workflows.join(", ")}` : ""}\uFF09`)
+  ];
+  if (guards.length > 0) {
+    lines.push(
+      "",
+      `## \u52D5\u614B\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF08\u5171 ${guards.length} \u689D\uFF09`,
+      ...guards.map((g) => `- \`${g.id}\`\uFF08${g.label}\uFF5C\u4E8B\u4EF6\uFF1A${g.event}\uFF5C${g.layer_label}\u5C64${g.mandatory ? "\uFF5C\u5FC5\u5B88\u4E0D\u53EF\u95DC\u9589" : ""}\uFF5C\u5C0D\u61C9\u689D\u6587\uFF1A${g.section_id}\uFF09`)
+    );
+  }
+  if (blocked.length > 0) {
+    lines.push(
+      "",
+      `## \u5DF2\u88AB\u4E0A\u5C64\u64CB\u4E0B\u7684\u8986\u5BEB\uFF08\u5171 ${blocked.length} \u689D\uFF09`,
+      ...blocked.map((b) => `- \`${b.id}\` ${b.title}\uFF1A${b.from.layer_label}\u5C64\u300C${b.from.repo}\u300D\u88AB${b.by.layer_label}\u5C64\u300C${b.by.repo}\u300D\u64CB\u4E0B\uFF08${b.reason}\uFF09`)
+    );
+  }
+  return lines.join("\n") + "\n";
+}
+function canonicalizeJson(v) {
+  if (Array.isArray(v)) return v.map(canonicalizeJson);
+  if (v && typeof v === "object") {
+    const o = v;
+    return Object.fromEntries(
+      Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => [k, canonicalizeJson(o[k])])
+    );
+  }
+  return v;
+}
+async function sha256Hex5(payload) {
+  const bytes = new TextEncoder().encode(JSON.stringify(canonicalizeJson(payload)));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function summarizeHierarchy(inputs) {
+  const present = /* @__PURE__ */ new Set();
+  for (const src of inputs) {
+    if (src.sections.length > 0) present.add(src.layer);
+  }
+  const active_layers = RULE_LAYERS.filter((l) => present.has(l));
+  const active_labels = active_layers.map((l) => RULE_LAYER_LABEL[l]);
+  const hasUpper = active_layers.some((l) => l !== "person");
+  const mode = hasUpper ? "hierarchy_enforced" : "personal_only";
+  const summary = active_layers.length === 0 ? "\u5C1A\u7121\u751F\u6548\u689D\u6587" : hasUpper ? `${active_labels.join(" > ")}\uFF08\u4E0A\u5C64\u5FC5\u5B88\u8207\u628A\u95DC\u5F37\u5236\u751F\u6548\uFF09` : "\u50C5\u500B\u4EBA\u5C64\uFF08\u55AE\u5C64\u6A21\u5F0F\uFF0C\u672A\u4F86\u639B\u4E0A\u516C\u53F8\u898F\u7AE0\u5373\u81EA\u52D5\u5957\u7528\u516C\u53F8\u512A\u5148\u4FDD\u8B77\uFF09";
+  return {
+    order: RULE_LAYERS,
+    canonical_order: ["group", "company", "department", "personal"],
+    active_layers,
+    active_labels,
+    mode,
+    company_over_employee: true,
+    summary
+  };
+}
+async function buildRulebookExportBundle(inputs, opts = {}) {
+  const exported_at = opts.exportedAt ?? (/* @__PURE__ */ new Date()).toISOString();
+  const target = opts.target ?? "all";
+  const flat = flattenRules(inputs);
+  const hierarchy = summarizeHierarchy(inputs);
+  const sortedSources = [...inputs].sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer) || a.order - b.order).map((s) => ({
+    id: s.source_id,
+    book_id: s.book_id,
+    kind: s.kind,
+    layer: s.layer,
+    level: RULE_LAYER_CANONICAL[s.layer],
+    layer_label: RULE_LAYER_LABEL[s.layer],
+    repo: s.repo,
+    ...s.version ? { version: s.version } : {},
+    count: s.sections.length
+  }));
+  const rulesync_files = {};
+  const workflows = {};
+  const usedPaths = /* @__PURE__ */ new Set([".rulesync/rules/00-rulebook-hierarchy.md"]);
+  const usedGuardFiles = /* @__PURE__ */ new Map();
+  const exportedSections = [];
+  const exportedGuards = [];
+  for (const sec of flat.sections) {
+    const sourceLabel = formatSourceLabel(sec);
+    const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
+    const secGuardIds = [];
+    for (const g of sec.guards ?? []) {
+      const dedupeKey = `${g.event}:${g.workflow}`;
+      let guardId = usedGuardFiles.get(dedupeKey);
+      if (!guardId) {
+        guardId = safeSlug(g.workflow.replace(/^.*__/, ""), "guard");
+        let suffix = 2;
+        while ([...usedGuardFiles.values()].includes(guardId)) {
+          guardId = `${safeSlug(g.workflow.replace(/^.*__/, ""), "guard")}-${suffix++}`;
+        }
+        usedGuardFiles.set(dedupeKey, guardId);
+        const workflowFile = `workflows/${guardId}.json`;
+        const hasGraph = !!(g.graph && typeof g.graph === "object" && !Array.isArray(g.graph));
+        const guardEntry = {
+          id: guardId,
+          workflow: g.workflow,
+          workflow_file: workflowFile,
+          section_id: sec.id,
+          section_title: sec.title,
+          label: g.label,
+          event: g.event,
+          ...g.matcher ? { matcher: g.matcher } : {},
+          layer: g.layer,
+          level: g.level,
+          layer_label: g.layer_label,
+          mandatory: g.mandatory,
+          source: g.source,
+          has_graph: hasGraph
+        };
+        exportedGuards.push(guardEntry);
+        if (hasGraph) {
+          workflows[workflowFile] = {
+            ...g.graph,
+            _rulebook_meta: {
+              id: guardId,
+              workflow: g.workflow,
+              section_id: sec.id,
+              section_title: sec.title,
+              label: g.label,
+              event: g.event,
+              ...g.matcher ? { matcher: g.matcher } : {},
+              layer: g.layer,
+              level: g.level,
+              layer_label: g.layer_label,
+              mandatory: g.mandatory,
+              source: g.source,
+              decision_precedence: ["deny", "ask", "allow"]
+            }
+          };
+        }
+      }
+      secGuardIds.push(guardId);
+    }
+    const { path, slug: slug2, kind } = rulesyncPathFor(sec, usedPaths);
+    rulesync_files[path] = renderRulesyncDoc(sec, slug2, kind, sourceLabel, secGuardIds);
+    exportedSections.push({
+      id: sec.id,
+      chapter: sec.chapter,
+      title: sec.title,
+      kind,
+      mandatory: sec.mandatory,
+      ...sec.direction ? { direction: sec.direction } : {},
+      ...sec.value !== void 0 ? { value: sec.value } : {},
+      source: sourceLabel,
+      layer: sec.origin.layer,
+      level,
+      layer_label: sec.origin.layer_label,
+      repo: sec.origin.repo,
+      rulesync_path: path,
+      guard_workflows: secGuardIds
+    });
+  }
+  exportedGuards.sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer));
+  rulesync_files[".rulesync/rules/00-rulebook-hierarchy.md"] = renderHierarchyOverviewDoc(
+    hierarchy,
+    exportedSections,
+    exportedGuards,
+    flat.blocked
+  );
+  const fingerprint_full = await sha256Hex5({
+    schema_version: "1.0",
+    sources: sortedSources,
+    sections: exportedSections,
+    guards: exportedGuards,
+    blocked: flat.blocked,
+    rulesync_files,
+    workflows
+  });
+  const fingerprint = fingerprint_full.slice(0, 16);
+  const manifest = {
+    schema_version: "1.0",
+    fingerprint,
+    fingerprint_full,
+    exported_at,
+    decision_precedence: ["deny", "ask", "allow"],
+    hierarchy_order: ["group", "company", "department", "personal"],
+    sources: sortedSources,
+    sections: exportedSections,
+    guards: exportedGuards,
+    blocked: flat.blocked,
+    stats: {
+      total_sections: exportedSections.length,
+      mandatory_sections: exportedSections.filter((s) => s.mandatory).length,
+      total_guards: exportedGuards.length,
+      mandatory_guards: exportedGuards.filter((g) => g.mandatory).length,
+      blocked_overrides: flat.blocked.length
+    }
+  };
+  const plugs = {};
+  if (target === "all" || target === "codex") plugs.codex = codex_default;
+  if (target === "all" || target === "antigravity") plugs.antigravity = antigravity_default;
+  if (target === "all" || target === "claudecode") plugs.claudecode = claudecode_default;
+  return {
+    schema_version: "1.0",
+    exported_at,
+    fingerprint,
+    fingerprint_full,
+    hierarchy,
+    manifest,
+    rulesync_files,
+    workflows,
+    plugs,
+    platform_notes: {
+      codex: {
+        hooks_file: ".codex/hooks.json",
+        matcher: ".*",
+        required_config: "[features]\nhooks = true"
+      },
+      antigravity: {
+        hooks_file: "hooks.json",
+        matcher: "*",
+        mailbox_event: "PreInvocation"
+      },
+      claudecode: {
+        hooks_file: ".claude/hooks.json",
+        matcher: ".*"
+      }
+    }
+  };
+}
+
 // cypher-executor/src/lib/rule-upstream-pr.ts
 var UpstreamPrError = class extends Error {
   code;
@@ -30326,20 +31710,20 @@ function artifactsUpstream(env) {
       if (notFound2(e)) throw new UpstreamPrError("repo_missing", `\u9019\u500B\u5E33\u865F\u7684 Artifacts \u88E1\u6C92\u6709 repo\u300C${p.repo}\u300D\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
       throw new UpstreamPrError("write_failed", `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
     }
-    let info = null;
+    let info2 = null;
     try {
-      info = await h.info();
+      info2 = await h.info();
     } catch {
     }
-    const remote = String(info?.remote ?? "");
+    const remote = String(info2?.remote ?? "");
     if (remote && !remote.toLowerCase().includes(`${p.account}.artifacts.cloudflare.net/git/${p.owner}/${p.repo}`.toLowerCase())) {
       throw new UpstreamPrError("wrong_account", "\u9019\u500B\u9023\u7D50\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u6240\u5728\u5E33\u865F\u7684 Artifacts\uFF0C\u4E0D\u66FF\u5B83\u958B\u63D0\u6848\u3002");
     }
-    return { h, info, remote };
+    return { h, info: info2, remote };
   };
   return {
     async read(p) {
-      const { h, info } = await open(p);
+      const { h, info: info2 } = await open(p);
       const names = p.ref === "HEAD" ? ["main", "master", "HEAD"] : [p.ref];
       for (const path of rulebookFiles(p)) {
         for (const ref of names) {
@@ -30351,7 +31735,7 @@ function artifactsUpstream(env) {
           }
           if (!blob) continue;
           const text = String(await blob.text());
-          const baseBranch = ref === "HEAD" ? String(info?.defaultBranch || "main") : ref;
+          const baseBranch = ref === "HEAD" ? String(info2?.defaultBranch || "main") : ref;
           let base;
           try {
             const lg = await h.log?.({ ref, limit: 1 });
@@ -30366,8 +31750,8 @@ function artifactsUpstream(env) {
       throw new UpstreamPrError("no_rulebook", `${p.owner}/${p.repo} \u88E1\u73FE\u5728\u627E\u4E0D\u5230 rulebook.json\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
     },
     async push(p, req) {
-      const { h, info, remote } = await open(p);
-      const rem = remote || String(info?.remote ?? "");
+      const { h, info: info2, remote } = await open(p);
+      const rem = remote || String(info2?.remote ?? "");
       if (!rem) throw new UpstreamPrError("write_failed", "\u8B80\u4E0D\u5230\u4E0A\u6E38 repo \u7684 git \u4F4D\u5740\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
       let tok = null;
       try {
@@ -30590,7 +31974,7 @@ var storeOf = (env, m) => m ?? artifactsMirror(env);
 async function adopt(store2, tenant2, src, decl, upstream, by, kind) {
   const repo = src.mirror ?? mirrorRepoName(tenant2, src.id);
   const files = [
-    { path: MIRROR_FILE, content: JSON.stringify({ ...decl.title ? { title: decl.title } : {}, sections: decl.sections }, null, 2) + "\n" },
+    { path: MIRROR_FILE, content: JSON.stringify({ ...decl.title ? { title: decl.title } : {}, ...decl.workflows ? { workflows: decl.workflows } : {}, sections: decl.sections }, null, 2) + "\n" },
     { path: MIRROR_META, content: JSON.stringify({ url: src.url, ...upstream ? { upstream_commit: upstream } : {}, note: "\u9019\u662F Arcrun \u66FF\u898F\u7AE0 plugin \u7559\u7684\u552F\u8B80\u526F\u672C\uFF1B\u8981\u6539\u689D\u6587\u8ACB\u6539\u4E0A\u6E38\u3002" }, null, 2) + "\n" }
   ];
   const w = await store2.write(repo, files, `\u63A1\u7528\u898F\u7AE0 ${src.url}${upstream ? `\uFF08\u4E0A\u6E38 ${upstream.slice(0, 7)}\uFF09` : ""}`);
@@ -30628,30 +32012,88 @@ var SRC_PREFIX = "src.";
 function sourceIdOf(bookId) {
   return bookId.startsWith(SRC_PREFIX) ? bookId.slice(SRC_PREFIX.length) : null;
 }
-async function readFlatBook(env, tenant2) {
+async function readFlatInputs(env, tenant2, includeDetails = false) {
   const apps = (await listInstalledApps(env, tenant2)).filter((a) => a.rulebook);
   const books = (await Promise.all(apps.map((a) => readBook(env, tenant2, a)))).filter((b) => b !== null);
+  const appById = new Map(apps.map((a) => [a.id, a]));
   const doc = await readSources(env, tenant2);
-  const inputs = [
-    ...books.map((b, i) => ({
+  const appInputs = await Promise.all(books.map(async (b, i) => {
+    const app2 = appById.get(b.app_id);
+    const ul = layerOf(app2);
+    const sections = await Promise.all(b.sections.map(async (s) => {
+      if (!includeDetails) {
+        return { id: s.id, chapter: s.chapter, title: s.title, mandatory: s.mandatory };
+      }
+      const eff = await readEffectivePage(env, tenant2, pageId(app2.id, s.id), ul);
+      let guardGraph;
+      let resolvedGuard = eff?.guard;
+      if (eff?.guard?.workflow) {
+        const wfKey2 = guardWorkflowKey(app2.id, eff.guard.workflow);
+        resolvedGuard = { ...eff.guard, workflow: wfKey2 };
+        guardGraph = await getAppWorkflowGraph(env, tenant2, wfKey2).catch(() => null) ?? app2.rulebook?.workflows?.[eff.guard.workflow] ?? void 0;
+      }
+      return {
+        id: s.id,
+        chapter: eff?.chapter ?? s.chapter,
+        title: eff?.title ?? s.title,
+        mandatory: !!(eff?.mandatory ?? s.mandatory),
+        ...eff?.body !== void 0 ? { body: eff.body } : {},
+        ...eff?.direction ? { direction: eff.direction } : {},
+        ...eff?.value !== void 0 ? { value: eff.value } : {},
+        ...eff?.source ? { source: eff.source } : {},
+        ...eff?.kind ? { kind: eff.kind } : {},
+        ...eff?.description ? { description: eff.description } : {},
+        ...eff?.targets ? { targets: eff.targets } : {},
+        ...eff?.globs ? { globs: eff.globs } : {},
+        ...resolvedGuard ? { guard: resolvedGuard } : {},
+        ...guardGraph !== void 0 ? { guard_graph: guardGraph } : {},
+        ...eff?.rev !== void 0 ? { rev: eff.rev } : {},
+        ...eff?.approved_by ? { approved_by: eff.approved_by } : {}
+      };
+    }));
+    return {
       source_id: `app.${b.app_id}`,
       book_id: b.app_id,
       kind: "app",
       layer: "company",
       repo: b.title,
       order: -1e3 + i,
-      sections: b.sections.map((s) => ({ id: s.id, chapter: s.chapter, title: s.title, mandatory: s.mandatory }))
-    })),
-    ...doc.items.map((s) => ({
-      source_id: s.id,
-      book_id: `${SRC_PREFIX}${s.id}`,
-      kind: "git",
-      layer: s.layer,
-      repo: s.label,
-      order: s.order,
-      sections: s.sections.map((x) => ({ id: x.id, chapter: x.chapter, title: x.title, mandatory: !!x.mandatory }))
+      version: b.app_version,
+      ...app2.rulebook?.workflows ? { workflows: app2.rulebook.workflows } : {},
+      sections
+    };
+  }));
+  const gitInputs = doc.items.map((s) => ({
+    source_id: s.id,
+    book_id: `${SRC_PREFIX}${s.id}`,
+    kind: "git",
+    layer: s.layer,
+    repo: s.label,
+    order: s.order,
+    ...s.adopted ? { version: s.adopted.slice(0, 7) } : {},
+    ...s.workflows ? { workflows: s.workflows } : {},
+    sections: s.sections.map((x) => ({
+      id: x.id,
+      chapter: x.chapter,
+      title: x.title,
+      mandatory: !!x.mandatory,
+      ...includeDetails ? {
+        body: x.body,
+        ...x.direction ? { direction: x.direction } : {},
+        ...x.value !== void 0 ? { value: x.value } : {},
+        ...x.source ? { source: x.source } : {},
+        ...x.kind ? { kind: x.kind } : {},
+        ...x.description ? { description: x.description } : {},
+        ...x.targets ? { targets: x.targets } : {},
+        ...x.globs ? { globs: x.globs } : {},
+        ...x.guard ? { guard: x.guard } : {}
+      } : {}
     }))
-  ];
+  }));
+  return { books, doc, inputs: [...appInputs, ...gitInputs] };
+}
+async function readFlatBook(env, tenant2) {
+  const { books, doc, inputs } = await readFlatInputs(env, tenant2, false);
   const flat = flattenRules(inputs);
   const pend = /* @__PURE__ */ new Map(), edited = /* @__PURE__ */ new Map();
   for (const b of books) for (const s of b.sections) {
@@ -30667,10 +32109,14 @@ async function readFlatBook(env, tenant2) {
     ]
   };
 }
+async function exportRulebookBundle(env, tenant2, opts = {}) {
+  const { inputs } = await readFlatInputs(env, tenant2, true);
+  return buildRulebookExportBundle(inputs, opts);
+}
 async function addSource(env, tenant2, by, input, fetchImpl, mirror) {
   const url = typeof input.url === "string" ? input.url.trim() : "";
-  const layer = input.layer;
-  if (!RULE_LAYERS.includes(layer)) return err("bad_layer", "\u8ACB\u9078\u5C64\u7D1A\uFF1A\u96C6\u5718\u3001\u516C\u53F8\u3001\u90E8\u9580\u6216\u500B\u4EBA");
+  const layer = normalizeRuleLayer(input.layer);
+  if (!layer || !RULE_LAYERS.includes(layer)) return err("bad_layer", "\u8ACB\u9078\u5C64\u7D1A\uFF1A\u96C6\u5718\u3001\u516C\u53F8\u3001\u90E8\u9580\u6216\u500B\u4EBA");
   const p = parseRepoUrl(url);
   if ("error" in p) return err("bad_url", p.error);
   if (!await anchorApp(env, tenant2)) return err("no_book_app", NO_BOOK, 409);
@@ -30713,6 +32159,7 @@ async function addSource(env, tenant2, by, input, fetchImpl, mirror) {
     fetched_at: now2,
     ...r.decl.title ? { title: r.decl.title } : {},
     sections: r.decl.sections,
+    ...r.decl.workflows ? { workflows: r.decl.workflows } : {},
     ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {}
   };
   const store2 = storeOf(env, mirror);
@@ -30865,7 +32312,7 @@ async function refreshSource(env, tenant2, id, opts = {}) {
     }
     state = "pending";
     if (x.pending?.hash === hash) return;
-    x.pending = { found_at: at, hash, ...r.upstream ? { upstream: r.upstream } : {}, ...r.decl.title ? { title: r.decl.title } : {}, sections: r.decl.sections, ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {} };
+    x.pending = { found_at: at, hash, ...r.upstream ? { upstream: r.upstream } : {}, ...r.decl.title ? { title: r.decl.title } : {}, sections: r.decl.sections, ...r.decl.workflows ? { workflows: r.decl.workflows } : {}, ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {} };
   });
   if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
   return { ok: true, upstream_ok: true, state, source: summarizeSource(s) };
@@ -30898,6 +32345,8 @@ async function approveUpstream(env, tenant2, id, by, hash, mirror) {
     x.history = a.history;
     if (p.title) x.title = p.title;
     else delete x.title;
+    if (p.workflows) x.workflows = p.workflows;
+    else delete x.workflows;
     if (p.dropped_guards) x.dropped_guards = p.dropped_guards;
     else delete x.dropped_guards;
     delete x.pending;
@@ -30969,6 +32418,8 @@ async function rollbackSource(env, tenant2, id, mirror) {
     x.adopted = prev.commit;
     if (n.decl.title) x.title = n.decl.title;
     else delete x.title;
+    if (n.decl.workflows) x.workflows = n.decl.workflows;
+    else delete x.workflows;
   });
   if (!out) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
   if (moved) return err("stale", "\u9019\u500B\u4F86\u6E90\u525B\u525B\u6709\u5225\u7684\u8B8A\u52D5\uFF08\u53EF\u80FD\u525B\u6838\u51C6\u4E86\u65B0\u7248\uFF09\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u518D\u9000\u56DE\u3002", 409);
@@ -32090,7 +33541,7 @@ var GRANT_SESSION_HEADER = "x-arcrun-grant-session";
 var GRANT_SESSION_TTL_MS = 30 * 6e4;
 var MAX_ENTRIES = 200;
 var store = /* @__PURE__ */ new Map();
-async function sha256Hex5(s) {
+async function sha256Hex6(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -32106,19 +33557,19 @@ async function mintGrantSession(token, bearer, now2 = Date.now()) {
   sweep(now2);
   const raw2 = crypto.getRandomValues(new Uint8Array(32));
   const id = [...raw2].map((b) => b.toString(16).padStart(2, "0")).join("");
-  store.set(await sha256Hex5(id), { token, bearerHash: await sha256Hex5(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
+  store.set(await sha256Hex6(id), { token, bearerHash: await sha256Hex6(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
   return id;
 }
 async function lookupGrantSession(id, bearer, now2 = Date.now()) {
   if (!/^[0-9a-f]{64}$/.test(id) || !bearer) return null;
-  const key = await sha256Hex5(id);
+  const key = await sha256Hex6(id);
   const e = store.get(key);
   if (!e) return null;
   if (e.exp <= now2) {
     store.delete(key);
     return null;
   }
-  if (e.bearerHash !== await sha256Hex5(bearer)) return null;
+  if (e.bearerHash !== await sha256Hex6(bearer)) return null;
   return e.token;
 }
 
@@ -32492,7 +33943,7 @@ var component_catalog_generated_default = {
         "workerd",
         "wazero"
       ],
-      description: "OAuth2 auth primitive\u3002\u8B80\u53D6 auth_recipe\uFF08\u542B token_endpoint\u3001client_id\u3001client_secret\uFF09\n+ \u89E3\u5BC6 refresh_token + \u547C\u53EB token endpoint \u63DB access_token + \u5C55\u958B {{runtime.access_token}}\u3002\n\u652F\u63F4 authenticate / needs_refresh / refresh \u4E09\u500B action\u3002\n\u900F\u904E host function kv_get + crypto_decrypt + http_request\uFF0Cplaintext \u6C38\u4E0D\u96E2\u958B WASM\u3002\n",
+      description: "OAuth2 auth primitive\u3002\u7528\u547C\u53EB\u7AEF\u5E36\u5165\u7684 recipe\uFF08\u542B token_endpoint\u3001client_id\uFF09\n\u8207 resolved_secrets\uFF08refresh_token\u3001client_secret\uFF09\u547C\u53EB token endpoint \u63DB access_token\uFF0C\n\u5C55\u958B {{runtime.access_token}}\u3002\u652F\u63F4 authenticate / needs_refresh / refresh \u4E09\u500B action\u3002\n\u53EA\u5269\u4E00\u500B host function\uFF08http_request\uFF09\uFF0C\u4E0D\u7D81\u4EFB\u4F55 KV\uFF1B\u5FEB\u53D6\u7531\u547C\u53EB\u7AEF\u4FDD\u7BA1\u3002\n",
       aliases: [],
       intent_use: "\u7528 OAuth2 \u6388\u6B0A\u53D6\u5F97\u5B58\u53D6\u91D1\u9470\uFF0C\u4F8B\u5982\u4E32 Google \u6216 Kit \u6642\u63DB token",
       tags: [
@@ -32516,19 +33967,38 @@ var component_catalog_generated_default = {
               "needs_refresh",
               "refresh"
             ],
-            description: "authenticate \u2014 \u7528 refresh_token \u63DB access_token\uFF0C\u5C55\u958B inject \u6A21\u677F\nneeds_refresh \u2014 \u6AA2\u67E5 token \u662F\u5426\u9700\u8981 refresh\uFF08expires_at < now+300s\uFF09\nrefresh \u2014 \u5F37\u5236\u91CD\u65B0 refresh\uFF0C\u66F4\u65B0 CREDENTIALS_KV \u4E2D\u7684 access_token/expires_at\n"
+            description: "authenticate \u2014 \u7528 refresh_token \u63DB access_token\uFF0C\u5C55\u958B inject \u6A21\u677F\uFF08\u547C\u53EB\u7AEF\u5E36\u6709\u6548\u5FEB\u53D6\u5247\u6CBF\u7528\uFF09\nneeds_refresh \u2014 \u6AA2\u67E5\u547C\u53EB\u7AEF\u5E36\u5165\u7684\u5FEB\u53D6\u662F\u5426\u9700\u8981 refresh\uFF1A\u6C92\u5E36 cached_access_token\uFF0Fcached_expires_at\n  \uFF08\u7B49\u65BC\u6C92\u6709 expires_at\uFF09\u4E00\u5F8B\u56DE needs_refresh=true\uFF1B\u6709\u5E36\u5247 cached_expires_at < now+300s \u624D\u70BA true\nrefresh \u2014 \u5F37\u5236\u91CD\u65B0 refresh\uFF1B\u65B0\u7684 access_token\uFF0Fexpires_at \u653E\u5728\u8F38\u51FA\u7684 cache \u6B04\u4F4D\uFF0C\n  \u7531\u547C\u53EB\u7AEF\u81EA\u5DF1\u4FDD\u7BA1\uFF08\u672C\u96F6\u4EF6\u4E0D\u7D81\u4EFB\u4F55 KV\uFF0Cinkstone/Arcrun#98 \u5207\u7247 B\uFF09\n"
           },
           api_key: {
             type: "string",
-            description: "\u79DF\u6236\u8B58\u5225\uFF1DArcrun namespace\uFF0C\u7528\u4F86\u7D44 {api_key}:cred:{name} KV key\u3002 \u26A0\uFE0F 2026-07-29 \u66F4\u6B63\uFF1A\u820A\u6558\u8FF0\u5BEB\u300Cak_ \u524D\u7DB4\u300D\uFF0C\u4F46\u73FE\u884C\u6C92\u6709\u767C API key \u7684\u6A5F\u5236 \uFF08leo 07-29 \u6307\u6B63\uFF09\u2014\u2014namespace \u5373\u8EAB\u5206\u5373\u6191\u8B49\u3002\u4E0B\u65B9 examples \u7684 ak_test/ak_nonexistent \u662F\u6E2C\u8A66\u7528\u5047\u503C\uFF0C\u4E0D\u4EE3\u8868\u771F\u5BE6\u683C\u5F0F\u3002"
+            description: "\u79DF\u6236\u8B58\u5225\uFF1DArcrun namespace\u3002 \u26A0\uFE0F 2026-07-29 \u66F4\u6B63\uFF1A\u820A\u6558\u8FF0\u5BEB\u300Cak_ \u524D\u7DB4\u300D\uFF0C\u4F46\u73FE\u884C\u6C92\u6709\u767C API key \u7684\u6A5F\u5236 \uFF08leo 07-29 \u6307\u6B63\uFF09\u2014\u2014namespace \u5373\u8EAB\u5206\u5373\u6191\u8B49\u3002\u4E0B\u65B9 examples \u7684 ak_test/ak_nonexistent \u662F\u6E2C\u8A66\u7528\u5047\u503C\uFF0C\u4E0D\u4EE3\u8868\u771F\u5BE6\u683C\u5F0F\u3002"
           },
           service: {
             type: "string",
-            description: "auth recipe \u540D\u7A31\uFF0C\u5C0D\u61C9 auth_recipe:{service} \u7684 KV \u8A18\u9304"
+            description: "auth recipe \u540D\u7A31\uFF08\u547C\u53EB\u7AEF\u64DA\u6B64\u67E5 recipe \u5F8C\u7D93 recipe \u6B04\u4F4D\u5E36\u5165\uFF09"
           },
           request: {
             type: "object",
             description: "\u4E0B\u6E38\u96F6\u4EF6\u7684 HTTP request \u4E0A\u4E0B\u6587\uFF08\u4FDD\u7559\uFF0Cauth_oauth2 \u7576\u524D\u4E0D\u4F7F\u7528\uFF09"
+          },
+          recipe: {
+            type: "object",
+            description: "\u547C\u53EB\u7AEF\uFF08auth-dispatcher\uFF09\u5DF2\u67E5\u597D\u7684 auth recipe\u3002\u5BE6\u969B\u5FC5\u586B\uFF1A\u6C92\u5E36\u6703\u56DE\u300C\u7F3A\u5C11 recipe\u300D\uFF0C \u4E0D\u6703\u9032\u5230 action \u5206\u652F\uFF08Arcrun#98 \u5207\u7247 B \u8D77\u96F6\u4EF6\u4E0D\u518D\u81EA\u5DF1\u67E5 recipe\uFF09\u3002"
+          },
+          resolved_secrets: {
+            type: "object",
+            additionalProperties: {
+              type: "string"
+            },
+            description: "\u547C\u53EB\u7AEF\u57F7\u884C\u524D\u56DE\u586B\u7684 credential\uFF08refresh_token \u7B49\uFF09\uFF0Ckey \u70BA recipe required_secrets \u7684 key\u3002\u503C\u4E0D\u5BEB\u5728\u5B9A\u7FA9\u4E0A\u3002"
+          },
+          cached_access_token: {
+            type: "string",
+            description: "\u547C\u53EB\u7AEF\u81EA\u5DF1\u4FDD\u7BA1\u7684\u77ED\u6548 access_token \u5FEB\u53D6\uFF1B\u6C92\u5E36\u8996\u70BA\u9700\u8981 refresh\u3002"
+          },
+          cached_expires_at: {
+            type: "integer",
+            description: "cached_access_token \u7684\u5230\u671F\u6642\u9593\uFF08unix \u79D2\uFF09\uFF1B0 \u6216\u6C92\u5E36\u8996\u70BA\u9700\u8981 refresh\u3002"
           }
         }
       },
@@ -32583,7 +34053,7 @@ var component_catalog_generated_default = {
           then_contains: '"needs_refresh":true'
         }
       ],
-      config_example: 'auth_step:\n  component: "auth_oauth2"\n  action: "authenticate"\n  service: "google_drive"   # \u5C0D\u61C9 auth_recipe:google_drive \u7684 KV \u8A18\u9304\n',
+      config_example: 'auth_step:\n  component: "auth_oauth2"\n  action: "authenticate"\n  service: "google_drive"   # \u5C0D\u61C9 auth recipe \u540D\u7A31\uFF08\u547C\u53EB\u7AEF\u67E5\u597D\u5F8C\u5E36\u5165 recipe\uFF09\n',
       source: "registry/components/auth_oauth2/component.contract.yaml"
     },
     {
@@ -36920,14 +38390,14 @@ function extractFunctions(src) {
   }
   return fns;
 }
-async function sha256Hex6(s) {
+async function sha256Hex7(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function fingerprintFunction(fn) {
   const norm = normalizeSource(fn.text);
   const afterName = norm.replace(/^function [\w$]+/, "function");
-  return { fp: (await sha256Hex6(afterName)).slice(0, 16), len: norm.length };
+  return { fp: (await sha256Hex7(afterName)).slice(0, 16), len: norm.length };
 }
 async function fingerprintWorkflow(wf) {
   const w = normalizeWorkflow(wf);
@@ -36957,17 +38427,17 @@ async function fingerprintWorkflow(wf) {
 }
 function replaceableHints(fpResult) {
   const out = [];
-  for (const [fp, info] of fpResult.functions) {
+  for (const [fp, info2] of fpResult.functions) {
     const known = KNOWN_COMPONENT_FINGERPRINTS[fp];
     if (!known) continue;
-    for (const node of info.nodes) {
+    for (const node of info2.nodes) {
       out.push({
         workflow: fpResult.workflow,
         node,
-        fn: info.name,
+        fn: info2.name,
         component: known.component,
         label: known.label,
-        message: `\u300C${fpResult.workflow}\uFF0F${node}\u300D\u88E1\u7684 ${info.name}() \u662F${known.label}\u2014\u2014\u9019\u6BB5\u53EF\u63DB\u6210\u5F15\u64CE\u96F6\u4EF6 ${known.component}\uFF08${known.how}\uFF09\u3002`
+        message: `\u300C${fpResult.workflow}\uFF0F${node}\u300D\u88E1\u7684 ${info2.name}() \u662F${known.label}\u2014\u2014\u9019\u6BB5\u53EF\u63DB\u6210\u5F15\u64CE\u96F6\u4EF6 ${known.component}\uFF08${known.how}\uFF09\u3002`
       });
     }
   }
@@ -36984,8 +38454,8 @@ function diffCounts(prev, next) {
   }
   return out;
 }
-function ticketTitle(info) {
-  return `\u8EAB\u70BA\u5E73\u53F0\uFF0C\u6211\u8981\u628A ${info.name}() \u9019\u6BB5\u88AB\u8907\u88FD\u4E86 ${info.wfs} \u689D\u5DE5\u4F5C\u6D41\u7684 code \u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF0C\u6211\u624D\u8B93 code \u7BC0\u9EDE\u53EA\u662F\u8349\u7A3F\u3001\u4E0D\u662F\u6C38\u4E45\u7684\u6F0F\u6D1E`;
+function ticketTitle(info2) {
+  return `\u8EAB\u70BA\u5E73\u53F0\uFF0C\u6211\u8981\u628A ${info2.name}() \u9019\u6BB5\u88AB\u8907\u88FD\u4E86 ${info2.wfs} \u689D\u5DE5\u4F5C\u6D41\u7684 code \u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF0C\u6211\u624D\u8B93 code \u7BC0\u9EDE\u53EA\u662F\u8349\u7A3F\u3001\u4E0D\u662F\u6C38\u4E45\u7684\u6F0F\u6D1E`;
 }
 function ticketBody({ fp, name, len, wfs, total, sample }) {
   return [
@@ -37024,11 +38494,11 @@ var MAX_TICKETS_PER_CALL = 3;
 var MAX_COMMENTS_PER_CALL = 5;
 var COMMENT_GROWTH = 1.2;
 var TICKET_LOGIN = "arcrun-platform";
-async function sha256Hex7(s) {
+async function sha256Hex8(s) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-var short = async (s, n = 12) => (await sha256Hex7(s)).slice(0, n);
+var short = async (s, n = 12) => (await sha256Hex8(s)).slice(0, n);
 var ensured = /* @__PURE__ */ new Set();
 async function ensureTemplate4(io, name) {
   if (ensured.has(name)) return;
@@ -37102,7 +38572,7 @@ async function recordCodeFingerprints(io, results, opts = {}) {
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
       const next = {};
-      for (const [fp, info] of r.functions) next[fp] = info.n;
+      for (const [fp, info2] of r.functions) next[fp] = info2.n;
       const prev = prevMaps[i];
       const exists = wfRecs.has(wfIds[i]);
       if (JSON.stringify(sortKeys(prev)) === JSON.stringify(sortKeys(next)) && (exists || Object.keys(next).length === 0)) {
@@ -37121,8 +38591,8 @@ async function recordCodeFingerprints(io, results, opts = {}) {
         const cur = delta.get(d.fp) ?? { dn: 0, dw: 0 };
         cur.dn += d.dn;
         cur.dw += d.dw;
-        const info = r.functions.get(d.fp);
-        if (info && !cur.info) cur.info = info;
+        const info2 = r.functions.get(d.fp);
+        if (info2 && !cur.info) cur.info = info2;
         delta.set(d.fp, cur);
       }
     }
@@ -37262,8 +38732,8 @@ async function writeConfiguredParent(io, parent, by, now2 = (/* @__PURE__ */ new
 var msg = (e) => e instanceof Error ? e.message : String(e);
 var sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
 async function platformToken(tenant2) {
-  const tok = "ahubapp_" + await sha256Hex7(`${TICKET_LOGIN}:${tenant2}`);
-  return { tok, hash: await sha256Hex7(tok) };
+  const tok = "ahubapp_" + await sha256Hex8(`${TICKET_LOGIN}:${tenant2}`);
+  return { tok, hash: await sha256Hex8(tok) };
 }
 async function callAhub(io, wf, envelope) {
   const res = await io.ahub(wf, envelope);
@@ -37282,14 +38752,14 @@ async function withToken(io, wf, build) {
   }
   return r;
 }
-async function openTicket(io, repo, parent, parentWhy, info) {
+async function openTicket(io, repo, parent, parentWhy, info2) {
   const [owner, name] = repo.split("/");
   const mk = (withParent, note2) => ({
-    title: ticketTitle({ name: info.name, wfs: info.wfs }),
-    body: ticketBody(info) + (note2 ? `
+    title: ticketTitle({ name: info2.name, wfs: info2.wfs }),
+    body: ticketBody(info2) + (note2 ? `
 
 > \u26A0 \u9019\u5F35\u7968\u6C92\u6709\u639B\u7238\u7238\uFF08\u610F\u5716\uFF09\uFF1A${note2}\u3002\u8981\u8B93\u4E4B\u5F8C\u65B0\u958B\u7684\u7968\u639B\u4E0A\uFF1APUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF1B\u9019\u4E00\u5F35\u8ACB\u5230 AHub \u624B\u52D5\u6307\u5B9A\u7238\u7238\u3002` : ""),
-    event_key: `code-fp:${info.fp}`,
+    event_key: `code-fp:${info2.fp}`,
     proposer: TICKET_LOGIN,
     ...withParent ? { parent: withParent } : {}
   });
@@ -37298,7 +38768,7 @@ async function openTicket(io, repo, parent, parentWhy, info) {
     const first = await send0(body2);
     const cands = first.status === 409 ? first.body.candidates : void 0;
     if (!Array.isArray(cands) || cands.length === 0) return first;
-    const compared = cands.map((c) => String(c.ref ?? "").trim()).filter(Boolean).map((ref) => ({ ref, reason: `\u9019\u662F\u7A0B\u5F0F\u78BC\u6307\u7D0B ${info.fp}\uFF08\u51FD\u5F0F ${info.name}\uFF09\u7684\u81EA\u52D5\u958B\u7968\uFF1B${ref} \u8655\u7406\u7684\u662F\u53E6\u4E00\u6BB5\u4E0D\u540C\u7684 code\uFF0C\u4E0D\u662F\u540C\u4E00\u500B\u6307\u7D0B` }));
+    const compared = cands.map((c) => String(c.ref ?? "").trim()).filter(Boolean).map((ref) => ({ ref, reason: `\u9019\u662F\u7A0B\u5F0F\u78BC\u6307\u7D0B ${info2.fp}\uFF08\u51FD\u5F0F ${info2.name}\uFF09\u7684\u81EA\u52D5\u958B\u7968\uFF1B${ref} \u8655\u7406\u7684\u662F\u53E6\u4E00\u6BB5\u4E0D\u540C\u7684 code\uFF0C\u4E0D\u662F\u540C\u4E00\u500B\u6307\u7D0B` }));
     return compared.length ? send0({ ...body2, compared }) : first;
   };
   let note = parentWhy;
@@ -38472,7 +39942,7 @@ async function kFetch2(env, path, init) {
     throw new PlatformUserStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex8(input) {
+async function sha256Hex9(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -38526,20 +39996,20 @@ async function findByHash2(env, field, hash) {
   return recBody?.record ?? null;
 }
 async function findPlatformUserByProvider(env, provider, providerId) {
-  const hash = await sha256Hex8(`${provider}:${providerId}`);
+  const hash = await sha256Hex9(`${provider}:${providerId}`);
   const found = await findByHash2(env, "provider_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function findPlatformUserByApiKey(env, apiKey) {
-  const hash = await sha256Hex8(apiKey);
+  const hash = await sha256Hex9(apiKey);
   const found = await findByHash2(env, "api_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function createPlatformUser(env, input) {
   await ensureTemplate5(env);
   const values = {
-    provider_key_hash: await sha256Hex8(`${input.provider}:${input.provider_id}`),
-    api_key_hash: await sha256Hex8(input.api_key),
+    provider_key_hash: await sha256Hex9(`${input.provider}:${input.provider_id}`),
+    api_key_hash: await sha256Hex9(input.api_key),
     email: input.email,
     display_name: input.display_name,
     avatar_url: input.avatar_url ?? "",
@@ -38562,7 +40032,7 @@ async function updatePlatformUser(env, recordId, patch2) {
   if (patch2.avatar_url !== void 0) values.avatar_url = patch2.avatar_url ?? "";
   if (patch2.api_key !== void 0) {
     values.api_key = patch2.api_key;
-    values.api_key_hash = await sha256Hex8(patch2.api_key);
+    values.api_key_hash = await sha256Hex9(patch2.api_key);
   }
   if (patch2.revoked !== void 0) values.revoked = String(patch2.revoked);
   if (Object.keys(values).length === 0) return;
@@ -38936,6 +40406,9 @@ resumeRouter.post("/workflows/resume", async (c) => {
   const taskId = typeof body2.task_id === "string" ? body2.task_id : void 0;
   if (!taskId) {
     return c.json({ error: "task_id \u5FC5\u586B" }, 400);
+  }
+  if (taskId.startsWith(APPROVAL_CODE_PREFIX)) {
+    return c.json({ success: false, error: "\u9019\u662F\u7B49\u4EBA\u6838\u51C6\u7684\u66AB\u505C\uFF0C\u4E0D\u80FD\u7528\u56DE\u547C\u7E7C\u7E8C", code: "approval_not_resumable" }, 409);
   }
   const state = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
   if (!state) {
@@ -40176,9 +41649,9 @@ artifactsRouter.get("/artifacts/repos/:repo/refs", async (c) => {
   const r = await repoOf(c, c.req.param("repo"));
   if (isRes(r)) return r;
   try {
-    const info = await r.h.info();
+    const info2 = await r.h.info();
     const t = await r.h.createToken("read", 60);
-    const res = await fetch(`${info.remote}/info/refs?service=git-upload-pack`, { headers: { Authorization: "Bearer " + t.plaintext } });
+    const res = await fetch(`${info2.remote}/info/refs?service=git-upload-pack`, { headers: { Authorization: "Bearer " + t.plaintext } });
     if (!res.ok) return err2(c, 502, "artifacts_error", `\u8B80\u5206\u652F\u6E05\u55AE\u5931\u6557\uFF08HTTP ${res.status}\uFF09`);
     return new Response(await res.text(), { status: 200, headers: { "content-type": "text/plain; charset=utf-8" } });
   } catch (e) {
@@ -40192,18 +41665,18 @@ artifactsRouter.post("/artifacts/repos/:repo/credential", async (c) => {
   const scope = body2.scope === "write" ? "write" : "read";
   const ttl = Math.min(TOKEN_MAX_TTL, Math.max(60, Math.floor(Number(body2.ttl)) || 600));
   try {
-    const info = await r.h.info();
+    const info2 = await r.h.info();
     const t = await r.h.createToken(scope, ttl);
-    console.log(`[artifacts] credential issued repo=${info.name} scope=${scope} ttl=${ttl} by=${String(body2.by ?? "").slice(0, 80)}`);
+    console.log(`[artifacts] credential issued repo=${info2.name} scope=${scope} ttl=${ttl} by=${String(body2.by ?? "").slice(0, 80)}`);
     return c.json({
       success: true,
-      repo: info.name,
-      remote: info.remote,
+      repo: info2.name,
+      remote: info2.remote,
       scope,
       ttl_seconds: ttl,
       expires_at: t.expiresAt,
       token: t.plaintext,
-      use: { clone: `git -c http.extraHeader="Authorization: Bearer <token>" clone ${info.remote}`, push: `git -c http.extraHeader="Authorization: Bearer <token>" push ${info.remote} <branch>`, note: "\u9019\u628A token \u53EA\u5C0D\u9019\u4E00\u500B repo \u6709\u6548\u3001\u5230\u671F\u81EA\u52D5\u5931\u6548\uFF1B\u7528\u5B8C\u4E0D\u5FC5\u6B78\u9084\u3002\u4E0D\u8981\u8CBC\u9032\u4EFB\u4F55\u6A94\u6848\u3001commit \u6216\u7968\u3002" }
+      use: { clone: `git -c http.extraHeader="Authorization: Bearer <token>" clone ${info2.remote}`, push: `git -c http.extraHeader="Authorization: Bearer <token>" push ${info2.remote} <branch>`, note: "\u9019\u628A token \u53EA\u5C0D\u9019\u4E00\u500B repo \u6709\u6548\u3001\u5230\u671F\u81EA\u52D5\u5931\u6548\uFF1B\u7528\u5B8C\u4E0D\u5FC5\u6B78\u9084\u3002\u4E0D\u8981\u8CBC\u9032\u4EFB\u4F55\u6A94\u6848\u3001commit \u6216\u7968\u3002" }
     });
   } catch (e) {
     return err2(c, 502, "artifacts_error", String(e?.message ?? e).slice(0, 200));
@@ -40221,10 +41694,10 @@ artifactsRouter.post("/artifacts/repos/:repo/commit", async (c) => {
 AHub-Writer: ${name}${by.session ? `
 AHub-Session: ${String(by.session).replace(/[\r\n]/g, " ").slice(0, 200)}` : ""}`;
   try {
-    const info = await r.h.info();
+    const info2 = await r.h.info();
     const t = await r.h.createToken("write", 120);
     const res = await pushCommit({
-      remote: info.remote,
+      remote: info2.remote,
       token: t.plaintext,
       handle: r.h,
       branch: String(body2.branch ?? ""),
@@ -40237,7 +41710,7 @@ AHub-Session: ${String(by.session).replace(/[\r\n]/g, " ").slice(0, 200)}` : ""}
       await r.h.revokeToken(t.id);
     } catch {
     }
-    return c.json({ success: true, ...res, repo: info.name });
+    return c.json({ success: true, ...res, repo: info2.name });
   } catch (e) {
     if (e instanceof PushError) return err2(c, e.status, e.code, e.message);
     return err2(c, 502, "artifacts_error", `\u5BEB\u5165\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 200)}`);
@@ -40248,9 +41721,9 @@ artifactsRouter.post("/artifacts/repos/:repo/branch", async (c) => {
   if (isRes(r)) return r;
   const body2 = await c.req.json().catch(() => ({}));
   try {
-    const info = await r.h.info();
+    const info2 = await r.h.info();
     const t = await r.h.createToken("write", 120);
-    const out = await createBranch({ remote: info.remote, token: t.plaintext, branch: String(body2.branch ?? ""), from: body2.from ? String(body2.from) : void 0 });
+    const out = await createBranch({ remote: info2.remote, token: t.plaintext, branch: String(body2.branch ?? ""), from: body2.from ? String(body2.from) : void 0 });
     try {
       await r.h.revokeToken(t.id);
     } catch {
@@ -41520,6 +42993,7 @@ function mcpDeclFromInstalled(app2) {
       input_schema: t.input_schema,
       workflow: t.wf_key.startsWith(prefix) ? t.wf_key.slice(prefix.length) : t.wf_key,
       ...t.read_only ? { read_only: true } : {},
+      ...t.chat ? { chat: true } : {},
       ...t.map ? { map: t.map } : {}
     })),
     guides: app2.mcp?.guides ?? []
@@ -42064,7 +43538,7 @@ async function resolveCatalog(env, fetchImpl = fetch, bundled = APP_CATALOG) {
     sources: reads.map((r) => r.report)
   };
 }
-async function sha256Hex9(buf) {
+async function sha256Hex10(buf) {
   const d = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -42080,7 +43554,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   const buf = await res.arrayBuffer();
   if (buf.byteLength > MAX_PACKAGE_BYTES) return fail2("too_big", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u592A\u5927\u4E86\uFF0C\u4E0D\u50CF\u662F\u4E00\u500B App`, "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u78BA\u8A8D\u3002");
   if (entry.package.sha256) {
-    const got = await sha256Hex9(buf);
+    const got = await sha256Hex10(buf);
     if (got !== entry.package.sha256) {
       return fail2("hash_mismatch", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u8DDF\u76EE\u9304\u4E0A\u5BEB\u7684\u96DC\u6E4A\u5C0D\u4E0D\u4E0A\uFF0C\u6C92\u6709\u5B89\u88DD`, "\u6A94\u6848\u5728\u50B3\u8F38\u4E2D\u88AB\u6539\u904E\u3001\u6216\u4F86\u6E90\u7684\u76EE\u9304\u8207\u6A94\u6848\u4E0D\u540C\u6B65\uFF1B\u6C92\u6709\u52D5\u5230\u4F60\u5DF2\u88DD\u7684\u7248\u672C\u3002\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
     }
@@ -42203,8 +43677,8 @@ function autoUpdateCandidates(apps, entries, engineVersion) {
   const out = [];
   for (const a of apps) {
     if (a.origin && a.origin !== "market") continue;
-    const info = updateInfo(a.version, a.id, entries, engineVersion);
-    if (!info.update_available || info.engine_blocked) continue;
+    const info2 = updateInfo(a.version, a.id, entries, engineVersion);
+    if (!info2.update_available || info2.engine_blocked) continue;
     const entry = findCatalogEntry(a.id, entries);
     if (!entry) continue;
     out.push({ id: a.id, from: a.version, entry, to: catalogVersion(entry) });
@@ -42222,6 +43696,15 @@ async function autoUpdateApps(env, tenant2, apps, entries, coords, now2 = Date.n
       out.skipped.push({ id: cand.id, to: cand.to, reason: "backoff" });
       continue;
     }
+    const note = byId.get(cand.id)?.auto_update_skipped;
+    if (note && note.to === cand.to) {
+      const ttl = note.reason === "failed" ? RETRY_AFTER_FAIL_MS2 : RECHECK_CONSENT_MS;
+      const at = Date.parse(note.at);
+      if (Number.isFinite(at) && now2() - at < ttl) {
+        out.skipped.push({ id: cand.id, to: cand.to, reason: "backoff", detail: note.detail });
+        continue;
+      }
+    }
     const running = inflight3.get(key);
     const job = running ?? updateOne(env, tenant2, byId.get(cand.id), cand, coords, now2, fetchImpl);
     if (!running) inflight3.set(key, job);
@@ -42238,31 +43721,54 @@ async function autoUpdateApps(env, tenant2, apps, entries, coords, now2 = Date.n
 async function updateOne(env, tenant2, installed, cand, coords, now2, fetchImpl) {
   const key = `${tenant2}|${cand.id}|${cand.to}`;
   const res = { updated: [], skipped: [] };
-  const skip2 = (reason, ttl, why) => {
+  const skip2 = async (reason, ttl, why) => {
     skipped.set(key, { at: now2(), ttl });
     console.warn(`[app-auto-update] ${cand.id} ${cand.from}\u2192${cand.to} \u6C92\u6709\u81EA\u52D5\u63DB\uFF1A${why}`);
-    res.skipped.push({ id: cand.id, to: cand.to, reason });
+    res.skipped.push({ id: cand.id, to: cand.to, reason, detail: why });
+    try {
+      await recordAutoUpdateSkip(env, tenant2, cand.id, { to: cand.to, reason, detail: why.slice(0, 300), at: new Date(now2()).toISOString() });
+    } catch (e) {
+      console.warn(`[app-auto-update] ${cand.id} \u8A18\u4E0D\u4E0B\u6C92\u63DB\u7684\u539F\u56E0\uFF1A${e instanceof Error ? e.message : String(e)}`);
+    }
     return res;
   };
   try {
     let declaration = cand.entry.declaration;
     if (!declaration && isMarketEntry(cand.entry)) {
       const got = await fetchMarketDeclaration(cand.entry, fetchImpl);
-      if (!got.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, got.error);
+      if (!got.ok) return await skip2("failed", RETRY_AFTER_FAIL_MS2, got.error);
       declaration = got.declaration;
     }
-    if (!declaration) return skip2("failed", RETRY_AFTER_FAIL_MS2, "\u76EE\u9304\u689D\u76EE\u6C92\u6709\u5BA3\u544A");
+    if (!declaration) return await skip2("failed", RETRY_AFTER_FAIL_MS2, "\u76EE\u9304\u689D\u76EE\u6C92\u6709\u5BA3\u544A");
     const pv = previewAppPermissions(env, declaration, coords);
-    if (!pv.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, `${pv.step}\uFF1A${pv.error}`);
-    if (pv.security) return skip2("unsafe", RECHECK_CONSENT_MS, "\u5B89\u5168\u6383\u63CF\u6709\u547D\u4E2D\uFF0C\u4EA4\u7D66\u4EBA\u770B");
-    const upd = permissionUpdateFor(installed, pv.table);
-    if (!upd || upd.needs_consent) return skip2("needs_consent", RECHECK_CONSENT_MS, "\u65B0\u7248\u591A\u8981\u4E86\u6B0A\u9650\uFF08\u6216\u820A\u7D00\u9304\u6BD4\u5C0D\u4E0D\u4E86\uFF09\uFF0C\u7B49\u7BA1\u7406\u54E1\u5728 Portal \u540C\u610F");
+    if (!pv.ok) return await skip2("failed", RETRY_AFTER_FAIL_MS2, `${pv.step}\uFF1A${pv.error}`);
+    if (pv.security) return await skip2("unsafe", RECHECK_CONSENT_MS, "\u5B89\u5168\u6383\u63CF\u6709\u547D\u4E2D\uFF0C\u4EA4\u7D66\u4EBA\u770B");
+    let upd = permissionUpdateFor(installed, pv.table);
+    if (upd && upd.baseline === "unknown" && upd.needs_consent) {
+      const old = await declarationFromInstalled(env, tenant2, installed, coords);
+      if (!old.ok) return await skip2("no_baseline", RECHECK_CONSENT_MS, `\u820A\u7248\u6C92\u6709\u6B0A\u9650\u7D00\u9304\uFF0C\u4E5F\u9084\u539F\u4E0D\u51FA\u4F86\uFF08${old.error}\uFF09\uFF0C\u7B49\u7BA1\u7406\u54E1\u5728 Portal \u770B\u904E\u518D\u66F4\u65B0`);
+      const opv = previewAppPermissions(env, old.declaration, coords);
+      if (!opv.ok) return await skip2("no_baseline", RECHECK_CONSENT_MS, `\u820A\u7248\u6C92\u6709\u6B0A\u9650\u7D00\u9304\uFF0C\u9084\u539F\u5F8C\u6BD4\u5C0D\u5931\u6557\uFF08${opv.step}\uFF1A${opv.error}\uFF09\uFF0C\u7B49\u7BA1\u7406\u54E1\u5728 Portal \u770B\u904E\u518D\u66F4\u65B0`);
+      upd = permissionUpdateFor({ version: installed.version, permissions: permissionSnapshot(opv.table) }, pv.table);
+    }
+    if (!upd) return await skip2("failed", RETRY_AFTER_FAIL_MS2, "\u8B80\u4E0D\u5230\u5DF2\u88DD\u7684\u7248\u672C");
+    if (upd.needs_consent) {
+      const d = upd.diff;
+      const bits = [];
+      if (d?.credentials_added.length) bits.push(`\u591A\u7528\u91D1\u9470 ${d.credentials_added.map((c) => c.name).join("\u3001")}`);
+      if (d?.credential_hosts_added.length) bits.push(`\u91D1\u9470\u591A\u9001\u53BB ${d.credential_hosts_added.flatMap((c) => c.hosts).join("\u3001")}`);
+      if (d?.egress_hosts_added.length) bits.push(`\u591A\u9023 ${d.egress_hosts_added.join("\u3001")}`);
+      if (d?.starts_sending_messages) bits.push("\u958B\u59CB\u5C0D\u5916\u767C\u8A0A");
+      if (d?.message_hosts_added.length) bits.push(`\u591A\u767C\u8A0A\u5230 ${d.message_hosts_added.join("\u3001")}`);
+      if (d?.dynamic_egress_added) bits.push(`\u591A ${d.dynamic_egress_added} \u8655\u57F7\u884C\u6642\u624D\u77E5\u9053\u9001\u53BB\u54EA`);
+      return await skip2("needs_consent", RECHECK_CONSENT_MS, `\u65B0\u7248\u591A\u8981\u4E86\u6B0A\u9650\uFF1A${bits.join("\uFF1B") || "\u5DEE\u7570"}\uFF0C\u7B49\u7BA1\u7406\u54E1\u5728 Portal \u540C\u610F`);
+    }
     const pk = `${tenant2}|${cand.id}`;
     let resumeFrom = progress2.get(pk)?.from ?? 0;
     let resumeHash = progress2.get(pk)?.hash;
     for (let step = 0; step < MAX_RESUME_STEPS2; step++) {
       const r = await installApp(env, tenant2, declaration, { coords, resumeFrom, resumeHash, origin: "market", catalogAuthor: cand.entry.author });
-      if (!r.ok) return skip2("failed", RETRY_AFTER_FAIL_MS2, (r.errors ?? [r.hint ?? "\u5B89\u88DD\u5931\u6557"]).join("\uFF1B"));
+      if (!r.ok) return await skip2("failed", RETRY_AFTER_FAIL_MS2, (r.errors ?? [r.hint ?? "\u5B89\u88DD\u5931\u6557"]).join("\uFF1B"));
       if (r.in_progress) {
         resumeFrom = r.resume_from ?? resumeFrom;
         resumeHash = r.resume_hash;
@@ -42274,15 +43780,455 @@ async function updateOne(env, tenant2, installed, cand, coords, now2, fetchImpl)
       console.info(`[app-auto-update] ${cand.id} ${cand.from}\u2192${cand.to} \u5DF2\u81EA\u52D5\u63DB\u4E0A\uFF08\u6C92\u6709\u6B0A\u9650\u5DEE\u7570\uFF09`);
       return res;
     }
-    return skip2("failed", RETRY_AFTER_FAIL_MS2, "\u5206\u6BB5\u5B89\u88DD\u8D85\u904E\u4E0A\u9650\uFF0C\u4E0B\u6B21\u6253\u958B Portal \u63A5\u8457\u88DD");
+    return await skip2("failed", RETRY_AFTER_FAIL_MS2, "\u5206\u6BB5\u5B89\u88DD\u8D85\u904E\u4E0A\u9650\uFF0C\u4E0B\u6B21\u6253\u958B Portal \u63A5\u8457\u88DD");
   } catch (e) {
-    return skip2("failed", RETRY_AFTER_FAIL_MS2, e instanceof Error ? e.message : String(e));
+    return await skip2("failed", RETRY_AFTER_FAIL_MS2, e instanceof Error ? e.message : String(e));
   }
 }
 
 // cypher-executor/src/routes/portal-data.ts
 init_app_system();
 init_run_explain();
+
+// cypher-executor/src/lib/chat-tool-turn.ts
+init_paused_runs();
+
+// cypher-executor/src/lib/chat-tools.ts
+var MAX_CHAT_TOOLS = 30;
+var MAX_DESC_CHARS = 160;
+function chatToolsOf(apps) {
+  const out = [];
+  for (const a of apps) {
+    if (a.status !== void 0 && a.status !== "active") continue;
+    for (const t of a.mcp?.tools ?? []) {
+      if (t.chat !== true) continue;
+      out.push({
+        id: `${a.id}.${t.name}`,
+        app_id: a.id,
+        app_name: a.name,
+        name: t.name,
+        description: t.description,
+        input_schema: t.input_schema,
+        wf_key: t.wf_key,
+        read_only: t.read_only === true,
+        ...t.map ? { map: t.map } : {}
+      });
+    }
+  }
+  out.sort((x, y) => x.id.localeCompare(y.id));
+  return out.slice(0, MAX_CHAT_TOOLS);
+}
+var CATALOG_TTL_MS = 6e4;
+var catalogCache = /* @__PURE__ */ new Map();
+async function cachedChatTools(tenant2, load, now2 = Date.now()) {
+  const hit = catalogCache.get(tenant2);
+  if (hit && now2 - hit.at < CATALOG_TTL_MS) return { tools: hit.tools, cached: true };
+  const tools = await load();
+  catalogCache.set(tenant2, { at: now2, tools });
+  return { tools, cached: false };
+}
+function propsOf(schema) {
+  const p = schema.properties;
+  return p && typeof p === "object" && !Array.isArray(p) ? p : {};
+}
+function requiredOf(schema) {
+  return Array.isArray(schema.required) ? schema.required.filter((x) => typeof x === "string") : [];
+}
+function coerceValue(p, v) {
+  if (v === null || v === void 0) return void 0;
+  if (Array.isArray(p.enum) && p.enum.length > 0) {
+    return p.enum.find((e) => String(e) === String(v));
+  }
+  switch (p.type) {
+    case "string": {
+      if (typeof v === "string") return v.trim() === "" ? void 0 : v.trim().slice(0, 1e3);
+      if (typeof v === "number" || typeof v === "boolean") return String(v);
+      return void 0;
+    }
+    case "integer":
+    case "number": {
+      const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+      if (!Number.isFinite(n)) return void 0;
+      return p.type === "integer" ? Number.isInteger(n) ? n : void 0 : n;
+    }
+    case "boolean": {
+      if (typeof v === "boolean") return v;
+      if (v === "true" || v === "\u662F") return true;
+      if (v === "false" || v === "\u5426") return false;
+      return void 0;
+    }
+    case "array":
+      return Array.isArray(v) ? v.slice(0, 50) : void 0;
+    case "object":
+      return v && typeof v === "object" && !Array.isArray(v) ? v : void 0;
+    default:
+      return v;
+  }
+}
+function coerceArgs(schema, raw2) {
+  const props = propsOf(schema);
+  const given = raw2 && typeof raw2 === "object" && !Array.isArray(raw2) ? raw2 : {};
+  const args = {};
+  const dropped = [];
+  for (const k of Object.keys(given)) {
+    if (!(k in props) || k.startsWith("_")) {
+      dropped.push(k);
+      continue;
+    }
+    const v = coerceValue(props[k], given[k]);
+    if (v !== void 0) args[k] = v;
+  }
+  const missing = requiredOf(schema).filter((k) => !(k in args));
+  return { args, missing, dropped };
+}
+function isObj3(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+function applyToolMap(map, args) {
+  if (!map) return args;
+  const out = {};
+  for (const [to, m] of Object.entries(map)) {
+    if (typeof m === "string") {
+      if (args[m] !== void 0) out[to] = args[m];
+    } else if (isObj3(m) && "const" in m) {
+      out[to] = m.const;
+    } else if (isObj3(m) && typeof m.param === "string") {
+      const v = args[m.param];
+      if (v !== void 0) out[to] = v;
+      else if ("default" in m && m.default !== void 0) out[to] = m.default;
+    }
+  }
+  return out;
+}
+function propLine(name, p, required) {
+  const kind = Array.isArray(p.enum) && p.enum.length > 0 ? `\u9650${p.enum.map(String).join("/")}` : p.type ?? "\u4EFB\u610F";
+  const desc = typeof p.description === "string" && p.description.trim() ? `\uFF1A${p.description.trim().slice(0, 50)}` : "";
+  return `${name}(${kind}${required ? ",\u5FC5\u586B" : ""})${desc}`;
+}
+function toolCatalogText(tools) {
+  return tools.map((t) => {
+    const props = propsOf(t.input_schema);
+    const req = new Set(requiredOf(t.input_schema));
+    const params = Object.keys(props).map((k) => propLine(k, props[k], req.has(k))).join("\uFF1B") || "\uFF08\u4E0D\u9700\u8981\u53C3\u6578\uFF09";
+    const desc = t.description.replace(/\s+/g, " ").trim().slice(0, MAX_DESC_CHARS);
+    return `- \u4EE3\u865F ${t.id}\uFF5C${t.app_name}\uFF5C${desc}\uFF5C\u53C3\u6578\uFF1A${params}`;
+  }).join("\n");
+}
+var ROUTER_SYSTEM = [
+  "\u4F60\u662F\u516C\u53F8\u5C0F\u5E6B\u624B\u7684\u300C\u5DE5\u4F5C\u5206\u6D3E\u54E1\u300D\u3002\u54E1\u5DE5\u7528\u4E00\u53E5\u8A71\u8AAA\u8981\u505A\u4EC0\u9EBC\uFF0C\u4F60\u5F9E\u4E0B\u9762\u300C\u53EF\u7528\u5DE5\u5177\u300D\u6311\u51FA**\u4E00\u500B**\u6700\u5C0D\u7684\uFF0C\u4E26\u628A\u54E1\u5DE5\u8A71\u88E1\u7684\u8CC7\u6599\u586B\u9032\u53C3\u6578\u3002",
+  "\u898F\u5247\uFF1A",
+  "1. \u53EA\u80FD\u6311\u300C\u53EF\u7528\u5DE5\u5177\u300D\u6E05\u55AE\u88E1\u6709\u7684\u4EE3\u865F\uFF0C\u53C3\u6578\u53EA\u80FD\u7528\u6E05\u55AE\u88E1\u5BEB\u7684\u540D\u5B57\u3002\u4E0D\u53EF\u4EE5\u81EA\u5DF1\u767C\u660E\u5DE5\u5177\u6216\u53C3\u6578\u3002",
+  '2. \u54E1\u5DE5\u662F\u5728\u300C\u554F\u77E5\u8B58\u300D\uFF08\u4EC0\u9EBC\u662F\u3001\u70BA\u4EC0\u9EBC\u3001\u600E\u9EBC\u8FA6\u3001\u898F\u5B9A\u662F\u4EC0\u9EBC\uFF09\u3001\u9592\u804A\u3001\u6216\u8A71\u88E1\u6C92\u6709\u8981\u4F60\u505A\u7684\u4E8B\u6642\uFF0C\u4E0D\u8981\u6311\u5DE5\u5177\uFF0C\u56DE {"tool":null}\u3002',
+  '3. \u4E0D\u78BA\u5B9A\u54EA\u4E00\u500B\u3001\u6216\u540C\u6A23\u7684\u8A71\u53EF\u4EE5\u5C0D\u5230\u597D\u5E7E\u500B\u5DE5\u5177\u800C\u5206\u4E0D\u51FA\u4F86\u6642\uFF0C\u4E0D\u8981\u731C\uFF0C\u56DE {"tool":null}\u3002',
+  "4. \u53C3\u6578\u53EA\u586B\u54E1\u5DE5\u8A71\u88E1\u660E\u78BA\u8AAA\u4E86\u7684\u503C\uFF1B\u6C92\u8AAA\u7684\u4E0D\u8981\u7DE8\uFF0C\u7559\u7A7A\u4E0D\u586B\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\uFF09\u3002\u54E1\u5DE5\u660E\u78BA\u8981\u505A\u67D0\u4E00\u985E\u4E8B\u3001\u53EA\u662F\u9084\u6C92\u7D66\u8CC7\u6599\u6642\uFF0C\u4ECD\u6311\u90A3\u500B\u5DE5\u5177\u3001args \u7559\u7A7A\uFF08\u4F8B\u5982\u300C\u5E6B\u6211\u67E5\u7279\u4F11\u300D\u2192 \u6311\u67E5\u7279\u4F11\u7684\u5DE5\u5177\uFF0Cargs \u70BA {}\uFF09\uFF1B\u9019\u8DDF\u7B2C 3 \u9EDE\u4E0D\u885D\u7A81\u2014\u2014\u7B2C 3 \u9EDE\u662F\u300C\u5206\u4E0D\u51FA\u662F\u54EA\u500B\u5DE5\u5177\u300D\u3002",
+  '5. \u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF0C\u683C\u5F0F {"tool":"<\u4EE3\u865F>","args":{"<\u53C3\u6578\u540D>":"<\u503C>"}} \u6216 {"tool":null}\uFF0C\u4E0D\u8981\u4EFB\u4F55\u5176\u4ED6\u6587\u5B57\u3002'
+].join("\n");
+function buildRouterPrompt(question, history, tools) {
+  const hist = history.length ? `
+
+\uFF1D\uFF1D \u5148\u524D\u7684\u5C0D\u8A71 \uFF1D\uFF1D
+${history.slice(-4).map((t) => `${t.role === "user" ? "\u54E1\u5DE5" : "\u5C0F\u5E6B\u624B"}\uFF1A${t.content.slice(0, 300)}`).join("\n")}` : "";
+  return `\uFF1D\uFF1D \u53EF\u7528\u5DE5\u5177 \uFF1D\uFF1D
+${toolCatalogText(tools)}${hist}
+
+\uFF1D\uFF1D \u54E1\u5DE5\u9019\u6B21\u8AAA\u7684\u8A71 \uFF1D\uFF1D
+${question.trim()}`;
+}
+function firstJsonObject(text) {
+  const s = text.replace(/```(?:json)?/gi, "");
+  for (let i = s.indexOf("{"); i >= 0 && i < s.length; i = s.indexOf("{", i + 1)) {
+    let depth = 0, inStr = false, esc2 = false;
+    for (let j = i; j < s.length; j++) {
+      const ch = s[j];
+      if (inStr) {
+        if (esc2) esc2 = false;
+        else if (ch === "\\") esc2 = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === "{") depth++;
+      else if (ch === "}" && --depth === 0) {
+        try {
+          return JSON.parse(s.slice(i, j + 1));
+        } catch {
+          break;
+        }
+      }
+    }
+  }
+  return void 0;
+}
+function parseRouterOutput(text, tools) {
+  const j = firstJsonObject(text);
+  if (!isObj3(j)) return { kind: "none", reason: "\u56DE\u7B54\u4E0D\u662F JSON \u7269\u4EF6" };
+  const id = j.tool;
+  if (id === null || id === void 0 || id === "" || id === "null") return { kind: "none", reason: "\u6A21\u578B\u5224\u65B7\u4E0D\u9700\u8981\u5DE5\u5177" };
+  if (typeof id !== "string") return { kind: "none", reason: "\u5DE5\u5177\u4EE3\u865F\u683C\u5F0F\u4E0D\u5C0D" };
+  const tool = tools.find((t) => t.id === id.trim()) ?? tools.find((t) => t.id.toLowerCase() === id.trim().toLowerCase());
+  if (!tool) return { kind: "none", reason: `\u76EE\u9304\u88E1\u6C92\u6709\u300C${id.slice(0, 60)}\u300D` };
+  const c = coerceArgs(tool.input_schema, j.args);
+  return { kind: "call", tool, args: c.args, missing: c.missing, dropped: c.dropped };
+}
+function valueText(v) {
+  const s = typeof v === "string" ? v : JSON.stringify(v);
+  return s.length > 80 ? `${s.slice(0, 80)}\u2026` : s;
+}
+function describeCall(tool, args) {
+  const entries = Object.entries(args).slice(0, 8);
+  const body2 = entries.length ? entries.map(([k, v]) => `${k}\uFF1D${valueText(v)}`).join("\uFF1B") : "\uFF08\u6C92\u6709\u5E36\u4EFB\u4F55\u8CC7\u6599\uFF09";
+  return `${tool.app_name}\u300C${tool.name}\u300D\uFF1A${tool.description.replace(/\s+/g, " ").trim().slice(0, 100)}\u3002\u5E36\u7684\u8CC7\u6599\uFF1A${body2}`;
+}
+function missingText(tool, missing) {
+  const props = propsOf(tool.input_schema);
+  const names = missing.map((m) => {
+    const d = props[m]?.description;
+    return typeof d === "string" && d.trim() ? `${m}\uFF08${d.trim().slice(0, 30)}\uFF09` : m;
+  });
+  return `\u8981\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\uFF0C\u9084\u9700\u8981\u4F60\u544A\u8A34\u6211\uFF1A${names.join("\u3001")}\u3002\u88DC\u4E0A\u4E4B\u5F8C\u518D\u8AAA\u4E00\u6B21\u5C31\u597D\uFF0C\u9019\u6B21\u6211\u5148\u6C92\u6709\u52D5\u624B\u3002`;
+}
+var CONFIRM_CODE_KEY = "\u78BA\u8A8D\u78BC";
+var CONFIRM_DECISION_KEY = "\u6C7A\u5B9A";
+var CONFIRM_RUN = "\u57F7\u884C";
+var CONFIRM_CANCEL = "\u53D6\u6D88";
+var CONFIRM_REPLY_RE = new RegExp(`${CONFIRM_DECISION_KEY}\uFF1A(${CONFIRM_RUN}|${CONFIRM_CANCEL})\uFF1B${CONFIRM_CODE_KEY}\uFF1A(apv_[0-9a-f]{24})`);
+function parseConfirmReply(question) {
+  const m = CONFIRM_REPLY_RE.exec(question);
+  return m ? { decision: m[1] === CONFIRM_RUN ? "run" : "cancel", code: m[2] } : null;
+}
+function confirmSurface(code, title, body2) {
+  const btn = (id, labelId, decision) => ({
+    id,
+    component: "Button",
+    child: labelId,
+    ...decision === CONFIRM_RUN ? { variant: "primary" } : {},
+    action: { event: { name: "reply", context: { [CONFIRM_DECISION_KEY]: decision, [CONFIRM_CODE_KEY]: code } } }
+  });
+  return {
+    components: [
+      { id: "root", component: "Card", child: "col" },
+      { id: "col", component: "Column", children: ["t", "b", "row"] },
+      { id: "t", component: "Text", text: title.slice(0, 80), variant: "h2" },
+      { id: "b", component: "Text", text: body2.slice(0, 600) },
+      { id: "row", component: "Row", children: ["run", "cancel"] },
+      btn("run", "runl", CONFIRM_RUN),
+      { id: "runl", component: "Text", text: "\u78BA\u8A8D\u57F7\u884C" },
+      btn("cancel", "cancell", CONFIRM_CANCEL),
+      { id: "cancell", component: "Text", text: "\u53D6\u6D88" }
+    ],
+    data: {}
+  };
+}
+function unwrapToolResult(data) {
+  let inner = data;
+  for (let i = 0; i < 2 && isObj3(inner) && "success" in inner && "data" in inner; i++) inner = inner.data;
+  if (isObj3(inner) && typeof inner.status === "number" && "body" in inner) {
+    if (inner.status >= 200 && inner.status < 300) return { ok: true, value: inner.body };
+    const b = inner.body;
+    const msg2 = isObj3(b) && typeof b.message === "string" ? b.message : JSON.stringify(b);
+    return { ok: false, value: inner.body, error: `\u5C0D\u65B9\u56DE ${inner.status}\uFF1A${String(msg2).slice(0, 300)}` };
+  }
+  return { ok: true, value: inner ?? null };
+}
+var MAX_RESULT_CHARS = 3e3;
+function resultText(value) {
+  const s = typeof value === "string" ? value : JSON.stringify(value, null, 2) ?? "";
+  return s.length > MAX_RESULT_CHARS ? `${s.slice(0, MAX_RESULT_CHARS)}
+\uFF08\u4EE5\u4E0B\u7701\u7565\uFF09` : s;
+}
+var SUMMARY_SYSTEM = [
+  "\u4F60\u662F\u516C\u53F8\u5C0F\u5E6B\u624B\uFF0C\u7528\u6B63\u9AD4\u4E2D\u6587\u3001\u767D\u8A71\u56DE\u7B54\u54E1\u5DE5\u3002\u54E1\u5DE5\u8ACB\u4F60\u505A\u4E00\u4EF6\u4E8B\uFF0C\u7CFB\u7D71\u5DF2\u7D93\u57F7\u884C\u5B8C\uFF0C\u4E0B\u9762\u662F\u300C\u57F7\u884C\u7D50\u679C\u300D\u3002",
+  "\u898F\u5247\uFF1A\u53EA\u6839\u64DA\u57F7\u884C\u7D50\u679C\u8B1B\uFF0C\u4E0D\u53EF\u4EE5\u88DC\u5145\u7D50\u679C\u88E1\u6C92\u6709\u7684\u4E8B\u3001\u4E0D\u53EF\u4EE5\u731C\uFF1B\u6578\u5B57\u3001\u59D3\u540D\u3001\u65E5\u671F\u3001\u55AE\u865F\u7167\u7D50\u679C\u539F\u6A23\u5BEB\u3002",
+  "\u5148\u8B1B\u300C\u505A\u5B8C\u4E86\u4EC0\u9EBC\u300D\u6216\u300C\u67E5\u5230\u4EC0\u9EBC\u300D\uFF0C\u518D\u5217\u91CD\u9EDE\uFF1B\u7D50\u679C\u662F\u7A7A\u7684\u5C31\u8AAA\u5DF2\u7D93\u57F7\u884C\u3001\u6C92\u6709\u56DE\u50B3\u5167\u5BB9\u3002\u56DE\u7B54\u7C21\u77ED\u3002"
+].join("\n");
+function buildSummaryPrompt(question, tool, ok, text) {
+  return `\uFF1D\uFF1D \u54E1\u5DE5\u8AAA\u7684\u8A71 \uFF1D\uFF1D
+${question.trim()}
+
+\uFF1D\uFF1D \u57F7\u884C\u7684\u5DE5\u5177 \uFF1D\uFF1D
+${tool.app_name}\u300C${tool.name}\u300D
+
+\uFF1D\uFF1D \u57F7\u884C${ok ? "\u7D50\u679C" : "\u5931\u6557\u7684\u539F\u56E0"} \uFF1D\uFF1D
+${text}`;
+}
+function fallbackAnswer(tool, ok, text) {
+  return ok ? `\u5DF2\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u3002\u7D50\u679C\uFF1A
+${text}` : `\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u6C92\u6709\u6210\u529F\uFF1A${text}`;
+}
+
+// cypher-executor/src/lib/chat-tools-run.ts
+init_app_system();
+init_webhook_handlers();
+init_execution_logger();
+init_caller_verify();
+init_portal_actor();
+async function loadChatTools(env, tenant2) {
+  return cachedChatTools(tenant2, async () => chatToolsOf(await listInstalledApps(env, tenant2)));
+}
+async function freshChatTool(env, tenant2, appId, toolName) {
+  const app2 = await getInstalledApp(env, tenant2, appId);
+  if (!app2 || app2.status !== "active") return null;
+  return chatToolsOf([app2]).find((t) => t.name === toolName) ?? null;
+}
+async function runChatTool(env, tenant2, user, tool, args, ctx) {
+  const raw2 = await appStore(env).get(workflowKvKey(tenant2, tool.wf_key), "text");
+  if (!raw2) return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u4E0D\u5728\u9019\u53F0\u4E0A\uFF08App \u53EF\u80FD\u5DF2\u79FB\u9664\u6216\u88DD\u58DE\u4E86\uFF09`, duration_ms: 0 };
+  let graph;
+  try {
+    const parsed = JSON.parse(raw2);
+    if (!parsed.graph) throw new Error("no graph");
+    graph = parsed.graph;
+  } catch {
+    return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u5B9A\u7FA9\u640D\u6BC0`, duration_ms: 0 };
+  }
+  const payload = { ...applyToolMap(tool.map, args), _tool: tool.id, _triggered_by: "chat" };
+  delete payload._portal_actor;
+  delete payload._caller;
+  const actor = await signPortalActor(env, tenant2, user);
+  if (actor) payload._portal_actor = actor;
+  const gated = await resolveCaller(env, tenant2, graph, payload, ctx ? (p) => ctx.waitUntil(p) : void 0);
+  if (!gated.ok) return { ok: false, error: gated.error, duration_ms: 0 };
+  const result = await executeWebhookGraph(env, graph, gated.context, tool.wf_key, tenant2, ctx);
+  const g = graph;
+  const verdict = writeExecutionVerdict(
+    env,
+    typeof g.id === "string" ? g.id : tool.wf_key,
+    Array.isArray(g.nodes) ? g.nodes : [],
+    result.success ? "success" : "failed",
+    result.duration_ms,
+    result.error ?? "",
+    { ...payload, _portal_actor: void 0, _triggered_by: "chat" },
+    tenant2,
+    void 0,
+    result.failed_node
+  );
+  if (ctx) ctx.waitUntil(verdict);
+  else await verdict;
+  if (!result.success) {
+    return { ok: false, error: result.error ?? "\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557", duration_ms: result.duration_ms, ...result.failed_node ? { failed_node: result.failed_node } : {} };
+  }
+  const un = unwrapToolResult(result.data);
+  if (!un.ok) return { ok: false, error: un.error ?? "\u57F7\u884C\u6C92\u6709\u6210\u529F", duration_ms: result.duration_ms };
+  return { ok: true, value: un.value, duration_ms: result.duration_ms };
+}
+
+// cypher-executor/src/lib/chat-tool-turn.ts
+var info = (tool, status, extra = {}) => ({ id: tool.id, app: tool.app_name, name: tool.name, status, read_only: tool.read_only, ...extra });
+async function summarize(input, tool, question, ok, text) {
+  const config = await input.getConfig();
+  if (config) {
+    const r = await runExtractAi(input.env, input.tenant, config, {
+      system: SUMMARY_SYSTEM,
+      prompt: buildSummaryPrompt(question, tool, ok, text),
+      maxTokens: 600,
+      temperature: 0.1,
+      jsonObject: false
+    }).catch(() => null);
+    if (r?.ok) {
+      const t = normalizeAiText(r.out).text.trim();
+      if (t) return { answer: t, model: r.model };
+    }
+  }
+  return { answer: fallbackAnswer(tool, ok, text), model: "chat-tool" };
+}
+async function runAndAnswer(input, tool, args, question) {
+  const run2 = await runChatTool(input.env, input.tenant, input.user, tool, args, input.ctx);
+  if (run2.ok) {
+    const s2 = await summarize(input, tool, question, true, resultText(run2.value));
+    return { handled: true, answer: s2.answer, model: s2.model, tool: info(tool, "ran", { duration_ms: run2.duration_ms }) };
+  }
+  const s = await summarize(input, tool, question, false, run2.error);
+  return { handled: true, answer: s.answer, model: s.model, tool: info(tool, "failed", { duration_ms: run2.duration_ms }) };
+}
+async function chatConfirmTurn(input) {
+  const reply = parseConfirmReply(input.question);
+  if (!reply) return { handled: false };
+  const stub = (status) => ({ id: "", app: "", name: "", status });
+  const taken = await takeApproval(input.env.EXEC_CONTEXT, reply.code, input.user.login);
+  if (!taken.ok) {
+    const msg2 = taken.reason === "not_yours" ? "\u9019\u5F35\u78BA\u8A8D\u4E0D\u662F\u4F60\u9001\u51FA\u7684\uFF0C\u6211\u6C92\u6709\u57F7\u884C\u3002" : taken.reason === "expired" ? `\u9019\u5F35\u78BA\u8A8D\u5DF2\u7D93\u8D85\u904E ${APPROVAL_TTL_MS / 6e4} \u5206\u9418\uFF0C\u70BA\u4E86\u5B89\u5168\u6211\u6C92\u6709\u57F7\u884C\u3002\u60F3\u505A\u7684\u8A71\u518D\u8DDF\u6211\u8AAA\u4E00\u6B21\u3002` : "\u9019\u5F35\u78BA\u8A8D\u5DF2\u7D93\u8655\u7406\u904E\u4E86\uFF08\u6216\u5DF2\u7D93\u5931\u6548\uFF09\uFF0C\u6211\u6C92\u6709\u518D\u57F7\u884C\u4E00\u6B21\u3002\u60F3\u505A\u7684\u8A71\u518D\u8DDF\u6211\u8AAA\u4E00\u6B21\u3002";
+    return { handled: true, answer: msg2, model: "chat-tool", tool: stub(taken.reason) };
+  }
+  const a = taken.approval;
+  const fresh = await freshChatTool(input.env, input.tenant, a.app_id, a.tool_name);
+  const asTool = (t) => t ?? {
+    id: `${a.app_id}.${a.tool_name}`,
+    app_id: a.app_id,
+    app_name: a.app_id,
+    name: a.tool_name,
+    description: "",
+    input_schema: {},
+    wf_key: a.wf_key,
+    read_only: false
+  };
+  if (reply.decision === "cancel") {
+    return { handled: true, answer: `\u597D\uFF0C\u5DF2\u53D6\u6D88\uFF0C\u6C92\u6709\u57F7\u884C\u3002\uFF08${a.summary.slice(0, 60)}\uFF09`, model: "chat-tool", tool: info(asTool(fresh), "cancelled") };
+  }
+  if (!fresh) {
+    return {
+      handled: true,
+      answer: "\u9019\u500B\u529F\u80FD\u525B\u525B\u88AB\u79FB\u9664\u6216\u95DC\u9589\u4E86\uFF08App \u5728\u4F60\u6309\u78BA\u8A8D\u4E4B\u524D\u88AB\u66F4\u65B0\u904E\uFF09\uFF0C\u70BA\u4E86\u5B89\u5168\u6211\u6C92\u6709\u57F7\u884C\u3002",
+      model: "chat-tool",
+      tool: info(asTool(null), "removed")
+    };
+  }
+  const c = coerceArgs(fresh.input_schema, a.args);
+  if (c.missing.length > 0) {
+    return { handled: true, answer: `\u9019\u500B\u529F\u80FD\u7684\u5FC5\u586B\u6B04\u4F4D\u5728\u4F60\u6309\u78BA\u8A8D\u4E4B\u524D\u6539\u4E86\uFF08\u73FE\u5728\u9084\u8981\uFF1A${c.missing.join("\u3001")}\uFF09\uFF0C\u6211\u6C92\u6709\u57F7\u884C\u3002\u8ACB\u518D\u8AAA\u4E00\u6B21\u3002`, model: "chat-tool", tool: info(fresh, "missing_args") };
+  }
+  return runAndAnswer(input, fresh, c.args, a.question);
+}
+async function chatToolTurn(input) {
+  let tools;
+  try {
+    tools = (await loadChatTools(input.env, input.tenant)).tools;
+  } catch (e) {
+    console.warn("[chat-tools] \u8B80\u76EE\u9304\u5931\u6557\uFF0C\u9019\u4E00\u8F2A\u7167\u820A\u8D70\u77E5\u8B58\u5EAB\uFF1A", e instanceof Error ? e.message : e);
+    return { handled: false };
+  }
+  if (tools.length === 0) return { handled: false };
+  const config = await input.getConfig();
+  if (!config) return { handled: false };
+  const r = await runExtractAi(input.env, input.tenant, config, {
+    system: ROUTER_SYSTEM,
+    prompt: buildRouterPrompt(input.question, input.history, tools),
+    maxTokens: 300,
+    temperature: 0,
+    jsonObject: true
+  }).catch(() => null);
+  if (!r?.ok) return { handled: false };
+  const decision = parseRouterOutput(normalizeAiText(r.out).text, tools);
+  if (decision.kind === "none") return { handled: false };
+  const { tool, args, missing } = decision;
+  if (missing.length > 0) {
+    return { handled: true, answer: missingText(tool, missing), model: r.model, tool: info(tool, "missing_args") };
+  }
+  if (tool.read_only) {
+    const t = await runAndAnswer(input, tool, args, input.question);
+    return t;
+  }
+  const summary = describeCall(tool, args);
+  const code = await persistApproval(input.env.EXEC_CONTEXT, input.tenant, {
+    kind: "chat_tool",
+    login: input.user.login,
+    app_id: tool.app_id,
+    tool_name: tool.name,
+    wf_key: tool.wf_key,
+    args,
+    summary,
+    question: input.question.slice(0, 500)
+  });
+  return {
+    handled: true,
+    answer: `\u6211\u6E96\u5099\u5E6B\u4F60\u57F7\u884C\uFF1A${summary}
+\u9019\u500B\u52D5\u4F5C\u6703\u6539\u52D5\u8CC7\u6599\uFF0C\u6240\u4EE5\u6211\u5148\u6C92\u6709\u52D5\u624B\u3002\u78BA\u8A8D\u6C92\u554F\u984C\u8ACB\u6309\u4E0B\u9762\u7684\u300C\u78BA\u8A8D\u57F7\u884C\u300D\uFF0C\u4E0D\u8981\u5C31\u6309\u300C\u53D6\u6D88\u300D\uFF08${APPROVAL_TTL_MS / 6e4} \u5206\u9418\u5167\u6709\u6548\uFF09\u3002`,
+    model: r.model,
+    surface: confirmSurface(code, `\u8981\u57F7\u884C\u300C${tool.name}\u300D\u55CE\uFF1F`, summary),
+    tool: info(tool, "needs_confirm")
+  };
+}
+
+// cypher-executor/src/routes/portal-data.ts
 init_kbdb_trace();
 
 // cypher-executor/src/lib/proofread-store.ts
@@ -42521,12 +44467,12 @@ async function kFetch3(env, path, init) {
     throw new ProofreadStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex10(input) {
+async function sha256Hex11(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function shortHash(input) {
-  return (await sha256Hex10(input)).slice(0, 16);
+  return (await sha256Hex11(input)).slice(0, 16);
 }
 var ensured2 = /* @__PURE__ */ new Set();
 async function ensureTemplate6(env, name) {
@@ -42610,7 +44556,7 @@ async function patch(env, id, values) {
 }
 async function upsertByKey(env, template, key, values) {
   await ensureTemplate6(env, template);
-  const k = await sha256Hex10(`${template}:${key}`);
+  const k = await sha256Hex11(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   if (ids[0]) {
     await patch(env, ids[0], values);
@@ -42619,7 +44565,7 @@ async function upsertByKey(env, template, key, values) {
   return create(env, template, { ...values, k });
 }
 async function getByKey(env, template, key) {
-  const k = await sha256Hex10(`${template}:${key}`);
+  const k = await sha256Hex11(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   return ids[0] ? getRec(env, ids[0]) : null;
 }
@@ -44286,10 +46232,10 @@ portalDataRouter.get(
       }
     }));
     for (const x of steps) {
-      const info = recipeInfo.get(x.component);
-      if (!info) continue;
-      if (info.name) x.recipe_name = info.name;
-      if (!x.host && info.host) x.host = info.host;
+      const info2 = recipeInfo.get(x.component);
+      if (!info2) continue;
+      if (info2.name) x.recipe_name = info2.name;
+      if (!x.host && info2.host) x.host = info2.host;
     }
     let io = { reads: [], writes: [], calls: [] };
     try {
@@ -44409,7 +46355,7 @@ portalDataRouter.get(
     const tenant2 = knowledgeOwner(c.env);
     const [apps0, catalog] = await Promise.all([listInstalledApps(c.env, tenant2), resolveCatalog(c.env)]);
     const apps = await withBuiltinApps(c, tenant2, apps0);
-    const info = (a) => updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION);
+    const info2 = (a) => updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION);
     if (autoUpdateEnabled(c.env) && autoUpdateCandidates(apps, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION).length > 0) {
       try {
         c.executionCtx.waitUntil(
@@ -44419,11 +46365,11 @@ portalDataRouter.get(
       }
     }
     return c.json({
-      apps: apps.map((a) => ({ ...summarizeApp(a), ...info(a) })),
+      apps: apps.map((a) => ({ ...summarizeApp(a), ...info2(a) })),
       count: apps.length,
       // #140：要先更新平台才裝得進去的不算「可更新」（紅點只在用戶真能動手時亮）。
       updates_available: apps.filter((a) => {
-        const u = info(a);
+        const u = info2(a);
         return u.update_available && !u.engine_blocked;
       }).length
     });
@@ -45420,97 +47366,127 @@ function toChatCards(cards, account, accountId, passages = []) {
 portalDataRouter.post(
   "/portal/data/ask",
   (c) => run(c, async () => {
-    const auth = await requirePortalUser(c);
-    if (!auth.ok) return auth.res;
-    const body2 = await c.req.json().catch(() => null);
-    const question = typeof body2?.question === "string" ? body2.question.trim().slice(0, 500) : "";
-    if (!question) return c.json({ error: "question \u5FC5\u586B" }, 400);
-    const history = sanitizeHistory(body2?.history);
-    const q = normalizeCjkQuery(retrievalQuery(question, history));
-    c.header("Cache-Control", "no-store");
-    const libraries = parseLibraries(auth.user.values.libraries);
-    const selfLabel = "\u672C\u5E33\u865F";
-    const scope = Array.isArray(body2?.scope) ? new Set(body2.scope.filter((x) => typeof x === "string")) : null;
-    if (scope && scope.size === 0) return c.json({ error: "\u8ACB\u81F3\u5C11\u9078\u4E00\u500B\u8981\u67E5\u7684\u7BC4\u570D" }, 400);
-    const skipSelf = scope !== null && !scope.has("self");
-    const selfP = skipSelf ? Promise.resolve({ ok: false, detail: "", skipped: true }) : libraries.length === 0 ? Promise.resolve({ ok: false, detail: "\u9019\u500B\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1\u3002" }) : retrieveForLibraries(c.env, libraries, q).then(async (r) => r.ok ? { ok: true, cards: toChatCards(r.body.cards, selfLabel, "self", r.body.passages) } : { ok: false, detail: `\u672C\u5E33\u865F\u77E5\u8B58\u5EAB\u8B80\u53D6\u5931\u6557\uFF08HTTP ${r.res.status}\uFF09` });
-    const allLinks = await listStoredLinks(c.env, auth.user.recordId).catch(() => []);
-    const links = scope ? allLinks.filter((l) => scope.has(l.link_id)) : allLinks;
-    const companyIds = new Set(allLinks.filter((l) => l.company).map((l) => l.link_id));
-    const remoteP = links.map(
-      (l) => callStoredLink(
-        c.env,
-        auth.user.recordId,
-        l,
-        `/portal/link/retrieve?q=${encodeURIComponent(q)}`
-      ).then((r) => ({ link: l, r }))
-    );
-    const [self, ...remotes] = await Promise.all([selfP, ...remoteP]);
-    const perAccount = [];
-    const accounts = [];
-    if (self.ok) {
-      perAccount.push(self.cards);
-      accounts.push({ id: "self", label: selfLabel, ok: true, count: self.cards.length });
-    } else if (!("skipped" in self && self.skipped)) {
-      accounts.push({ id: "self", label: selfLabel, ok: false, count: 0, reason: "unavailable", detail: self.detail });
-    }
-    for (const { link, r } of remotes) {
-      const label = link.label || link.remote_account || link.base_url;
-      if (r.ok) {
-        const cards2 = Array.isArray(r.body.cards) ? r.body.cards : [];
-        const remotePassages = Array.isArray(r.body.passages) ? r.body.passages : [];
-        perAccount.push(toChatCards(cards2, label, link.link_id, remotePassages));
-        accounts.push({ id: link.link_id, label, ok: true, count: cards2.length + remotePassages.length, ...link.company ? { company: true } : {} });
-      } else if (link.company && r.reason === "revoked") {
-        await deleteLink(c.env, auth.user.recordId, link.link_id).catch(() => false);
-        accounts.push({
-          id: link.link_id,
-          label,
-          ok: false,
-          count: 0,
-          reason: "revoked",
-          removed: true,
-          company: true,
-          detail: `\u300C${label}\u300D\u5DF2\u628A\u4F60\u79FB\u51FA\u6216\u6536\u56DE\u9080\u8ACB\uFF0C\u9019\u5BB6\u516C\u53F8\u7684\u9023\u7D50\u5DF2\u5F9E\u9019\u88E1\u79FB\u9664\uFF0C\u4E4B\u524D\u5F15\u7528\u5B83\u7684\u5167\u5BB9\u4E5F\u6703\u6E05\u6389`
+    const t0 = Date.now();
+    const traced = await withKbdbTrace(() => handleAsk());
+    const out = traced.value;
+    const rows = kbdbRowsTotal(traced.marks, void 0);
+    out.headers.set("Server-Timing", [["ask_total", Date.now() - t0], ["kbdb_rows_total", rows.read], ["kbdb_wrows_total", rows.written]].map(([n, d]) => `${n};dur=${d}`).join(", "));
+    return out;
+    async function handleAsk() {
+      const auth = await requirePortalUser(c);
+      if (!auth.ok) return auth.res;
+      const body2 = await c.req.json().catch(() => null);
+      const question = typeof body2?.question === "string" ? body2.question.trim().slice(0, 500) : "";
+      if (!question) return c.json({ error: "question \u5FC5\u586B" }, 400);
+      const history = sanitizeHistory(body2?.history);
+      const q = normalizeCjkQuery(retrievalQuery(question, history));
+      c.header("Cache-Control", "no-store");
+      let configP;
+      const getConfig = () => configP ??= readExtractAiConfig(c.env).catch(() => void 0);
+      const toolInput = {
+        env: c.env,
+        tenant: knowledgeOwner(c.env),
+        user: { login: String(auth.user.values.email ?? ""), role: String(auth.user.values.role ?? "user") },
+        getConfig,
+        question,
+        history,
+        ctx: c.executionCtx
+      };
+      const turn = parseConfirmReply(question) ? await chatConfirmTurn(toolInput) : await chatToolTurn(toolInput);
+      if (turn.handled) {
+        return c.json({
+          answer: turn.answer,
+          model: turn.model,
+          ...turn.surface ? { surface: turn.surface } : {},
+          tool: turn.tool,
+          cards: [],
+          accounts: []
         });
-      } else {
-        accounts.push({ id: link.link_id, label, ok: false, count: 0, reason: r.reason, detail: r.detail, ...link.company ? { company: true } : {} });
       }
+      const libraries = parseLibraries(auth.user.values.libraries);
+      const selfLabel = "\u672C\u5E33\u865F";
+      const scope = Array.isArray(body2?.scope) ? new Set(body2.scope.filter((x) => typeof x === "string")) : null;
+      if (scope && scope.size === 0) return c.json({ error: "\u8ACB\u81F3\u5C11\u9078\u4E00\u500B\u8981\u67E5\u7684\u7BC4\u570D" }, 400);
+      const skipSelf = scope !== null && !scope.has("self");
+      const selfP = skipSelf ? Promise.resolve({ ok: false, detail: "", skipped: true }) : libraries.length === 0 ? Promise.resolve({ ok: false, detail: "\u9019\u500B\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1\u3002" }) : retrieveForLibraries(c.env, libraries, q).then(async (r) => r.ok ? { ok: true, cards: toChatCards(r.body.cards, selfLabel, "self", r.body.passages) } : { ok: false, detail: `\u672C\u5E33\u865F\u77E5\u8B58\u5EAB\u8B80\u53D6\u5931\u6557\uFF08HTTP ${r.res.status}\uFF09` });
+      const allLinks = await listStoredLinks(c.env, auth.user.recordId).catch(() => []);
+      const links = scope ? allLinks.filter((l) => scope.has(l.link_id)) : allLinks;
+      const companyIds = new Set(allLinks.filter((l) => l.company).map((l) => l.link_id));
+      const remoteP = links.map(
+        (l) => callStoredLink(
+          c.env,
+          auth.user.recordId,
+          l,
+          `/portal/link/retrieve?q=${encodeURIComponent(q)}`
+        ).then((r) => ({ link: l, r }))
+      );
+      const [self, ...remotes] = await Promise.all([selfP, ...remoteP]);
+      const perAccount = [];
+      const accounts = [];
+      if (self.ok) {
+        perAccount.push(self.cards);
+        accounts.push({ id: "self", label: selfLabel, ok: true, count: self.cards.length });
+      } else if (!("skipped" in self && self.skipped)) {
+        accounts.push({ id: "self", label: selfLabel, ok: false, count: 0, reason: "unavailable", detail: self.detail });
+      }
+      for (const { link, r } of remotes) {
+        const label = link.label || link.remote_account || link.base_url;
+        if (r.ok) {
+          const cards2 = Array.isArray(r.body.cards) ? r.body.cards : [];
+          const remotePassages = Array.isArray(r.body.passages) ? r.body.passages : [];
+          perAccount.push(toChatCards(cards2, label, link.link_id, remotePassages));
+          accounts.push({ id: link.link_id, label, ok: true, count: cards2.length + remotePassages.length, ...link.company ? { company: true } : {} });
+        } else if (link.company && r.reason === "revoked") {
+          await deleteLink(c.env, auth.user.recordId, link.link_id).catch(() => false);
+          accounts.push({
+            id: link.link_id,
+            label,
+            ok: false,
+            count: 0,
+            reason: "revoked",
+            removed: true,
+            company: true,
+            detail: `\u300C${label}\u300D\u5DF2\u628A\u4F60\u79FB\u51FA\u6216\u6536\u56DE\u9080\u8ACB\uFF0C\u9019\u5BB6\u516C\u53F8\u7684\u9023\u7D50\u5DF2\u5F9E\u9019\u88E1\u79FB\u9664\uFF0C\u4E4B\u524D\u5F15\u7528\u5B83\u7684\u5167\u5BB9\u4E5F\u6703\u6E05\u6389`
+          });
+        } else {
+          accounts.push({ id: link.link_id, label, ok: false, count: 0, reason: r.reason, detail: r.detail, ...link.company ? { company: true } : {} });
+        }
+      }
+      const merged = mergeCards(perAccount);
+      const selfCards = merged.filter((cd) => cd.account_id === "self");
+      const ov = await proofreadOverlay(c.env, auth.user.recordId, selfCards);
+      const corrected = new Map(ov.cards.map((cd) => [`${cd.library}\u241F${cd.page_name}`, cd.content]));
+      const cards = merged.map((cd) => cd.account_id === "self" ? { ...cd, content: corrected.get(`${cd.library}\u241F${cd.page_name}`) ?? cd.content } : cd);
+      const publicCards = (cited) => cards.map((cd, i) => ({
+        n: i + 1,
+        account: cd.account,
+        account_id: cd.account_id,
+        // 公司來的卡（#510）：只在這一次回答裡用，不存進我的庫；前端要標「來自公司」、被移出時清掉
+        ...companyIds.has(cd.account_id) ? { company: true } : {},
+        library: cd.library,
+        page_name: cd.page_name,
+        found_by: cd.found_by,
+        location: cd.location,
+        // 點開卡片時先看得到內容（別的帳號的卡要登入那邊才讀得到整張，這裡給前 600 字）
+        excerpt: cd.content.length > 600 ? `${cd.content.slice(0, 600)}\u2026` : cd.content,
+        cited: cited.has(i + 1)
+      }));
+      const config = await getConfig();
+      if (!config) return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable", accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
+      const ans = await answerFromCards(c.env, knowledgeOwner(c.env), config, question, cards, history);
+      if (!ans.ok) {
+        return c.json({ error: `AI \u56DE\u7B54\u5931\u6557\uFF1A${ans.error}`, code: ans.code, accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
+      }
+      return c.json({
+        answer: ans.answer,
+        model: ans.model,
+        ...ans.surface ? { surface: ans.surface } : {},
+        cards: publicCards(new Set(citedNumbers(ans.answer, cards.length))),
+        accounts,
+        probe: ov.probe,
+        ...ov.unavailable ? { proofread_unavailable: true } : {}
+      });
     }
-    const merged = mergeCards(perAccount);
-    const selfCards = merged.filter((cd) => cd.account_id === "self");
-    const ov = await proofreadOverlay(c.env, auth.user.recordId, selfCards);
-    const corrected = new Map(ov.cards.map((cd) => [`${cd.library}\u241F${cd.page_name}`, cd.content]));
-    const cards = merged.map((cd) => cd.account_id === "self" ? { ...cd, content: corrected.get(`${cd.library}\u241F${cd.page_name}`) ?? cd.content } : cd);
-    const publicCards = (cited) => cards.map((cd, i) => ({
-      n: i + 1,
-      account: cd.account,
-      account_id: cd.account_id,
-      // 公司來的卡（#510）：只在這一次回答裡用，不存進我的庫；前端要標「來自公司」、被移出時清掉
-      ...companyIds.has(cd.account_id) ? { company: true } : {},
-      library: cd.library,
-      page_name: cd.page_name,
-      found_by: cd.found_by,
-      location: cd.location,
-      // 點開卡片時先看得到內容（別的帳號的卡要登入那邊才讀得到整張，這裡給前 600 字）
-      excerpt: cd.content.length > 600 ? `${cd.content.slice(0, 600)}\u2026` : cd.content,
-      cited: cited.has(i + 1)
-    }));
-    const config = await readExtractAiConfig(c.env).catch(() => void 0);
-    if (!config) return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable", accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
-    const ans = await answerFromCards(c.env, knowledgeOwner(c.env), config, question, cards, history);
-    if (!ans.ok) {
-      return c.json({ error: `AI \u56DE\u7B54\u5931\u6557\uFF1A${ans.error}`, code: ans.code, accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
-    }
-    return c.json({
-      answer: ans.answer,
-      model: ans.model,
-      ...ans.surface ? { surface: ans.surface } : {},
-      cards: publicCards(new Set(citedNumbers(ans.answer, cards.length))),
-      accounts,
-      probe: ov.probe,
-      ...ov.unavailable ? { proofread_unavailable: true } : {}
-    });
   })
 );
 function linkSaveFailure(c, e) {
@@ -45704,6 +47680,23 @@ portalDataRouter.get(
     }
     const flat = await readFlatBook(c.env, tenant2);
     return c.json({ books, flat: flat.sections, blocked: flat.blocked, sources: flat.sources, can_approve: ruleIsAdmin(auth), token_configured: !!c.env.RULE_REPO_TOKEN });
+  })
+);
+var VALID_EXPORT_TARGETS = /* @__PURE__ */ new Set(["all", "codex", "antigravity", "claudecode"]);
+portalDataRouter.get(
+  "/portal/data/rules/export",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const rawTarget = String(c.req.query("target") || "all").trim().toLowerCase();
+    if (!VALID_EXPORT_TARGETS.has(rawTarget)) {
+      return c.json({ error: "target \u53EA\u80FD\u662F all\u3001codex\u3001antigravity \u6216 claudecode" }, 400);
+    }
+    const tenant2 = knowledgeOwner(c.env);
+    await withBuiltinApps(c, tenant2, await listInstalledApps(c.env, tenant2));
+    const bundle = await exportRulebookBundle(c.env, tenant2, { target: rawTarget });
+    c.header("Cache-Control", "no-store");
+    return c.json(bundle);
   })
 );
 var SRC_ADMIN_ONLY = { error: "\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5\u639B\u4E0A\u6216\u79FB\u9664\u898F\u7AE0\u4F86\u6E90", hint: "\u8ACB\u4F60\u7684\u7BA1\u7406\u54E1\u4F86\u505A\uFF0C\u6216\u8ACB\u4ED6\u628A\u4F60\u8A2D\u6210\u7BA1\u7406\u54E1\u3002" };
@@ -47524,7 +49517,7 @@ init_ui_catalog_generated();
 var CATALOG2 = ui_catalog_generated_default;
 var UI_CATALOG_ID = CATALOG2.catalog_id;
 var UI_PROTOCOL_VERSION = CATALOG2.protocol_version;
-function summarize(c) {
+function summarize2(c) {
   return {
     canonical_id: c.canonical_id,
     component: c.a2ui.component,
@@ -47542,7 +49535,7 @@ function listUiComponents(q) {
   const hit = needle ? all.filter(
     (c) => [c.canonical_id, c.a2ui.component, c.display_name, c.description, c.renders, ...c.tags].join(" ").toLowerCase().includes(needle)
   ) : all;
-  return hit.map(summarize);
+  return hit.map(summarize2);
 }
 function getUiComponent(id) {
   const k = id.trim();
