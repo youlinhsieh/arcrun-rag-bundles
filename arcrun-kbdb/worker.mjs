@@ -12940,6 +12940,12 @@ retrieveRoutes.get("/", async (c) => {
 init_entry_crud();
 init_kind();
 init_record_crud();
+var HANDOFF_PENDING = "pending_big_model";
+var HANDOFF_RESOLVED = "resolved";
+var HANDOFF_FIELD_MAX = { wf: 120, note: 500 };
+var AI_CALLS_JSON_MAX = 1500;
+var AI_CALLS_MAX = 20;
+var AI_FIELD_MAX = { p: 60, m: 80, s: 60, x: 80 };
 var SUCCESS_MESSAGE_MAX = 200;
 var FAILED_MESSAGE_MAX = 2e3;
 var TARGET_MAX = 300;
@@ -12975,6 +12981,67 @@ async function checkUsage(execLogDb, limit) {
   if (count > limit * DEGRADE_RATIO) return "log_failure_only";
   return "log";
 }
+var LEGACY_INSERT = `INSERT INTO execution_log (id, workflow_id, owner_id, verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`;
+var AI_INSERT = `INSERT INTO execution_log (id, workflow_id, owner_id, verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at, ai_calls, handoff)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch(), ?, ?)`;
+function sanitizeAiCalls(raw2) {
+  if (!raw2 || typeof raw2 !== "object") return null;
+  const o = raw2;
+  if (!Array.isArray(o.calls) || o.calls.length === 0) return null;
+  const str2 = (v, max) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f]/g, " ").slice(0, max);
+  const host = (v) => {
+    const t = typeof v === "string" ? v.trim() : "";
+    if (!t) return "";
+    try {
+      return new URL(/^[a-z]+:\/\//i.test(t) ? t : `https://${t}`).hostname.slice(0, AI_FIELD_MAX.x);
+    } catch {
+      return "";
+    }
+  };
+  const calls = [];
+  let dropped = typeof o.dropped === "number" && o.dropped > 0 ? Math.round(o.dropped) : 0;
+  for (const c of o.calls) {
+    if (!c || typeof c !== "object") continue;
+    const r = c;
+    const p = str2(r.p, AI_FIELD_MAX.p);
+    if (!p) continue;
+    const x = host(r.x);
+    const rec = {
+      p,
+      m: str2(r.m, AI_FIELD_MAX.m),
+      s: str2(r.s, AI_FIELD_MAX.s),
+      ...x ? { x } : {},
+      ok: r.ok === true,
+      ms: typeof r.ms === "number" && Number.isFinite(r.ms) ? Math.max(0, Math.round(r.ms)) : 0
+    };
+    if (calls.length >= AI_CALLS_MAX) {
+      dropped++;
+      continue;
+    }
+    calls.push(rec);
+  }
+  if (calls.length === 0) return null;
+  let json = JSON.stringify({ calls, dropped });
+  while (json.length > AI_CALLS_JSON_MAX && calls.length > 1) {
+    calls.pop();
+    dropped++;
+    json = JSON.stringify({ calls, dropped });
+  }
+  return json.length > AI_CALLS_JSON_MAX ? null : json;
+}
+function isMissingColumn(e) {
+  return /no such column|has no column named/i.test(e instanceof Error ? e.message : String(e));
+}
+function parseAiCalls(raw2) {
+  if (!raw2) return void 0;
+  try {
+    const v = JSON.parse(raw2);
+    return Array.isArray(v?.calls) ? v : void 0;
+  } catch {
+    return void 0;
+  }
+}
 async function recordExecutionLog(execLogDb, env, input) {
   const limit = dailyLimit(env);
   let mode;
@@ -12987,26 +13054,44 @@ async function recordExecutionLog(execLogDb, env, input) {
   if (mode === "log_failure_only" && input.verdict !== "failed") return { written: false, mode };
   const maxLen = input.verdict === "failed" ? FAILED_MESSAGE_MAX : SUCCESS_MESSAGE_MAX;
   const target = input.target ? truncate(String(input.target), TARGET_MAX) : null;
-  await execLogDb.run(
-    `INSERT INTO execution_log (id, workflow_id, owner_id, verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`,
-    [
-      uid3(),
-      input.workflow_id,
-      input.owner_id ?? null,
-      input.verdict,
-      Math.max(0, Math.round(input.duration_ms)),
-      truncate(input.message ?? "", maxLen),
-      target,
-      // inkstone/InkStoneCo#147 ②：只在有帶的時候才存（NULL＝沒算過，不假裝是 0）。
-      typeof input.kbdb_rows_written === "number" ? Math.max(0, Math.round(input.kbdb_rows_written)) : null,
-      typeof input.kbdb_rows_read === "number" ? Math.max(0, Math.round(input.kbdb_rows_read)) : null
-    ]
-  );
+  const base = [
+    uid3(),
+    input.workflow_id,
+    input.owner_id ?? null,
+    input.verdict,
+    Math.max(0, Math.round(input.duration_ms)),
+    truncate(input.message ?? "", maxLen),
+    target,
+    // inkstone/InkStoneCo#147 ②：只在有帶的時候才存（NULL＝沒算過，不假裝是 0）。
+    typeof input.kbdb_rows_written === "number" ? Math.max(0, Math.round(input.kbdb_rows_written)) : null,
+    typeof input.kbdb_rows_read === "number" ? Math.max(0, Math.round(input.kbdb_rows_read)) : null
+  ];
+  const aiJson = sanitizeAiCalls(input.ai_calls);
+  const handoff = input.handoff === HANDOFF_PENDING ? HANDOFF_PENDING : null;
+  if (aiJson === null && handoff === null) {
+    await execLogDb.run(LEGACY_INSERT, base);
+    return { written: true, mode };
+  }
+  try {
+    await execLogDb.run(AI_INSERT, [...base, aiJson, handoff]);
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    await execLogDb.run(LEGACY_INSERT, base);
+  }
   return { written: true, mode };
+}
+function parseHandoffResult(raw2) {
+  if (!raw2) return void 0;
+  try {
+    const v = JSON.parse(raw2);
+    return v && typeof v === "object" && typeof v.at === "number" ? v : void 0;
+  } catch {
+    return void 0;
+  }
 }
 function fromExecLogRow(workflowId, r) {
   return {
+    ...r.id ? { id: r.id } : {},
     workflow_id: workflowId,
     verdict: r.verdict,
     duration_ms: r.duration_ms,
@@ -13014,6 +13099,9 @@ function fromExecLogRow(workflowId, r) {
     ...r.target ? { target: r.target } : {},
     ...typeof r.kbdb_rows_written === "number" ? { kbdb_rows_written: r.kbdb_rows_written } : {},
     ...typeof r.kbdb_rows_read === "number" ? { kbdb_rows_read: r.kbdb_rows_read } : {},
+    ...parseAiCalls(r.ai_calls) ? { ai_calls: parseAiCalls(r.ai_calls) } : {},
+    ...r.handoff ? { handoff: r.handoff } : {},
+    ...parseHandoffResult(r.handoff_result) ? { handoff_result: parseHandoffResult(r.handoff_result) } : {},
     recorded_at: r.created_at
   };
 }
@@ -13035,11 +13123,21 @@ function fromLegacyRow(workflowId, r) {
   };
 }
 async function listExecutionLog(execLogDb, legacyDb, workflowId, ownerId, limit) {
-  const newSql = ownerId ? `SELECT verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at FROM execution_log
-       WHERE workflow_id = ? AND +owner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?` : `SELECT verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at FROM execution_log
+  const cols = "id, verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at";
+  const extra = ["", ", ai_calls, handoff", ", ai_calls, handoff, handoff_result"];
+  const build = (level) => ownerId ? `SELECT ${cols}${extra[level]} FROM execution_log
+       WHERE workflow_id = ? AND +owner_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?` : `SELECT ${cols}${extra[level]} FROM execution_log
        WHERE workflow_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`;
   const newBinds = ownerId ? [workflowId, ownerId, limit] : [workflowId, limit];
-  const newRes = await execLogDb.all(newSql, newBinds);
+  let newRes;
+  for (const level of [2, 1, 0]) {
+    try {
+      newRes = await execLogDb.all(build(level), newBinds);
+      break;
+    } catch (e) {
+      if (!isMissingColumn(e) || level === 0) throw e;
+    }
+  }
   const rows = (newRes.results ?? []).map((r) => fromExecLogRow(workflowId, r));
   if (rows.length >= limit) return rows;
   const remaining = limit - rows.length;
@@ -13056,6 +13154,55 @@ async function listExecutionLog(execLogDb, legacyDb, workflowId, ownerId, limit)
     legacyRows = [];
   }
   return [...rows, ...legacyRows.map((r) => fromLegacyRow(workflowId, r))];
+}
+async function listPendingHandoff(execLogDb, ownerId, limit, state = "pending") {
+  const want = state === "resolved" ? HANDOFF_RESOLVED : HANDOFF_PENDING;
+  const q = (withResult) => `SELECT id, workflow_id, verdict, duration_ms, message, target, kbdb_rows_written, kbdb_rows_read, created_at, ai_calls, handoff${withResult ? ", handoff_result" : ""}
+       FROM execution_log WHERE owner_id = ? AND handoff = ? ORDER BY created_at DESC LIMIT ?`;
+  const binds = [ownerId, want, limit];
+  try {
+    let res;
+    try {
+      res = await execLogDb.all(q(true), binds);
+    } catch (e) {
+      if (!isMissingColumn(e)) throw e;
+      res = await execLogDb.all(q(false), binds);
+    }
+    return (res.results ?? []).map((r) => fromExecLogRow(r.workflow_id, r));
+  } catch (e) {
+    if (isMissingColumn(e)) return [];
+    throw e;
+  }
+}
+async function resolveHandoff(execLogDb, ownerId, id, result) {
+  const clean2 = (v, max) => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
+  const wf = clean2(result.wf, HANDOFF_FIELD_MAX.wf);
+  const note = clean2(result.note, HANDOFF_FIELD_MAX.note);
+  if (!wf && !note) return { ok: false, reason: "empty_result" };
+  let row;
+  try {
+    row = await execLogDb.first(
+      "SELECT handoff FROM execution_log WHERE id = ? AND owner_id = ?",
+      [id, ownerId]
+    );
+  } catch (e) {
+    if (isMissingColumn(e)) return { ok: false, reason: "migration_pending" };
+    throw e;
+  }
+  if (!row) return { ok: false, reason: "not_found" };
+  if (row.handoff !== HANDOFF_PENDING) return { ok: false, reason: "not_pending" };
+  const payload = { ...wf ? { wf } : {}, ...note ? { note } : {}, at: Math.floor(Date.now() / 1e3) };
+  try {
+    const r = await execLogDb.run(
+      "UPDATE execution_log SET handoff = ?, handoff_result = ? WHERE id = ? AND owner_id = ? AND handoff = ?",
+      [HANDOFF_RESOLVED, JSON.stringify(payload), id, ownerId, HANDOFF_PENDING]
+    );
+    if (r?.meta?.changes === 0) return { ok: false, reason: "not_pending" };
+  } catch (e) {
+    if (isMissingColumn(e)) return { ok: false, reason: "migration_pending" };
+    throw e;
+  }
+  return { ok: true, id };
 }
 async function latestExecutionLog(execLogDb, legacyDb, workflowId, ownerId) {
   const rows = await listExecutionLog(execLogDb, legacyDb, workflowId, ownerId, 1);
@@ -13230,7 +13377,9 @@ executionLogRoutes.post("/record", async (c) => {
     message: body.message ?? "",
     target: body.target ?? null,
     ...typeof body.kbdb_rows_written === "number" ? { kbdb_rows_written: body.kbdb_rows_written } : {},
-    ...typeof body.kbdb_rows_read === "number" ? { kbdb_rows_read: body.kbdb_rows_read } : {}
+    ...typeof body.kbdb_rows_read === "number" ? { kbdb_rows_read: body.kbdb_rows_read } : {},
+    ...body.ai_calls !== void 0 ? { ai_calls: body.ai_calls } : {},
+    ...typeof body.handoff === "string" ? { handoff: body.handoff } : {}
   });
   return c.json({ success: true, ...result });
 });
@@ -13242,6 +13391,22 @@ executionLogRoutes.get("/", async (c) => {
   const limit = boundedInt(limitParam, { what: "execution-log limit", fallback: 10, min: 1, max: 100, fix: "use limit<=100" });
   const executions = await listExecutionLog(execLogDbOf(c.env), dbOf(c.env), workflowId, ownerId, limit);
   return c.json({ success: true, executions });
+});
+executionLogRoutes.get("/handoff", async (c) => {
+  const ownerId = c.req.query("owner_id");
+  if (!ownerId) return c.json({ success: false, error: "owner_id \u5FC5\u586B" }, 400);
+  const limit = boundedInt(c.req.query("limit"), { what: "execution-log handoff limit", fallback: 20, min: 1, max: 100, fix: "use limit<=100" });
+  const state = c.req.query("state") === "resolved" ? "resolved" : "pending";
+  const executions = await listPendingHandoff(execLogDbOf(c.env), ownerId, limit, state);
+  return c.json({ success: true, executions });
+});
+executionLogRoutes.post("/handoff/resolve", async (c) => {
+  const body = await c.req.json().catch(() => null);
+  if (!body || !body.owner_id || !body.id) return c.json({ success: false, error: "owner_id \u8207 id \u5FC5\u586B" }, 400);
+  const r = await resolveHandoff(execLogDbOf(c.env), body.owner_id, String(body.id), { wf: body.wf, note: body.note });
+  if (r.ok) return c.json({ success: true, id: r.id, handoff: "resolved" });
+  const status = r.reason === "not_found" ? 404 : r.reason === "migration_pending" ? 503 : r.reason === "empty_result" ? 400 : 409;
+  return c.json({ success: false, error: r.reason }, status);
 });
 executionLogRoutes.get("/latest", async (c) => {
   const workflowId = c.req.query("workflow_id");

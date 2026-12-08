@@ -201,160 +201,145 @@ var init_hash = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
-var compose;
-var init_compose = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
-    compose = (middleware, onError, onNotFound) => {
-      return (context, next) => {
-        let index = -1;
-        return dispatch(0);
-        async function dispatch(i) {
-          if (i <= index) {
-            throw new Error("next() called multiple times");
-          }
-          index = i;
-          let res;
-          let isError = false;
-          let handler;
-          if (middleware[i]) {
-            handler = middleware[i][0][0];
-            context.req.routeIndex = i;
-          } else {
-            handler = i === middleware.length && next || void 0;
-          }
-          if (handler) {
-            try {
-              res = await handler(context, () => dispatch(i + 1));
-            } catch (err3) {
-              if (err3 instanceof Error && onError) {
-                context.error = err3;
-                res = await onError(err3, context);
-                isError = true;
-              } else {
-                throw err3;
-              }
-            }
-          } else {
-            if (context.finalized === false && onNotFound) {
-              res = await onNotFound(context);
-            }
-          }
-          if (res && (context.finalized === false || isError)) {
-            context.res = res;
-          }
-          return context;
-        }
-      };
+// ../../cypher-executor/node_modules/hono/dist/http-exception.js
+var HTTPException;
+var init_http_exception = __esm({
+  "../../cypher-executor/node_modules/hono/dist/http-exception.js"() {
+    HTTPException = class extends Error {
+      res;
+      status;
+      /**
+      * Creates an instance of `HTTPException`.
+      * @param status - HTTP status code for the exception. Defaults to 500.
+      * @param options - Additional options for the exception.
+      */
+      constructor(status = 500, options) {
+        super(options?.message, { cause: options?.cause });
+        this.res = options?.res;
+        this.status = status;
+      }
+      /**
+      * Returns the response object associated with the exception.
+      * If a response object is not provided, a new response is created with the error message and status code.
+      * @returns The response object.
+      */
+      getResponse() {
+        if (this.res) return new Response(this.res.body, {
+          status: this.status,
+          headers: this.res.headers
+        });
+        return new Response(this.message, { status: this.status });
+      }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
-var init_http_exception = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
-  }
-});
-
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// ../../cypher-executor/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "../../cypher-executor/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
-async function parseFormData(request, options) {
-  const formData = await request.formData();
-  if (formData) {
-    return convertFormDataToBodyData(formData, options);
+// ../../cypher-executor/node_modules/hono/dist/utils/crypto.js
+var init_crypto = __esm({
+  "../../cypher-executor/node_modules/hono/dist/utils/crypto.js"() {
   }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/utils/buffer.js
+var bufferToFormData;
+var init_buffer = __esm({
+  "../../cypher-executor/node_modules/hono/dist/utils/buffer.js"() {
+    init_crypto();
+    bufferToFormData = (arrayBuffer, contentType) => {
+      return new Response(arrayBuffer, { headers: { "Content-Type": contentType.replace(/^[^;]+/, (mediaType) => mediaType.toLowerCase()) } }).formData();
+    };
+  }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/utils/body.js
+async function parseFormData(request, options) {
+  if (!isRawRequest(request) && request.bodyCache.formData) return convertFormDataToBodyData(await request.bodyCache.formData, options);
+  const headers = isRawRequest(request) ? request.headers : request.raw.headers;
+  const arrayBuffer = await request.arrayBuffer();
+  const formDataPromise = bufferToFormData(arrayBuffer, headers.get("Content-Type") || "");
+  if (!isRawRequest(request)) request.bodyCache.formData = formDataPromise;
+  const formData = await formDataPromise;
+  if (formData) return convertFormDataToBodyData(formData, options);
   return {};
 }
 function convertFormDataToBodyData(formData, options) {
   const form = /* @__PURE__ */ Object.create(null);
+  const nestingState = { count: 0 };
   formData.forEach((value, key) => {
-    const shouldParseAllValues = options.all || key.endsWith("[]");
-    if (!shouldParseAllValues) {
-      form[key] = value;
-    } else {
-      handleParsingAllValues(form, key, value);
+    if (!(options.all || key.endsWith("[]"))) form[key] = value;
+    else handleParsingAllValues(form, key, value);
+  });
+  if (options.dot) Object.entries(form).forEach(([key, value]) => {
+    if (key.includes(".")) {
+      handleParsingNestedValues(form, key, value, nestingState);
+      delete form[key];
     }
   });
-  if (options.dot) {
-    Object.entries(form).forEach(([key, value]) => {
-      const shouldParseDotValues = key.includes(".");
-      if (shouldParseDotValues) {
-        handleParsingNestedValues(form, key, value);
-        delete form[key];
-      }
-    });
-  }
   return form;
 }
-var parseBody, handleParsingAllValues, handleParsingNestedValues;
+var MAX_NESTED_OBJECTS, isRawRequest, parseBody, handleParsingAllValues, handleParsingNestedValues, throwNestingLimitExceeded;
 var init_body = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
-    init_request();
+  "../../cypher-executor/node_modules/hono/dist/utils/body.js"() {
+    init_buffer();
+    MAX_NESTED_OBJECTS = 1e4;
+    isRawRequest = (request) => "headers" in request;
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
-      const headers = request instanceof HonoRequest ? request.raw.headers : request.headers;
-      const contentType = headers.get("Content-Type");
-      if (contentType?.startsWith("multipart/form-data") || contentType?.startsWith("application/x-www-form-urlencoded")) {
-        return parseFormData(request, { all, dot });
-      }
+      const mediaType = (isRawRequest(request) ? request.headers : request.raw.headers).get("Content-Type")?.split(";")[0].trim().toLowerCase();
+      if (mediaType === "multipart/form-data" || mediaType === "application/x-www-form-urlencoded") return parseFormData(request, {
+        all,
+        dot
+      });
       return {};
     };
     handleParsingAllValues = (form, key, value) => {
       if (form[key] !== void 0) {
-        if (Array.isArray(form[key])) {
-          ;
-          form[key].push(value);
-        } else {
-          form[key] = [form[key], value];
-        }
-      } else {
-        if (!key.endsWith("[]")) {
-          form[key] = value;
-        } else {
-          form[key] = [value];
-        }
-      }
+        if (Array.isArray(form[key])) form[key].push(value);
+        else form[key] = [form[key], value];
+      } else if (!key.endsWith("[]")) form[key] = value;
+      else form[key] = [value];
     };
-    handleParsingNestedValues = (form, key, value) => {
-      if (/(?:^|\.)__proto__\./.test(key)) {
-        return;
-      }
+    handleParsingNestedValues = (form, key, value, state) => {
+      if (/(?:^|\.)(?:__proto__|constructor\.prototype)\./.test(key)) return;
       let nestedForm = form;
-      const keys = key.split(".");
+      const keys = key.split(".", 34);
+      if (keys.length > 33) throwNestingLimitExceeded();
       keys.forEach((key2, index) => {
-        if (index === keys.length - 1) {
-          nestedForm[key2] = value;
-        } else {
+        if (index === keys.length - 1) nestedForm[key2] = value;
+        else {
           if (!nestedForm[key2] || typeof nestedForm[key2] !== "object" || Array.isArray(nestedForm[key2]) || nestedForm[key2] instanceof File) {
+            if (state.count++ >= MAX_NESTED_OBJECTS) throwNestingLimitExceeded();
             nestedForm[key2] = /* @__PURE__ */ Object.create(null);
           }
           nestedForm = nestedForm[key2];
         }
       });
     };
+    throwNestingLimitExceeded = () => {
+      throw new Error("Nesting limit exceeded");
+    };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
-var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
+// ../../cypher-executor/node_modules/hono/dist/utils/url.js
+var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, decodeURIWithPreservedPercent, getPath, getPathNoStrict, mergePath, checkOptionalParameter, tryDecodeURIComponent, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "../../cypher-executor/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
-      if (paths[0] === "") {
-        paths.shift();
-      }
+      if (paths[0] === "") paths.shift();
       return paths;
     };
-    splitRoutingPath = (routePath) => {
-      const { groups, path } = extractGroupsFromPath(routePath);
+    splitRoutingPath = (routePath2) => {
+      const { groups, path } = extractGroupsFromPath(routePath2);
       const paths = splitPath(path);
       return replaceGroupMarks(paths, groups);
     };
@@ -365,44 +350,52 @@ var init_url = __esm({
         groups.push([mark, match2]);
         return mark;
       });
-      return { groups, path };
+      return {
+        groups,
+        path
+      };
     };
     replaceGroupMarks = (paths, groups) => {
       for (let i = groups.length - 1; i >= 0; i--) {
         const [mark] = groups[i];
-        for (let j = paths.length - 1; j >= 0; j--) {
-          if (paths[j].includes(mark)) {
-            paths[j] = paths[j].replace(mark, groups[i][1]);
-            break;
-          }
+        for (let j = paths.length - 1; j >= 0; j--) if (paths[j].includes(mark)) {
+          paths[j] = paths[j].replace(mark, groups[i][1]);
+          break;
         }
       }
       return paths;
     };
     patternCache = {};
     getPattern = (label, next) => {
-      if (label === "*") {
-        return "*";
-      }
+      if (label === "*") return "*";
       const match2 = label.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
       if (match2) {
         const cacheKey2 = `${label}#${next}`;
         if (!patternCache[cacheKey2]) {
-          if (match2[2]) {
-            patternCache[cacheKey2] = next && next[0] !== ":" && next[0] !== "*" ? [cacheKey2, match2[1], new RegExp(`^${match2[2]}(?=/${next})`)] : [label, match2[1], new RegExp(`^${match2[2]}$`)];
-          } else {
-            patternCache[cacheKey2] = [label, match2[1], true];
-          }
+          if (match2[2]) patternCache[cacheKey2] = next && next[0] !== ":" && next[0] !== "*" ? [
+            cacheKey2,
+            match2[1],
+            new RegExp(`^(?:${match2[2]})(?=/${next})`)
+          ] : [
+            label,
+            match2[1],
+            new RegExp(`^(?:${match2[2]})$`)
+          ];
+          else patternCache[cacheKey2] = [
+            label,
+            match2[1],
+            true
+          ];
         }
         return patternCache[cacheKey2];
       }
       return null;
     };
-    tryDecode = (str5, decoder) => {
+    tryDecode = (str6, decoder) => {
       try {
-        return decoder(str5);
+        return decoder(str6);
       } catch {
-        return str5.replace(/(?:%[0-9A-Fa-f]{2})+/g, (match2) => {
+        return str6.replace(/(?:%[0-9A-Fa-f]{2})+/g, (match2) => {
           try {
             return decoder(match2);
           } catch {
@@ -411,10 +404,10 @@ var init_url = __esm({
         });
       }
     };
-    tryDecodeURI = (str5) => tryDecode(str5, decodeURI);
+    decodeURIWithPreservedPercent = (value) => decodeURI(value.includes("%25") ? value.replace(/%25/g, "%2525") : value);
     getPath = (request) => {
       const url = request.url;
-      const start = url.indexOf("/", url.indexOf(":") + 4);
+      const start = url.charCodeAt(0) === 47 ? 0 : url.indexOf("/", url.indexOf(":") + 4);
       let i = start;
       for (; i < url.length; i++) {
         const charCode = url.charCodeAt(i);
@@ -423,10 +416,14 @@ var init_url = __esm({
           const hashIndex = url.indexOf("#", i);
           const end = queryIndex === -1 ? hashIndex === -1 ? void 0 : hashIndex : hashIndex === -1 ? queryIndex : Math.min(queryIndex, hashIndex);
           const path = url.slice(start, end);
-          return tryDecodeURI(path.includes("%25") ? path.replace(/%25/g, "%2525") : path);
-        } else if (charCode === 63 || charCode === 35) {
-          break;
-        }
+          const decoded = tryDecode(path, decodeURIWithPreservedPercent);
+          if (/%(?![0-9A-Fa-f]{2})/.test(path)) {
+            const rewritten = new URL("http://localhost");
+            rewritten.pathname = decoded.replace(/[\\\t\n\r]/g, encodeURIComponent);
+            if (tryDecode(rewritten.pathname, decodeURIWithPreservedPercent) !== decoded) return tryDecode(path.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"), decodeURIWithPreservedPercent);
+          }
+          return decoded;
+        } else if (charCode === 63 || charCode === 35) break;
       }
       return url.slice(start, i);
     };
@@ -435,111 +432,79 @@ var init_url = __esm({
       return result.length > 1 && result.at(-1) === "/" ? result.slice(0, -1) : result;
     };
     mergePath = (base, sub, ...rest) => {
-      if (rest.length) {
-        sub = mergePath(sub, ...rest);
-      }
+      if (rest.length) sub = mergePath(sub, ...rest);
       return `${base?.[0] === "/" ? "" : "/"}${base}${sub === "/" ? "" : `${base?.at(-1) === "/" ? "" : "/"}${sub?.[0] === "/" ? sub.slice(1) : sub}`}`;
     };
     checkOptionalParameter = (path) => {
-      if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) {
-        return null;
-      }
+      if (path.charCodeAt(path.length - 1) !== 63 || !path.includes(":")) return null;
       const segments = path.split("/");
       const results = [];
       let basePath = "";
       segments.forEach((segment) => {
-        if (segment !== "" && !/\:/.test(segment)) {
-          basePath += "/" + segment;
-        } else if (/\:/.test(segment)) {
-          if (/\?/.test(segment)) {
-            if (results.length === 0 && basePath === "") {
-              results.push("/");
-            } else {
-              results.push(basePath);
-            }
-            const optionalSegment = segment.replace("?", "");
+        if (segment !== "" && !/\:/.test(segment)) basePath += "/" + segment;
+        else if (/\:/.test(segment)) {
+          if (segment.charCodeAt(segment.length - 1) === 63) {
+            if (results.length === 0 && basePath === "") results.push("/");
+            else results.push(basePath);
+            const optionalSegment = segment.slice(0, -1);
             basePath += "/" + optionalSegment;
             results.push(basePath);
-          } else {
-            basePath += "/" + segment;
-          }
+          } else basePath += "/" + segment;
         }
       });
       return results.filter((v, i, a) => a.indexOf(v) === i);
     };
+    tryDecodeURIComponent = (str6) => str6.indexOf("%") !== -1 ? tryDecode(str6, decodeURIComponent_) : str6;
     _decodeURI = (value) => {
-      if (!/[%+]/.test(value)) {
-        return value;
-      }
-      if (value.indexOf("+") !== -1) {
-        value = value.replace(/\+/g, " ");
-      }
-      return value.indexOf("%") !== -1 ? tryDecode(value, decodeURIComponent_) : value;
+      if (value.indexOf("+") !== -1) value = value.replace(/\+/g, " ");
+      return tryDecodeURIComponent(value);
     };
     _getQueryParam = (url, key, multiple) => {
+      const hashIndex = url.indexOf("#", 8);
+      if (hashIndex !== -1) url = url.slice(0, hashIndex);
       let encoded;
-      if (!multiple && key && !/[%+]/.test(key)) {
-        let keyIndex2 = url.indexOf("?", 8);
-        if (keyIndex2 === -1) {
-          return void 0;
-        }
-        if (!url.startsWith(key, keyIndex2 + 1)) {
-          keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
-        }
+      if (!multiple && key && !/[%+&=]/.test(key)) {
+        const queryIndex = url.indexOf("?", 8);
+        let keyIndex2 = queryIndex;
+        if (keyIndex2 === -1) return;
+        if (!url.startsWith(key, keyIndex2 + 1)) keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
         while (keyIndex2 !== -1) {
           const trailingKeyCode = url.charCodeAt(keyIndex2 + key.length + 1);
-          if (trailingKeyCode === 61) {
-            const valueIndex = keyIndex2 + key.length + 2;
-            const endIndex = url.indexOf("&", valueIndex);
-            return _decodeURI(url.slice(valueIndex, endIndex === -1 ? void 0 : endIndex));
-          } else if (trailingKeyCode == 38 || isNaN(trailingKeyCode)) {
+          if (trailingKeyCode === 61 || trailingKeyCode === 38 || isNaN(trailingKeyCode)) {
+            if (keyIndex2 > queryIndex && /(?:^|&)[^=&]*[%+]/.test(url.slice(queryIndex + 1, keyIndex2))) break;
+            if (trailingKeyCode === 61) {
+              const valueIndex = keyIndex2 + key.length + 2;
+              const endIndex = url.indexOf("&", valueIndex);
+              return _decodeURI(url.slice(valueIndex, endIndex === -1 ? void 0 : endIndex));
+            }
             return "";
           }
           keyIndex2 = url.indexOf(`&${key}`, keyIndex2 + 1);
         }
         encoded = /[%+]/.test(url);
-        if (!encoded) {
-          return void 0;
-        }
+        if (!encoded) return;
       }
-      const results = {};
+      const results = /* @__PURE__ */ Object.create(null);
       encoded ??= /[%+]/.test(url);
       let keyIndex = url.indexOf("?", 8);
       while (keyIndex !== -1) {
         const nextKeyIndex = url.indexOf("&", keyIndex + 1);
         let valueIndex = url.indexOf("=", keyIndex);
-        if (valueIndex > nextKeyIndex && nextKeyIndex !== -1) {
-          valueIndex = -1;
-        }
-        let name = url.slice(
-          keyIndex + 1,
-          valueIndex === -1 ? nextKeyIndex === -1 ? void 0 : nextKeyIndex : valueIndex
-        );
-        if (encoded) {
-          name = _decodeURI(name);
-        }
+        if (valueIndex > nextKeyIndex && nextKeyIndex !== -1) valueIndex = -1;
+        let name = url.slice(keyIndex + 1, valueIndex === -1 ? nextKeyIndex === -1 ? void 0 : nextKeyIndex : valueIndex);
+        if (encoded) name = _decodeURI(name);
         keyIndex = nextKeyIndex;
-        if (name === "") {
-          continue;
-        }
+        if (name === "") continue;
         let value;
-        if (valueIndex === -1) {
-          value = "";
-        } else {
+        if (valueIndex === -1) value = "";
+        else {
           value = url.slice(valueIndex + 1, nextKeyIndex === -1 ? void 0 : nextKeyIndex);
-          if (encoded) {
-            value = _decodeURI(value);
-          }
+          if (encoded) value = _decodeURI(value);
         }
         if (multiple) {
-          if (!(results[name] && Array.isArray(results[name]))) {
-            results[name] = [];
-          }
-          ;
+          if (!(results[name] && Array.isArray(results[name]))) results[name] = [];
           results[name].push(value);
-        } else {
-          results[name] ??= value;
-        }
+        } else results[name] ??= value;
       }
       return key ? results[key] : results;
     };
@@ -551,71 +516,66 @@ var init_url = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
-var tryDecodeURIComponent, HonoRequest;
+// ../../cypher-executor/node_modules/hono/dist/request.js
+var HonoRequest;
 var init_request = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "../../cypher-executor/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
     init_url();
-    tryDecodeURIComponent = (str5) => tryDecode(str5, decodeURIComponent_);
     HonoRequest = class {
       /**
-       * `.raw` can get the raw Request object.
-       *
-       * @see {@link https://hono.dev/docs/api/request#raw}
-       *
-       * @example
-       * ```ts
-       * // For Cloudflare Workers
-       * app.post('/', async (c) => {
-       *   const metadata = c.req.raw.cf?.hostMetadata?
-       *   ...
-       * })
-       * ```
-       */
+      * `.raw` can get the raw Request object.
+      *
+      * @see {@link https://hono.dev/docs/api/request#raw}
+      *
+      * @example
+      * ```ts
+      * // For Cloudflare Workers
+      * app.post('/', async (c) => {
+      *   const metadata = c.req.raw.cf?.hostMetadata?
+      *   ...
+      * })
+      * ```
+      */
       raw;
       #validatedData;
-      // Short name of validatedData
       #matchResult;
       routeIndex = 0;
       /**
-       * `.path` can get the pathname of the request.
-       *
-       * @see {@link https://hono.dev/docs/api/request#path}
-       *
-       * @example
-       * ```ts
-       * app.get('/about/me', (c) => {
-       *   const pathname = c.req.path // `/about/me`
-       * })
-       * ```
-       */
+      * `.path` can get the pathname of the request.
+      *
+      * @see {@link https://hono.dev/docs/api/request#path}
+      *
+      * @example
+      * ```ts
+      * app.get('/about/me', (c) => {
+      *   const pathname = c.req.path // `/about/me`
+      * })
+      * ```
+      */
       path;
       bodyCache = {};
       constructor(request, path = "/", matchResult = [[]]) {
         this.raw = request;
         this.path = path;
         this.#matchResult = matchResult;
-        this.#validatedData = {};
       }
       param(key) {
         return key ? this.#getDecodedParam(key) : this.#getAllDecodedParams();
       }
       #getDecodedParam(key) {
-        const paramKey = this.#matchResult[0][this.routeIndex][1][key];
+        const paramKey = this.#matchResult[0][this.routeIndex]?.[1][key];
         const param = this.#getParamValue(paramKey);
-        return param && /\%/.test(param) ? tryDecodeURIComponent(param) : param;
+        return param && tryDecodeURIComponent(param);
       }
       #getAllDecodedParams() {
         const decoded = {};
-        const keys = Object.keys(this.#matchResult[0][this.routeIndex][1]);
+        const keys = Object.keys(this.#matchResult[0][this.routeIndex]?.[1] ?? {});
         for (const key of keys) {
           const value = this.#getParamValue(this.#matchResult[0][this.routeIndex][1][key]);
-          if (value !== void 0) {
-            decoded[key] = /\%/.test(value) ? tryDecodeURIComponent(value) : value;
-          }
+          if (value !== void 0) decoded[key] = tryDecodeURIComponent(value);
         }
         return decoded;
       }
@@ -629,10 +589,8 @@ var init_request = __esm({
         return getQueryParams(this.url, key);
       }
       header(name) {
-        if (name) {
-          return this.raw.headers.get(name) ?? void 0;
-        }
-        const headerData = {};
+        if (name) return this.raw.headers.get(name) ?? void 0;
+        const headerData = /* @__PURE__ */ Object.create(null);
         this.raw.headers.forEach((value, key) => {
           headerData[key] = value;
         });
@@ -644,131 +602,140 @@ var init_request = __esm({
       #cachedBody = (key) => {
         const { bodyCache, raw: raw2 } = this;
         const cachedBody = bodyCache[key];
-        if (cachedBody) {
-          return cachedBody;
-        }
-        const anyCachedKey = Object.keys(bodyCache)[0];
-        if (anyCachedKey) {
-          return bodyCache[anyCachedKey].then((body2) => {
-            if (anyCachedKey === "json") {
-              body2 = JSON.stringify(body2);
-            }
-            return new Response(body2)[key]();
-          });
-        }
+        if (cachedBody) return cachedBody;
+        for (const anyCachedKey in bodyCache) return bodyCache[anyCachedKey].then((body2) => {
+          if (anyCachedKey === "json") body2 = JSON.stringify(body2);
+          const contentType = anyCachedKey === "formData" ? void 0 : raw2.headers.get("content-type");
+          return new Response(body2, { headers: contentType ? { "Content-Type": contentType } : void 0 })[key]();
+        });
         return bodyCache[key] = raw2[key]();
       };
       /**
-       * `.json()` can parse Request body of type `application/json`
-       *
-       * @see {@link https://hono.dev/docs/api/request#json}
-       *
-       * @example
-       * ```ts
-       * app.post('/entry', async (c) => {
-       *   const body = await c.req.json()
-       * })
-       * ```
-       */
+      * `.json()` can parse Request body of type `application/json`
+      *
+      * @see {@link https://hono.dev/docs/api/request#json}
+      *
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.json()
+      * })
+      * ```
+      */
       json() {
         return this.#cachedBody("text").then((text) => JSON.parse(text));
       }
       /**
-       * `.text()` can parse Request body of type `text/plain`
-       *
-       * @see {@link https://hono.dev/docs/api/request#text}
-       *
-       * @example
-       * ```ts
-       * app.post('/entry', async (c) => {
-       *   const body = await c.req.text()
-       * })
-       * ```
-       */
+      * `.text()` can parse Request body of type `text/plain`
+      *
+      * @see {@link https://hono.dev/docs/api/request#text}
+      *
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.text()
+      * })
+      * ```
+      */
       text() {
         return this.#cachedBody("text");
       }
       /**
-       * `.arrayBuffer()` parse Request body as an `ArrayBuffer`
-       *
-       * @see {@link https://hono.dev/docs/api/request#arraybuffer}
-       *
-       * @example
-       * ```ts
-       * app.post('/entry', async (c) => {
-       *   const body = await c.req.arrayBuffer()
-       * })
-       * ```
-       */
+      * `.arrayBuffer()` parse Request body as an `ArrayBuffer`
+      *
+      * @see {@link https://hono.dev/docs/api/request#arraybuffer}
+      *
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.arrayBuffer()
+      * })
+      * ```
+      */
       arrayBuffer() {
         return this.#cachedBody("arrayBuffer");
       }
       /**
-       * Parses the request body as a `Blob`.
-       * @example
-       * ```ts
-       * app.post('/entry', async (c) => {
-       *   const body = await c.req.blob();
-       * });
-       * ```
-       * @see https://hono.dev/docs/api/request#blob
-       */
+      * `.bytes()` parses the request body as a `Uint8Array`.
+      *
+      * @see {@link https://hono.dev/docs/api/request#bytes}
+      *
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.bytes()
+      * })
+      * ```
+      */
+      bytes() {
+        return this.#cachedBody("arrayBuffer").then((buffer) => new Uint8Array(buffer));
+      }
+      /**
+      * Parses the request body as a `Blob`.
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.blob();
+      * });
+      * ```
+      * @see https://hono.dev/docs/api/request#blob
+      */
       blob() {
         return this.#cachedBody("blob");
       }
       /**
-       * Parses the request body as `FormData`.
-       * @example
-       * ```ts
-       * app.post('/entry', async (c) => {
-       *   const body = await c.req.formData();
-       * });
-       * ```
-       * @see https://hono.dev/docs/api/request#formdata
-       */
+      * Parses the request body as `FormData`.
+      * @example
+      * ```ts
+      * app.post('/entry', async (c) => {
+      *   const body = await c.req.formData();
+      * });
+      * ```
+      * @see https://hono.dev/docs/api/request#formdata
+      */
       formData() {
         return this.#cachedBody("formData");
       }
       /**
-       * Adds validated data to the request.
-       *
-       * @param target - The target of the validation.
-       * @param data - The validated data to add.
-       */
+      * Adds validated data to the request.
+      *
+      * @param target - The target of the validation.
+      * @param data - The validated data to add.
+      */
       addValidatedData(target, data) {
-        this.#validatedData[target] = data;
+        (this.#validatedData ??= {})[target] = data;
       }
       valid(target) {
-        return this.#validatedData[target];
+        return this.#validatedData?.[target];
       }
       /**
-       * `.url()` can get the request url strings.
-       *
-       * @see {@link https://hono.dev/docs/api/request#url}
-       *
-       * @example
-       * ```ts
-       * app.get('/about/me', (c) => {
-       *   const url = c.req.url // `http://localhost:8787/about/me`
-       *   ...
-       * })
-       * ```
-       */
+      * `.url` can get the request url strings.
+      *
+      * @see {@link https://hono.dev/docs/api/request#url}
+      *
+      * @example
+      * ```ts
+      * app.get('/about/me', (c) => {
+      *   const url = c.req.url // `http://localhost:8787/about/me`
+      *   ...
+      * })
+      * ```
+      */
       get url() {
         return this.raw.url;
       }
       /**
-       * `.method()` can get the method name of the request.
-       *
-       * @see {@link https://hono.dev/docs/api/request#method}
-       *
-       * @example
-       * ```ts
-       * app.get('/about/me', (c) => {
-       *   const method = c.req.method // `GET`
-       * })
-       * ```
-       */
+      * `.method` can get the method name of the request.
+      *
+      * @see {@link https://hono.dev/docs/api/request#method}
+      *
+      * @example
+      * ```ts
+      * app.get('/about/me', (c) => {
+      *   const method = c.req.method // `GET`
+      * })
+      * ```
+      */
       get method() {
         return this.raw.method;
       }
@@ -776,51 +743,51 @@ var init_request = __esm({
         return this.#matchResult;
       }
       /**
-       * `.matchedRoutes()` can return a matched route in the handler
-       *
-       * @deprecated
-       *
-       * Use matchedRoutes helper defined in "hono/route" instead.
-       *
-       * @see {@link https://hono.dev/docs/api/request#matchedroutes}
-       *
-       * @example
-       * ```ts
-       * app.use('*', async function logger(c, next) {
-       *   await next()
-       *   c.req.matchedRoutes.forEach(({ handler, method, path }, i) => {
-       *     const name = handler.name || (handler.length < 2 ? '[handler]' : '[middleware]')
-       *     console.log(
-       *       method,
-       *       ' ',
-       *       path,
-       *       ' '.repeat(Math.max(10 - path.length, 0)),
-       *       name,
-       *       i === c.req.routeIndex ? '<- respond from here' : ''
-       *     )
-       *   })
-       * })
-       * ```
-       */
+      * `.matchedRoutes` can return a matched route in the handler
+      *
+      * @deprecated
+      *
+      * Use matchedRoutes helper defined in "hono/route" instead.
+      *
+      * @see {@link https://hono.dev/docs/api/request#matchedroutes}
+      *
+      * @example
+      * ```ts
+      * app.use('*', async function logger(c, next) {
+      *   await next()
+      *   c.req.matchedRoutes.forEach(({ handler, method, path }, i) => {
+      *     const name = handler.name || (handler.length < 2 ? '[handler]' : '[middleware]')
+      *     console.log(
+      *       method,
+      *       ' ',
+      *       path,
+      *       ' '.repeat(Math.max(10 - path.length, 0)),
+      *       name,
+      *       i === c.req.routeIndex ? '<- respond from here' : ''
+      *     )
+      *   })
+      * })
+      * ```
+      */
       get matchedRoutes() {
         return this.#matchResult[0].map(([[, route]]) => route);
       }
       /**
-       * `routePath()` can retrieve the path registered within the handler
-       *
-       * @deprecated
-       *
-       * Use routePath helper defined in "hono/route" instead.
-       *
-       * @see {@link https://hono.dev/docs/api/request#routepath}
-       *
-       * @example
-       * ```ts
-       * app.get('/posts/:id', (c) => {
-       *   return c.json({ path: c.req.routePath })
-       * })
-       * ```
-       */
+      * `.routePath` can retrieve the path registered within the handler
+      *
+      * @deprecated
+      *
+      * Use routePath helper defined in "hono/route" instead.
+      *
+      * @see {@link https://hono.dev/docs/api/request#routepath}
+      *
+      * @example
+      * ```ts
+      * app.get('/posts/:id', (c) => {
+      *   return c.json({ path: c.req.routePath })
+      * })
+      * ```
+      */
       get routePath() {
         return this.#matchResult[0].map(([[, route]]) => route)[this.routeIndex].path;
       }
@@ -828,10 +795,10 @@ var init_request = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// ../../cypher-executor/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "../../cypher-executor/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -843,42 +810,30 @@ var init_html = __esm({
       escapedString.callbacks = callbacks;
       return escapedString;
     };
-    resolveCallback = async (str5, phase, preserveCallbacks, context, buffer) => {
-      if (typeof str5 === "object" && !(str5 instanceof String)) {
-        if (!(str5 instanceof Promise)) {
-          str5 = str5.toString();
-        }
-        if (str5 instanceof Promise) {
-          str5 = await str5;
-        }
+    resolveCallback = async (str6, phase, preserveCallbacks, context, buffer) => {
+      if (typeof str6 === "object" && !(str6 instanceof String)) {
+        if (!(str6 instanceof Promise)) str6 = str6.toString();
+        if (str6 instanceof Promise) str6 = await str6;
       }
-      const callbacks = str5.callbacks;
-      if (!callbacks?.length) {
-        return Promise.resolve(str5);
-      }
-      if (buffer) {
-        buffer[0] += str5;
-      } else {
-        buffer = [str5];
-      }
-      const resStr = Promise.all(callbacks.map((c) => c({ phase, buffer, context }))).then(
-        (res) => Promise.all(
-          res.filter(Boolean).map((str22) => resolveCallback(str22, phase, false, context, buffer))
-        ).then(() => buffer[0])
-      );
-      if (preserveCallbacks) {
-        return raw(await resStr, callbacks);
-      } else {
-        return resStr;
-      }
+      const callbacks = str6.callbacks;
+      if (!callbacks?.length) return Promise.resolve(str6);
+      if (buffer) buffer[0] += str6;
+      else buffer = [str6];
+      const resStr = Promise.all(callbacks.map((c) => c({
+        phase,
+        buffer,
+        context
+      }))).then((res) => Promise.all(res.filter(Boolean).map((str7) => resolveCallback(str7, phase, false, context, buffer))).then(() => buffer[0]));
+      if (preserveCallbacks) return raw(await resStr, callbacks);
+      else return resStr;
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// ../../cypher-executor/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "../../cypher-executor/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -893,36 +848,36 @@ var init_context = __esm({
       #rawRequest;
       #req;
       /**
-       * `.env` can get bindings (environment variables, secrets, KV namespaces, D1 database, R2 bucket etc.) in Cloudflare Workers.
-       *
-       * @see {@link https://hono.dev/docs/api/context#env}
-       *
-       * @example
-       * ```ts
-       * // Environment object for Cloudflare Workers
-       * app.get('*', async c => {
-       *   const counter = c.env.COUNTER
-       * })
-       * ```
-       */
+      * `.env` can get bindings (environment variables, secrets, KV namespaces, D1 database, R2 bucket etc.) in Cloudflare Workers.
+      *
+      * @see {@link https://hono.dev/docs/api/context#env}
+      *
+      * @example
+      * ```ts
+      * // Environment object for Cloudflare Workers
+      * app.get('*', async c => {
+      *   const counter = c.env.COUNTER
+      * })
+      * ```
+      */
       env = {};
       #var;
       finalized = false;
       /**
-       * `.error` can get the error object from the middleware if the Handler throws an error.
-       *
-       * @see {@link https://hono.dev/docs/api/context#error}
-       *
-       * @example
-       * ```ts
-       * app.use('*', async (c, next) => {
-       *   await next()
-       *   if (c.error) {
-       *     // do something...
-       *   }
-       * })
-       * ```
-       */
+      * `.error` can get the error object from the middleware if the Handler throws an error.
+      *
+      * @see {@link https://hono.dev/docs/api/context#error}
+      *
+      * @example
+      * ```ts
+      * app.use('*', async (c, next) => {
+      *   await next()
+      *   if (c.error) {
+      *     // do something...
+      *   }
+      * })
+      * ```
+      */
       error;
       #status;
       #executionCtx;
@@ -934,11 +889,11 @@ var init_context = __esm({
       #matchResult;
       #path;
       /**
-       * Creates an instance of the Context class.
-       *
-       * @param req - The Request object.
-       * @param options - Optional configuration options for the context.
-       */
+      * Creates an instance of the Context class.
+      *
+      * @param req - The Request object.
+      * @param options - Optional configuration options for the context.
+      */
       constructor(req, options) {
         this.#rawRequest = req;
         if (options) {
@@ -950,337 +905,308 @@ var init_context = __esm({
         }
       }
       /**
-       * `.req` is the instance of {@link HonoRequest}.
-       */
+      * `.req` is the instance of {@link HonoRequest}.
+      */
       get req() {
         this.#req ??= new HonoRequest(this.#rawRequest, this.#path, this.#matchResult);
         return this.#req;
       }
       /**
-       * @see {@link https://hono.dev/docs/api/context#event}
-       * The FetchEvent associated with the current request.
-       *
-       * @throws Will throw an error if the context does not have a FetchEvent.
-       */
+      * @see {@link https://hono.dev/docs/api/context#event}
+      * The FetchEvent associated with the current request.
+      *
+      * @throws Will throw an error if the context does not have a FetchEvent.
+      */
       get event() {
-        if (this.#executionCtx && "respondWith" in this.#executionCtx) {
-          return this.#executionCtx;
-        } else {
-          throw Error("This context has no FetchEvent");
-        }
+        if (this.#executionCtx && "respondWith" in this.#executionCtx) return this.#executionCtx;
+        else throw Error("This context has no FetchEvent");
       }
       /**
-       * @see {@link https://hono.dev/docs/api/context#executionctx}
-       * The ExecutionContext associated with the current request.
-       *
-       * @throws Will throw an error if the context does not have an ExecutionContext.
-       */
+      * @see {@link https://hono.dev/docs/api/context#executionctx}
+      * The ExecutionContext associated with the current request.
+      *
+      * @throws Will throw an error if the context does not have an ExecutionContext.
+      */
       get executionCtx() {
-        if (this.#executionCtx) {
-          return this.#executionCtx;
-        } else {
-          throw Error("This context has no ExecutionContext");
-        }
+        if (this.#executionCtx) return this.#executionCtx;
+        else throw Error("This context has no ExecutionContext");
       }
       /**
-       * @see {@link https://hono.dev/docs/api/context#res}
-       * The Response object for the current request.
-       */
+      * @see {@link https://hono.dev/docs/api/context#res}
+      * The Response object for the current request.
+      */
       get res() {
-        return this.#res ||= createResponseInstance(null, {
-          headers: this.#preparedHeaders ??= new Headers()
-        });
+        return this.#res ||= createResponseInstance(null, { headers: this.#preparedHeaders ??= new Headers() });
       }
       /**
-       * Sets the Response object for the current request.
-       *
-       * @param _res - The Response object to set.
-       */
+      * Sets the Response object for the current request.
+      *
+      * @param _res - The Response object to set.
+      */
       set res(_res) {
         if (this.#res && _res) {
           _res = createResponseInstance(_res.body, _res);
           for (const [k, v] of this.#res.headers.entries()) {
-            if (k === "content-type") {
-              continue;
-            }
+            if (k === "content-type") continue;
             if (k === "set-cookie") {
               const cookies = this.#res.headers.getSetCookie();
               _res.headers.delete("set-cookie");
-              for (const cookie of cookies) {
-                _res.headers.append("set-cookie", cookie);
-              }
-            } else {
-              _res.headers.set(k, v);
-            }
+              for (const cookie of cookies) _res.headers.append("set-cookie", cookie);
+            } else _res.headers.set(k, v);
           }
         }
         this.#res = _res;
         this.finalized = true;
       }
       /**
-       * `.render()` can create a response within a layout.
-       *
-       * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
-       *
-       * @example
-       * ```ts
-       * app.get('/', (c) => {
-       *   return c.render('Hello!')
-       * })
-       * ```
-       */
+      * `.render()` can create a response within a layout.
+      *
+      * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
+      *
+      * @example
+      * ```ts
+      * app.get('/', (c) => {
+      *   return c.render('Hello!')
+      * })
+      * ```
+      */
       render = (...args) => {
         this.#renderer ??= (content) => this.html(content);
         return this.#renderer(...args);
       };
       /**
-       * Sets the layout for the response.
-       *
-       * @param layout - The layout to set.
-       * @returns The layout function.
-       */
+      * Sets the layout for the response.
+      *
+      * @param layout - The layout to set.
+      * @returns The layout function.
+      */
       setLayout = (layout) => this.#layout = layout;
       /**
-       * Gets the current layout for the response.
-       *
-       * @returns The current layout function.
-       */
+      * Gets the current layout for the response.
+      *
+      * @returns The current layout function.
+      */
       getLayout = () => this.#layout;
       /**
-       * `.setRenderer()` can set the layout in the custom middleware.
-       *
-       * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
-       *
-       * @example
-       * ```tsx
-       * app.use('*', async (c, next) => {
-       *   c.setRenderer((content) => {
-       *     return c.html(
-       *       <html>
-       *         <body>
-       *           <p>{content}</p>
-       *         </body>
-       *       </html>
-       *     )
-       *   })
-       *   await next()
-       * })
-       * ```
-       */
+      * `.setRenderer()` can set the layout in the custom middleware.
+      *
+      * @see {@link https://hono.dev/docs/api/context#render-setrenderer}
+      *
+      * @example
+      * ```tsx
+      * app.use('*', async (c, next) => {
+      *   c.setRenderer((content) => {
+      *     return c.html(
+      *       <html>
+      *         <body>
+      *           <p>{content}</p>
+      *         </body>
+      *       </html>
+      *     )
+      *   })
+      *   await next()
+      * })
+      * ```
+      */
       setRenderer = (renderer) => {
         this.#renderer = renderer;
       };
       /**
-       * `.header()` can set headers.
-       *
-       * @see {@link https://hono.dev/docs/api/context#header}
-       *
-       * @example
-       * ```ts
-       * app.get('/welcome', (c) => {
-       *   // Set headers
-       *   c.header('X-Message', 'Hello!')
-       *   c.header('Content-Type', 'text/plain')
-       *
-       *   return c.body('Thank you for coming')
-       * })
-       * ```
-       */
+      * `.header()` can set headers.
+      *
+      * @see {@link https://hono.dev/docs/api/context#header}
+      *
+      * @example
+      * ```ts
+      * app.get('/welcome', (c) => {
+      *   // Set headers
+      *   c.header('X-Message', 'Hello!')
+      *   c.header('Content-Type', 'text/plain')
+      *
+      *   // Append multiple headers using the append option (e.g. Vary)
+      *   c.header('Vary', 'Accept-Encoding', { append: true })
+      *   c.header('Vary', 'User-Agent', { append: true })
+      *
+      *   return c.body('Thank you for coming')
+      * })
+      * ```
+      */
       header = (name, value, options) => {
-        if (this.finalized) {
-          this.#res = createResponseInstance(this.#res.body, this.#res);
-        }
+        if (this.finalized && !this.#res.bodyUsed) this.#res = createResponseInstance(this.#res.body, this.#res);
         const headers = this.#res ? this.#res.headers : this.#preparedHeaders ??= new Headers();
-        if (value === void 0) {
-          headers.delete(name);
-        } else if (options?.append) {
-          headers.append(name, value);
-        } else {
-          headers.set(name, value);
-        }
+        if (value === void 0) headers.delete(name);
+        else if (options?.append) headers.append(name, value);
+        else headers.set(name, value);
       };
       status = (status) => {
         this.#status = status;
       };
       /**
-       * `.set()` can set the value specified by the key.
-       *
-       * @see {@link https://hono.dev/docs/api/context#set-get}
-       *
-       * @example
-       * ```ts
-       * app.use('*', async (c, next) => {
-       *   c.set('message', 'Hono is hot!!')
-       *   await next()
-       * })
-       * ```
-       */
+      * `.set()` can set the value specified by the key.
+      *
+      * @see {@link https://hono.dev/docs/api/context#set-get}
+      *
+      * @example
+      * ```ts
+      * app.use('*', async (c, next) => {
+      *   c.set('message', 'Hono is hot!!')
+      *   await next()
+      * })
+      * ```
+      */
       set = (key, value) => {
         this.#var ??= /* @__PURE__ */ new Map();
         this.#var.set(key, value);
       };
       /**
-       * `.get()` can use the value specified by the key.
-       *
-       * @see {@link https://hono.dev/docs/api/context#set-get}
-       *
-       * @example
-       * ```ts
-       * app.get('/', (c) => {
-       *   const message = c.get('message')
-       *   return c.text(`The message is "${message}"`)
-       * })
-       * ```
-       */
+      * `.get()` can use the value specified by the key.
+      *
+      * @see {@link https://hono.dev/docs/api/context#set-get}
+      *
+      * @example
+      * ```ts
+      * app.get('/', (c) => {
+      *   const message = c.get('message')
+      *   return c.text(`The message is "${message}"`)
+      * })
+      * ```
+      */
       get = (key) => {
         return this.#var ? this.#var.get(key) : void 0;
       };
       /**
-       * `.var` can access the value of a variable.
-       *
-       * @see {@link https://hono.dev/docs/api/context#var}
-       *
-       * @example
-       * ```ts
-       * const result = c.var.client.oneMethod()
-       * ```
-       */
-      // c.var.propName is a read-only
+      * `.var` can access the value of a variable.
+      *
+      * @see {@link https://hono.dev/docs/api/context#var}
+      *
+      * @example
+      * ```ts
+      * const result = c.var.client.oneMethod()
+      * ```
+      */
       get var() {
-        if (!this.#var) {
-          return {};
-        }
+        if (!this.#var) return {};
         return Object.fromEntries(this.#var);
       }
       #newResponse(data, arg, headers) {
-        const responseHeaders = this.#res ? new Headers(this.#res.headers) : this.#preparedHeaders ?? new Headers();
-        if (typeof arg === "object" && "headers" in arg) {
-          const argHeaders = arg.headers instanceof Headers ? arg.headers : new Headers(arg.headers);
-          for (const [key, value] of argHeaders) {
-            if (key.toLowerCase() === "set-cookie") {
-              responseHeaders.append(key, value);
-            } else {
-              responseHeaders.set(key, value);
-            }
-          }
+        let responseHeaders = this.#res ? new Headers(this.#res.headers) : this.#preparedHeaders;
+        if (typeof arg === "object" && arg.headers) {
+          responseHeaders ??= new Headers();
+          for (const [key, value] of new Headers(arg.headers)) if (key === "set-cookie") responseHeaders.append(key, value);
+          else responseHeaders.set(key, value);
         }
         if (headers) {
-          for (const [k, v] of Object.entries(headers)) {
-            if (typeof v === "string") {
-              responseHeaders.set(k, v);
-            } else {
+          if (!responseHeaders) {
+            let count2 = 0;
+            for (const k in headers) if (++count2 > 1 || typeof headers[k] !== "string") {
+              responseHeaders = new Headers();
+              break;
+            }
+          }
+          if (responseHeaders) for (const k in headers) {
+            const v = headers[k];
+            if (typeof v === "string") responseHeaders.set(k, v);
+            else {
               responseHeaders.delete(k);
-              for (const v2 of v) {
-                responseHeaders.append(k, v2);
-              }
+              for (const v2 of v) responseHeaders.append(k, v2);
             }
           }
         }
         const status = typeof arg === "number" ? arg : arg?.status ?? this.#status;
-        return createResponseInstance(data, { status, headers: responseHeaders });
+        return createResponseInstance(data, {
+          status,
+          headers: responseHeaders ?? headers
+        });
       }
       newResponse = (...args) => this.#newResponse(...args);
       /**
-       * `.body()` can return the HTTP response.
-       * You can set headers with `.header()` and set HTTP status code with `.status`.
-       * This can also be set in `.text()`, `.json()` and so on.
-       *
-       * @see {@link https://hono.dev/docs/api/context#body}
-       *
-       * @example
-       * ```ts
-       * app.get('/welcome', (c) => {
-       *   // Set headers
-       *   c.header('X-Message', 'Hello!')
-       *   c.header('Content-Type', 'text/plain')
-       *   // Set HTTP status code
-       *   c.status(201)
-       *
-       *   // Return the response body
-       *   return c.body('Thank you for coming')
-       * })
-       * ```
-       */
+      * `.body()` can return the HTTP response.
+      * You can set headers with `.header()` and set HTTP status code with `.status`.
+      * This can also be set in `.text()`, `.json()` and so on.
+      *
+      * @see {@link https://hono.dev/docs/api/context#body}
+      *
+      * @example
+      * ```ts
+      * app.get('/welcome', (c) => {
+      *   // Set headers
+      *   c.header('X-Message', 'Hello!')
+      *   c.header('Content-Type', 'text/plain')
+      *   // Set HTTP status code
+      *   c.status(201)
+      *
+      *   // Return the response body
+      *   return c.body('Thank you for coming')
+      * })
+      * ```
+      */
       body = (data, arg, headers) => this.#newResponse(data, arg, headers);
       /**
-       * `.text()` can render text as `Content-Type:text/plain`.
-       *
-       * @see {@link https://hono.dev/docs/api/context#text}
-       *
-       * @example
-       * ```ts
-       * app.get('/say', (c) => {
-       *   return c.text('Hello!')
-       * })
-       * ```
-       */
+      * `.text()` can render text as `Content-Type:text/plain`.
+      *
+      * @see {@link https://hono.dev/docs/api/context#text}
+      *
+      * @example
+      * ```ts
+      * app.get('/say', (c) => {
+      *   return c.text('Hello!')
+      * })
+      * ```
+      */
       text = (text, arg, headers) => {
-        return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text) : this.#newResponse(
-          text,
-          arg,
-          setDefaultContentType(TEXT_PLAIN, headers)
-        );
+        return !this.#preparedHeaders && !this.#status && !arg && !headers && !this.finalized ? new Response(text) : this.#newResponse(text, arg, setDefaultContentType(TEXT_PLAIN, headers));
       };
       /**
-       * `.json()` can render JSON as `Content-Type:application/json`.
-       *
-       * @see {@link https://hono.dev/docs/api/context#json}
-       *
-       * @example
-       * ```ts
-       * app.get('/api', (c) => {
-       *   return c.json({ message: 'Hello!' })
-       * })
-       * ```
-       */
+      * `.json()` can render JSON as `Content-Type:application/json`.
+      *
+      * @see {@link https://hono.dev/docs/api/context#json}
+      *
+      * @example
+      * ```ts
+      * app.get('/api', (c) => {
+      *   return c.json({ message: 'Hello!' })
+      * })
+      * ```
+      */
       json = (object, arg, headers) => {
-        return this.#newResponse(
-          JSON.stringify(object),
-          arg,
-          setDefaultContentType("application/json", headers)
-        );
+        return this.#newResponse(JSON.stringify(object), arg, setDefaultContentType("application/json", headers));
       };
       html = (html, arg, headers) => {
         const res = (html2) => this.#newResponse(html2, arg, setDefaultContentType("text/html; charset=UTF-8", headers));
         return typeof html === "object" ? resolveCallback(html, HtmlEscapedCallbackPhase.Stringify, false, {}).then(res) : res(html);
       };
       /**
-       * `.redirect()` can Redirect, default status code is 302.
-       *
-       * @see {@link https://hono.dev/docs/api/context#redirect}
-       *
-       * @example
-       * ```ts
-       * app.get('/redirect', (c) => {
-       *   return c.redirect('/')
-       * })
-       * app.get('/redirect-permanently', (c) => {
-       *   return c.redirect('/', 301)
-       * })
-       * ```
-       */
+      * `.redirect()` can Redirect, default status code is 302.
+      *
+      * @see {@link https://hono.dev/docs/api/context#redirect}
+      *
+      * @example
+      * ```ts
+      * app.get('/redirect', (c) => {
+      *   return c.redirect('/')
+      * })
+      * app.get('/redirect-permanently', (c) => {
+      *   return c.redirect('/', 301)
+      * })
+      * ```
+      */
       redirect = (location, status) => {
         const locationString = String(location);
-        this.header(
-          "Location",
-          // Multibyes should be encoded
-          // eslint-disable-next-line no-control-regex
-          !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString)
-        );
+        this.header("Location", !/[^\x00-\xFF]/.test(locationString) ? locationString : encodeURI(locationString));
         return this.newResponse(null, status ?? 302);
       };
       /**
-       * `.notFound()` can return the Not Found Response.
-       *
-       * @see {@link https://hono.dev/docs/api/context#notfound}
-       *
-       * @example
-       * ```ts
-       * app.get('/notfound', (c) => {
-       *   return c.notFound()
-       * })
-       * ```
-       */
+      * `.notFound()` can return the Not Found Response.
+      *
+      * @see {@link https://hono.dev/docs/api/context#notfound}
+      *
+      * @example
+      * ```ts
+      * app.get('/notfound', (c) => {
+      *   return c.notFound()
+      * })
+      * ```
+      */
       notFound = () => {
         this.#notFoundHandler ??= () => createResponseInstance();
         return this.#notFoundHandler(this);
@@ -1289,36 +1215,154 @@ var init_context = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
-var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
+// ../../cypher-executor/node_modules/hono/dist/compose.js
+var compose;
+var init_compose = __esm({
+  "../../cypher-executor/node_modules/hono/dist/compose.js"() {
+    compose = (middleware, onError, onNotFound) => {
+      return (context, next) => {
+        let index = -1;
+        return dispatch(0);
+        async function dispatch(i) {
+          if (i <= index) throw new Error("next() called multiple times");
+          index = i;
+          let res;
+          let isError = false;
+          let handler;
+          if (middleware[i]) {
+            handler = middleware[i][0][0];
+            context.req.routeIndex = i;
+          } else handler = i === middleware.length && next || void 0;
+          if (handler) try {
+            res = await handler(context, () => dispatch(i + 1));
+          } catch (err3) {
+            if (err3 instanceof Error && onError) {
+              context.error = err3;
+              res = await onError(err3, context);
+              isError = true;
+            } else throw err3;
+          }
+          else if (context.finalized === false && onNotFound) res = await onNotFound(context);
+          if (res && (context.finalized === false || isError)) context.res = res;
+          return context;
+        }
+      };
+    };
+  }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/helper/route/index.js
+var matchedRoutes, routePath;
+var init_route = __esm({
+  "../../cypher-executor/node_modules/hono/dist/helper/route/index.js"() {
+    init_constants2();
+    init_url();
+    matchedRoutes = (c) => c.req[GET_MATCH_RESULT][0].map(([[, route]]) => route);
+    routePath = (c, index) => matchedRoutes(c).at(index ?? c.req.routeIndex)?.path ?? "";
+  }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/router.js
+var METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
-    METHOD_NAME_ALL = "ALL";
-    METHOD_NAME_ALL_LOWERCASE = "all";
-    METHODS = ["get", "post", "put", "delete", "options", "patch"];
+  "../../cypher-executor/node_modules/hono/dist/router.js"() {
+    METHODS = [
+      "get",
+      "post",
+      "put",
+      "delete",
+      "options",
+      "patch",
+      "query"
+    ];
     MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is already built.";
     UnsupportedPathError = class extends Error {
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// ../../cypher-executor/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "../../cypher-executor/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// ../../cypher-executor/node_modules/hono/dist/utils/mount.js
+var countTrailingSlashes, getPathPrefixLength, createMountedRequest;
+var init_mount = __esm({
+  "../../cypher-executor/node_modules/hono/dist/utils/mount.js"() {
+    init_http_exception();
+    init_constants2();
+    init_url();
+    countTrailingSlashes = (path) => {
+      let index = path.length;
+      while (index > 0 && path.charCodeAt(index - 1) === 47) index--;
+      return path.length - index;
+    };
+    getPathPrefixLength = (c, pathPrefix, routePath2) => {
+      if (!/[:*]/.test(pathPrefix)) return pathPrefix.length;
+      const path = c.req.path;
+      const matchResult = c.req[GET_MATCH_RESULT];
+      const paramNames = /* @__PURE__ */ new Set();
+      let length = 0;
+      for (const part of splitRoutingPath(pathPrefix)) {
+        if (part[0] === ":" && part.endsWith("}?")) throw new Error(`mount(): Optional regular expression parameters are not supported in "${routePath2}".`);
+        const pattern = getPattern(part);
+        if (pattern && pattern !== "*") {
+          const name = pattern[1];
+          if (paramNames.has(name)) throw new Error(`mount(): Duplicate path parameter "${name}" in "${routePath2}".`);
+          paramNames.add(name);
+        }
+        if (pattern && pattern !== "*" && pattern[2] !== true) {
+          const value = matchResult.length === 2 ? matchResult[1][matchResult[0][c.req.routeIndex][1][pattern[1]]] : matchResult[0][c.req.routeIndex][1][pattern[1]];
+          length += value.length + 1;
+        } else if (pattern || part.endsWith("*")) {
+          const end = path.indexOf("/", length + 1);
+          length = end === -1 ? path.length : end;
+        } else length += part.length + 1;
+      }
+      return length;
+    };
+    createMountedRequest = (c, pathPrefix, routePath2) => {
+      if (/[^/]\*$/.test(routePath2)) throw new Error(`mount(): Wildcard must follow "/" in "${routePath2}".`);
+      const prefixLength = getPathPrefixLength(c, pathPrefix, routePath2);
+      const path = c.req.path.slice(prefixLength) || "/";
+      if (prefixLength > c.req.path.length || path[0] !== "/" || /\/(?:\.|%2e){1,2}(?:\/|$)/i.test(path)) throw new HTTPException(400, { message: "Invalid mounted path" });
+      const rawUrl = c.req.raw.url;
+      if (/^[^/?#]*\/\/[^/?#\\]*[?#\\]/.test(rawUrl)) throw new HTTPException(400, { message: "Invalid mounted path" });
+      const rawPathEnd = rawUrl.search(/[?#]/);
+      const rawTrailingSlashes = countTrailingSlashes(rawPathEnd === -1 ? rawUrl : rawUrl.slice(0, rawPathEnd));
+      if (rawTrailingSlashes > 1 && countTrailingSlashes(c.req.path) === rawTrailingSlashes - 1) throw new HTTPException(400, { message: "Invalid mounted path" });
+      const url = new URL(rawUrl);
+      url.pathname = path.replace(/[\\\t\n\r]/g, encodeURIComponent);
+      if (path.includes("%")) {
+        let decoded;
+        try {
+          decoded = decodeURI(path);
+        } catch {
+        }
+        if (decoded === void 0) {
+          if (tryDecode(url.pathname, (value) => decodeURI(value.replace(/%25/g, "%2525"))) !== path) throw new HTTPException(400, { message: "Invalid mounted path" });
+        }
+      }
+      return new Request(url, c.req.raw);
+    };
+  }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "../../cypher-executor/node_modules/hono/dist/hono-base.js"() {
     init_compose();
+    init_url();
     init_context();
+    init_route();
     init_router();
     init_constants3();
-    init_url();
+    init_mount();
     notFoundHandler = (c) => {
       return c.text("404 Not Found", 404);
     };
@@ -1330,37 +1374,30 @@ var init_hono_base = __esm({
       console.error(err3);
       return c.text("Internal Server Error", 500);
     };
-    Hono = class _Hono {
+    Hono = class Hono2 {
       get;
       post;
       put;
       delete;
       options;
       patch;
+      query;
       all;
       on;
       use;
-      /*
-        This class is like an abstract class and does not have a router.
-        To use it, inherit the class and implement router in the constructor.
-      */
       router;
       getPath;
-      // Cannot use `#` because it requires visibility at JavaScript runtime.
       _basePath = "/";
       #path = "/";
       routes = [];
       constructor(options = {}) {
-        const allMethods = [...METHODS, METHOD_NAME_ALL_LOWERCASE];
-        allMethods.forEach((method) => {
+        [...METHODS, "all"].forEach((method) => {
           this[method] = (args1, ...args) => {
-            if (typeof args1 === "string") {
-              this.#path = args1;
-            } else {
-              this.#addRoute(method, this.#path, args1);
-            }
+            const methodName = method.toUpperCase();
+            if (typeof args1 === "string") this.#path = args1;
+            else this.#addRoute(methodName, this.#path, args1);
             args.forEach((handler) => {
-              this.#addRoute(method, this.#path, handler);
+              this.#addRoute(methodName, this.#path, handler);
             });
             return this;
           };
@@ -1369,22 +1406,20 @@ var init_hono_base = __esm({
           for (const p of [path].flat()) {
             this.#path = p;
             for (const m of [method].flat()) {
-              handlers.map((handler) => {
-                this.#addRoute(m.toUpperCase(), this.#path, handler);
-              });
+              const methodName = m.toUpperCase();
+              for (const handler of handlers) this.#addRoute(methodName, this.#path, handler);
             }
           }
           return this;
         };
         this.use = (arg1, ...handlers) => {
-          if (typeof arg1 === "string") {
-            this.#path = arg1;
-          } else {
+          if (typeof arg1 === "string") this.#path = arg1;
+          else {
             this.#path = "*";
             handlers.unshift(arg1);
           }
           handlers.forEach((handler) => {
-            this.#addRoute(METHOD_NAME_ALL, this.#path, handler);
+            this.#addRoute("ALL", this.#path, handler);
           });
           return this;
         };
@@ -1393,7 +1428,7 @@ var init_hono_base = __esm({
         this.getPath = strict ?? true ? options.getPath ?? getPath : getPathNoStrict;
       }
       #clone() {
-        const clone = new _Hono({
+        const clone = new Hono2({
           router: this.router,
           getPath: this.getPath
         });
@@ -1403,142 +1438,140 @@ var init_hono_base = __esm({
         return clone;
       }
       #notFoundHandler = notFoundHandler;
-      // Cannot use `#` because it requires visibility at JavaScript runtime.
       errorHandler = errorHandler;
       /**
-       * `.route()` allows grouping other Hono instance in routes.
-       *
-       * @see {@link https://hono.dev/docs/api/routing#grouping}
-       *
-       * @param {string} path - base Path
-       * @param {Hono} app - other Hono instance
-       * @returns {Hono} routed Hono instance
-       *
-       * @example
-       * ```ts
-       * const app = new Hono()
-       * const app2 = new Hono()
-       *
-       * app2.get("/user", (c) => c.text("user"))
-       * app.route("/api", app2) // GET /api/user
-       * ```
-       */
+      * `.route()` allows grouping other Hono instance in routes.
+      *
+      * @see {@link https://hono.dev/docs/api/routing#grouping}
+      *
+      * @param {string} path - base Path
+      * @param {Hono} app - other Hono instance
+      * @returns {Hono} routed Hono instance
+      *
+      * @example
+      * ```ts
+      * const app = new Hono()
+      * const app2 = new Hono()
+      *
+      * app2.get("/user", (c) => c.text("user"))
+      * app.route("/api", app2) // GET /api/user
+      * ```
+      */
       route(path, app2) {
         const subApp = this.basePath(path);
         app2.routes.map((r) => {
           let handler;
-          if (app2.errorHandler === errorHandler) {
-            handler = r.handler;
-          } else {
+          if (app2.errorHandler === errorHandler) handler = r.handler;
+          else {
             handler = async (c, next) => (await compose([], app2.errorHandler)(c, () => r.handler(c, next))).res;
             handler[COMPOSED_HANDLER] = r.handler;
           }
-          subApp.#addRoute(r.method, r.path, handler);
+          subApp.#addRoute(r.method, r.path, handler, r.basePath);
         });
         return this;
       }
       /**
-       * `.basePath()` allows base paths to be specified.
-       *
-       * @see {@link https://hono.dev/docs/api/routing#base-path}
-       *
-       * @param {string} path - base Path
-       * @returns {Hono} changed Hono instance
-       *
-       * @example
-       * ```ts
-       * const api = new Hono().basePath('/api')
-       * ```
-       */
+      * `.basePath()` allows base paths to be specified.
+      *
+      * @see {@link https://hono.dev/docs/api/routing#base-path}
+      *
+      * @param {string} path - base Path
+      * @returns {Hono} changed Hono instance
+      *
+      * @example
+      * ```ts
+      * const api = new Hono().basePath('/api')
+      * ```
+      */
       basePath(path) {
         const subApp = this.#clone();
         subApp._basePath = mergePath(this._basePath, path);
         return subApp;
       }
       /**
-       * `.onError()` handles an error and returns a customized Response.
-       *
-       * @see {@link https://hono.dev/docs/api/hono#error-handling}
-       *
-       * @param {ErrorHandler} handler - request Handler for error
-       * @returns {Hono} changed Hono instance
-       *
-       * @example
-       * ```ts
-       * app.onError((err, c) => {
-       *   console.error(`${err}`)
-       *   return c.text('Custom Error Message', 500)
-       * })
-       * ```
-       */
+      * `.onError()` handles an error and returns a customized Response.
+      *
+      * @see {@link https://hono.dev/docs/api/hono#error-handling}
+      *
+      * @param {ErrorHandler} handler - request Handler for error
+      * @returns {Hono} changed Hono instance
+      *
+      * @example
+      * ```ts
+      * app.onError((err, c) => {
+      *   console.error(`${err}`)
+      *   return c.text('Custom Error Message', 500)
+      * })
+      * ```
+      */
       onError = (handler) => {
         this.errorHandler = handler;
         return this;
       };
       /**
-       * `.notFound()` allows you to customize a Not Found Response.
-       *
-       * @see {@link https://hono.dev/docs/api/hono#not-found}
-       *
-       * @param {NotFoundHandler} handler - request handler for not-found
-       * @returns {Hono} changed Hono instance
-       *
-       * @example
-       * ```ts
-       * app.notFound((c) => {
-       *   return c.text('Custom 404 Message', 404)
-       * })
-       * ```
-       */
+      * `.notFound()` allows you to customize a Not Found Response.
+      *
+      * @see {@link https://hono.dev/docs/api/hono#not-found}
+      *
+      * @param {NotFoundHandler} handler - request handler for not-found
+      * @returns {Hono} changed Hono instance
+      *
+      * @example
+      * ```ts
+      * app.notFound((c) => {
+      *   return c.text('Custom 404 Message', 404)
+      * })
+      * ```
+      */
       notFound = (handler) => {
         this.#notFoundHandler = handler;
         return this;
       };
       /**
-       * `.mount()` allows you to mount applications built with other frameworks into your Hono application.
-       *
-       * @see {@link https://hono.dev/docs/api/hono#mount}
-       *
-       * @param {string} path - base Path
-       * @param {Function} applicationHandler - other Request Handler
-       * @param {MountOptions} [options] - options of `.mount()`
-       * @returns {Hono} mounted Hono instance
-       *
-       * @example
-       * ```ts
-       * import { Router as IttyRouter } from 'itty-router'
-       * import { Hono } from 'hono'
-       * // Create itty-router application
-       * const ittyRouter = IttyRouter()
-       * // GET /itty-router/hello
-       * ittyRouter.get('/hello', () => new Response('Hello from itty-router'))
-       *
-       * const app = new Hono()
-       * app.mount('/itty-router', ittyRouter.handle)
-       * ```
-       *
-       * @example
-       * ```ts
-       * const app = new Hono()
-       * // Send the request to another application without modification.
-       * app.mount('/app', anotherApp, {
-       *   replaceRequest: (req) => req,
-       * })
-       * ```
-       */
+      * `.mount()` allows you to mount applications built with other frameworks into your Hono application.
+      *
+      * @deprecated Use `mount()` from `hono/mount` instead. `.mount()` will be removed in v5.
+      *
+      * @see {@link https://hono.dev/docs/api/hono#mount}
+      *
+      * @param {string} path - base Path
+      * @param {Function} applicationHandler - other Request Handler
+      * @param {MountOptions} [options] - options of `.mount()`
+      * @returns {Hono} mounted Hono instance
+      * @throws {Error} If automatic request rewriting encounters duplicate path parameter names or an optional regular expression parameter.
+      * @throws {HTTPException} With status 400 if automatic request rewriting cannot safely preserve the routed path.
+      *
+      * @example
+      * ```ts
+      * import { Router as IttyRouter } from 'itty-router'
+      * import { Hono } from 'hono'
+      * // Create itty-router application
+      * const ittyRouter = IttyRouter()
+      * // GET /itty-router/hello
+      * ittyRouter.get('/hello', () => new Response('Hello from itty-router'))
+      *
+      * const app = new Hono()
+      * app.mount('/itty-router', ittyRouter.handle)
+      * ```
+      *
+      * @example
+      * ```ts
+      * const app = new Hono()
+      * // Send the request to another application without modification.
+      * app.mount('/app', anotherApp, {
+      *   replaceRequest: (req) => req,
+      * })
+      * ```
+      */
       mount(path, applicationHandler, options) {
         let replaceRequest;
         let optionHandler;
         if (options) {
-          if (typeof options === "function") {
-            optionHandler = options;
-          } else {
+          if (typeof options === "function") optionHandler = options;
+          else {
             optionHandler = options.optionHandler;
-            if (options.replaceRequest === false) {
-              replaceRequest = (request) => request;
-            } else {
-              replaceRequest = options.replaceRequest;
-            }
+            if (options.replaceRequest === false) replaceRequest = (request) => request;
+            else replaceRequest = options.replaceRequest;
           }
         }
         const getOptions = optionHandler ? (c) => {
@@ -1552,42 +1585,35 @@ var init_hono_base = __esm({
           }
           return [c.env, executionContext];
         };
-        replaceRequest ||= (() => {
-          const mergedPath = mergePath(this._basePath, path);
-          const pathPrefixLength = mergedPath === "/" ? 0 : mergedPath.length;
-          return (request) => {
-            const url = new URL(request.url);
-            url.pathname = url.pathname.slice(pathPrefixLength) || "/";
-            return new Request(url, request);
-          };
-        })();
+        const defaultReplaceRequest = (c) => {
+          const mountedRoutePath = routePath(c);
+          return createMountedRequest(c, mountedRoutePath.replace(/\/?\*$/, ""), mountedRoutePath);
+        };
         const handler = async (c, next) => {
-          const res = await applicationHandler(replaceRequest(c.req.raw), ...getOptions(c));
-          if (res) {
-            return res;
-          }
+          const res = await applicationHandler(replaceRequest ? replaceRequest(c.req.raw) : defaultReplaceRequest(c), ...getOptions(c));
+          if (res) return res;
           await next();
         };
-        this.#addRoute(METHOD_NAME_ALL, mergePath(path, "*"), handler);
+        this.#addRoute("ALL", mergePath(path, "*"), handler);
         return this;
       }
-      #addRoute(method, path, handler) {
-        method = method.toUpperCase();
+      #addRoute(method, path, handler, baseRoutePath) {
         path = mergePath(this._basePath, path);
-        const r = { basePath: this._basePath, path, method, handler };
+        const r = {
+          basePath: baseRoutePath !== void 0 ? mergePath(this._basePath, baseRoutePath) : this._basePath,
+          path,
+          method,
+          handler
+        };
         this.router.add(method, path, [handler, r]);
         this.routes.push(r);
       }
       #handleError(err3, c) {
-        if (err3 instanceof Error) {
-          return this.errorHandler(err3, c);
-        }
+        if (err3 instanceof Error) return this.errorHandler(err3, c);
         throw err3;
       }
       #dispatch(request, executionCtx, env, method) {
-        if (method === "HEAD") {
-          return (async () => new Response(null, await this.#dispatch(request, executionCtx, env, "GET")))();
-        }
+        if (method === "HEAD") return (async () => new Response(null, await this.#dispatch(request, executionCtx, env, "GET")))();
         const path = this.getPath(request, { env });
         const matchResult = this.router.match(method, path);
         const c = new Context(request, {
@@ -1606,19 +1632,13 @@ var init_hono_base = __esm({
           } catch (err3) {
             return this.#handleError(err3, c);
           }
-          return res instanceof Promise ? res.then(
-            (resolved) => resolved || (c.finalized ? c.res : this.#notFoundHandler(c))
-          ).catch((err3) => this.#handleError(err3, c)) : res ?? this.#notFoundHandler(c);
+          return res instanceof Promise ? res.then((resolved) => resolved || (c.finalized ? c.res : this.#notFoundHandler(c))).catch((err3) => this.#handleError(err3, c)) : res ?? this.#notFoundHandler(c);
         }
         const composed = compose(matchResult[0], this.errorHandler, this.#notFoundHandler);
         return (async () => {
           try {
             const context = await composed(c);
-            if (!context.finalized) {
-              throw new Error(
-                "Context is not finalized. Did you forget to return a Response object or `await next()`?"
-              );
-            }
+            if (!context.finalized) throw new Error("Context is not finalized. Did you forget to return a Response object or `await next()`?");
             return context.res;
           } catch (err3) {
             return this.#handleError(err3, c);
@@ -1626,62 +1646,53 @@ var init_hono_base = __esm({
         })();
       }
       /**
-       * `.fetch()` will be entry point of your app.
-       *
-       * @see {@link https://hono.dev/docs/api/hono#fetch}
-       *
-       * @param {Request} request - request Object of request
-       * @param {Env} Env - env Object
-       * @param {ExecutionContext} - context of execution
-       * @returns {Response | Promise<Response>} response of request
-       *
-       */
+      * `.fetch()` will be entry point of your app.
+      *
+      * @see {@link https://hono.dev/docs/api/hono#fetch}
+      *
+      * @param {Request} request - request Object of request
+      * @param {Env} env - env Object
+      * @param {ExecutionContext} executionCtx - context of execution
+      * @returns {Response | Promise<Response>} response of request
+      *
+      */
       fetch = (request, ...rest) => {
         return this.#dispatch(request, rest[1], rest[0], request.method);
       };
       /**
-       * `.request()` is a useful method for testing.
-       * You can pass a URL or pathname to send a GET request.
-       * app will return a Response object.
-       * ```ts
-       * test('GET /hello is ok', async () => {
-       *   const res = await app.request('/hello')
-       *   expect(res.status).toBe(200)
-       * })
-       * ```
-       * @see https://hono.dev/docs/api/hono#request
-       */
+      * `.request()` is a useful method for testing.
+      * You can pass a URL or pathname to send a GET request.
+      * app will return a Response object.
+      * ```ts
+      * test('GET /hello is ok', async () => {
+      *   const res = await app.request('/hello')
+      *   expect(res.status).toBe(200)
+      * })
+      * ```
+      * @see https://hono.dev/docs/api/hono#request
+      */
       request = (input, requestInit, Env, executionCtx) => {
-        if (input instanceof Request) {
-          return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
-        }
+        if (input instanceof Request) return this.fetch(requestInit ? new Request(input, requestInit) : input, Env, executionCtx);
         input = input.toString();
-        return this.fetch(
-          new Request(
-            /^https?:\/\//.test(input) ? input : `http://localhost${mergePath("/", input)}`,
-            requestInit
-          ),
-          Env,
-          executionCtx
-        );
+        return this.fetch(new Request(/^https?:\/\//.test(input) ? input : `http://localhost${mergePath("/", input)}`, requestInit), Env, executionCtx);
       };
       /**
-       * `.fire()` automatically adds a global fetch event listener.
-       * This can be useful for environments that adhere to the Service Worker API, such as non-ES module Cloudflare Workers.
-       * @deprecated
-       * Use `fire` from `hono/service-worker` instead.
-       * ```ts
-       * import { Hono } from 'hono'
-       * import { fire } from 'hono/service-worker'
-       *
-       * const app = new Hono()
-       * // ...
-       * fire(app)
-       * ```
-       * @see https://hono.dev/docs/api/hono#fire
-       * @see https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
-       * @see https://developers.cloudflare.com/workers/reference/migrate-to-module-workers/
-       */
+      * `.fire()` automatically adds a global fetch event listener.
+      * This can be useful for environments that adhere to the Service Worker API, such as non-ES module Cloudflare Workers.
+      * @deprecated
+      * Use `fire` from `hono/service-worker` instead.
+      * ```ts
+      * import { Hono } from 'hono'
+      * import { fire } from 'hono/service-worker'
+      *
+      * const app = new Hono()
+      * // ...
+      * fire(app)
+      * ```
+      * @see https://hono.dev/docs/api/hono#fire
+      * @see https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+      * @see https://developers.cloudflare.com/workers/reference/migrate-to-module-workers/
+      */
       fire = () => {
         addEventListener("fetch", (event) => {
           event.respondWith(this.#dispatch(event.request, event, void 0, event.request.method));
@@ -1691,19 +1702,23 @@ var init_hono_base = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// ../../cypher-executor/node_modules/hono/dist/router/utils.js
+var createNullObject;
+var init_utils = __esm({
+  "../../cypher-executor/node_modules/hono/dist/router/utils.js"() {
+    createNullObject = () => /* @__PURE__ */ Object.create(null);
+  }
+});
+
+// ../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
-    const matcher = matchers[method2] || matchers[METHOD_NAME_ALL];
+    const matcher = matchers[method2] || matchers["ALL"];
     const staticMatch = matcher[2][path2];
-    if (staticMatch) {
-      return staticMatch;
-    }
+    if (staticMatch) return staticMatch;
     const match3 = path2.match(matcher[0]);
-    if (!match3) {
-      return [[], emptyParam];
-    }
+    if (!match3) return [[], emptyParam];
     const index = match3.indexOf("", 1);
     return [matcher[1][index], match3];
   });
@@ -1712,167 +1727,160 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// ../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
-  if (a.length === 1) {
-    return b.length === 1 ? a < b ? -1 : 1 : -1;
-  }
-  if (b.length === 1) {
-    return 1;
-  }
-  if (a === ONLY_WILDCARD_REG_EXP_STR || a === TAIL_WILDCARD_REG_EXP_STR) {
-    return 1;
-  } else if (b === ONLY_WILDCARD_REG_EXP_STR || b === TAIL_WILDCARD_REG_EXP_STR) {
-    return -1;
-  }
-  if (a === LABEL_REG_EXP_STR) {
-    return 1;
-  } else if (b === LABEL_REG_EXP_STR) {
-    return -1;
-  }
+  if (a.length === 1) return b.length === 1 ? a < b ? -1 : 1 : -1;
+  if (b.length === 1) return 1;
+  if (a === "[^]*" || a === "(?:|/[^]*)") return b === "[^]*" ? -1 : 1;
+  else if (b === "[^]*" || b === "(?:|/[^]*)") return -1;
+  if (a === "[^/]+") return 1;
+  else if (b === "[^/]+") return -1;
   return a.length === b.length ? a < b ? -1 : 1 : b.length - a.length;
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+    init_utils();
     LABEL_REG_EXP_STR = "[^/]+";
-    ONLY_WILDCARD_REG_EXP_STR = ".*";
-    TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
+    ONLY_WILDCARD_REG_EXP_STR = "[^]*";
+    TAIL_WILDCARD_REG_EXP_STR = "(?:|/[^]*)";
     PATH_ERROR = /* @__PURE__ */ Symbol();
-    regExpMetaChars = new Set(".\\+*[^]$()");
-    Node = class _Node {
+    regExpMetaChars = /* @__PURE__ */ new Set(".\\+*[^]$()");
+    Node = class Node2 {
       #index;
       #varIndex;
-      #children = /* @__PURE__ */ Object.create(null);
-      insert(tokens, index, paramMap, context, pathErrorCheckOnly) {
-        if (tokens.length === 0) {
-          if (this.#index !== void 0) {
-            throw PATH_ERROR;
-          }
-          if (pathErrorCheckOnly) {
-            return;
-          }
-          this.#index = index;
-          return;
-        }
-        const [token, ...restTokens] = tokens;
-        const pattern = token === "*" ? restTokens.length === 0 ? ["", "", ONLY_WILDCARD_REG_EXP_STR] : ["", "", LABEL_REG_EXP_STR] : token === "/*" ? ["", "", TAIL_WILDCARD_REG_EXP_STR] : token.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
-        let node;
-        if (pattern) {
-          const name = pattern[1];
-          let regexpStr = pattern[2] || LABEL_REG_EXP_STR;
-          if (name && pattern[2]) {
-            if (regexpStr === ".*") {
-              throw PATH_ERROR;
+      #children = createNullObject();
+      insert(tokens, index, paramMap, context, keys) {
+        let node = this;
+        for (let i = 0, len = tokens.length; i < len; i++) {
+          const token = tokens[i];
+          const pattern = token.length === 1 ? token === "*" ? i === len - 1 ? [
+            "",
+            "",
+            ONLY_WILDCARD_REG_EXP_STR
+          ] : [
+            "",
+            "",
+            LABEL_REG_EXP_STR
+          ] : null : token === "/*" ? [
+            "",
+            "",
+            TAIL_WILDCARD_REG_EXP_STR
+          ] : token.match(/^\:([^\{\}]+)(?:\{(.+)\})?$/);
+          let nextNode;
+          if (pattern) {
+            const name = pattern[1];
+            let regexpStr = pattern[2] || "[^/]+";
+            if (name && pattern[2]) {
+              if (new RegExp(regexpStr).test("")) throw PATH_ERROR;
+              regexpStr = regexpStr.replace(/^\((?!\?:)(?=[^)]+\)$)/, "(?:");
+              if (/\((?!\?:)/.test(regexpStr)) throw PATH_ERROR;
+              if (regexpStr.length === 1 && regExpMetaChars.has(regexpStr)) throw PATH_ERROR;
             }
-            regexpStr = regexpStr.replace(/^\((?!\?:)(?=[^)]+\)$)/, "(?:");
-            if (/\((?!\?:)/.test(regexpStr)) {
-              throw PATH_ERROR;
+            keys.push(regexpStr);
+            nextNode = node.#children[regexpStr];
+            if (!nextNode) {
+              if (regexpStr !== "[^]*" && regexpStr !== "(?:|/[^]*)") {
+                for (const k in node.#children) if ((regexpStr.length > 1 || k.length > 1) && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
+              }
+              nextNode = node.#children[regexpStr] = new Node2();
             }
-          }
-          node = this.#children[regexpStr];
-          if (!node) {
-            if (Object.keys(this.#children).some(
-              (k) => k !== ONLY_WILDCARD_REG_EXP_STR && k !== TAIL_WILDCARD_REG_EXP_STR
-            )) {
-              throw PATH_ERROR;
-            }
-            if (pathErrorCheckOnly) {
-              return;
-            }
-            node = this.#children[regexpStr] = new _Node();
             if (name !== "") {
-              node.#varIndex = context.varIndex++;
+              nextNode.#varIndex ??= context.varIndex++;
+              paramMap.push([name, nextNode.#varIndex]);
+            }
+          } else {
+            keys.push(token);
+            nextNode = node.#children[token];
+            if (!nextNode) {
+              for (const k in node.#children) if (k.length > 1 && k !== "[^]*" && k !== "(?:|/[^]*)") throw PATH_ERROR;
+              nextNode = node.#children[token] = new Node2();
             }
           }
-          if (!pathErrorCheckOnly && name !== "") {
-            paramMap.push([name, node.#varIndex]);
-          }
-        } else {
-          node = this.#children[token];
-          if (!node) {
-            if (Object.keys(this.#children).some(
-              (k) => k.length > 1 && k !== ONLY_WILDCARD_REG_EXP_STR && k !== TAIL_WILDCARD_REG_EXP_STR
-            )) {
-              throw PATH_ERROR;
-            }
-            if (pathErrorCheckOnly) {
-              return;
-            }
-            node = this.#children[token] = new _Node();
-          }
+          node = nextNode;
         }
-        node.insert(restTokens, index, paramMap, context, pathErrorCheckOnly);
+        if (node.#index !== void 0) throw PATH_ERROR;
+        node.#index = index;
       }
       buildRegExpStr() {
-        const childKeys = Object.keys(this.#children).sort(compareKey);
-        const strList = childKeys.map((k) => {
+        const strList = Object.keys(this.#children).sort(compareKey).map((k) => {
           const c = this.#children[k];
-          return (typeof c.#varIndex === "number" ? `(${k})@${c.#varIndex}` : regExpMetaChars.has(k) ? `\\${k}` : k) + c.buildRegExpStr();
-        });
-        if (typeof this.#index === "number") {
-          strList.unshift(`#${this.#index}`);
-        }
-        if (strList.length === 0) {
-          return "";
-        }
-        if (strList.length === 1) {
-          return strList[0];
-        }
+          const childStr = c.buildRegExpStr();
+          return childStr === "" ? "" : (typeof c.#varIndex === "number" ? `(${k})@${c.#varIndex}` : regExpMetaChars.has(k) ? `\\${k}` : k) + childStr;
+        }).filter(Boolean);
+        if (typeof this.#index === "number" && this.#index !== -1) strList.unshift(`#${this.#index}`);
+        if (strList.length === 0) return "";
+        if (strList.length === 1) return strList[0];
         return "(?:" + strList.join("|") + ")";
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// ../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+    init_utils();
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
       #root = new Node();
-      insert(path, index, pathErrorCheckOnly) {
+      #index = 0;
+      paths = createNullObject();
+      insert(path, isStatic) {
+        const keys = [];
+        if (isStatic) {
+          this.#root.insert(path.split(""), -1, [], this.#context, keys);
+          this.paths[path] = [
+            -1,
+            [],
+            keys
+          ];
+          return;
+        }
         const paramAssoc = [];
         const groups = [];
+        let markedPath = path;
         for (let i = 0; ; ) {
           let replaced = false;
-          path = path.replace(/\{[^}]+\}/g, (m) => {
+          markedPath = markedPath.replace(/\{(?:\{[\d,]+\}|[^}])+\}/g, (m) => {
             const mark = `@\\${i}`;
             groups[i] = [mark, m];
             i++;
             replaced = true;
             return mark;
           });
-          if (!replaced) {
+          if (!replaced) break;
+        }
+        const tokens = markedPath.match(/(?::[^\/]+)|(?:\/\*$)|./gs) || [];
+        for (let i = groups.length - 1; i >= 0; i--) {
+          const [mark] = groups[i];
+          for (let j = tokens.length - 1; j >= 0; j--) if (tokens[j].indexOf(mark) !== -1) {
+            tokens[j] = tokens[j].replace(mark, groups[i][1]);
             break;
           }
         }
-        const tokens = path.match(/(?::[^\/]+)|(?:\/\*$)|./g) || [];
-        for (let i = groups.length - 1; i >= 0; i--) {
-          const [mark] = groups[i];
-          for (let j = tokens.length - 1; j >= 0; j--) {
-            if (tokens[j].indexOf(mark) !== -1) {
-              tokens[j] = tokens[j].replace(mark, groups[i][1]);
-              break;
-            }
-          }
-        }
-        this.#root.insert(tokens, index, paramAssoc, this.#context, pathErrorCheckOnly);
-        return paramAssoc;
+        this.#root.insert(tokens, this.#index, paramAssoc, this.#context, keys);
+        this.paths[path] = [
+          this.#index++,
+          paramAssoc,
+          keys
+        ];
       }
       buildRegExp() {
         let regexp = this.#root.buildRegExpStr();
-        if (regexp === "") {
-          return [/^$/, [], []];
-        }
+        if (regexp === "") return [
+          /^$/,
+          [],
+          []
+        ];
         let captureIndex = 0;
         const indexReplacementMap = [];
         const paramReplacementMap = [];
@@ -1887,222 +1895,113 @@ var init_trie = __esm({
           }
           return "";
         });
-        return [new RegExp(`^${regexp}`), indexReplacementMap, paramReplacementMap];
+        return [
+          new RegExp(`^${regexp}`),
+          indexReplacementMap,
+          paramReplacementMap
+        ];
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
-function buildWildcardRegExp(path) {
-  return wildcardRegExpCache[path] ??= new RegExp(
-    path === "*" ? "" : `^${path.replace(
-      /\/\*$|([.\\+*[^\]$()])/g,
-      (_, metaChar) => metaChar ? `\\${metaChar}` : "(?:|/.*)"
-    )}$`
-  );
+// ../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/router.js
+function endsWithWildcard(keys) {
+  const tail = keys[keys.length - 1];
+  return tail === "[^]*" || tail === "(?:|/[^]*)";
 }
-function clearWildcardRegExpCache() {
-  wildcardRegExpCache = /* @__PURE__ */ Object.create(null);
+function covers(wildcard, target) {
+  const last = wildcard.length - 1;
+  for (let i = 0; i < last; i++) if (wildcard[i] !== target[i]) return false;
+  return wildcard[last] === "[^]*" || target.length === last || target[last] === "/";
 }
-function buildMatcherFromPreprocessedRoutes(routes) {
-  const trie = new Trie();
-  const handlerData = [];
-  if (routes.length === 0) {
-    return nullMatcher;
-  }
-  const routesWithStaticPathFlag = routes.map(
-    (route) => [!/\*|\/:/.test(route[0]), ...route]
-  ).sort(
-    ([isStaticA, pathA], [isStaticB, pathB]) => isStaticA ? 1 : isStaticB ? -1 : pathA.length - pathB.length
-  );
-  const staticMap = /* @__PURE__ */ Object.create(null);
-  for (let i = 0, j = -1, len = routesWithStaticPathFlag.length; i < len; i++) {
-    const [pathErrorCheckOnly, path, handlers] = routesWithStaticPathFlag[i];
-    if (pathErrorCheckOnly) {
-      staticMap[path] = [handlers.map(([h]) => [h, /* @__PURE__ */ Object.create(null)]), emptyParam];
-    } else {
-      j++;
-    }
-    let paramAssoc;
-    try {
-      paramAssoc = trie.insert(path, j, pathErrorCheckOnly);
-    } catch (e) {
-      throw e === PATH_ERROR ? new UnsupportedPathError(path) : e;
-    }
-    if (pathErrorCheckOnly) {
-      continue;
-    }
-    handlerData[j] = handlers.map(([h, paramCount]) => {
-      const paramIndexMap = /* @__PURE__ */ Object.create(null);
-      paramCount -= 1;
-      for (; paramCount >= 0; paramCount--) {
-        const [key, value] = paramAssoc[paramCount];
-        paramIndexMap[key] = value;
-      }
-      return [h, paramIndexMap];
-    });
-  }
-  const [regexp, indexReplacementMap, paramReplacementMap] = trie.buildRegExp();
-  for (let i = 0, len = handlerData.length; i < len; i++) {
-    for (let j = 0, len2 = handlerData[i].length; j < len2; j++) {
-      const map = handlerData[i][j]?.[1];
-      if (!map) {
-        continue;
-      }
-      const keys = Object.keys(map);
-      for (let k = 0, len3 = keys.length; k < len3; k++) {
-        map[keys[k]] = paramReplacementMap[map[keys[k]]];
-      }
-    }
-  }
-  const handlerMap = [];
-  for (const i in indexReplacementMap) {
-    handlerMap[i] = handlerData[indexReplacementMap[i]];
-  }
-  return [regexp, handlerMap, staticMap];
-}
-function findMiddleware(middleware, path) {
-  if (!middleware) {
-    return void 0;
-  }
-  for (const k of Object.keys(middleware).sort((a, b) => b.length - a.length)) {
-    if (buildWildcardRegExp(k).test(path)) {
-      return [...middleware[k]];
-    }
-  }
-  return void 0;
-}
-var nullMatcher, wildcardRegExpCache, RegExpRouter;
+var RegExpRouter;
 var init_router2 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
-    init_router();
+  "../../cypher-executor/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_url();
+    init_router();
+    init_utils();
     init_matcher();
     init_node();
     init_trie();
-    nullMatcher = [/^$/, [], /* @__PURE__ */ Object.create(null)];
-    wildcardRegExpCache = /* @__PURE__ */ Object.create(null);
     RegExpRouter = class {
       name = "RegExpRouter";
-      #middleware;
-      #routes;
+      #handlers;
+      #tries;
       constructor() {
-        this.#middleware = { [METHOD_NAME_ALL]: /* @__PURE__ */ Object.create(null) };
-        this.#routes = { [METHOD_NAME_ALL]: /* @__PURE__ */ Object.create(null) };
+        this.#handlers = { ["ALL"]: [] };
+        this.#tries = { ["ALL"]: new Trie() };
+      }
+      #insertPath(method, path) {
+        try {
+          this.#tries[method].insert(path, !/\*|\/:/.test(path));
+        } catch (e) {
+          throw e === PATH_ERROR ? new UnsupportedPathError(path) : e;
+        }
       }
       add(method, path, handler) {
-        const middleware = this.#middleware;
-        const routes = this.#routes;
-        if (!middleware || !routes) {
-          throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+        const handlers = this.#handlers;
+        if (!handlers) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+        const tries = this.#tries;
+        if (!handlers[method]) {
+          tries[method] = new Trie();
+          handlers[method] = [...handlers["ALL"]];
+          for (const p in tries["ALL"].paths) this.#insertPath(method, p);
         }
-        if (!middleware[method]) {
-          ;
-          [middleware, routes].forEach((handlerMap) => {
-            handlerMap[method] = /* @__PURE__ */ Object.create(null);
-            Object.keys(handlerMap[METHOD_NAME_ALL]).forEach((p) => {
-              handlerMap[method][p] = [...handlerMap[METHOD_NAME_ALL][p]];
-            });
-          });
-        }
-        if (path === "/*") {
-          path = "*";
-        }
-        const paramCount = (path.match(/\/:/g) || []).length;
-        if (/\*$/.test(path)) {
-          const re = buildWildcardRegExp(path);
-          if (method === METHOD_NAME_ALL) {
-            Object.keys(middleware).forEach((m) => {
-              middleware[m][path] ||= findMiddleware(middleware[m], path) || findMiddleware(middleware[METHOD_NAME_ALL], path) || [];
-            });
-          } else {
-            middleware[method][path] ||= findMiddleware(middleware[method], path) || findMiddleware(middleware[METHOD_NAME_ALL], path) || [];
-          }
-          Object.keys(middleware).forEach((m) => {
-            if (method === METHOD_NAME_ALL || method === m) {
-              Object.keys(middleware[m]).forEach((p) => {
-                re.test(p) && middleware[m][p].push([handler, paramCount]);
-              });
-            }
-          });
-          Object.keys(routes).forEach((m) => {
-            if (method === METHOD_NAME_ALL || method === m) {
-              Object.keys(routes[m]).forEach(
-                (p) => re.test(p) && routes[m][p].push([handler, paramCount])
-              );
-            }
-          });
-          return;
-        }
+        if (path === "/*") path = "*";
+        const methods = method === "ALL" ? Object.keys(handlers) : [method];
         const paths = checkOptionalParameter(path) || [path];
-        for (let i = 0, len = paths.length; i < len; i++) {
-          const path2 = paths[i];
-          Object.keys(routes).forEach((m) => {
-            if (method === METHOD_NAME_ALL || method === m) {
-              routes[m][path2] ||= [
-                ...findMiddleware(middleware[m], path2) || findMiddleware(middleware[METHOD_NAME_ALL], path2) || []
-              ];
-              routes[m][path2].push([handler, paramCount - len + i + 1]);
-            }
-          });
+        for (const path2 of paths) for (const m of methods) {
+          if (!tries[m].paths[path2]) this.#insertPath(m, path2);
+          handlers[m].push([handler, path2]);
         }
       }
       match = match;
       buildAllMatchers() {
-        const matchers = /* @__PURE__ */ Object.create(null);
-        Object.keys(this.#routes).concat(Object.keys(this.#middleware)).forEach((method) => {
-          matchers[method] ||= this.#buildMatcher(method);
-        });
-        this.#middleware = this.#routes = void 0;
-        clearWildcardRegExpCache();
+        const matchers = createNullObject();
+        for (const method of Object.keys(this.#handlers)) matchers[method] = this.#buildMatcher(method);
+        this.#handlers = this.#tries = void 0;
         return matchers;
       }
       #buildMatcher(method) {
-        const routes = [];
-        let hasOwnRoute = method === METHOD_NAME_ALL;
-        [this.#middleware, this.#routes].forEach((r) => {
-          const ownRoute = r[method] ? Object.keys(r[method]).map((path) => [path, r[method][path]]) : [];
-          if (ownRoute.length !== 0) {
-            hasOwnRoute ||= true;
-            routes.push(...ownRoute);
-          } else if (method !== METHOD_NAME_ALL) {
-            routes.push(
-              ...Object.keys(r[METHOD_NAME_ALL]).map((path) => [path, r[METHOD_NAME_ALL][path]])
-            );
-          }
+        const handlers = this.#handlers[method];
+        const trie = this.#tries[method];
+        const staticMap = createNullObject();
+        const handlerData = [];
+        const [regexp, indexReplacementMap, paramReplacementMap] = trie.buildRegExp();
+        const own = createNullObject();
+        const entries = handlers.map(([h, p], i) => {
+          (own[p] ??= []).push(i);
+          return [h, trie.paths[p][1].reduceRight((map, [key, varIndex]) => {
+            map[key] = paramReplacementMap[varIndex];
+            return map;
+          }, createNullObject())];
         });
-        if (!hasOwnRoute) {
-          return null;
-        } else {
-          return buildMatcherFromPreprocessedRoutes(routes);
+        const wildcards = Object.keys(own).filter((p) => endsWithWildcard(trie.paths[p][2]));
+        for (const path in trie.paths) {
+          const [index, , keys] = trie.paths[path];
+          const indexes = [...own[path]];
+          for (const p of wildcards) if (p !== path && covers(trie.paths[p][2], keys)) indexes.push(...own[p]);
+          const data = indexes.sort((a, b) => a - b).map((i) => entries[i]);
+          if (index === -1) {
+            const last = Math.max(-1, ...data.flatMap(([, map]) => Object.values(map)));
+            staticMap[path] = [data, last === -1 ? emptyParam : path.match(regexp).slice(0, last + 1)];
+          } else handlerData[index] = data;
         }
+        return [
+          regexp,
+          indexReplacementMap.map((i) => handlerData[i]),
+          staticMap
+        ];
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
-var init_prepared_router = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
-    init_router();
-    init_matcher();
-    init_router2();
-  }
-});
-
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
-var init_reg_exp_router = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
-    init_router2();
-    init_prepared_router();
-  }
-});
-
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// ../../cypher-executor/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2112,15 +2011,15 @@ var init_router3 = __esm({
         this.#routers = init.routers;
       }
       add(method, path, handler) {
-        if (!this.#routes) {
-          throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
-        }
-        this.#routes.push([method, path, handler]);
+        if (!this.#routes) throw new Error(MESSAGE_MATCHER_IS_ALREADY_BUILT);
+        this.#routes.push([
+          method,
+          path,
+          handler
+        ]);
       }
       match(method, path) {
-        if (!this.#routes) {
-          throw new Error("Fatal error");
-        }
+        if (!this.#routes) throw new Error("Fatal error");
         const routers = this.#routers;
         const routes = this.#routes;
         const len = routers.length;
@@ -2129,14 +2028,10 @@ var init_router3 = __esm({
         for (; i < len; i++) {
           const router = routers[i];
           try {
-            for (let i2 = 0, len2 = routes.length; i2 < len2; i2++) {
-              router.add(...routes[i2]);
-            }
+            for (let i2 = 0, len2 = routes.length; i2 < len2; i2++) router.add(...routes[i2]);
             res = router.match(method, path);
           } catch (e) {
-            if (e instanceof UnsupportedPathError) {
-              continue;
-            }
+            if (e instanceof UnsupportedPathError) continue;
             throw e;
           }
           this.match = router.match.bind(router);
@@ -2144,106 +2039,69 @@ var init_router3 = __esm({
           this.#routes = void 0;
           break;
         }
-        if (i === len) {
-          throw new Error("Fatal error");
-        }
+        if (i === len) throw new Error("Fatal error");
         this.name = `SmartRouter + ${this.activeRouter.name}`;
         return res;
       }
       get activeRouter() {
-        if (this.#routes || this.#routers.length !== 1) {
-          throw new Error("No active router has been determined yet.");
-        }
+        if (this.#routes || this.#routers.length !== 1) throw new Error("No active router has been determined yet.");
         return this.#routers[0];
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
-var init_smart_router = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
-    init_router3();
-  }
-});
-
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
-var emptyParams, hasChildren, Node2;
+// ../../cypher-executor/node_modules/hono/dist/router/trie-router/node.js
+var emptyParams, order, Node3;
 var init_node2 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
-    init_router();
+  "../../cypher-executor/node_modules/hono/dist/router/trie-router/node.js"() {
     init_url();
-    emptyParams = /* @__PURE__ */ Object.create(null);
-    hasChildren = (children) => {
-      for (const _ in children) {
-        return true;
-      }
-      return false;
-    };
-    Node2 = class _Node2 {
-      #methods;
-      #children;
-      #patterns;
-      #order = 0;
+    init_router();
+    init_utils();
+    emptyParams = createNullObject();
+    order = 0;
+    Node3 = class Node4 {
+      #methods = [];
+      #children = createNullObject();
+      #patterns = [];
+      #pattern;
       #params = emptyParams;
-      constructor(method, handler, children) {
-        this.#children = children || /* @__PURE__ */ Object.create(null);
-        this.#methods = [];
-        if (method && handler) {
-          const m = /* @__PURE__ */ Object.create(null);
-          m[method] = { handler, possibleKeys: [], score: 0 };
-          this.#methods = [m];
-        }
-        this.#patterns = [];
-      }
       insert(method, path, handler) {
-        this.#order = ++this.#order;
         let curNode = this;
         const parts = splitRoutingPath(path);
-        const possibleKeys = [];
-        for (let i = 0, len = parts.length; i < len; i++) {
-          const p = parts[i];
-          const nextP = parts[i + 1];
-          const pattern = getPattern(p, nextP);
-          const key = Array.isArray(pattern) ? pattern[0] : p;
-          if (key in curNode.#children) {
-            curNode = curNode.#children[key];
-            if (pattern) {
-              possibleKeys.push(pattern[1]);
-            }
-            continue;
+        const possibleKeys = /* @__PURE__ */ new Set();
+        let i = 0;
+        for (const p of parts) {
+          const nextP = parts[++i];
+          const pattern = getPattern(p, nextP) || (nextP === void 0 && p && p.indexOf("*") === p.length - 1 ? p : null);
+          const isParam = Array.isArray(pattern);
+          const key = isParam ? pattern[0] : pattern || p;
+          const child = curNode.#children[key] ||= new Node4();
+          if (pattern && !child.#pattern) {
+            child.#pattern = pattern;
+            curNode.#patterns.push(child);
           }
-          curNode.#children[key] = new _Node2();
-          if (pattern) {
-            curNode.#patterns.push(pattern);
-            possibleKeys.push(pattern[1]);
-          }
-          curNode = curNode.#children[key];
+          curNode = child;
+          if (isParam) possibleKeys.add(pattern[1]);
         }
-        curNode.#methods.push({
-          [method]: {
-            handler,
-            possibleKeys: possibleKeys.filter((v, i, a) => a.indexOf(v) === i),
-            score: this.#order
-          }
-        });
-        return curNode;
+        const methodMap = createNullObject();
+        methodMap[method] = {
+          handler,
+          possibleKeys: [...possibleKeys],
+          score: ++order
+        };
+        curNode.#methods.push(methodMap);
       }
       #pushHandlerSets(handlerSets, node, method, nodeParams, params) {
         for (let i = 0, len = node.#methods.length; i < len; i++) {
           const m = node.#methods[i];
-          const handlerSet = m[method] || m[METHOD_NAME_ALL];
-          const processedSet = {};
-          if (handlerSet !== void 0) {
-            handlerSet.params = /* @__PURE__ */ Object.create(null);
+          const handlerSet = m[method] || m["ALL"];
+          if (handlerSet) {
+            handlerSet.params = createNullObject();
             handlerSets.push(handlerSet);
-            if (nodeParams !== emptyParams || params && params !== emptyParams) {
-              for (let i2 = 0, len2 = handlerSet.possibleKeys.length; i2 < len2; i2++) {
-                const key = handlerSet.possibleKeys[i2];
-                const processed = processedSet[handlerSet.score];
-                handlerSet.params[key] = params?.[key] && !processed ? params[key] : nodeParams[key] ?? params?.[key];
-                processedSet[handlerSet.score] = true;
-              }
+            for (let i2 = 0, len2 = handlerSet.possibleKeys.length; i2 < len2; i2++) {
+              const key = handlerSet.possibleKeys[i2];
+              handlerSet.params[key] = params?.[key] && !i2 ? params[key] : nodeParams[key] ?? params?.[key];
             }
           }
         }
@@ -2251,8 +2109,7 @@ var init_node2 = __esm({
       search(method, path) {
         const handlerSets = [];
         this.#params = emptyParams;
-        const curNode = this;
-        let curNodes = [curNode];
+        let curNodes = [this];
         const parts = splitPath(path);
         const curNodesQueue = [];
         const len = parts.length;
@@ -2267,67 +2124,54 @@ var init_node2 = __esm({
             if (nextNode) {
               nextNode.#params = node.#params;
               if (isLast) {
-                if (nextNode.#children["*"]) {
-                  this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
-                }
+                if (nextNode.#children["*"]) this.#pushHandlerSets(handlerSets, nextNode.#children["*"], method, node.#params);
                 this.#pushHandlerSets(handlerSets, nextNode, method, node.#params);
-              } else {
-                tempNodes.push(nextNode);
-              }
+              } else tempNodes.push(nextNode);
             }
-            for (let k = 0, len3 = node.#patterns.length; k < len3; k++) {
-              const pattern = node.#patterns[k];
+            for (const child of node.#patterns) {
+              const pattern = child.#pattern;
               const params = node.#params === emptyParams ? {} : { ...node.#params };
-              if (pattern === "*") {
-                const astNode = node.#children["*"];
-                if (astNode) {
-                  this.#pushHandlerSets(handlerSets, astNode, method, node.#params);
-                  astNode.#params = params;
-                  tempNodes.push(astNode);
+              if (typeof pattern === "string") {
+                if (pattern === "*" || part.startsWith(pattern.slice(0, -1))) {
+                  this.#pushHandlerSets(handlerSets, child, method, node.#params);
+                  if (pattern === "*") {
+                    child.#params = params;
+                    tempNodes.push(child);
+                  }
                 }
                 continue;
               }
-              const [key, name, matcher] = pattern;
-              if (!part && !(matcher instanceof RegExp)) {
-                continue;
-              }
-              const child = node.#children[key];
-              if (matcher instanceof RegExp) {
-                if (partOffsets === null) {
-                  partOffsets = new Array(len);
+              const [, name, matcher] = pattern;
+              if (!part && matcher === true) continue;
+              if (matcher !== true) {
+                if (!partOffsets) {
+                  partOffsets = [];
                   let offset = path[0] === "/" ? 1 : 0;
                   for (let p = 0; p < len; p++) {
                     partOffsets[p] = offset;
                     offset += parts[p].length + 1;
                   }
                 }
-                const restPathString = path.substring(partOffsets[i]);
+                const restPathString = path.slice(partOffsets[i]);
                 const m = matcher.exec(restPathString);
                 if (m) {
-                  params[name] = m[0];
+                  if (!Object.hasOwn(params, name)) params[name] = m[0];
                   this.#pushHandlerSets(handlerSets, child, method, node.#params, params);
-                  if (hasChildren(child.#children)) {
+                  if (m[0].length === restPathString.length && child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, node.#params, params);
+                  for (const _ in child.#children) {
                     child.#params = params;
-                    const componentCount = m[0].match(/\//)?.length ?? 0;
-                    const targetCurNodes = curNodesQueue[componentCount] ||= [];
-                    targetCurNodes.push(child);
+                    const componentCount = m[0].match(/\//g)?.length ?? 0;
+                    (curNodesQueue[componentCount] ||= []).push(child);
+                    break;
                   }
                   continue;
                 }
               }
               if (matcher === true || matcher.test(part)) {
-                params[name] = part;
+                if (!Object.hasOwn(params, name)) params[name] = part;
                 if (isLast) {
                   this.#pushHandlerSets(handlerSets, child, method, params, node.#params);
-                  if (child.#children["*"]) {
-                    this.#pushHandlerSets(
-                      handlerSets,
-                      child.#children["*"],
-                      method,
-                      params,
-                      node.#params
-                    );
-                  }
+                  if (child.#children["*"]) this.#pushHandlerSets(handlerSets, child.#children["*"], method, params, node.#params);
                 } else {
                   child.#params = params;
                   tempNodes.push(child);
@@ -2338,38 +2182,26 @@ var init_node2 = __esm({
           const shifted = curNodesQueue.shift();
           curNodes = shifted ? tempNodes.concat(shifted) : tempNodes;
         }
-        if (handlerSets.length > 1) {
-          handlerSets.sort((a, b) => {
-            return a.score - b.score;
-          });
-        }
+        if (handlerSets[1]) handlerSets.sort((a, b) => {
+          return a.score - b.score;
+        });
         return [handlerSets.map(({ handler, params }) => [handler, params])];
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// ../../cypher-executor/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
       name = "TrieRouter";
-      #node;
-      constructor() {
-        this.#node = new Node2();
-      }
+      #node = new Node3();
       add(method, path, handler) {
-        const results = checkOptionalParameter(path);
-        if (results) {
-          for (let i = 0, len = results.length; i < len; i++) {
-            this.#node.insert(method, results[i], handler);
-          }
-          return;
-        }
-        this.#node.insert(method, path, handler);
+        for (const result of checkOptionalParameter(path) || [path]) this.#node.insert(method, result, handler);
       }
       match(method, path) {
         return this.#node.search(method, path);
@@ -2378,40 +2210,40 @@ var init_router4 = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// ../../cypher-executor/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "../../cypher-executor/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
-var Hono2;
+// ../../cypher-executor/node_modules/hono/dist/hono.js
+var Hono3;
 var init_hono = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "../../cypher-executor/node_modules/hono/dist/hono.js"() {
     init_hono_base();
-    init_reg_exp_router();
-    init_smart_router();
+    init_router2();
+    init_router3();
+    init_router4();
     init_trie_router();
-    Hono2 = class extends Hono {
+    Hono3 = class extends Hono {
       /**
-       * Creates an instance of the Hono class.
-       *
-       * @param options - Optional configuration options for the Hono instance.
-       */
+      * Creates an instance of the Hono class.
+      *
+      * @param options - Optional configuration options for the Hono instance.
+      */
       constructor(options = {}) {
         super(options);
-        this.router = options.router ?? new SmartRouter({
-          routers: [new RegExpRouter(), new TrieRouter()]
-        });
+        this.router = options.router ?? new SmartRouter({ routers: [new RegExpRouter(), new TrieRouter()] });
       }
     };
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// ../../cypher-executor/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "../../cypher-executor/node_modules/hono/dist/index.js"() {
+    init_context();
     init_hono();
   }
 });
@@ -2628,6 +2460,16 @@ var init_credential_verify = __esm({
   }
 });
 
+// cypher-executor/src/lib/builtin-credentials.ts
+var ENGINE_BUILTIN_CREDENTIALS, isEngineBuiltinCredential;
+var init_builtin_credentials = __esm({
+  "cypher-executor/src/lib/builtin-credentials.ts"() {
+    "use strict";
+    ENGINE_BUILTIN_CREDENTIALS = /* @__PURE__ */ new Set(["kbdb_proxy_key"]);
+    isEngineBuiltinCredential = (name) => ENGINE_BUILTIN_CREDENTIALS.has(name);
+  }
+});
+
 // cypher-executor/src/lib/app-portal-reads.ts
 function norm(p) {
   return p.split("/").map((s) => s.startsWith(":") ? ":" : s).join("/");
@@ -2738,7 +2580,7 @@ var init_app_portal_reads = __esm({
       // 知識庫搜尋：圖譜模式
       { path: "/portal/data/entries/:id" },
       // 知識庫搜尋：卡片詳頁
-      { path: "/portal/session", pick: ["libraries", "graph_allowed"] },
+      { path: "/portal/session", pick: ["libraries", "graph_allowed", "upload_enabled"] },
       // 查詢範圍＋圖譜按鈕要不要出現（只是顯示提示，真閘在端點）
       // ── 知識庫（kb）：讀 ──
       { path: "/portal/data/map" },
@@ -2766,6 +2608,8 @@ var init_app_portal_reads = __esm({
       { path: "/portal/data/rules/:app/:sec/reject", methods: ["POST"] },
       { path: "/portal/data/rules/:app/:sec/rollback", methods: ["POST"] },
       { path: "/portal/data/note-images", methods: ["POST"] },
+      { path: "/portal/data/upload", methods: ["POST"] },
+      // 知識庫：上傳 .md／.txt 進收件管線（#623，原本是 Portal 的「資料上傳」頁）
       { path: "/portal/data/publish", methods: ["GET", "POST"] },
       { path: "/portal/data/publish/policy" },
       { path: "/portal/data/publish/:code/revoke", methods: ["POST"] },
@@ -4621,7 +4465,7 @@ var init_kbdb_proxy = __esm({
     init_endpoints();
     init_kbdb_transport();
     init_kbdb_write_retry();
-    kbdbProxyRouter = new Hono2();
+    kbdbProxyRouter = new Hono3();
     NEED_KEY = { error: "\u7F3A\u5C11 X-Arcrun-API-Key header" };
     READ_RETRY_MS = 300;
     upstreamMeta = /* @__PURE__ */ new WeakMap();
@@ -5122,10 +4966,18 @@ var init_kbdb_proxy = __esm({
 });
 
 // cypher-executor/src/graph-types.ts
-var WorkflowPaused, ExecutionError;
+var GateBlocked, WorkflowPaused, ExecutionError;
 var init_graph_types = __esm({
   "cypher-executor/src/graph-types.ts"() {
     "use strict";
+    GateBlocked = class extends Error {
+      record;
+      constructor(message3, record) {
+        super(message3);
+        this.name = "GateBlocked";
+        this.record = record;
+      }
+    };
     WorkflowPaused = class extends Error {
       task_id;
       run_id;
@@ -5164,6 +5016,13 @@ var init_types = __esm({
 });
 
 // cypher-executor/src/component-ids.ts
+function isAiComponent(componentId) {
+  if (!componentId) return false;
+  return componentId === "workers_ai_chat" || componentId === "claude_api" || componentId.startsWith("extract_ai_");
+}
+function isAiTrigger(triggeredBy) {
+  return typeof triggeredBy === "string" && ["chat", "ai", "mcp", "routine"].includes(triggeredBy);
+}
 var LOGIC_COMPONENT_IDS, PURE_COMPUTE_WASM_IDS, PURE_WASM_COMPONENT_IDS, BUILTIN_COMPONENT_IDS, WASM_HTTP_RUNNER_IDS, RUNTIME_NATIVE_COMPONENT_IDS;
 var init_component_ids = __esm({
   "cypher-executor/src/component-ids.ts"() {
@@ -5214,6 +5073,266 @@ var init_component_ids = __esm({
       ...LOGIC_COMPONENT_IDS,
       ...WASM_HTTP_RUNNER_IDS
     ]);
+  }
+});
+
+// cypher-executor/src/lib/ai-gate.ts
+function sourceOf(s, mandatory) {
+  return {
+    section_id: s.id,
+    title: s.title,
+    layer_label: s.origin.layer_label,
+    repo: s.origin.repo,
+    ...s.rev !== void 0 ? { rev: s.rev } : {},
+    ...s.origin.version ? { version: s.origin.version } : {},
+    mandatory
+  };
+}
+function rulesFromFlat(sections) {
+  const permissions = [];
+  const hooks = [];
+  for (const s of sections) {
+    if (s.permission) permissions.push({ ...sourceOf(s, s.mandatory || s.origin.layer !== "person"), permission: s.permission });
+    for (const g of s.guards ?? []) hooks.push(hookOf(s, g));
+  }
+  return { permissions, hooks };
+}
+function hookOf(s, g) {
+  return {
+    ...sourceOf(s, g.mandatory),
+    workflow: g.workflow,
+    phase: GATE_EVENT_PHASE[g.event] ?? "pre_action",
+    ...g.matcher ? { matcher: g.matcher } : {},
+    ...g.graph !== void 0 ? { graph: g.graph } : {}
+  };
+}
+function pathValues(root, path) {
+  let cur = [root];
+  for (const key of path.split(".")) {
+    const next = [];
+    for (const v of cur) {
+      if (Array.isArray(v)) {
+        if (/^\d+$/.test(key)) {
+          if (v[Number(key)] !== void 0) next.push(v[Number(key)]);
+        } else for (const el of v) if (el && typeof el === "object" && el[key] !== void 0) next.push(el[key]);
+      } else if (v && typeof v === "object" && v[key] !== void 0) next.push(v[key]);
+    }
+    cur = next;
+    if (cur.length === 0) return [];
+  }
+  return cur.flatMap((v) => Array.isArray(v) ? v : [v]);
+}
+function pathRaw(root, path) {
+  let cur = root;
+  for (const key of path.split(".")) {
+    if (cur && typeof cur === "object" && !Array.isArray(cur)) cur = cur[key];
+    else if (Array.isArray(cur) && /^\d+$/.test(key)) cur = cur[Number(key)];
+    else return void 0;
+  }
+  return cur;
+}
+function domainsOf(v) {
+  const out = [];
+  const take = (x) => {
+    if (typeof x !== "string") return;
+    for (const raw2 of x.split(/[,;\s]+/)) {
+      const tok = raw2.replace(/^[<"'(]+|[>"')]+$/g, "");
+      if (!tok) continue;
+      const at = tok.lastIndexOf("@");
+      if (at > 0 && at < tok.length - 1) {
+        out.push(tok.slice(at + 1).toLowerCase());
+        continue;
+      }
+      if (/^https?:\/\//i.test(tok)) {
+        try {
+          out.push(new URL(tok).hostname.toLowerCase());
+        } catch {
+        }
+      }
+    }
+  };
+  if (Array.isArray(v)) for (const x of v) take(x);
+  else take(v);
+  return out;
+}
+function domainMatches(host2, allowed) {
+  const a = allowed.toLowerCase().replace(/^@/, "");
+  return host2 === a || host2.endsWith(`.${a}`);
+}
+function condHolds(c, input) {
+  const vals = pathValues(input, c.field);
+  if (vals.length === 0) return false;
+  const list = Array.isArray(c.value) ? c.value.map(String) : c.value === void 0 ? [] : [String(c.value)];
+  switch (c.op) {
+    case "domain_not_in": {
+      const hosts = domainsOf(vals);
+      return hosts.length > 0 && hosts.some((h) => !list.some((a) => domainMatches(h, a)));
+    }
+    case "domain_in": {
+      const hosts = domainsOf(vals);
+      return hosts.length > 0 && hosts.some((h) => list.some((a) => domainMatches(h, a)));
+    }
+    case "count_gt":
+    case "count_gte": {
+      const raw2 = pathRaw(input, c.field);
+      const n = Array.isArray(raw2) ? raw2.length : num(raw2) ?? vals.length;
+      const t = num(c.value);
+      return t !== null && (c.op === "count_gt" ? n > t : n >= t);
+    }
+    case "gt":
+    case "gte":
+    case "lt":
+    case "lte": {
+      const t = num(c.value);
+      if (t === null) return false;
+      return vals.some((v) => {
+        const n = num(v);
+        return n !== null && (c.op === "gt" ? n > t : c.op === "gte" ? n >= t : c.op === "lt" ? n < t : n <= t);
+      });
+    }
+    case "eq":
+      return vals.some((v) => list.includes(str(v)));
+    case "neq":
+      return vals.some((v) => !list.includes(str(v)));
+    case "contains":
+      return vals.some((v) => list.some((w) => str(v).includes(w)));
+    case "not_contains":
+      return vals.every((v) => list.every((w) => !str(v).includes(w)));
+    case "matches":
+    case "not_matches": {
+      let re;
+      try {
+        re = new RegExp(String(c.value ?? ""));
+      } catch {
+        return false;
+      }
+      const hit = vals.some((v) => re.test(str(v)));
+      return c.op === "matches" ? hit : !hit;
+    }
+    default:
+      return false;
+  }
+}
+function componentMatches(pattern, componentId) {
+  if (!pattern || pattern === ".*") return true;
+  try {
+    return new RegExp(`^(?:${pattern})$`).test(componentId);
+  } catch {
+    return false;
+  }
+}
+function permissionReason(rule, call) {
+  const p = rule.permission;
+  if (p.message && p.message.trim()) return p.message.trim();
+  return p.effect === "ask" ? `\u300C${rule.title}\u300D\u8981\u6C42\u9019\u985E\u52D5\u4F5C\u5148\u7D93\u4EBA\u6838\u51C6\uFF08${call.component_id}\uFF09` : `\u300C${rule.title}\u300D\u4E0D\u5141\u8A31\u9019\u500B\u52D5\u4F5C\uFF08${call.component_id}\uFF09`;
+}
+function evaluatePermissions(rules, call, redact2 = (s) => s) {
+  let best = null;
+  for (const r of rules) {
+    const p = r.permission;
+    if ((p.event ?? "pre_action") !== call.phase) continue;
+    if (!componentMatches(p.component, call.component_id)) continue;
+    if (!(p.args ?? []).every((c) => condHolds(c, call.input))) continue;
+    if (!best || RANK[p.effect] > RANK[best.permission.effect]) best = r;
+  }
+  if (!best) return { verdict: "allow", record: null };
+  const effect = best.permission.effect;
+  return {
+    verdict: effect,
+    record: {
+      phase: call.phase,
+      verdict: effect,
+      kind: "permission",
+      section_id: best.section_id,
+      title: best.title,
+      layer_label: best.layer_label,
+      repo: best.repo,
+      ...best.rev !== void 0 ? { rev: best.rev } : {},
+      ...best.version ? { version: best.version } : {},
+      reason: redact2(permissionReason(best, call)).slice(0, 300)
+    }
+  };
+}
+function extractHookDecision(output) {
+  const pick = (o) => {
+    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+    const r = o;
+    if (r.decision === "allow" || r.decision === "deny" || r.decision === "ask") {
+      return { decision: r.decision, ...typeof r.reason === "string" && r.reason ? { reason: r.reason } : {} };
+    }
+    return null;
+  };
+  const top = pick(output);
+  if (top) return top;
+  if (output && typeof output === "object" && !Array.isArray(output)) {
+    const d = output.data;
+    const a = pick(d);
+    if (a) return a;
+    if (d && typeof d === "object") {
+      const b = pick(d.data);
+      if (b) return b;
+    }
+  }
+  return { decision: "allow" };
+}
+function mergeGate(call, perm, hooks, redact2 = (s) => s) {
+  let best = perm;
+  for (const h of hooks) {
+    if (h.failed && !h.rule.mandatory) continue;
+    const decision = h.failed ? "ask" : h.decision;
+    if (decision === "allow") continue;
+    if (RANK[decision] > RANK[best.verdict]) {
+      const reason = h.failed ? `\u5FC5\u5B88\u7684\u628A\u95DC\u5DE5\u4F5C\u6D41\u300C${h.rule.workflow}\u300D\u672C\u8EAB\u57F7\u884C\u5931\u6557\uFF0C\u6539\u8ACB\u4EBA\u78BA\u8A8D` : h.reason && h.reason.trim() ? h.reason.trim() : `\u628A\u95DC\u5DE5\u4F5C\u6D41\u300C${h.rule.workflow}\u300D\u8981\u6C42${decision === "ask" ? "\u5148\u7D93\u4EBA\u6838\u51C6" : "\u64CB\u4E0B"}`;
+      best = {
+        verdict: decision,
+        record: {
+          phase: call.phase,
+          verdict: decision,
+          kind: "hook",
+          section_id: h.rule.section_id,
+          title: h.rule.title,
+          layer_label: h.rule.layer_label,
+          repo: h.rule.repo,
+          ...h.rule.rev !== void 0 ? { rev: h.rule.rev } : {},
+          ...h.rule.version ? { version: h.rule.version } : {},
+          reason: redact2(reason).slice(0, 300)
+        }
+      };
+    }
+  }
+  return best;
+}
+function blockedMessage(rec, call) {
+  const src = `${rec.layer_label}\u5C64\xB7${rec.repo}${rec.version ? ` v${rec.version}` : ""}${rec.rev !== void 0 ? `\uFF08\u7B2C ${rec.rev} \u7248\uFF09` : ""}`;
+  const where3 = `${PHASE_LABEL[rec.phase]}\u7684\u300C${call.node_id}\u300D\uFF08${call.component_id}\uFF09`;
+  if (rec.verdict === "ask") {
+    return `\u3010\u7B49\u6838\u51C6\u3011${where3}\u4F9D\u898F\u7AE0\u300C${rec.title}\u300D\uFF08${src}\uFF09\u8981\u5148\u7D93\u4EBA\u6838\u51C6\uFF1A${rec.reason}\u3002\u73FE\u5728\uFF1A\u9019\u6B21\u57F7\u884C\u505C\u5728\u9019\u4E00\u6B65\u3001\u9084\u6C92\u505A\u3002\u4E0B\u4E00\u6B65\uFF1A\u7BA1\u7406\u8005\u5728\u5F85\u6838\u51C6\u6E05\u55AE\u6309\u300C\u6838\u51C6\u300D\u5C31\u6703\u63A5\u8457\u8DD1\uFF0C\u6309\u300C\u99C1\u56DE\u300D\u5C31\u7D50\u675F\u3002`;
+  }
+  return `\u3010\u898F\u7AE0\u64CB\u4E0B\u3011${where3}\u88AB\u898F\u7AE0\u300C${rec.title}\u300D\uFF08${src}\uFF09\u64CB\u4E0B\uFF1A${rec.reason}\u3002\u73FE\u5728\uFF1A\u9019\u6B21\u57F7\u884C\u5DF2\u5728\u9019\u4E00\u6B65\u505C\u6B62\uFF0C\u9019\u4E00\u6B65\u6C92\u6709\u505A\u3002\u4E0B\u4E00\u6B65\uFF1A\u5230 Portal \u898F\u7AE0\u9801\u770B\u9019\u4E00\u689D\uFF1B\u8981\u653E\u884C\u8ACB\u7531\u6709\u6B0A\u9650\u7684\u4EBA\u4FEE\u6539\u898F\u7AE0\uFF0C\u6216\u6539\u9019\u4E00\u6B65\u7684\u5167\u5BB9\u518D\u8DD1\u3002`;
+}
+var GATE_EVENT_PHASE, EMPTY_GATE_RULES, num, str, RANK, PHASE_LABEL;
+var init_ai_gate = __esm({
+  "cypher-executor/src/lib/ai-gate.ts"() {
+    "use strict";
+    init_component_ids();
+    GATE_EVENT_PHASE = {
+      PreAICall: "pre_ai",
+      PostAICall: "post_ai",
+      PreToolUse: "pre_action",
+      PreAction: "pre_action"
+    };
+    EMPTY_GATE_RULES = { permissions: [], hooks: [] };
+    num = (x) => {
+      if (typeof x === "number") return Number.isFinite(x) ? x : null;
+      if (typeof x === "string" && x.trim() !== "") {
+        const n = Number(x);
+        return Number.isFinite(n) ? n : null;
+      }
+      return null;
+    };
+    str = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+    RANK = { allow: 0, ask: 1, deny: 2 };
+    PHASE_LABEL = { pre_ai: "AI \u547C\u53EB\u524D", post_ai: "AI \u56DE\u8986\u5F8C", pre_action: "\u52D5\u4F5C\u57F7\u884C\u524D" };
   }
 });
 
@@ -5715,8 +5834,8 @@ function evaluateWhen(expr, ctx) {
     const l = resolveWhenOperand(m[1], ctx), r = resolveWhenOperand(m[3], ctx);
     const op = m[2];
     if (op === "==" || op === "===" || op === "!=" || op === "!==") {
-      const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
-      const same = str5(l) === str5(r);
+      const str6 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+      const same = str6(l) === str6(r);
       return op === "==" || op === "===" ? same : !same;
     }
     const a = typeof l === "number" ? l : parseFloat(String(l)), b = typeof r === "number" ? r : parseFloat(String(r));
@@ -5767,7 +5886,7 @@ function whenAny(arrRaw, pred, ctx) {
   const path = pm ? pm[1] : pred.trim();
   if (!pm && !/^[\w.]+$/.test(path)) return false;
   const rhs = pm ? resolveWhenOperand(pm[3], ctx) : void 0;
-  const str5 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
+  const str6 = (x) => x === void 0 || x === null ? "" : typeof x === "string" ? x : JSON.stringify(x);
   return arr.some((raw2) => {
     let el = raw2;
     if (typeof el === "string" && /^\s*[[{]/.test(el)) {
@@ -5779,9 +5898,9 @@ function whenAny(arrRaw, pred, ctx) {
     const v = path === "." ? el : getNestedValue(el, path);
     if (!pm) return whenTruthy(v);
     const op = pm[2];
-    if (op === "contains") return str5(v).includes(str5(rhs));
-    if (op === "==" || op === "===") return str5(v) === str5(rhs);
-    if (op === "!=" || op === "!==") return str5(v) !== str5(rhs);
+    if (op === "contains") return str6(v).includes(str6(rhs));
+    if (op === "==" || op === "===") return str6(v) === str6(rhs);
+    if (op === "!=" || op === "!==") return str6(v) !== str6(rhs);
     const a = typeof v === "number" ? v : parseFloat(String(v)), b = typeof rhs === "number" ? rhs : parseFloat(String(rhs));
     if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
     return op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : a <= b;
@@ -5830,6 +5949,7 @@ var init_graph_executor_core = __esm({
     init_failure_evidence();
     init_graph_types();
     init_component_ids();
+    init_ai_gate();
     init_recipe_output_parser();
     init_magic_vars();
     init_kbdb_records_shape();
@@ -5851,6 +5971,14 @@ var init_graph_executor_core = __esm({
       redactor = new TraceRedactor();
       // inkstone/arcrun-rag#196：本次執行的 step-level 遙測先收在這裡，執行結束寫成一筆。
       nodeSteps = [];
+      /** inkstone/Arcrun#624：這次執行是不是由 AI 觸發（對話窗、MCP…）；或上游已經有節點呼叫過 AI（之後的動作都算 AI 觸發）。 */
+      aiDriven = false;
+      /** 人核准過的那一步：節點 id → 當時要核准的那筆。重跑到它時略過同一個時點的關口（不會一直問）。 */
+      gateApproved = /* @__PURE__ */ new Map();
+      withAiDriven(v) {
+        this.aiDriven = this.aiDriven || v;
+        return this;
+      }
       /** inkstone/Arcrun#585：子流程呼叫鏈（由外到內的工作流名），擋遞迴與限深度。 */
       subflowChain = [];
       withSubflowChain(chain) {
@@ -5926,6 +6054,7 @@ var init_graph_executor_core = __esm({
         this.redactor = new TraceRedactor();
         this.currentGraph = graph;
         this.currentRunId = outputStore?.runId ?? `${graph.id}-${Date.now()}`;
+        if (isAiTrigger(initialContext?._triggered_by)) this.aiDriven = true;
         const ctxWithMagic = {
           ...initialContext,
           ...buildMagicVars(),
@@ -6041,6 +6170,88 @@ var init_graph_executor_core = __esm({
         this.nodeSteps = [];
         if (this.host?.flushNodeSteps && steps.length > 0) this.host.flushNodeSteps(graph.name, steps);
       }
+      /**
+       * inkstone/Arcrun#624：問宿主這一步放不放行，並把結果落實：
+       *   allow → 回（可能有的）記錄，繼續跑；deny → 丟 GateBlocked（節點失敗，說人話）；
+       *   ask → 把這一步停在核准碼底下（持久化暫停）並丟 WorkflowPaused，管理者核准後從這一步重跑。
+       * 關口自己出錯（宿主丟例外）不當成放行也不擋人：記一筆警告、照放行——關口壞掉不能讓全部 AI 動作停擺；
+       * 必守把關失敗的處理在宿主那邊（改成 ask）。
+       */
+      async applyGate(node, graph, context, input, phase, trace, start) {
+        const approved = this.gateApproved.get(node.id);
+        if (approved && approved.phase === phase) {
+          return { ...approved, verdict: "allow", reason: `\u5DF2\u7531\u4EBA\u6838\u51C6\uFF1A${approved.reason}`.slice(0, 300) };
+        }
+        let out;
+        try {
+          out = await this.host.gate({
+            phase,
+            component_id: node.componentId ?? "",
+            node_id: node.id,
+            workflow: graph.name || graph.id,
+            ai_driven: true,
+            input,
+            redact: (v) => this.redactor.redact(v)
+          });
+        } catch (e) {
+          console.warn("[ai-gate] \u95DC\u53E3\u81EA\u5DF1\u51FA\u932F\uFF0C\u9019\u4E00\u6B65\u7167\u653E\u884C\uFF1A", e instanceof Error ? e.message : e);
+          return null;
+        }
+        if (!out.record || out.verdict === "allow") return out.record;
+        const msg2 = this.redactor.redactString(blockedMessage(out.record, { component_id: node.componentId ?? "", node_id: node.id }));
+        if (out.verdict === "deny") throw new GateBlocked(msg2, out.record);
+        if (!out.approval_code || !this.host?.canPersistPausedRun || !this.host.persistPausedRun || !this.currentRunId) {
+          throw new GateBlocked(`${msg2}\uFF08\u9019\u500B\u74B0\u5883\u7121\u6CD5\u66AB\u505C\u7B49\u4EBA\u6838\u51C6\uFF0C\u6240\u4EE5\u76F4\u63A5\u64CB\u4E0B\uFF09`, { ...out.record, verdict: "deny" });
+        }
+        trace.push({
+          nodeId: node.id,
+          type: node.type,
+          input: this.redactor.redact(input),
+          output: { pending: true, awaiting: "human_approval", message: msg2 },
+          duration_ms: Date.now() - start,
+          gate: out.record
+        });
+        await this.host.persistPausedRun(out.approval_code, {
+          run_id: this.currentRunId,
+          graph,
+          paused_node_id: node.id,
+          paused_context: this.redactor.redact(context),
+          paused_pending_result: { pending: true, awaiting: "human_approval" },
+          trace_so_far: trace,
+          api_key: this.apiKey,
+          expires_at: Date.now() + 24 * 60 * 60 * 1e3,
+          gate: { record: out.record, ai_driven: this.aiDriven }
+        });
+        throw new WorkflowPaused(out.approval_code, this.currentRunId, node.id, trace);
+      }
+      /**
+       * inkstone/Arcrun#624：人核准了——從被停下的那一步重跑（同一份進入時的輸入），略過這一次關口、後面照常走完。
+       * 注意：停下時同時在跑的其他平行分支不會被保留（暫停是整次執行停）。
+       */
+      async resumeGatedCore(args) {
+        const { graph, paused_node_id, outputStore } = args;
+        this.redactor = new TraceRedactor();
+        this.currentGraph = graph;
+        this.currentRunId = outputStore?.runId ?? `${graph.id}-gate-${Date.now()}`;
+        this.aiDriven = this.aiDriven || args.ai_driven;
+        this.gateApproved.set(paused_node_id, args.approved);
+        const node = graph.nodes.find((n) => n.id === paused_node_id);
+        if (!node) throw new Error(`\u6838\u51C6\u5F8C\u627E\u4E0D\u5230\u8981\u91CD\u8DD1\u7684\u6B65\u9A5F\u300C${paused_node_id}\u300D\uFF08\u5DE5\u4F5C\u6D41\u5728\u7B49\u5F85\u671F\u9593\u88AB\u6539\u904E\uFF1F\uFF09`);
+        const trace = [...args.prior_trace];
+        const fanIn = /* @__PURE__ */ new Map();
+        for (const n of graph.nodes) {
+          const inDeg = graph.edges.filter((e) => e.to === n.id).length;
+          if (inDeg > 1) fanIn.set(n.id, { ctx: { ...args.paused_context }, remaining: inDeg });
+        }
+        this.nodeSteps = [];
+        let result;
+        try {
+          result = await this.executeNode(node, graph, args.paused_context, /* @__PURE__ */ new Set(), trace, fanIn, outputStore);
+        } finally {
+          this.flushNodeSteps(graph);
+        }
+        return { data: this.redactor.redact(result), trace };
+      }
       async executeNode(node, graph, context, visited, trace, fanIn, outputStore) {
         const nodeKey = `${node.id}:${jsonPrefix(context, 50)}`;
         if (visited.has(nodeKey)) return context;
@@ -6049,6 +6260,7 @@ var init_graph_executor_core = __esm({
         let result = context;
         let nodeInput = context;
         const usedCreds = /* @__PURE__ */ new Set();
+        let gateRec = null;
         try {
           switch (node.type) {
             case "Input":
@@ -6114,6 +6326,11 @@ var init_graph_executor_core = __esm({
                 mergedContext = await this.host.enrichHttpRequest(mergedContext, this.redactor);
               }
               nodeInput = mergedContext;
+              const isAiNode = isAiComponent(node.componentId);
+              const gateOn = !!this.host?.gate && (isAiNode || this.aiDriven);
+              if (gateOn) {
+                gateRec = await this.applyGate(node, graph, context, mergedContext, isAiNode ? "pre_ai" : "pre_action", trace, start);
+              }
               result = await runner(mergedContext);
               if (usedCreds.size > 0 && this.host?.noteCredentialRejection) {
                 await this.host.noteCredentialRejection(usedCreds, { output: result });
@@ -6147,6 +6364,13 @@ var init_graph_executor_core = __esm({
                 mergedContext._recipe_output_required_fields
               );
               result = liftCodeNodeFailure(node.componentId, result);
+              if (isAiNode) {
+                this.aiDriven = true;
+                if (this.host?.gate) {
+                  const post = await this.applyGate(node, graph, context, { ...mergedContext, output: result }, "post_ai", trace, start);
+                  if (post) gateRec = post;
+                }
+              }
               if (outputStore && result !== null && result !== void 0 && graph.edges.some((e) => e.from === node.id && e.type === "PIPE")) {
                 await outputStore.setNodeOutput(node.id, result);
               }
@@ -6171,10 +6395,11 @@ var init_graph_executor_core = __esm({
             input: this.redactor.redact(nodeInput),
             output: null,
             error: errMsg,
-            duration_ms: duration_ms2
+            duration_ms: duration_ms2,
+            ...e instanceof GateBlocked ? { gate: e.record } : gateRec ? { gate: gateRec } : {}
           });
           if (node.type === "Component") {
-            this.nodeSteps.push({ component_id: node.componentId, duration_ms: duration_ms2, ok: false, error_code: "node_error" });
+            this.nodeSteps.push({ component_id: node.componentId, duration_ms: duration_ms2, ok: false, error_code: e instanceof GateBlocked ? "gate_blocked" : "node_error" });
           }
           if (e instanceof ExecutionError) throw e;
           throw new ExecutionError(
@@ -6190,7 +6415,8 @@ var init_graph_executor_core = __esm({
           type: node.type,
           input: this.redactor.redact(nodeInput),
           output: this.redactor.redact(result),
-          duration_ms
+          duration_ms,
+          ...gateRec ? { gate: gateRec } : {}
         });
         if (node.type === "Component") {
           this.nodeSteps.push({ component_id: node.componentId, duration_ms, ok: true });
@@ -6353,7 +6579,7 @@ var init_graph_executor_core = __esm({
                 ...this.currentGraph?.name ? [this.currentGraph.name] : [],
                 ...this.subflowChain,
                 subWorkflowId
-              ]);
+              ]).withAiDriven(this.aiDriven);
               const subInput = ownResult !== null && typeof ownResult === "object" && !Array.isArray(ownResult) ? ownResult : { input: ownResult };
               let subResult;
               const subStore = outputStore?.fork ? outputStore.fork(`${subGraph.id}-${Date.now()}`) : outputStore;
@@ -6937,7 +7163,9 @@ async function credentialShape(env, service) {
     scopes,
     token_url: typeof r.oauth2?.token_endpoint === "string" ? r.oauth2.token_endpoint : "",
     authorize_url: typeof r.oauth2?.authorize_endpoint === "string" ? r.oauth2.authorize_endpoint : "",
-    verify_url: typeof r.verify?.url === "string" && /^https:\/\//.test(r.verify.url) ? r.verify.url : ""
+    verify_url: typeof r.verify?.url === "string" && /^https:\/\//.test(r.verify.url) ? r.verify.url : "",
+    // recipe 預設的授權參數（例 Google 要 access_type=offline&prompt=consent 才給 refresh token）。
+    extra_params: typeof r.oauth2?.authorize_params === "string" ? r.oauth2.authorize_params : ""
   };
 }
 async function testCredentialGroup(env, owner, target, fetchFn) {
@@ -7037,6 +7265,7 @@ function oauthSettingsFor(credentialNames, recipes) {
       scopes: Array.isArray(o.scopes) ? o.scopes.filter((x) => typeof x === "string") : [],
       verify_url: typeof r.verify?.url === "string" ? r.verify.url : "",
       api_base_url: r.base_url ?? "",
+      extra_params: typeof o.authorize_params === "string" ? o.authorize_params : "",
       authorized: !!refreshKey && credentialNames.includes(refreshKey)
     };
   }
@@ -7545,7 +7774,7 @@ var init_credentials = __esm({
     init_credential_service();
     init_worker_secret_lineage();
     init_kbdb_transport();
-    credentialsRouter = new Hono2();
+    credentialsRouter = new Hono3();
     CYPHER_SCRIPT_NAME = "arcrun-cypher-executor";
     SECRETS_NOT_READY_CODE = "secrets_write_unavailable";
     SecretsNotReadyError = class extends Error {
@@ -7941,6 +8170,21 @@ async function writeOAuth2Cache(_env, apiKey, service, accessToken, expiresAt) {
   }
   oauth2Cache.set(oauth2CacheKey(apiKey, service), { accessToken, expiresAt });
 }
+async function findConnectedOauthRecipe(env, apiKey, service) {
+  try {
+    const rows = await listCredentialRows(env, apiKey);
+    const hit = rows.filter((r2) => r2.service === service && /_refresh_token$/.test(r2.name)).sort((a, b) => b.created_at - a.created_at)[0];
+    if (!hit) return null;
+    const conn = hit.name.replace(/_refresh_token$/, "");
+    if (!conn || conn === service) return null;
+    const r = await resolveAuthRecipe(conn, env.RECIPES);
+    if (!r || r.primitive !== "oauth2" || !r.required_secrets?.some((x) => x.key === hit.name)) return null;
+    const ordered = [...r.required_secrets].sort((a, b) => a.key === hit.name ? -1 : b.key === hit.name ? 1 : 0);
+    return { ...r, required_secrets: ordered };
+  } catch {
+    return null;
+  }
+}
 async function tryAuthDispatch(componentId, input, env, apiKey, redactor, usedCredentials) {
   if (AUTH_PRIMITIVE_IDS.has(componentId)) {
     return null;
@@ -7954,12 +8198,24 @@ async function tryAuthDispatch(componentId, input, env, apiKey, redactor, usedCr
   if (apiRecipe?.auth_service) {
     service = apiRecipe.auth_service;
   }
-  const recipe = service === componentId ? authByComponentId : await resolveAuthRecipe(service, env.RECIPES);
-  if (!recipe) return null;
+  const found = service === componentId ? authByComponentId : await resolveAuthRecipe(service, env.RECIPES);
+  if (!found) return null;
+  let recipe = found;
   if (!SUPPORTED_PRIMITIVES.has(recipe.primitive)) return null;
   const secretNames2 = recipe.required_secrets.filter((s) => !s.optional).map((s) => s.key);
   for (const n of secretNames2) usedCredentials?.add(n);
-  const { resolved: resolvedSecrets, directoryError } = await resolveSecretsFromNewHomeDetailed(env, apiKey, secretNames2);
+  let { resolved: resolvedSecrets, directoryError } = await resolveSecretsFromNewHomeDetailed(env, apiKey, secretNames2);
+  if (recipe.primitive === "oauth2" && !directoryError && secretNames2.length > 0 && resolvedSecrets[secretNames2[0]] === void 0) {
+    const connected = await findConnectedOauthRecipe(env, apiKey, service);
+    if (connected) {
+      recipe = connected;
+      const names = connected.required_secrets.filter((x) => !x.optional).map((x) => x.key);
+      for (const n of names) usedCredentials?.add(n);
+      const again = await resolveSecretsFromNewHomeDetailed(env, apiKey, names);
+      resolvedSecrets = again.resolved;
+      directoryError = again.directoryError;
+    }
+  }
   redactor?.addRecord(resolvedSecrets, (name) => `credential:${name}`);
   const oauth2Cache2 = recipe.primitive === "oauth2" ? await readOAuth2Cache(env, apiKey, service) : null;
   const primitiveUrl = componentUrl(`auth_${recipe.primitive}`, env);
@@ -8139,7 +8395,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// ../../cypher-executor/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -8321,7 +8577,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "../Arcrun-615/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "../../cypher-executor/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -12342,7 +12598,8 @@ async function persistPausedRun(kv, taskId, state) {
       paused_node_id: state.paused_node_id,
       workflow_name: state.graph.name,
       expires_at: state.expires_at,
-      persisted_at: Date.now()
+      persisted_at: Date.now(),
+      ...state.gate ? { awaiting: "gate_approval", gate: { phase: state.gate.record.phase, section_id: state.gate.record.section_id, title: state.gate.record.title, reason: state.gate.record.reason } } : {}
     });
     await writeIndex(kv, state.api_key, filtered.slice(0, 100));
   }
@@ -12436,12 +12693,3550 @@ var init_telemetry = __esm({
   }
 });
 
+// cypher-executor/src/actions/triplet-parser.ts
+function resolveComponentId(uri) {
+  const raw2 = uri.trim();
+  let type = "component";
+  let rest = raw2;
+  if (raw2.startsWith("component://")) {
+    type = "component";
+    rest = raw2.slice("component://".length);
+  } else if (raw2.startsWith("workflow://")) {
+    type = "workflow";
+    rest = raw2.slice("workflow://".length);
+  } else if (raw2.startsWith("ui://")) {
+    type = "ui";
+    rest = raw2.slice("ui://".length);
+  } else if (raw2.startsWith("style://")) {
+    type = "style";
+    rest = raw2.slice("style://".length);
+  }
+  let canonicalId = rest;
+  let stability = "floating";
+  let pinnedVersion;
+  const atIdx = rest.indexOf("@");
+  if (atIdx > 0) {
+    canonicalId = rest.slice(0, atIdx);
+    const tag = rest.slice(atIdx + 1);
+    if (tag === "stable") {
+      stability = "stable";
+    } else if (tag.startsWith("pinned:")) {
+      stability = "pinned";
+      pinnedVersion = tag.slice("pinned:".length);
+    }
+  }
+  return { type, canonicalId, stability, pinnedVersion, raw: raw2 };
+}
+function parseTriplets(rawTriplets) {
+  const edges = [];
+  const nodeNames = /* @__PURE__ */ new Set();
+  const fromSet = /* @__PURE__ */ new Set();
+  const toSet = /* @__PURE__ */ new Set();
+  for (const line of rawTriplets) {
+    if (typeof line !== "string") continue;
+    const parts = line.split(">>").map((s) => s.trim());
+    if (parts.length !== 3) continue;
+    const [from, action, to] = parts;
+    edges.push({ from, to, label: action });
+    nodeNames.add(from);
+    nodeNames.add(to);
+    fromSet.add(from);
+    toSet.add(to);
+  }
+  if (nodeNames.size === 0) return null;
+  const sourceNodes = new Set([...fromSet].filter((n) => !toSet.has(n)));
+  const sinkNodes = new Set([...toSet].filter((n) => !fromSet.has(n)));
+  return { edges, nodeNames, sourceNodes, sinkNodes };
+}
+function isVirtualIoName(name) {
+  const lower = name.toLowerCase();
+  return INPUT_NAMES.has(lower) || OUTPUT_NAMES.has(lower);
+}
+function resolveNodeRole(name, parsed) {
+  if (INPUT_NAMES.has(name.toLowerCase())) return "Input";
+  if (OUTPUT_NAMES.has(name.toLowerCase())) return "Output";
+  if (parsed.sourceNodes.has(name)) return "Input";
+  return "Component";
+}
+function toEdgeType(label) {
+  const upper = label.toUpperCase();
+  if (VALID_EDGE_TYPES.has(upper)) return upper;
+  return SEMANTIC_EDGE_MAP[label] ?? SEMANTIC_EDGE_MAP[upper] ?? "PIPE";
+}
+var INPUT_NAMES, OUTPUT_NAMES;
+var init_triplet_parser = __esm({
+  "cypher-executor/src/actions/triplet-parser.ts"() {
+    "use strict";
+    init_constants();
+    INPUT_NAMES = /* @__PURE__ */ new Set(["input", "trigger", "webhook", "start"]);
+    OUTPUT_NAMES = /* @__PURE__ */ new Set(["output", "result", "end", "done"]);
+  }
+});
+
+// cypher-executor/src/lib/graph-fast-parse.ts
+function parseGraphFast(graph) {
+  const FAIL = { success: false };
+  if (!isObj2(graph)) return FAIL;
+  const { id, name, caller, nodes, edges } = graph;
+  if (typeof id !== "string" || id.length < 1 || typeof name !== "string" || name.length < 1) return FAIL;
+  let callerOut;
+  if (caller !== void 0) {
+    if (typeof caller === "boolean") callerOut = caller;
+    else if (isObj2(caller)) {
+      if (!optStr(caller.token_template) || !(caller.required === void 0 || typeof caller.required === "boolean")) return FAIL;
+      callerOut = {};
+      if ("token_template" in caller) callerOut.token_template = caller.token_template;
+      if ("required" in caller) callerOut.required = caller.required;
+    } else return FAIL;
+  }
+  if (!Array.isArray(nodes) || !Array.isArray(edges)) return FAIL;
+  const nodesOut = new Array(nodes.length);
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!isObj2(n) || typeof n.id !== "string" || typeof n.type !== "string" || !NODE_TYPES.has(n.type)) return FAIL;
+    if (!optStr(n.componentId) || !optStr(n.label)) return FAIL;
+    if (n.data !== void 0 && !isObj2(n.data)) return FAIL;
+    const o = { id: n.id, type: n.type };
+    if ("componentId" in n) o.componentId = n.componentId;
+    if ("label" in n) o.label = n.label;
+    if ("data" in n) o.data = n.data === void 0 ? void 0 : { ...n.data };
+    nodesOut[i] = o;
+  }
+  const edgesOut = new Array(edges.length);
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (!isObj2(e) || typeof e.from !== "string" || typeof e.to !== "string" || typeof e.type !== "string" || !EDGE_TYPES.has(e.type)) return FAIL;
+    if (!optStr(e.condition) || !optStr(e.iterator) || !optStr(e.when) || !optStr(e.branch)) return FAIL;
+    const c = e.concurrency;
+    if (c !== void 0 && !(typeof c === "number" && Number.isInteger(c) && c >= 1 && c <= 64)) return FAIL;
+    const it = e.items;
+    if (it !== void 0 && typeof it !== "string" && !Array.isArray(it)) return FAIL;
+    const o = { from: e.from, to: e.to, type: e.type };
+    for (const k of ["condition", "iterator", "concurrency", "when", "branch"]) if (k in e) o[k] = e[k];
+    if ("items" in e) o.items = Array.isArray(it) ? it.slice() : it;
+    edgesOut[i] = o;
+  }
+  const data = { id, name };
+  if (caller !== void 0 || "caller" in graph) data.caller = callerOut;
+  data.nodes = nodesOut;
+  data.edges = edgesOut;
+  return { success: true, data };
+}
+var NODE_TYPES, EDGE_TYPES, isObj2, optStr;
+var init_graph_fast_parse = __esm({
+  "cypher-executor/src/lib/graph-fast-parse.ts"() {
+    "use strict";
+    NODE_TYPES = /* @__PURE__ */ new Set(["Input", "Component", "Output"]);
+    EDGE_TYPES = /* @__PURE__ */ new Set([
+      "PIPE",
+      "IF",
+      "FOREACH",
+      "CONTINUE",
+      "IS_A",
+      "ON_SUCCESS",
+      "ON_FAIL",
+      "ON_TRUE",
+      "ON_FALSE",
+      "ON_BRANCH",
+      "ON_CLICK",
+      "CALLS_SUBFLOW",
+      "CONTAINS",
+      "HAS_STYLE",
+      "HAS_BEHAVIOR"
+    ]);
+    isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+    optStr = (v) => v === void 0 || typeof v === "string";
+  }
+});
+
+// local-runtime/src/local-graph-compiler.ts
+function compileLocalWorkflow(spec) {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+    throw new Error("\u5DE5\u4F5C\u6D41\u5B9A\u7FA9\u5FC5\u9808\u662F\u7269\u4EF6\uFF08ExecutionGraph \u6216 { flow, config }\uFF09");
+  }
+  const obj = spec;
+  if (Array.isArray(obj.nodes) && Array.isArray(obj.edges)) {
+    const candidate = {
+      id: typeof obj.id === "string" && obj.id ? obj.id : "local-graph",
+      name: typeof obj.name === "string" && obj.name ? obj.name : "local-graph",
+      nodes: obj.nodes,
+      edges: obj.edges
+    };
+    const parsed = parseGraphFast(candidate);
+    if (!parsed.success) {
+      throw new Error("ExecutionGraph \u7D50\u69CB\u9A57\u8B49\u5931\u6557");
+    }
+    return parsed.data;
+  }
+  if (!Array.isArray(obj.flow)) {
+    throw new Error("\u5DE5\u4F5C\u6D41\u7F3A\u5C11 nodes/edges \u6216 flow \u9663\u5217");
+  }
+  const parsedTriplets = parseTriplets(obj.flow);
+  if (!parsedTriplets) {
+    throw new Error("\u7121\u6CD5\u89E3\u6790 flow \u4E09\u5143\u7D44");
+  }
+  const config = obj.config && typeof obj.config === "object" && !Array.isArray(obj.config) ? obj.config : {};
+  const isaMap = /* @__PURE__ */ new Map();
+  for (const e of parsedTriplets.edges) {
+    if (toEdgeType(e.label) === "IS_A") {
+      const resolved = resolveComponentId(e.to);
+      isaMap.set(e.from, resolved.canonicalId);
+    }
+  }
+  const nodes = [...parsedTriplets.nodeNames].map((name) => {
+    const id = name.toLowerCase().replace(/\s+/g, "-");
+    const nodeCfg = config[name] ?? config[id] ?? {};
+    const role = resolveNodeRole(name, parsedTriplets);
+    const explicitComp = typeof nodeCfg.component === "string" ? nodeCfg.component : isaMap.get(name);
+    const type = explicitComp ? "Component" : role;
+    const componentId = type === "Component" ? explicitComp ?? name : void 0;
+    const { component: _c, ...staticParams } = nodeCfg;
+    const data = Object.keys(staticParams).length > 0 ? staticParams : void 0;
+    return {
+      id,
+      type,
+      ...componentId ? { componentId } : {},
+      label: name,
+      ...data ? { data } : {}
+    };
+  });
+  const edges = parsedTriplets.edges.map((e) => {
+    let iterator;
+    let concurrency;
+    let branch;
+    let label = e.label;
+    const foreachMatch = label.match(FOREACH_LABEL_RE);
+    if (foreachMatch) {
+      iterator = foreachMatch[1];
+      if (foreachMatch[2]) concurrency = Number(foreachMatch[2]);
+      label = "\u5C0D\u6BCF\u500B";
+    }
+    const branchMatch = label.match(/^(?:ON_BRANCH|分支)\s*[（(]\s*([\w-]+)\s*[）)]$/i);
+    if (branchMatch) {
+      branch = branchMatch[1];
+      label = "ON_BRANCH";
+    }
+    const edge = {
+      from: e.from.toLowerCase().replace(/\s+/g, "-"),
+      to: e.to.toLowerCase().replace(/\s+/g, "-"),
+      type: toEdgeType(label)
+    };
+    if (iterator) edge.iterator = iterator;
+    if (concurrency !== void 0) edge.concurrency = concurrency;
+    if (branch) edge.branch = branch;
+    return edge;
+  });
+  const graphId = typeof obj.id === "string" && obj.id ? obj.id : "local-cypher";
+  const graphName = typeof obj.name === "string" && obj.name ? obj.name : graphId;
+  const validated = parseGraphFast({ id: graphId, name: graphName, nodes, edges });
+  if (!validated.success) {
+    throw new Error("\u7DE8\u8B6F\u5F8C\u7684 ExecutionGraph \u9A57\u8B49\u5931\u6557");
+  }
+  return validated.data;
+}
+var FOREACH_LABEL_RE;
+var init_local_graph_compiler = __esm({
+  "local-runtime/src/local-graph-compiler.ts"() {
+    "use strict";
+    init_triplet_parser();
+    init_graph_fast_parse();
+    FOREACH_LABEL_RE = /^(?:對每個|FOREACH)\s+(\w+)(?:\s+(?:並行|PARALLEL)\s*[（(]?\s*(\d+)\s*[）)]?)?$/i;
+  }
+});
+
+// cypher-executor/src/lib/ai-gate-io.ts
+var ai_gate_io_exports = {};
+__export(ai_gate_io_exports, {
+  HOOK_TIMEOUT_MS: () => HOOK_TIMEOUT_MS,
+  RULES_TTL_MS: () => RULES_TTL_MS,
+  clearGateRulesCache: () => clearGateRulesCache,
+  decideGate: () => decideGate,
+  hookGraphOf: () => hookGraphOf,
+  hooksFor: () => hooksFor,
+  loadGateRules: () => loadGateRules
+});
+function clearGateRulesCache() {
+  cache.clear();
+}
+async function loadGateRules(env, tenant2, load, now2 = Date.now()) {
+  const hit = cache.get(tenant2);
+  if (hit && now2 - hit.at < RULES_TTL_MS) return hit.rules;
+  try {
+    const rules = await load(env, tenant2);
+    cache.set(tenant2, { at: now2, rules });
+    return rules;
+  } catch (e) {
+    console.warn("[ai-gate] \u8B80\u4E0D\u5230\u898F\u7AE0\uFF1A", e instanceof Error ? e.message : e);
+    if (hit) return hit.rules;
+    return "unreadable";
+  }
+}
+function hookGraphOf(g) {
+  return compileLocalWorkflow(g);
+}
+function withTimeout(p, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`\u628A\u95DC\u5DE5\u4F5C\u6D41\u903E\u6642\uFF08${ms}ms\uFF09`)), ms);
+    p.then((v) => {
+      clearTimeout(t);
+      resolve(v);
+    }, (e) => {
+      clearTimeout(t);
+      reject(e);
+    });
+  });
+}
+function hooksFor(rules, phase, componentId) {
+  return rules.hooks.filter((h) => h.phase === phase && componentMatches(h.matcher, componentId));
+}
+async function decideGate(env, tenant2, call, deps) {
+  const loaded = await loadGateRules(env, tenant2, deps.loadRules, deps.now);
+  if (loaded === "unreadable") {
+    if (env.GATE_FAIL_CLOSED === "1") {
+      return {
+        verdict: "deny",
+        record: {
+          phase: call.phase,
+          verdict: "deny",
+          kind: "permission",
+          section_id: "-",
+          title: "\u8B80\u4E0D\u5230\u898F\u7AE0",
+          layer_label: "\u7CFB\u7D71",
+          repo: "-",
+          reason: "\u73FE\u5728\u8B80\u4E0D\u5230\u9019\u53F0\u5BE6\u4F8B\u7684\u898F\u7AE0\uFF0C\u7121\u6CD5\u78BA\u8A8D\u9019\u4E00\u6B65\u6709\u6C92\u6709\u88AB\u898F\u7AE0\u7981\u6B62\uFF0C\u6240\u4EE5\u5148\u64CB\u4E0B\uFF08\u5BE6\u4F8B\u8A2D\u5B9A\u70BA\u300C\u8B80\u4E0D\u5230\u5C31\u64CB\u300D\uFF09"
+        }
+      };
+    }
+    return { verdict: "allow", record: null };
+  }
+  const rules = loaded ?? EMPTY_GATE_RULES;
+  if (rules.permissions.length === 0 && rules.hooks.length === 0) return { verdict: "allow", record: null };
+  const redactStr = (s) => String(call.redact(s));
+  const gcall = {
+    phase: call.phase,
+    component_id: call.component_id,
+    node_id: call.node_id,
+    workflow: call.workflow,
+    ai_driven: call.ai_driven,
+    input: call.input
+  };
+  const perm = evaluatePermissions(rules.permissions, gcall, redactStr);
+  const results = [];
+  if (perm.verdict !== "deny") {
+    const redacted = call.redact(call.input);
+    const eventName = call.phase === "pre_ai" ? "PreAICall" : call.phase === "post_ai" ? "PostAICall" : "PreToolUse";
+    const payload = {
+      ...redacted,
+      event: eventName,
+      component: call.component_id,
+      node: call.node_id,
+      workflow: call.workflow,
+      ai_driven: call.ai_driven,
+      input: redacted
+    };
+    for (const h of hooksFor(rules, call.phase, call.component_id)) {
+      try {
+        if (h.graph === void 0) throw new Error("\u9019\u689D\u628A\u95DC\u5DE5\u4F5C\u6D41\u7684\u5716\u4E0D\u5728\u9019\u53F0\u4E0A");
+        const out = await withTimeout(deps.runHook(hookGraphOf(h.graph), payload), HOOK_TIMEOUT_MS);
+        const d = extractHookDecision(out);
+        results.push({ rule: h, decision: d.decision, ...d.reason ? { reason: d.reason } : {} });
+      } catch (e) {
+        console.warn(`[ai-gate] \u628A\u95DC\u5DE5\u4F5C\u6D41\u300C${h.workflow}\u300D\u5931\u6557\uFF1A`, e instanceof Error ? e.message : e);
+        results.push({ rule: h, decision: "allow", failed: true });
+      }
+    }
+  }
+  const merged = mergeGate(gcall, perm, results, redactStr);
+  return {
+    verdict: merged.verdict,
+    record: merged.record,
+    ...merged.verdict === "ask" ? { approval_code: newApprovalCode() } : {}
+  };
+}
+var RULES_TTL_MS, HOOK_TIMEOUT_MS, cache;
+var init_ai_gate_io = __esm({
+  "cypher-executor/src/lib/ai-gate-io.ts"() {
+    "use strict";
+    init_ai_gate();
+    init_paused_runs();
+    init_local_graph_compiler();
+    RULES_TTL_MS = 1e4;
+    HOOK_TIMEOUT_MS = 8e3;
+    cache = /* @__PURE__ */ new Map();
+  }
+});
+
+// cypher-executor/src/lib/app-userlayer.ts
+function itemKey(kind, id) {
+  return `${kind}:${id}`;
+}
+function emptyLayer() {
+  return { v: 1, items: {}, log: [], next_n: 1 };
+}
+function layerOf(app2) {
+  const p = app2?.user_layer;
+  if (p && p.v === 1 && p.items && Array.isArray(p.log)) return JSON.parse(JSON.stringify(p));
+  return emptyLayer();
+}
+function stable(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  const o = v;
+  return `{${Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(",")}}`;
+}
+function recipeBehavior(r) {
+  if (!r) return "null";
+  const o = {};
+  for (const k of RECIPE_FIELDS) {
+    const v = k === "method" ? String(r.method ?? "POST").toUpperCase() : r[k];
+    if (v !== void 0) o[k] = v;
+  }
+  return stable(o);
+}
+function workflowBehavior(w) {
+  if (!w) return "null";
+  return stable({ graph: w.graph, description: w.description ?? "", cron_expr: w.cron_expr ?? null });
+}
+function pageBehavior(p) {
+  if (!p) return "null";
+  return stable({
+    id: p.id,
+    chapter: p.chapter ?? null,
+    title: p.title,
+    body: p.body,
+    guard: p.guard ?? null,
+    permission: p.permission ?? null,
+    mandatory: !!p.mandatory,
+    direction: p.direction ?? null,
+    value: p.value ?? null,
+    source: p.source ?? null,
+    kind: p.kind ?? null,
+    description: p.description ?? null
+  });
+}
+function sameContent(kind, a, b) {
+  if (kind === "page") return pageBehavior(a) === pageBehavior(b);
+  return kind === "recipe" ? recipeBehavior(a) === recipeBehavior(b) : workflowBehavior(a) === workflowBehavior(b);
+}
+function kindLabel(kind) {
+  return kind === "recipe" ? "recipe" : kind === "page" ? "\u689D\u6587" : "\u5DE5\u4F5C\u6D41";
+}
+function capSnapshot(v) {
+  const s = JSON.stringify(v ?? null);
+  return s.length <= SNAPSHOT_MAX_CHARS ? v : { _too_large: true, chars: s.length };
+}
+function isTooLarge(v) {
+  return !!v && typeof v === "object" && v._too_large === true;
+}
+function pushLog(layer, e, now2) {
+  const entry = { n: layer.next_n++, at: now2, ...e };
+  layer.log.push(entry);
+  if (layer.log.length > USER_LAYER_MAX_LOG) layer.log.splice(0, layer.log.length - USER_LAYER_MAX_LOG);
+  return entry;
+}
+function recordEdit(layer, kind, id, before, after, by, now2, extra) {
+  if (before != null && sameContent(kind, before, after)) return false;
+  const k = itemKey(kind, id);
+  if (!layer.items[k]) layer.items[k] = { kind, id, baseline: before ?? null, edited: true };
+  else layer.items[k].edited = true;
+  pushLog(layer, {
+    by: by || "unknown",
+    action: "edit",
+    kind,
+    id,
+    what: `${kindLabel(kind)}\u300C${id}\u300D\u88AB\u6539\uFF08${before == null ? "\u65B0\u589E" : "\u66F4\u65B0"}\uFF09`,
+    before: capSnapshot(before),
+    after: capSnapshot(after),
+    ...extra?.approved_by ? { approved_by: extra.approved_by } : {}
+  }, now2);
+  const it = layer.items[k];
+  if (it.baseline !== null && sameContent(kind, it.baseline, after)) it.edited = false;
+  return true;
+}
+function decideOnUpdate(layer, kind, id, publisher, by, now2) {
+  const it = layer.items[itemKey(kind, id)];
+  if (!it || !it.edited) return { keep: false, conflict: false, changed: false };
+  const publisherMoved = it.baseline === null ? false : !sameContent(kind, it.baseline, publisher);
+  if (!publisherMoved) return { keep: true, conflict: false, changed: false };
+  it.baseline = publisher;
+  pushLog(layer, {
+    by,
+    action: "update_conflict",
+    kind,
+    id,
+    what: `\u65B0\u7248\u8DDF\u4F60\u6539\u7684\u300C${id}\u300D\u885D\u7A81\uFF1A\u5DF2\u4FDD\u7559\u4F60\u6539\u7684\uFF1B\u8981\u6539\u7528\u65B0\u7248\u5C31 reset \u9019\u4E00\u9805\uFF08reset \u4E4B\u5F8C\u53EF\u7528 rollback \u9000\u56DE\u4F60\u7684\u7248\u672C\uFF09`
+  }, now2);
+  return { keep: true, conflict: true, changed: true };
+}
+function editedItems(layer) {
+  return Object.values(layer.items).filter((i) => i.edited);
+}
+function summarizeLayer(layer) {
+  return {
+    edited: editedItems(layer).map((i) => ({ kind: i.kind, id: i.id })),
+    ...Object.keys(layer.proposals ?? {}).length ? { pending: Object.keys(layer.proposals ?? {}) } : {},
+    log: layer.log.slice().reverse().map((e) => ({
+      n: e.n,
+      at: e.at,
+      by: e.by,
+      action: e.action,
+      kind: e.kind,
+      id: e.id,
+      what: e.what,
+      ...e.approved_by ? { approved_by: e.approved_by } : {},
+      ...e.undone ? { undone: true } : {},
+      ...e.action === "edit" || e.action === "reset" ? { can_rollback: !e.undone && !isTooLarge(e.before) } : {}
+    }))
+  };
+}
+async function resetLayer(layer, writer, by, now2, target) {
+  const out = { restored: [], removed: [], nothing: true };
+  const list = editedItems(layer).filter((i) => !target || i.kind === target.kind && i.id === target.id);
+  for (const it of list) {
+    const cur = await writer.read(it.kind, it.id);
+    if (it.baseline === null) {
+      await writer.remove(it.kind, it.id);
+      out.removed.push({ kind: it.kind, id: it.id });
+    } else {
+      await writer.write(it.kind, it.id, it.baseline);
+      out.restored.push({ kind: it.kind, id: it.id });
+    }
+    it.edited = false;
+    pushLog(layer, { by, action: "reset", kind: it.kind, id: it.id, what: `\u300C${it.id}\u300D\u6062\u5FA9\u6210\u767C\u884C\u8005\u90A3\u4E00\u7248`, before: capSnapshot(cur), after: capSnapshot(it.baseline) }, now2);
+    out.nothing = false;
+  }
+  return out;
+}
+async function rollbackLayer(layer, writer, by, now2, n) {
+  const cand = n === void 0 ? [...layer.log].reverse().find((e) => (e.action === "edit" || e.action === "reset") && !e.undone) : layer.log.find((e) => e.n === n);
+  if (!cand || cand.action !== "edit" && cand.action !== "reset") {
+    return { ok: false, code: "no_entry", error: n === void 0 ? "\u6C92\u6709\u53EF\u4EE5\u9000\u56DE\u7684\u4FEE\u6539\u3002" : `\u4FEE\u6539\u7D00\u9304\u88E1\u6C92\u6709\u7B2C ${n} \u7B46\u53EF\u9000\u56DE\u7684\u4FEE\u6539\u3002` };
+  }
+  if (cand.undone) return { ok: false, code: "already_undone", error: `\u7B2C ${cand.n} \u7B46\u5DF2\u7D93\u9000\u56DE\u904E\u4E86\u3002` };
+  if (isTooLarge(cand.before)) return { ok: false, code: "too_large", error: `\u7B2C ${cand.n} \u7B46\u6539\u52D5\u524D\u7684\u5167\u5BB9\u592A\u5927\u6C92\u6709\u7559\u5B58\uFF0C\u9000\u4E0D\u56DE\u53BB\uFF1B\u6539\u7528 reset \u6062\u5FA9\u6210\u767C\u884C\u8005\u90A3\u4E00\u7248\u3002` };
+  const it = layer.items[itemKey(cand.kind, cand.id)];
+  const cur = await writer.read(cand.kind, cand.id);
+  if (cand.before == null) await writer.remove(cand.kind, cand.id);
+  else await writer.write(cand.kind, cand.id, cand.before);
+  cand.undone = true;
+  if (it) it.edited = it.baseline === null ? cand.before != null : !sameContent(cand.kind, it.baseline, cand.before);
+  pushLog(layer, { by, action: "rollback", kind: cand.kind, id: cand.id, what: `\u9000\u56DE\u7B2C ${cand.n} \u7B46\u4FEE\u6539\uFF08\u300C${cand.id}\u300D\uFF09`, before: capSnapshot(cur), after: capSnapshot(cand.before) }, now2);
+  return { ok: true, entry: cand.n, restored: { kind: cand.kind, id: cand.id } };
+}
+function markKept(layer, kind, id, current, by, now2) {
+  const k = itemKey(kind, id);
+  if (layer.items[k]?.edited) return false;
+  if (layer.items[k]) layer.items[k].edited = true;
+  else layer.items[k] = { kind, id, baseline: current ?? null, edited: true };
+  pushLog(layer, { by: by || "unknown", action: "edit", kind, id, what: `${kindLabel(kind)}\u300C${id}\u300D\u7559\u7D66\u4F7F\u7528\u8005\u81EA\u5DF1\u7528\uFF08App \u66F4\u65B0\u4E0D\u6703\u8986\u84CB\u3001\u767C\u884C\u8005\u62FF\u6389\u5B83\u4E5F\u4E0D\u6703\u88AB\u522A\uFF09` }, now2);
+  return true;
+}
+function pageItemKey(id) {
+  return itemKey("page", id);
+}
+function putProposal(layer, id, p) {
+  if (!layer.proposals) layer.proposals = {};
+  const prop = { n: layer.next_n++, ...p };
+  layer.proposals[pageItemKey(id)] = prop;
+  return prop;
+}
+function getProposal(layer, id) {
+  return layer.proposals?.[pageItemKey(id)] ?? null;
+}
+function takeProposal(layer, id) {
+  const k = pageItemKey(id);
+  const p = layer.proposals?.[k] ?? null;
+  if (p && layer.proposals) {
+    delete layer.proposals[k];
+    if (!Object.keys(layer.proposals).length) delete layer.proposals;
+  }
+  return p;
+}
+function nextPageRev(layer, id, before) {
+  let hi = before?.rev ?? 1;
+  for (const e of layer.log) {
+    if (e.kind !== "page" || e.id !== id) continue;
+    for (const snap of [e.before, e.after]) {
+      if (snap && typeof snap.rev === "number" && snap.rev > hi) hi = snap.rev;
+    }
+  }
+  return hi + 1;
+}
+function lastRollbackable(layer, id) {
+  for (let i = layer.log.length - 1; i >= 0; i--) {
+    const e = layer.log[i];
+    if (e.kind === "page" && e.id === id && (e.action === "edit" || e.action === "reset") && !e.undone && !isTooLarge(e.before)) return e;
+  }
+  return null;
+}
+var USER_LAYER_MAX_LOG, RECIPE_FIELDS, SNAPSHOT_MAX_CHARS;
+var init_app_userlayer = __esm({
+  "cypher-executor/src/lib/app-userlayer.ts"() {
+    "use strict";
+    USER_LAYER_MAX_LOG = 20;
+    RECIPE_FIELDS = ["endpoint", "method", "headers", "body", "body_template", "response_map", "auth", "binding_name", "auth_service", "credentials_required"];
+    SNAPSHOT_MAX_CHARS = 8e3;
+  }
+});
+
+// cypher-executor/src/lib/app-rulebook.ts
+function rulebookTitle(rb) {
+  const t = rb?.title?.trim();
+  if (!t) return RULEBOOK_DEFAULT_TITLE;
+  return t === LEGACY_FACTORY_TITLE ? FACTORY_BOOK_TITLE : t;
+}
+function validateRulebook(raw2, workflowNames) {
+  const errors = [];
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return ["rulebook \u5FC5\u9808\u662F\u7269\u4EF6"];
+  const r = raw2;
+  if (r.title !== void 0 && (typeof r.title !== "string" || !r.title.trim() || r.title.length > 40)) errors.push("rulebook.title \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32");
+  const portableNames = [];
+  if (r.workflows !== void 0) {
+    if (!r.workflows || typeof r.workflows !== "object" || Array.isArray(r.workflows)) {
+      errors.push("rulebook.workflows \u5FC5\u9808\u662F\u7269\u4EF6\uFF08\u5DE5\u4F5C\u6D41\u540D \u2192 Cypher \u5716\uFF09");
+    } else {
+      for (const [k, v] of Object.entries(r.workflows)) {
+        if (!v || typeof v !== "object" || Array.isArray(v)) errors.push(`rulebook.workflows.${k} \u5FC5\u9808\u662F\u7269\u4EF6`);
+        else portableNames.push(k);
+      }
+    }
+  }
+  const knownWorkflows = [...workflowNames, ...portableNames];
+  if (!Array.isArray(r.sections) || r.sections.length === 0) return [...errors, "rulebook.sections \u5FC5\u9808\u662F\u81F3\u5C11\u4E00\u689D\u7684\u9663\u5217"];
+  if (r.sections.length > RULEBOOK_MAX_SECTIONS) errors.push(`rulebook.sections \u6700\u591A ${RULEBOOK_MAX_SECTIONS} \u689D\uFF08\u9019\u4EFD\u6709 ${r.sections.length} \u689D\uFF09`);
+  const seen = /* @__PURE__ */ new Set();
+  r.sections.forEach((sec, i) => {
+    if (!sec || typeof sec !== "object" || Array.isArray(sec)) {
+      errors.push(`rulebook.sections[${i}] \u5FC5\u9808\u662F\u7269\u4EF6`);
+      return;
+    }
+    const o = sec;
+    if (typeof o.id !== "string" || !SECTION_ID_RE.test(o.id) || o.id.includes("__")) {
+      errors.push(`rulebook.sections[${i}].id \u5FC5\u586B\uFF0C\u82F1\u6578\u5B57\uFF0F\u9EDE\uFF0F\u5E95\u7DDA\uFF0F\u9023\u5B57\u865F\uFF08\u226440 \u5B57\uFF09\uFF0C\u4E0D\u53EF\u542B\u5169\u500B\u5E95\u7DDA`);
+    } else if (seen.has(o.id)) errors.push(`rulebook.sections[${i}].id\u300C${o.id}\u300D\u91CD\u8907\u4E86`);
+    else seen.add(o.id);
+    if (typeof o.title !== "string" || !o.title.trim() || o.title.length > 60) errors.push(`rulebook.sections[${i}].title \u5FC5\u586B\uFF0C1\uFF5E60 \u5B57`);
+    if (typeof o.body !== "string" || !o.body.trim()) errors.push(`rulebook.sections[${i}].body \u5FC5\u586B\uFF0C\u4E0D\u53EF\u7A7A\u5B57\u4E32`);
+    else if (o.body.length > RULEBOOK_MAX_BODY) errors.push(`rulebook.sections[${i}].body \u592A\u9577\uFF08\u4E0A\u9650 ${RULEBOOK_MAX_BODY} \u5B57\uFF0C\u9019\u689D\u6709 ${o.body.length} \u5B57\uFF09`);
+    if (o.chapter !== void 0 && (typeof o.chapter !== "string" || !o.chapter.trim() || o.chapter.length > 60)) errors.push(`rulebook.sections[${i}].chapter \u5FC5\u9808\u662F 1\uFF5E60 \u5B57\u7684\u5B57\u4E32`);
+    if (o.mandatory !== void 0 && typeof o.mandatory !== "boolean") errors.push(`rulebook.sections[${i}].mandatory \u5FC5\u9808\u662F true\uFF0Ffalse`);
+    if (o.direction !== void 0 && !RULEBOOK_DIRECTIONS.includes(String(o.direction))) errors.push(`rulebook.sections[${i}].direction \u53EA\u80FD\u662F ${RULEBOOK_DIRECTIONS.join("\uFF0F")}`);
+    if (o.value !== void 0) {
+      const okVal = typeof o.value === "number" || typeof o.value === "string" || Array.isArray(o.value) && o.value.every((v) => typeof v === "string");
+      if (!okVal) errors.push(`rulebook.sections[${i}].value \u5FC5\u9808\u662F\u6578\u5B57\u3001\u5B57\u4E32\u6216\u5B57\u4E32\u9663\u5217`);
+    }
+    if (o.source !== void 0 && (typeof o.source !== "string" || !o.source.trim() || o.source.length > 80)) errors.push(`rulebook.sections[${i}].source \u5FC5\u9808\u662F 1\uFF5E80 \u5B57\u7684\u5B57\u4E32\uFF08\u7BC0\u9EDE@\u7248\u672C\uFF09`);
+    if (o.kind !== void 0 && !RULEBOOK_SECTION_KINDS.includes(String(o.kind))) {
+      errors.push(`rulebook.sections[${i}].kind \u53EA\u80FD\u662F ${RULEBOOK_SECTION_KINDS.join("\uFF0F")}`);
+    }
+    if (o.description !== void 0 && (typeof o.description !== "string" || !o.description.trim() || o.description.length > 160)) {
+      errors.push(`rulebook.sections[${i}].description \u5FC5\u9808\u662F 1\uFF5E160 \u5B57\u7684\u5B57\u4E32`);
+    }
+    if (o.permission !== void 0) errors.push(...validatePermission(o.permission, `rulebook.sections[${i}].permission`));
+    if (o.guard !== void 0) {
+      const g = o.guard;
+      if (!g || typeof g !== "object" || typeof g.workflow !== "string" || !g.workflow.trim()) errors.push(`rulebook.sections[${i}].guard.workflow \u5FC5\u586B`);
+      else if (!g.workflow.includes("__") && !knownWorkflows.includes(g.workflow)) {
+        errors.push(`rulebook.sections[${i}].guard.workflow\u300C${g.workflow}\u300D\u627E\u4E0D\u5230\u2014\u2014\u8981\u662F\u9019\u500B App \u5BA3\u544A\u7684\u5DE5\u4F5C\u6D41\u4E4B\u4E00\uFF08${knownWorkflows.join("\uFF0F") || "\u9019\u4EFD\u5BA3\u544A\u6C92\u6709\u5DE5\u4F5C\u6D41"}\uFF09`);
+      }
+      if (g && g.label !== void 0 && (typeof g.label !== "string" || g.label.length > 40)) errors.push(`rulebook.sections[${i}].guard.label \u5FC5\u9808\u662F 40 \u5B57\u5167\u7684\u5B57\u4E32`);
+      if (g && g.event !== void 0 && (typeof g.event !== "string" || !g.event.trim() || g.event.length > 40)) errors.push(`rulebook.sections[${i}].guard.event \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32`);
+      if (g && g.matcher !== void 0 && (typeof g.matcher !== "string" || g.matcher.length > 120)) errors.push(`rulebook.sections[${i}].guard.matcher \u5FC5\u9808\u662F 120 \u5B57\u5167\u7684\u5B57\u4E32`);
+    }
+  });
+  return errors;
+}
+function validatePermission(raw2, at) {
+  const errors = [];
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return [`${at} \u5FC5\u9808\u662F\u7269\u4EF6`];
+  const p = raw2;
+  if (!PERMISSION_EFFECTS.includes(String(p.effect))) errors.push(`${at}.effect \u53EA\u80FD\u662F ${PERMISSION_EFFECTS.join("\uFF0F")}`);
+  if (p.component !== void 0) {
+    if (typeof p.component !== "string" || !p.component.trim() || p.component.length > 120) errors.push(`${at}.component \u5FC5\u9808\u662F 1\uFF5E120 \u5B57\u7684\u5B57\u4E32\uFF08\u96F6\u4EF6 id \u7684 Regex\uFF09`);
+    else {
+      try {
+        new RegExp(`^(?:${p.component})$`);
+      } catch {
+        errors.push(`${at}.component \u4E0D\u662F\u5408\u6CD5\u7684 Regex`);
+      }
+    }
+  }
+  if (p.event !== void 0 && !PERMISSION_EVENTS.includes(String(p.event))) errors.push(`${at}.event \u53EA\u80FD\u662F ${PERMISSION_EVENTS.join("\uFF0F")}`);
+  if (p.message !== void 0 && (typeof p.message !== "string" || !p.message.trim() || p.message.length > 160)) errors.push(`${at}.message \u5FC5\u9808\u662F 1\uFF5E160 \u5B57\u7684\u5B57\u4E32`);
+  if (p.args !== void 0) {
+    if (!Array.isArray(p.args) || p.args.length > 10) errors.push(`${at}.args \u5FC5\u9808\u662F\u6700\u591A 10 \u500B\u689D\u4EF6\u7684\u9663\u5217`);
+    else p.args.forEach((c, j) => {
+      const o = c;
+      const w = `${at}.args[${j}]`;
+      if (!o || typeof o !== "object" || Array.isArray(o)) {
+        errors.push(`${w} \u5FC5\u9808\u662F\u7269\u4EF6`);
+        return;
+      }
+      if (typeof o.field !== "string" || !/^[\w.-]{1,80}$/.test(o.field)) errors.push(`${w}.field \u5FC5\u9808\u662F\u6B04\u4F4D\u8DEF\u5F91\uFF08\u82F1\u6578\u5B57\u3001\u5E95\u7DDA\u3001\u9EDE\uFF0C\u226480 \u5B57\uFF09`);
+      if (!GATE_ARG_OPS.includes(String(o.op))) {
+        errors.push(`${w}.op \u53EA\u80FD\u662F ${GATE_ARG_OPS.join("\uFF0F")}`);
+        return;
+      }
+      const v = o.value;
+      const isList = Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x);
+      if (o.op === "domain_not_in" || o.op === "domain_in") {
+        if (!isList && !(typeof v === "string" && v)) errors.push(`${w}.value \u8981\u5BEB\u7DB2\u57DF\uFF08\u5B57\u4E32\u6216\u5B57\u4E32\u9663\u5217\uFF09`);
+      } else if (["gt", "gte", "lt", "lte", "count_gt", "count_gte"].includes(String(o.op))) {
+        if (typeof v !== "number" || !Number.isFinite(v)) errors.push(`${w}.value \u8981\u662F\u6578\u5B57`);
+      } else if (o.op === "matches" || o.op === "not_matches") {
+        if (typeof v !== "string" || !v) errors.push(`${w}.value \u8981\u662F Regex \u5B57\u4E32`);
+        else {
+          try {
+            new RegExp(v);
+          } catch {
+            errors.push(`${w}.value \u4E0D\u662F\u5408\u6CD5\u7684 Regex`);
+          }
+        }
+      } else if (!isList && typeof v !== "string" && typeof v !== "number") errors.push(`${w}.value \u5FC5\u586B\uFF08\u5B57\u4E32\u3001\u6578\u5B57\u6216\u5B57\u4E32\u9663\u5217\uFF09`);
+    });
+  }
+  return errors;
+}
+function pageId(appId, sectionId) {
+  return `${appId}__${sectionId}`;
+}
+function splitPageId(id) {
+  const i = id.lastIndexOf("__");
+  if (i <= 0 || i >= id.length - 2) return null;
+  return { appId: id.slice(0, i), sectionId: id.slice(i + 2) };
+}
+function guardWorkflowKey(appId, workflow) {
+  return workflow.includes("__") ? workflow : `${appId}__${workflow}`;
+}
+function publisherPage(sec) {
+  return {
+    id: sec.id,
+    ...sec.chapter ? { chapter: sec.chapter } : {},
+    title: sec.title,
+    body: sec.body,
+    ...sec.guard ? {
+      guard: {
+        workflow: sec.guard.workflow,
+        ...sec.guard.label ? { label: sec.guard.label } : {},
+        ...sec.guard.event ? { event: sec.guard.event } : {},
+        ...sec.guard.matcher ? { matcher: sec.guard.matcher } : {}
+      }
+    } : {},
+    ...sec.permission ? { permission: sec.permission } : {},
+    ...sec.mandatory ? { mandatory: true } : {},
+    ...sec.direction ? { direction: sec.direction } : {},
+    ...sec.value !== void 0 ? { value: sec.value } : {},
+    ...sec.source ? { source: sec.source } : {},
+    ...sec.kind ? { kind: sec.kind } : {},
+    ...sec.description ? { description: sec.description } : {},
+    ...sec.targets ? { targets: sec.targets } : {},
+    ...sec.globs ? { globs: sec.globs } : {},
+    rev: 1
+  };
+}
+function buildBookRows(publisher, extraIds, effective, edited, pending) {
+  const ids = [...publisher.map((s) => s.id), ...extraIds.filter((x) => !publisher.some((s) => s.id === x))];
+  const rows = [];
+  for (const id of ids) {
+    const p = effective[id];
+    if (!p) continue;
+    rows.push({
+      id,
+      chapter: p.chapter ?? "",
+      title: p.title,
+      rev: p.rev ?? 1,
+      mandatory: !!p.mandatory,
+      edited: edited.has(id),
+      pending: pending.has(id),
+      guarded: !!p.guard
+    });
+  }
+  return rows;
+}
+function buildRewritePrompt(current, instruction) {
+  return {
+    system: [
+      "\u4F60\u662F\u516C\u53F8\u898F\u7AE0\u7684\u7DE8\u8F2F\u52A9\u7406\uFF0C\u5E6B\u4E3B\u7BA1\u628A\u4E00\u689D\u898F\u7AE0\u6539\u6210\u4ED6\u60F3\u8981\u7684\u6A23\u5B50\u3002",
+      "\u53EA\u4F9D\u7167\u4E3B\u7BA1\u8AAA\u7684\u90A3\u4E00\u53E5\u8A71\u4FEE\u6539\uFF1B\u4ED6\u6C92\u63D0\u5230\u7684\u5730\u65B9\u4FDD\u6301\u539F\u6587\u4E00\u5B57\u4E0D\u52D5\u3002",
+      "\u7528\u767D\u8A71\u6B63\u9AD4\u4E2D\u6587\uFF0C\u7DAD\u6301\u539F\u672C\u7684\u689D\u5217\u8207\u300C\u7B2C\u25CB\u689D\u300D\u5BEB\u6CD5\uFF0C\u4E0D\u8981\u52A0\u4EFB\u4F55\u8AAA\u660E\u3001\u524D\u8A00\u6216\u89E3\u91CB\u3002",
+      '\u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF1A{"title":"\u689D\u6587\u6A19\u984C","body":"\u6539\u5F8C\u7684\u6574\u689D\u672C\u6587\uFF08markdown\uFF09"}\u3002'
+    ].join("\n"),
+    prompt: `\u3010\u73FE\u884C\u689D\u6587\u3011
+\u6A19\u984C\uFF1A${current.title}
+\u672C\u6587\uFF1A
+${current.body}
+
+\u3010\u4E3B\u7BA1\u7684\u4FEE\u6539\u8981\u6C42\u3011
+${instruction}`
+  };
+}
+function parseRewrite(text, fallbackTitle) {
+  let t = text.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0) return null;
+  const raw2 = t.slice(a);
+  const tries = [b > a ? t.slice(a, b + 1) : "", raw2, raw2 + "}", raw2 + '"}'].filter(Boolean).flatMap((x) => [x, x.replace(/\r?\n/g, "\\n")]);
+  let o = null;
+  for (const x of tries) {
+    try {
+      o = JSON.parse(x);
+      break;
+    } catch {
+    }
+  }
+  if (!o) return null;
+  if (typeof o.body !== "string" || !o.body.trim()) return null;
+  const title = typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 60) : fallbackTitle;
+  if (o.body.length > RULEBOOK_MAX_BODY) return null;
+  return { title, body: o.body.trim() };
+}
+var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS, RULEBOOK_SECTION_KINDS, GATE_ARG_OPS, PERMISSION_EFFECTS, PERMISSION_EVENTS;
+var init_app_rulebook = __esm({
+  "cypher-executor/src/lib/app-rulebook.ts"() {
+    "use strict";
+    RULEBOOK_DEFAULT_TITLE = "\u898F\u7AE0";
+    LEGACY_FACTORY_TITLE = "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0";
+    FACTORY_BOOK_TITLE = "\u51FA\u5EE0\u898F\u7AE0";
+    RULEBOOK_MAX_SECTIONS = 200;
+    RULEBOOK_MAX_BODY = 3e3;
+    SECTION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
+    RULEBOOK_DIRECTIONS = ["lower_is_stricter", "higher_is_stricter", "union"];
+    RULEBOOK_SECTION_KINDS = ["rule", "skill", "command", "subagent"];
+    GATE_ARG_OPS = [
+      "domain_not_in",
+      "domain_in",
+      "gt",
+      "gte",
+      "lt",
+      "lte",
+      "eq",
+      "neq",
+      "contains",
+      "not_contains",
+      "matches",
+      "not_matches",
+      "count_gt",
+      "count_gte"
+    ];
+    PERMISSION_EFFECTS = ["deny", "ask", "allow"];
+    PERMISSION_EVENTS = ["pre_ai", "post_ai", "pre_action"];
+  }
+});
+
+// cypher-executor/src/lib/rule-sources.ts
+function normalizeRuleLayer(raw2) {
+  const s = String(raw2 ?? "").trim().toLowerCase();
+  if (s === "group") return "group";
+  if (s === "company") return "company";
+  if (s === "dept" || s === "department") return "dept";
+  if (s === "person" || s === "personal" || s === "employee") return "person";
+  return null;
+}
+function emptySources() {
+  return { v: 1, items: [], next: 1 };
+}
+function parseArtifactsUrl(u, account) {
+  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] !== "git" || parts.length < 3) return { error: "\u9023\u7D50\u8981\u50CF https://\u2026artifacts.cloudflare.net/git/\u547D\u540D\u7A7A\u9593/\u898F\u7AE0" };
+  const ns = parts[1], repo = parts[2].replace(/\.git$/i, ""), rest = parts.slice(3);
+  if (!/^[A-Za-z0-9_.-]+$/.test(ns) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return { error: "\u9019\u500B repo \u9023\u7D50\u770B\u8D77\u4F86\u4E0D\u5C0D" };
+  let ref = "HEAD", path = "";
+  if (rest.length) {
+    if (rest[0] !== "tree" || !rest[1]) return { error: "\u9023\u7D50\u53EA\u8981\u5230 repo \u672C\u8EAB\uFF0C\u6216\u50CF \u2026/tree/main/\u8CC7\u6599\u593E \u9019\u6A23\u6307\u5230\u8CC7\u6599\u593E" };
+    ref = rest[1];
+    path = rest.slice(2).join("/");
+  }
+  if (!/^[A-Za-z0-9_./-]+$/.test(ref) || ref.includes("..") || path.includes("..")) return { error: "\u5206\u652F\u6216\u8CC7\u6599\u593E\u540D\u7A31\u4E0D\u5408\u6CD5" };
+  return { host: "artifacts", owner: ns, repo, ref, path, account };
+}
+function parseRepoUrl(input) {
+  const s = String(input ?? "").trim();
+  if (!s) return { error: "\u8ACB\u8CBC\u4E0A git repo \u7684\u9023\u7D50" };
+  let u;
+  try {
+    u = new URL(s.replace(/\.git$/i, ""));
+  } catch {
+    return { error: "\u9019\u4E0D\u662F\u4E00\u500B\u7DB2\u5740\uFF0C\u8ACB\u8CBC\u4E0A\u50CF https://github.com/\u516C\u53F8/\u898F\u7AE0 \u9019\u6A23\u7684\u9023\u7D50" };
+  }
+  if (u.protocol !== "https:") return { error: "\u53EA\u63A5\u53D7 https \u958B\u982D\u7684\u9023\u7D50" };
+  if (u.username || u.password) return { error: "\u9023\u7D50\u88E1\u4E0D\u8981\u653E\u5E33\u865F\u5BC6\u78BC\uFF1B\u8B80\u79C1\u6709 repo \u7684\u91D1\u9470\u7531\u7BA1\u7406\u54E1\u5B58\u5728\u96F2\u7AEF\uFF0C\u4E0D\u5728\u9019\u88E1\u8CBC" };
+  const host2 = u.hostname.toLowerCase();
+  const am = ARTIFACTS_HOST.exec(host2);
+  if (am) return parseArtifactsUrl(new URL(s), am[1]);
+  if (host2 !== "github.com" && host2 !== "gitlab.com") return { error: "\u53EA\u80FD\u639B Artifacts\u3001github.com \u6216 gitlab.com \u7684 repo" };
+  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts.length < 2) return { error: "\u9023\u7D50\u8981\u6307\u5230\u4E00\u500B repo\uFF08\u50CF https://github.com/\u516C\u53F8/\u898F\u7AE0\uFF09" };
+  const [owner, repo, ...rest] = parts;
+  if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return { error: "\u9019\u500B repo \u9023\u7D50\u770B\u8D77\u4F86\u4E0D\u5C0D" };
+  let ref = "HEAD", path = "";
+  if (rest.length) {
+    const at = host2 === "github.com" ? 0 : 1;
+    const ok = host2 === "github.com" ? rest[0] === "tree" : rest[0] === "-" && rest[1] === "tree";
+    if (!ok || !rest[at + 1]) return { error: "\u9023\u7D50\u53EA\u8981\u5230 repo \u672C\u8EAB\uFF0C\u6216\u50CF \u2026/tree/main/\u8CC7\u6599\u593E \u9019\u6A23\u6307\u5230\u8CC7\u6599\u593E" };
+    ref = rest[at + 1];
+    path = rest.slice(at + 2).join("/");
+  }
+  if (!/^[A-Za-z0-9_./-]+$/.test(ref) || ref.includes("..") || path.includes("..")) return { error: "\u5206\u652F\u6216\u8CC7\u6599\u593E\u540D\u7A31\u4E0D\u5408\u6CD5" };
+  return { host: host2, owner, repo, ref, path };
+}
+function rulebookFiles(p) {
+  const base = p.path ? `${p.path.replace(/\/$/, "")}/` : "";
+  return [`${base}rulebook.json`, `${base}.claude-plugin/rulebook.json`, `${base}rules/rulebook.json`];
+}
+function rulebookCandidates(p) {
+  const files = rulebookFiles(p);
+  return files.map((f) => p.host === "github.com" ? `https://raw.githubusercontent.com/${p.owner}/${p.repo}/${p.ref}/${f}` : `https://gitlab.com/${p.owner}/${p.repo}/-/raw/${p.ref}/${f}`);
+}
+async function resolveUpstreamCommit(p, f, token) {
+  try {
+    if (p.host === "github.com") {
+      const r = await f(`https://api.github.com/repos/${p.owner}/${p.repo}/commits/${encodeURIComponent(p.ref)}`, { headers: { Accept: "application/vnd.github.sha", ...token ? { Authorization: `token ${token}` } : {} } });
+      const t = r.ok ? (await r.text()).trim() : "";
+      return /^[0-9a-f]{40}$/.test(t) ? t : void 0;
+    }
+    if (p.host === "gitlab.com") {
+      const r = await f(`https://gitlab.com/api/v4/projects/${encodeURIComponent(`${p.owner}/${p.repo}`)}/repository/commits/${encodeURIComponent(p.ref)}`, { headers: token ? { "PRIVATE-TOKEN": token } : {} });
+      const j = r.ok ? await r.json() : null;
+      return j && /^[0-9a-f]{40}$/.test(String(j.id)) ? String(j.id) : void 0;
+    }
+  } catch {
+  }
+  return void 0;
+}
+async function fetchRepoRulebook(url, opts = {}) {
+  const p = parseRepoUrl(url);
+  if ("error" in p) return { ok: false, code: "bad_url", error: p.error };
+  if (p.host === "artifacts") return fetchArtifactsRulebook(p, opts.artifactsEnv ?? { ARTIFACTS: opts.artifacts });
+  const f = opts.fetchImpl ?? fetch;
+  const repo = `${p.owner}/${p.repo}`;
+  let sawDenied = false;
+  for (const raw2 of rulebookCandidates(p)) {
+    let res;
+    try {
+      res = await f(raw2, { headers: opts.token ? p.host === "github.com" ? { Authorization: `token ${opts.token}` } : { "PRIVATE-TOKEN": opts.token } : {}, redirect: "follow" });
+    } catch (e) {
+      return { ok: false, code: "unreachable", error: `\u9023\u4E0D\u4E0A ${p.host}\uFF1A${e instanceof Error ? e.message : String(e)}` };
+    }
+    if (res.status === 404) continue;
+    if (res.status === 401 || res.status === 403) {
+      sawDenied = true;
+      continue;
+    }
+    if (!res.ok) return { ok: false, code: "unreachable", error: `${p.host} \u56DE ${res.status}\uFF0C\u7A0D\u5F8C\u518D\u8A66` };
+    const text = await res.text();
+    if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
+    }
+    const norm2 = normalizeRulebook(json, repo);
+    if (!norm2.ok) return norm2;
+    const upstream = await resolveUpstreamCommit(p, f, opts.token);
+    return upstream ? { ...norm2, upstream } : norm2;
+  }
+  if (opts.token && sawDenied) {
+    return { ok: false, code: "private_denied", error: `\u8B80\u4E0D\u5230 ${repo}\uFF1A\u96F2\u7AEF\u8A2D\u5B9A\u7684\u8B80\u53D6\u91D1\u9470\u6C92\u6709\u9019\u500B repo \u7684\u6B0A\u9650\u3002` };
+  }
+  if (!opts.token) {
+    return { ok: false, code: "private_no_token", error: `\u8B80\u4E0D\u5230 ${repo} \u7684 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002\u8ACB\u78BA\u8A8D repo \u662F\u516C\u958B\u7684\u3001\u6839\u76EE\u9304\u6709 rulebook.json\uFF1B\u76EE\u524D\u53EA\u652F\u63F4\u516C\u958B repo\uFF0C\u79C1\u6709 repo \u5C1A\u672A\u652F\u63F4\uFF08\u8ACB\u4E0D\u8981\u8CBC token\uFF09\u3002` };
+  }
+  return { ok: false, code: "not_found", error: `${repo} \u88E1\u627E\u4E0D\u5230 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002` };
+}
+function pickArtifactsBinding(env, ns) {
+  const declared = String(env.ARTIFACTS_NAMESPACE ?? "").trim();
+  if (!declared || declared === ns) return env.ARTIFACTS ?? null;
+  const name = artifactsNsBindingName(ns);
+  return name && env[name] || null;
+}
+async function fetchArtifactsRulebook(p, env) {
+  const repo = `${p.owner}/${p.repo}`;
+  const binding = pickArtifactsBinding(env, p.owner);
+  if (!binding || typeof binding.get !== "function") {
+    return env.ARTIFACTS && typeof env.ARTIFACTS.get === "function" ? { ok: false, code: "not_found", error: `\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u7D81\u4E0A Artifacts \u7684\u547D\u540D\u7A7A\u9593\u300C${p.owner}\u300D\uFF08\u53EA\u7D81\u4E86\u300C${String(env.ARTIFACTS_NAMESPACE || "\u9810\u8A2D")}\u300D\uFF09\u3002\u66F4\u65B0\u5BE6\u4F8B\u5F8C\u6703\u81EA\u52D5\u7D81\u4E0A\u5E33\u865F\u88E1\u6240\u6709\u547D\u540D\u7A7A\u9593\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002` } : { ok: false, code: "unreachable", error: "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF08\u5E33\u865F\u6C92\u958B\u6216\u9084\u6C92\u7D81\uFF09\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002" };
+  }
+  let h;
+  try {
+    h = await binding.get(p.repo);
+  } catch (e) {
+    if (e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message))) {
+      return { ok: false, code: "not_found", error: `\u9019\u500B\u5E33\u865F\u7684 Artifacts \u88E1\u6C92\u6709 repo\u300C${p.repo}\u300D\uFF0C\u8ACB\u78BA\u8A8D\u9023\u7D50\u3002` };
+    }
+    return { ok: false, code: "unreachable", error: `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}` };
+  }
+  try {
+    const remote = String((await h?.info?.())?.remote ?? "");
+    if (remote && !remote.toLowerCase().includes(`${p.account}.artifacts.cloudflare.net/git/${p.owner}/${p.repo}`.toLowerCase())) {
+      return { ok: false, code: "not_found", error: `\u9019\u500B\u9023\u7D50\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u6240\u5728\u5E33\u865F\u7684 Artifacts\uFF08\u5E33\u865F\u6216\u547D\u540D\u7A7A\u9593\u5C0D\u4E0D\u4E0A\uFF09\uFF0C\u4E0D\u8B80\u3002` };
+    }
+  } catch {
+  }
+  const refs = p.ref === "HEAD" ? ["HEAD", "main", "master"] : [p.ref];
+  let lastErr = "";
+  for (const path of rulebookFiles(p)) {
+    for (const ref of refs) {
+      let blob;
+      try {
+        blob = await h.readFile({ ref, path });
+      } catch (e) {
+        lastErr = String(e?.message ?? e);
+        continue;
+      }
+      if (!blob) continue;
+      if (typeof blob.size === "number" && blob.size > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
+      const text = String(await blob.text());
+      if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
+      }
+      const norm2 = normalizeRulebook(json, repo);
+      if (!norm2.ok) return norm2;
+      let upstream;
+      try {
+        const lg = await h.log?.({ ref, limit: 1 });
+        const first = Array.isArray(lg) ? lg[0] : Array.isArray(lg?.commits) ? lg.commits[0] : void 0;
+        const sha2 = String(first?.hash ?? first?.sha ?? first?.oid ?? "");
+        if (/^[0-9a-f]{40}$/.test(sha2)) upstream = sha2;
+      } catch {
+      }
+      return upstream ? { ...norm2, upstream } : norm2;
+    }
+  }
+  return { ok: false, code: "not_found", error: `${repo} \u88E1\u627E\u4E0D\u5230 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002${lastErr && !/not found|no such|404/i.test(lastErr) ? `\uFF08\u8B80\u53D6\u56DE\u5831\uFF1A${lastErr.slice(0, 80)}\uFF09` : ""}` };
+}
+function normalizeRulebook(raw2, repo) {
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5FC5\u9808\u662F\u7269\u4EF6` };
+  const r = raw2;
+  const portableWorkflows = r.workflows && typeof r.workflows === "object" && !Array.isArray(r.workflows) ? r.workflows : void 0;
+  let dropped = 0;
+  const sections = Array.isArray(r.sections) ? r.sections.map((s) => {
+    if (s && typeof s === "object" && !Array.isArray(s) && s.guard !== void 0) {
+      const g = s.guard;
+      const wfName = g && typeof g === "object" && typeof g.workflow === "string" ? g.workflow.trim() : "";
+      if (portableWorkflows && wfName && Object.prototype.hasOwnProperty.call(portableWorkflows, wfName)) {
+        return s;
+      }
+      dropped++;
+      const { guard: _g, ...rest } = s;
+      return rest;
+    }
+    return s;
+  }) : r.sections;
+  const decl = {
+    ...r.title !== void 0 ? { title: r.title } : {},
+    ...portableWorkflows ? { workflows: portableWorkflows } : {},
+    sections
+  };
+  const errors = validateRulebook(decl, []);
+  if (errors.length) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5167\u5BB9\u6709\u554F\u984C\uFF1A${errors.slice(0, 3).join("\uFF1B")}${errors.length > 3 ? `\uFF08\u9084\u6709 ${errors.length - 3} \u9805\uFF09` : ""}` };
+  return { ok: true, repo, decl, dropped_guards: dropped };
+}
+function parseStrictNumber(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.trim());
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+function toStringSet(v, body2) {
+  const items = [];
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const t = String(x ?? "").trim();
+      if (t) items.push(t);
+    }
+  } else if (typeof v === "string" && v.trim()) {
+    for (const part of v.split(/[\n,，、]+/)) {
+      const t = part.trim();
+      if (t) items.push(t);
+    }
+  } else if (body2) {
+    for (const line of body2.split(/\r?\n/)) {
+      const m = line.match(/^\s*[-*•]\s+(.+)$/);
+      if (m && m[1].trim()) items.push(m[1].trim());
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const item2 of items) {
+    if (!seen.has(item2)) {
+      seen.add(item2);
+      out.push(item2);
+    }
+  }
+  return out;
+}
+function buildSourceTag(src, explicitSource) {
+  const layerLabel = RULE_LAYER_LABEL[src.layer];
+  const base = `${layerLabel}\u5C64\xB7${src.repo}${src.version ? `@${src.version}` : ""}`;
+  return explicitSource ? `${explicitSource}\uFF08${base}\uFF09` : base;
+}
+function makeGuardEntries(src, s) {
+  if (!s.guard || !s.guard.workflow) return [];
+  const wf = s.guard.workflow;
+  const graph = s.guard_graph ?? src.workflows?.[wf] ?? src.workflows?.[wf.replace(/^.*__/, "")];
+  return [{
+    workflow: wf,
+    label: s.guard.label || wf.replace(/^.*__/, ""),
+    event: s.guard.event || "PreToolUse",
+    ...s.guard.matcher ? { matcher: s.guard.matcher } : {},
+    layer: src.layer,
+    level: RULE_LAYER_CANONICAL[src.layer],
+    layer_label: RULE_LAYER_LABEL[src.layer],
+    repo: src.repo,
+    source_id: src.source_id,
+    book_id: src.book_id,
+    // 上層（集團／公司／部門）或必守條文的把關工作流一律強制納入，員工層不可移除或關閉
+    mandatory: src.layer !== "person" || !!s.mandatory,
+    source: buildSourceTag(src, s.source),
+    ...graph !== void 0 ? { graph } : {}
+  }];
+}
+function carryPermission(upper, lower) {
+  const u = upper.permission, l = lower.permission;
+  if (!u) return;
+  if (!l || PERM_RANK[l.effect] <= PERM_RANK[u.effect]) lower.permission = u;
+}
+function mergeGuardLists(upper, lower) {
+  const result = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const g of upper ?? []) {
+    const k = `${g.event}:${g.workflow}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      result.push({ ...g, mandatory: true });
+    }
+  }
+  for (const g of lower ?? []) {
+    const k = `${g.event}:${g.workflow}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      result.push(g);
+    }
+  }
+  return result;
+}
+function flattenRules(inputs) {
+  const sorted = [...inputs].sort((a, b) => rank(a.layer) - rank(b.layer) || a.order - b.order);
+  const byId = /* @__PURE__ */ new Map();
+  const orderIds = [];
+  const blocked = [];
+  const tag = (i) => ({ layer: i.layer, layer_label: RULE_LAYER_LABEL[i.layer], repo: i.repo });
+  for (const src of sorted) {
+    for (const s of src.sections) {
+      const guards = makeGuardEntries(src, s);
+      const row = {
+        id: s.id,
+        chapter: s.chapter ?? "",
+        title: s.title,
+        mandatory: !!s.mandatory,
+        level: RULE_LAYER_CANONICAL[src.layer],
+        origin: {
+          ...tag(src),
+          level: RULE_LAYER_CANONICAL[src.layer],
+          kind: src.kind,
+          book_id: src.book_id,
+          source_id: src.source_id,
+          ...src.version ? { version: src.version } : {}
+        },
+        ...s.body !== void 0 ? { body: s.body } : {},
+        ...s.direction ? { direction: s.direction } : {},
+        ...s.value !== void 0 ? { value: s.value } : {},
+        ...s.source ? { source: s.source } : {},
+        ...s.kind ? { kind: s.kind } : {},
+        ...s.description ? { description: s.description } : {},
+        ...s.targets ? { targets: s.targets } : {},
+        ...s.globs ? { globs: s.globs } : {},
+        ...s.rev !== void 0 ? { rev: s.rev } : {},
+        ...s.approved_by ? { approved_by: s.approved_by } : {},
+        ...guards.length ? { guards } : {},
+        ...s.permission ? { permission: s.permission } : {}
+      };
+      const cur = byId.get(s.id);
+      if (!cur) {
+        byId.set(s.id, row);
+        orderIds.push(s.id);
+        continue;
+      }
+      const by = { layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo };
+      if (cur.origin.layer === src.layer) {
+        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "duplicate_same_layer", by });
+        continue;
+      }
+      if (cur.mandatory) {
+        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "mandatory_above", by });
+        continue;
+      }
+      const effDirection = cur.direction || s.direction;
+      if (cur.direction === "lower_is_stricter" || cur.direction === "higher_is_stricter") {
+        const upperVal = parseStrictNumber(cur.value);
+        const lowerVal = parseStrictNumber(s.value);
+        if (upperVal !== null) {
+          if (lowerVal === null) {
+            blocked.push({
+              id: s.id,
+              title: s.title,
+              from: tag(src),
+              reason: "direction_weaker",
+              by,
+              detail: `\u4E0A\u5C64\u8981\u6C42 ${cur.direction}\uFF08\u9580\u6ABB ${upperVal}\uFF09\uFF0C\u4E0B\u5C64\u672A\u63D0\u4F9B\u6709\u6548\u6578\u503C\uFF0C\u7DAD\u6301\u4E0A\u5C64\u8F03\u56B4\u683C\u503C`
+            });
+            continue;
+          }
+          const weaker = cur.direction === "lower_is_stricter" ? lowerVal > upperVal : lowerVal < upperVal;
+          if (weaker) {
+            blocked.push({
+              id: s.id,
+              title: s.title,
+              from: tag(src),
+              reason: "direction_weaker",
+              by,
+              detail: `\u4E0A\u5C64\u9580\u6ABB ${upperVal} \u8F03\u56B4\u683C\uFF08${cur.direction}\uFF09\uFF0C\u4E0B\u5C64 ${lowerVal} \u8F03\u5BEC\u9B06\u5DF2\u64CB\u4E0B`
+            });
+            continue;
+          }
+        }
+        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
+        carryPermission(cur, row);
+        row.direction = cur.direction;
+        row.overrides = by;
+        if (mergedGuards2.length) row.guards = mergedGuards2;
+        row.merged_from = [
+          ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: cur.value }],
+          { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: s.value }
+        ];
+        byId.set(s.id, row);
+        continue;
+      }
+      if (cur.direction === "union") {
+        const upperSet = toStringSet(cur.value, cur.body);
+        const lowerSet = toStringSet(s.value, s.body);
+        const unionSet = [...upperSet];
+        for (const item2 of lowerSet) {
+          if (!unionSet.includes(item2)) unionSet.push(item2);
+        }
+        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
+        carryPermission(cur, row);
+        const extraBody = s.body && cur.body && s.body.trim() !== cur.body.trim() ? `${cur.body.trim()}
+
+<!-- ${RULE_LAYER_LABEL[src.layer]}\u5C64\uFF08${src.repo}\uFF09\u8FFD\u52A0 -->
+${s.body.trim()}` : cur.body ?? s.body;
+        byId.set(s.id, {
+          ...row,
+          // 聯集保留上層規則身份並標記已與下層合併，確保上層條目絕不丟失
+          title: cur.title,
+          chapter: cur.chapter || row.chapter,
+          direction: "union",
+          value: unionSet,
+          ...extraBody !== void 0 ? { body: extraBody } : {},
+          overrides: by,
+          ...mergedGuards2.length ? { guards: mergedGuards2 } : {},
+          merged_from: [
+            ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: upperSet }],
+            { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: lowerSet }
+          ]
+        });
+        continue;
+      }
+      const mergedGuards = mergeGuardLists(cur.guards, row.guards);
+      carryPermission(cur, row);
+      if (effDirection && !row.direction) row.direction = effDirection;
+      if (mergedGuards.length) row.guards = mergedGuards;
+      row.overrides = by;
+      byId.set(s.id, row);
+    }
+  }
+  return { sections: orderIds.map((id) => byId.get(id)), blocked };
+}
+function sourcePage(src, sec) {
+  return {
+    id: sec.id,
+    chapter: sec.chapter,
+    title: sec.title,
+    body: sec.body.slice(0, RULEBOOK_MAX_BODY),
+    ...sec.mandatory ? { mandatory: true } : {},
+    ...sec.direction ? { direction: sec.direction } : {},
+    ...sec.source ? { source: sec.source } : {},
+    rev: 1,
+    approved_by: `${RULE_LAYER_LABEL[src.layer]}\u5C64 ${src.repo}`
+  };
+}
+function diffRulebooks(before, after) {
+  const b = new Map(before.sections.map((x) => [x.id, x])), a = new Map(after.sections.map((x) => [x.id, x]));
+  const added = after.sections.filter((x) => !b.has(x.id)).map((x) => ({ id: x.id, title: x.title, chapter: x.chapter ?? "", mandatory: !!x.mandatory }));
+  const removed = before.sections.filter((x) => !a.has(x.id)).map((x) => ({ id: x.id, title: x.title, chapter: x.chapter ?? "" }));
+  const changed = [];
+  for (const n of after.sections) {
+    const o = b.get(n.id);
+    if (!o) continue;
+    const fields = [];
+    for (const f of ["chapter", "title", "body", "mandatory", "direction", "source"]) {
+      const x = fieldText(o, f), y = fieldText(n, f);
+      if (x !== y) fields.push({ field: f, label: FIELD_LABEL[f], before: clip(x), after: clip(y) });
+    }
+    if (fields.length) changed.push({ id: n.id, title: n.title, fields });
+  }
+  const t0 = before.title ?? "", t1 = after.title ?? "";
+  const out = { added, removed, changed, counts: { added: added.length, removed: removed.length, changed: changed.length, total: added.length + removed.length + changed.length } };
+  if (t0 !== t1) {
+    out.title = { before: t0, after: t1 };
+    out.counts.total++;
+  }
+  return out;
+}
+async function contentHash(decl) {
+  const canon = (v) => Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
+  const bytes = new TextEncoder().encode(JSON.stringify(canon({ title: decl.title ?? "", sections: decl.sections })));
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...d.slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+function adoptedIndex(s) {
+  return s.adopted && s.history ? s.history.findIndex((h) => h.commit === s.adopted) : -1;
+}
+function summarizeSource(s) {
+  return {
+    id: s.id,
+    url: s.url,
+    layer: s.layer,
+    layer_label: RULE_LAYER_LABEL[s.layer],
+    label: s.label,
+    repo: s.repo,
+    order: s.order,
+    added_by: s.added_by,
+    added_at: s.added_at,
+    fetched_at: s.fetched_at,
+    count: s.sections.length,
+    book_id: `src.${s.id}`,
+    ...s.dropped_guards ? { dropped_guards: s.dropped_guards } : {},
+    // inkstone/Arcrun#503：副本與採用歷史（畫面顯示「副本 <commit>」、退回上一版、上游連不上）
+    mirrored: !!s.mirror,
+    ...s.mirror ? { mirror_repo: s.mirror } : {},
+    ...s.adopted ? { adopted: s.adopted, adopted_short: s.adopted.slice(0, 7) } : {},
+    can_rollback: adoptedIndex(s) > 0,
+    ...adoptedIndex(s) > 0 ? { previous_short: (s.history ?? [])[adoptedIndex(s) - 1].commit.slice(0, 7) } : {},
+    history: (s.history ?? []).slice(-10).map((h) => ({ commit: h.commit, short: h.commit.slice(0, 7), ...h.upstream ? { upstream: h.upstream, upstream_short: h.upstream.slice(0, 7) } : {}, at: h.at, by: h.by, kind: h.kind })),
+    ...s.upstream_error ? { upstream_error: s.upstream_error } : {},
+    ...s.checked_at ? { checked_at: s.checked_at } : {},
+    ...s.pending ? { pending: pendingView(s) } : {}
+  };
+}
+function pendingView(s) {
+  const p = s.pending;
+  const d = diffRulebooks({ title: s.title, sections: s.sections }, { title: p.title, sections: p.sections });
+  return { found_at: p.found_at, hash: p.hash, ...p.upstream ? { upstream: p.upstream, upstream_short: p.upstream.slice(0, 7) } : {}, counts: d.counts };
+}
+var RULE_LAYERS, RULE_LAYER_LABEL, RULE_LAYER_CANONICAL, RULE_SOURCES_MAX, RULE_REPO_MAX_CHARS, PROPOSALS_MAX, MIRROR_HISTORY_MAX, ARTIFACTS_HOST, artifactsNsBindingName, rank, PERM_RANK, DIFF_TEXT_MAX, FIELD_LABEL, fieldText, clip;
+var init_rule_sources = __esm({
+  "cypher-executor/src/lib/rule-sources.ts"() {
+    "use strict";
+    init_app_rulebook();
+    RULE_LAYERS = ["group", "company", "dept", "person"];
+    RULE_LAYER_LABEL = { group: "\u96C6\u5718", company: "\u516C\u53F8", dept: "\u90E8\u9580", person: "\u500B\u4EBA" };
+    RULE_LAYER_CANONICAL = {
+      group: "group",
+      company: "company",
+      dept: "department",
+      person: "personal"
+    };
+    RULE_SOURCES_MAX = 12;
+    RULE_REPO_MAX_CHARS = 7e5;
+    PROPOSALS_MAX = 20;
+    MIRROR_HISTORY_MAX = 30;
+    ARTIFACTS_HOST = /^([0-9a-f]{32})\.artifacts\.cloudflare\.net$/;
+    artifactsNsBindingName = (ns) => /^[A-Za-z][A-Za-z0-9_]*$/.test(ns) ? `ARTIFACTS_NS_${ns}` : null;
+    rank = (l) => RULE_LAYERS.indexOf(l);
+    PERM_RANK = { allow: 0, ask: 1, deny: 2 };
+    DIFF_TEXT_MAX = 600;
+    FIELD_LABEL = { chapter: "\u7AE0", title: "\u6A19\u984C", body: "\u5167\u6587", mandatory: "\u5FC5\u5B88", direction: "\u65B9\u5411", source: "\u4F86\u6E90" };
+    fieldText = (s, f) => f === "mandatory" ? s.mandatory ? "\u5FC5\u5B88" : "\u4E00\u822C" : String(s[f] ?? "");
+    clip = (t) => t.length > DIFF_TEXT_MAX ? `${t.slice(0, DIFF_TEXT_MAX)}\u2026` : t;
+  }
+});
+
+// cypher-executor/src/lib/git-push.ts
+function hex2(b) {
+  const u = b instanceof Uint8Array ? b : new Uint8Array(b);
+  let s = "";
+  for (let i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
+  return s;
+}
+function fromHex(h) {
+  const out = new Uint8Array(h.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+function concat(parts) {
+  let n = 0;
+  for (const p of parts) n += p.length;
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+async function sha1(data) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-1", data));
+}
+function b64ToBytes(s) {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function makeObj(type, body2) {
+  const header = enc2.encode(`${type} ${body2.length}\0`);
+  return { type, body: body2, sha: hex2(await sha1(concat([header, body2]))) };
+}
+function treeSortKey(e) {
+  return e.type === "tree" || e.mode === "40000" ? e.name + "/" : e.name;
+}
+function serializeTree(entries) {
+  const sorted = entries.slice().sort((a, b) => {
+    const ka = enc2.encode(treeSortKey(a)), kb = enc2.encode(treeSortKey(b));
+    const n = Math.min(ka.length, kb.length);
+    for (let i = 0; i < n; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return ka.length - kb.length;
+  });
+  return concat(sorted.map((e) => concat([enc2.encode(`${e.mode === "040000" ? "40000" : e.mode} ${e.name}\0`), fromHex(e.hash)])));
+}
+async function deflate(data) {
+  const cs = new CompressionStream("deflate");
+  const w = cs.writable.getWriter();
+  void w.write(data);
+  void w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+function packObjHeader(type, size) {
+  const out = [];
+  let first = type << 4 | size & 15;
+  size = Math.floor(size / 16);
+  if (size > 0) first |= 128;
+  out.push(first);
+  while (size > 0) {
+    let b = size & 127;
+    size = Math.floor(size / 128);
+    if (size > 0) b |= 128;
+    out.push(b);
+  }
+  return new Uint8Array(out);
+}
+async function buildPack(objs) {
+  const head = new Uint8Array(12);
+  head.set(enc2.encode("PACK"), 0);
+  new DataView(head.buffer).setUint32(4, 2);
+  new DataView(head.buffer).setUint32(8, objs.length);
+  const parts = [head];
+  for (const o of objs) {
+    parts.push(packObjHeader(TYPE_NUM[o.type], o.body.length));
+    parts.push(await deflate(o.body));
+  }
+  const body2 = concat(parts);
+  return concat([body2, await sha1(body2)]);
+}
+function pkt(s) {
+  const b = typeof s === "string" ? enc2.encode(s) : s;
+  return concat([enc2.encode((b.length + 4).toString(16).padStart(4, "0")), b]);
+}
+function parseAdvertisedRefs(text) {
+  const refs = {};
+  const re = /([0-9a-f]{40}) (refs\/[^\u0000\n\r]+)/g;
+  let m;
+  while (m = re.exec(text)) refs[m[2]] = m[1];
+  return refs;
+}
+function cleanPath(p) {
+  const s = String(p ?? "").replace(/^\/+|\/+$/g, "");
+  if (!s || s.length > 400 || /[\u0000-\u001f\\]/.test(s)) throw new PushError("bad_path", `path \u683C\u5F0F\u4E0D\u5C0D\uFF1A${JSON.stringify(p)}\uFF08\u4E0D\u51C6\u7A7A\u3001\u53CD\u659C\u7DDA\u3001\u63A7\u5236\u5B57\u5143\uFF09`);
+  const a = s.split("/");
+  for (const seg of a) if (!seg || seg === "." || seg === ".." || seg === ".git") throw new PushError("bad_path", `path \u683C\u5F0F\u4E0D\u5C0D\uFF1A${p}\uFF08\u4E0D\u51C6\u6709 ..\u3001\u7A7A\u6BB5\u3001.git\uFF09`);
+  return a;
+}
+function branchOk(b) {
+  return typeof b === "string" && b.length > 0 && b.length <= 200 && /^[A-Za-z0-9._\/-]+$/.test(b) && !b.includes("..") && !b.startsWith("/") && !b.endsWith("/") && !b.endsWith(".lock") && !b.includes("//") && !b.startsWith("-");
+}
+async function pushCommit(req) {
+  const f = req.fetchImpl ?? ((u, i) => fetch(u, i));
+  if (!branchOk(req.branch)) throw new PushError("bad_branch", `\u5206\u652F\u540D\u4E0D\u5408\u6CD5\uFF1A${req.branch}`);
+  if (!req.files.length) throw new PushError("no_files", "\u6C92\u6709\u8981\u5BEB\u7684\u6A94\u6848\uFF08files \u662F\u7A7A\u7684\uFF09");
+  if (req.files.length > MAX_FILES) throw new PushError("too_many_files", `\u4E00\u6B21\u6700\u591A ${MAX_FILES} \u500B\u6A94\uFF0C\u9019\u6B21\u7D66\u4E86 ${req.files.length} \u500B`);
+  const msg2 = String(req.message ?? "").trim();
+  if (!msg2) throw new PushError("no_message", "message\uFF08commit \u8A0A\u606F\uFF09\u4E0D\u80FD\u7A7A");
+  const root = { children: /* @__PURE__ */ new Map() };
+  const seen = /* @__PURE__ */ new Set();
+  for (const fc of req.files) {
+    const segs = cleanPath(fc.path);
+    const key = segs.join("/");
+    if (seen.has(key)) throw new PushError("dup_path", `\u540C\u4E00\u500B path \u51FA\u73FE\u5169\u6B21\uFF1A${key}`);
+    seen.add(key);
+    let content = null;
+    if (!fc.delete) {
+      if (typeof fc.content === "string") content = enc2.encode(fc.content);
+      else if (typeof fc.content_base64 === "string") {
+        try {
+          content = b64ToBytes(fc.content_base64);
+        } catch {
+          throw new PushError("bad_content", `${key} \u7684 content_base64 \u4E0D\u662F\u5408\u6CD5 base64`);
+        }
+      } else throw new PushError("no_content", `${key} \u8981\u7D66 content\uFF08\u6587\u5B57\uFF09\u6216 content_base64\uFF0C\u6216 delete:true`);
+      if (content.length > MAX_FILE_BYTES) throw new PushError("file_too_large", `${key} \u6709 ${content.length} \u4F4D\u5143\u7D44\uFF0C\u8D85\u904E\u55AE\u6A94\u4E0A\u9650 ${MAX_FILE_BYTES}`, 413);
+    }
+    let cur = root;
+    for (let i = 0; i < segs.length; i++) {
+      let n = cur.children.get(segs[i]);
+      if (!n) {
+        n = { children: /* @__PURE__ */ new Map() };
+        cur.children.set(segs[i], n);
+      }
+      if (i === segs.length - 1) {
+        if (n.children.size) throw new PushError("path_conflict", `${key} \u8207\u5E95\u4E0B\u7684\u5176\u4ED6\u8DEF\u5F91\u885D\u7A81\uFF08\u4E00\u500B\u662F\u6A94\u3001\u4E00\u500B\u662F\u76EE\u9304\uFF09`);
+        n.file = { content };
+      } else {
+        if (n.file) throw new PushError("path_conflict", `${segs.slice(0, i + 1).join("/")} \u540C\u6642\u88AB\u7576\u6210\u6A94\u548C\u76EE\u9304`);
+        cur = n;
+      }
+    }
+  }
+  const auth = { Authorization: "Basic " + btoa("x:" + req.token) };
+  const adv = await f(`${req.remote}/info/refs?service=git-receive-pack`, { headers: auth });
+  if (!adv.ok) throw new PushError("artifacts_refs", `\u8B80\u4E0D\u5230 repo \u7684\u5206\u652F\uFF08HTTP ${adv.status}\uFF09`, adv.status === 404 ? 404 : 502);
+  const refs = parseAdvertisedRefs(await adv.text());
+  const ZERO = "0".repeat(40);
+  const oldSha = refs[`refs/heads/${req.branch}`] ?? ZERO;
+  let baseSha = oldSha !== ZERO ? oldSha : null;
+  if (!baseSha) {
+    const from = (req.from ?? "main").trim();
+    baseSha = SHA_RE.test(from) ? from : refs[`refs/heads/${from}`] ?? refs[`refs/tags/${from}`] ?? null;
+    const hasAnyBranch = Object.keys(refs).some((k) => k.startsWith("refs/heads/"));
+    if (!baseSha && hasAnyBranch) throw new PushError("from_not_found", `\u5206\u652F ${req.branch} \u4E0D\u5B58\u5728\uFF0C\u800C\u4E14 from\uFF08${from}\uFF09\u4E5F\u627E\u4E0D\u5230\uFF1B\u7D66\u4E00\u500B\u5B58\u5728\u7684\u5206\u652F\u540D\u6216 40 \u78BC sha`, 404);
+  }
+  let baseTree = null;
+  if (baseSha) {
+    const c = await req.handle.readCommit(baseSha);
+    if (!c) throw new PushError("base_not_found", `\u627E\u4E0D\u5230\u8D77\u9EDE commit ${baseSha}`, 404);
+    baseTree = c.treeHash;
+  }
+  const objs = [];
+  const changed = [];
+  async function rebuild(node, treeSha, prefix) {
+    const existing = treeSha ? await req.handle.readTree(treeSha) : null;
+    if (treeSha && existing === null) throw new PushError("tree_not_found", `\u8B80\u4E0D\u5230 tree ${treeSha}`, 502);
+    const entries = /* @__PURE__ */ new Map();
+    for (const e of existing ?? []) entries.set(e.name, e);
+    for (const [name, child] of node.children) {
+      const path = prefix + name;
+      const old = entries.get(name);
+      if (child.file) {
+        if (old && old.type === "tree") throw new PushError("path_conflict", `${path} \u73FE\u5728\u662F\u76EE\u9304\uFF0C\u4E0D\u80FD\u76F4\u63A5\u5BEB\u6210\u6A94`);
+        if (child.file.content === null) {
+          if (!old) throw new PushError("delete_missing", `\u8981\u522A\u7684\u6A94\u4E0D\u5B58\u5728\uFF1A${path}`, 404);
+          entries.delete(name);
+          changed.push({ path, status: "deleted" });
+        } else {
+          const blob = await makeObj("blob", child.file.content);
+          if (old && old.hash === blob.sha) changed.push({ path, status: "unchanged" });
+          else {
+            objs.push(blob);
+            entries.set(name, { name, mode: old && old.type === "blob" ? old.mode : "100644", hash: blob.sha, type: "blob" });
+            changed.push({ path, status: old ? "modified" : "added" });
+          }
+        }
+      } else {
+        if (old && old.type !== "tree") throw new PushError("path_conflict", `${path} \u73FE\u5728\u662F\u6A94\uFF0C\u4E0D\u80FD\u7576\u76EE\u9304\u7528`);
+        const sub = await rebuild(child, old ? old.hash : null, path + "/");
+        if (sub === null) entries.delete(name);
+        else entries.set(name, { name, mode: "40000", hash: sub, type: "tree" });
+      }
+    }
+    if (entries.size === 0) return null;
+    const t = await makeObj("tree", serializeTree([...entries.values()]));
+    if (!(existing && treeSha === t.sha)) objs.push(t);
+    return t.sha;
+  }
+  const newTree = await rebuild(root, baseTree, "");
+  if (newTree === null) throw new PushError("empty_tree", "\u9019\u6B21\u6539\u52D5\u6703\u8B93\u6574\u500B repo \u8B8A\u7A7A\uFF0C\u4E0D\u505A");
+  if (baseTree === newTree) throw new PushError("no_change", "\u9019\u4E9B\u5167\u5BB9\u8DDF\u73FE\u5728\u7684\u7248\u672C\u4E00\u6A21\u4E00\u6A23\uFF0C\u6C92\u6709\u6771\u897F\u53EF\u4EE5 commit", 409);
+  const ts = Math.floor(req.now ?? Date.now() / 1e3);
+  const who = `${req.author.name.replace(/[<>\n]/g, "")} <${req.author.email.replace(/[<>\n]/g, "")}> ${ts} +0000`;
+  const commitText = `tree ${newTree}
+${baseSha ? `parent ${baseSha}
+` : ""}author ${who}
+committer ${who}
+
+${msg2}
+`;
+  const commit = await makeObj("commit", enc2.encode(commitText));
+  objs.push(commit);
+  const pack = await buildPack(objs);
+  const cmd = pkt(`${oldSha} ${commit.sha} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`);
+  const body2 = concat([cmd, enc2.encode("0000"), pack]);
+  const res = await f(`${req.remote}/git-receive-pack`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request", Accept: "application/x-git-receive-pack-result" },
+    body: body2
+  });
+  const report = await res.text();
+  const cleaned = report.replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
+  const okRef = new RegExp(`ok refs/heads/${req.branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+  if (!res.ok || !/unpack ok/.test(cleaned) || !okRef.test(cleaned)) {
+    throw new PushError("push_rejected", `Artifacts \u6C92\u6709\u63A5\u53D7\u9019\u6B21\u5BEB\u5165\uFF08HTTP ${res.status}\uFF09\uFF1A${cleaned.trim().slice(0, 300)}`, res.status === 401 || res.status === 403 ? 502 : 409);
+  }
+  return { ok: true, commit: commit.sha, parent: baseSha, branch: req.branch, created_branch: oldSha === ZERO, changed, objects: objs.length, report: cleaned.trim().slice(0, 200) };
+}
+async function createBranch(req) {
+  const f = req.fetchImpl ?? ((u, i) => fetch(u, i));
+  if (!branchOk(req.branch)) throw new PushError("bad_branch", `\u5206\u652F\u540D\u4E0D\u5408\u6CD5\uFF1A${req.branch}`);
+  const auth = { Authorization: "Basic " + btoa("x:" + req.token) };
+  const adv = await f(`${req.remote}/info/refs?service=git-receive-pack`, { headers: auth });
+  if (!adv.ok) throw new PushError("artifacts_refs", `\u8B80\u4E0D\u5230 repo \u7684\u5206\u652F\uFF08HTTP ${adv.status}\uFF09`, adv.status === 404 ? 404 : 502);
+  const refs = parseAdvertisedRefs(await adv.text());
+  if (refs[`refs/heads/${req.branch}`]) throw new PushError("branch_exists", `\u5206\u652F ${req.branch} \u5DF2\u7D93\u5B58\u5728`, 409);
+  const from = (req.from ?? "main").trim();
+  const sha2 = SHA_RE.test(from) ? from : refs[`refs/heads/${from}`] ?? refs[`refs/tags/${from}`];
+  if (!sha2) throw new PushError("from_not_found", `from\uFF08${from}\uFF09\u627E\u4E0D\u5230`, 404);
+  const pack = await buildPack([]);
+  const body2 = concat([pkt(`${"0".repeat(40)} ${sha2} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`), enc2.encode("0000"), pack]);
+  const res = await f(`${req.remote}/git-receive-pack`, { method: "POST", headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request" }, body: body2 });
+  const rep = (await res.text()).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
+  if (!res.ok || !/unpack ok/.test(rep) || !/ok refs\/heads\//.test(rep)) throw new PushError("push_rejected", `Artifacts \u6C92\u6709\u63A5\u53D7\u5EFA\u5206\u652F\uFF08HTTP ${res.status}\uFF09\uFF1A${rep.trim().slice(0, 300)}`, 409);
+  return { ok: true, branch: req.branch, sha: sha2 };
+}
+var MAX_FILES, MAX_FILE_BYTES, PushError, enc2, SHA_RE, TYPE_NUM;
+var init_git_push = __esm({
+  "cypher-executor/src/lib/git-push.ts"() {
+    "use strict";
+    MAX_FILES = 20;
+    MAX_FILE_BYTES = 256 * 1024;
+    PushError = class extends Error {
+      code;
+      status;
+      constructor(code, message3, status = 422) {
+        super(message3);
+        this.code = code;
+        this.status = status;
+      }
+    };
+    enc2 = new TextEncoder();
+    SHA_RE = /^[0-9a-f]{40}$/;
+    TYPE_NUM = { commit: 1, tree: 2, blob: 3 };
+  }
+});
+
+// cypher-executor/src/lib/rule-mirror.ts
+function mirrorRepoName(tenant2, sourceId) {
+  const slug2 = String(tenant2).replace(/[^A-Za-z0-9]/g, "").slice(0, 16) || "t";
+  let h = 5381;
+  for (const ch of String(tenant2)) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0;
+  return `${MIRROR_PREFIX}${slug2}-${h.toString(36)}-${String(sourceId).replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 100);
+}
+function artifactsMirror(env) {
+  const bind = () => {
+    const b = env.ARTIFACTS;
+    if (!b || typeof b.get !== "function") throw new MirrorError("no_artifacts", "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF08\u5E33\u865F\u6C92\u958B\u6216\u9084\u6C92\u7D81\uFF09\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u898F\u7AE0\u7559\u526F\u672C\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002");
+    return b;
+  };
+  const open = async (repo, create2) => {
+    const b = bind();
+    try {
+      return await b.get(repo);
+    } catch (e) {
+      if (!notFound(e)) throw new MirrorError("write_failed", `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
+      if (!create2) return null;
+    }
+    if (typeof b.create !== "function") throw new MirrorError("write_failed", "\u9019\u500B Artifacts \u7D81\u5B9A\u4E0D\u80FD\u5EFA\u7ACB repo\uFF08\u6C92\u6709 create\uFF09\u3002");
+    try {
+      await b.create(repo);
+      return await b.get(repo);
+    } catch (e) {
+      throw new MirrorError("write_failed", `\u5EFA\u7ACB\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
+    }
+  };
+  return {
+    async write(repo, files, message3) {
+      for (const f of files) {
+        if (new TextEncoder().encode(f.content).length > MAX_FILE_BYTES) {
+          throw new MirrorError("too_large", `\u898F\u7AE0\u6A94 ${f.path} \u8D85\u904E ${Math.floor(MAX_FILE_BYTES / 1024)} KB\uFF0C\u526F\u672C\u653E\u4E0D\u4E0B\uFF0C\u8ACB\u62C6\u5C0F\u6216\u7CBE\u7C21\u689D\u6587\u3002`);
+        }
+      }
+      const h = await open(repo, true);
+      let tok = null;
+      try {
+        const info2 = await h.info();
+        tok = await h.createToken("write", 120);
+        const res = await pushCommit({
+          remote: info2.remote,
+          token: tok.plaintext,
+          handle: h,
+          branch: "main",
+          message: message3,
+          author: { name: "arcrun-rule-mirror", email: "rule-mirror@arcrun" },
+          files
+        });
+        return { changed: true, commit: res.commit };
+      } catch (e) {
+        if (e instanceof PushError) {
+          if (e.code === "no_change") return { changed: false, commit: null };
+          throw new MirrorError(e.code === "file_too_large" ? "too_large" : "write_failed", `\u5BEB\u526F\u672C\u5931\u6557\uFF1A${e.message}`);
+        }
+        throw new MirrorError("write_failed", `\u5BEB\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 160)}`);
+      } finally {
+        try {
+          if (tok?.id) await h.revokeToken(tok.id);
+        } catch {
+        }
+      }
+    },
+    async read(repo, ref, path) {
+      const h = await open(repo, false);
+      if (!h) return null;
+      try {
+        const blob = await h.readFile({ ref, path });
+        return blob ? String(await blob.text()) : null;
+      } catch (e) {
+        throw new MirrorError("read_failed", `\u8B80\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
+      }
+    },
+    async remove(repo) {
+      const b = bind();
+      if (typeof b.delete !== "function") throw new MirrorError("delete_failed", "\u9019\u500B Artifacts \u7D81\u5B9A\u4E0D\u80FD\u522A\u9664 repo\uFF08\u6C92\u6709 delete\uFF09\uFF0C\u526F\u672C\u522A\u4E0D\u6389\u3002");
+      try {
+        await b.delete(repo);
+      } catch (e) {
+        if (!notFound(e)) throw new MirrorError("delete_failed", `\u526F\u672C\u522A\u4E0D\u6389\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
+      }
+    },
+    async exists(repo) {
+      return await open(repo, false) !== null;
+    }
+  };
+}
+var MirrorError, MIRROR_PREFIX, MIRROR_FILE, MIRROR_META, notFound;
+var init_rule_mirror = __esm({
+  "cypher-executor/src/lib/rule-mirror.ts"() {
+    "use strict";
+    init_git_push();
+    MirrorError = class extends Error {
+      code;
+      constructor(code, message3) {
+        super(message3);
+        this.code = code;
+      }
+    };
+    MIRROR_PREFIX = "rulemirror-";
+    MIRROR_FILE = "rulebook.json";
+    MIRROR_META = "SOURCE.json";
+    notFound = (e) => e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message ?? ""));
+  }
+});
+
+// local-runtime/plugs/codex.json
+var codex_default;
+var init_codex = __esm({
+  "local-runtime/plugs/codex.json"() {
+    codex_default = {
+      schema_version: "1.0",
+      platform: "codex",
+      description: "Codex CLI Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
+      input_map: {
+        conversation_id: ["session_id", "thread_id", "conversation_id"],
+        workspace: ["cwd", "workspace"],
+        tool_name: ["tool_name"],
+        tool_input: ["tool_input"],
+        user_prompt: ["prompt", "user_prompt"],
+        transcript_path: ["transcript_path", "rollout_path"],
+        stop_hook_active: ["stop_hook_active"]
+      },
+      tool_map: {
+        Bash: {
+          canonical_tool: "Bash",
+          arg_map: {
+            command: ["command", "cmd"],
+            cwd: ["cwd", "workdir"]
+          }
+        },
+        shell: {
+          canonical_tool: "Bash",
+          arg_map: {
+            command: ["command", "cmd"],
+            cwd: ["cwd", "workdir"]
+          }
+        },
+        Write: {
+          canonical_tool: "Write",
+          arg_map: {
+            file_path: ["file_path", "path"],
+            content: ["content"]
+          }
+        },
+        Edit: {
+          canonical_tool: "Edit",
+          arg_map: {
+            file_path: ["file_path", "path"],
+            old_string: ["old_string"],
+            new_string: ["new_string"]
+          }
+        },
+        Read: {
+          canonical_tool: "Read",
+          arg_map: {
+            file_path: ["file_path", "path"]
+          }
+        }
+      },
+      events: {
+        PreToolUse: {
+          canonical_event: "PreToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PreToolUse",
+                  additionalContext: "{{context}}"
+                }
+              }
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            },
+            ask: {
+              exit_code: 0,
+              stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PreToolUse",
+                  permissionDecision: "ask",
+                  permissionDecisionReason: "{{reason}}"
+                }
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        PostToolUse: {
+          canonical_event: "PostToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PostToolUse",
+                  additionalContext: "{{context}}"
+                }
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        SessionStart: {
+          canonical_event: "SessionStart",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "SessionStart",
+                  additionalContext: "{{context}}"
+                }
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        UserPromptSubmit: {
+          canonical_event: "UserPromptSubmit",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "UserPromptSubmit",
+                  additionalContext: "{{context}}"
+                }
+              }
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        Stop: {
+          canonical_event: "Stop",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {}
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        }
+      }
+    };
+  }
+});
+
+// local-runtime/plugs/antigravity.json
+var antigravity_default;
+var init_antigravity = __esm({
+  "local-runtime/plugs/antigravity.json"() {
+    antigravity_default = {
+      schema_version: "1.0",
+      platform: "antigravity",
+      description: "Antigravity 2.x Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08camelCase toolCall + Lazy MCP \u5C55\u958B + mailbox \u8DE8\u8F2A\u6CE8\u5165\uFF09",
+      input_map: {
+        conversation_id: ["conversationId", "session_id"],
+        workspace: ["workspaceRoots.0", "cwd"],
+        tool_name: ["toolCall.name", "tool_name"],
+        tool_input: ["toolCall.args", "tool_input"],
+        user_prompt: ["lastUserInput", "prompt"]
+      },
+      tool_map: {
+        run_command: {
+          canonical_tool: "Bash",
+          arg_map: {
+            command: ["CommandLine", "command"],
+            cwd: ["Cwd", "cwd"]
+          }
+        },
+        write_file: {
+          canonical_tool: "Write",
+          arg_map: {
+            file_path: ["Path", "TargetFile", "file_path"],
+            content: ["Content", "CodeContent", "content"]
+          }
+        },
+        write_to_file: {
+          canonical_tool: "Write",
+          arg_map: {
+            file_path: ["Path", "TargetFile", "file_path"],
+            content: ["Content", "CodeContent", "content"]
+          }
+        },
+        edit_file: {
+          canonical_tool: "Edit",
+          arg_map: {
+            file_path: ["Path", "TargetFile", "file_path"],
+            old_string: ["Target", "TargetContent", "old_string"],
+            new_string: ["Replacement", "ReplacementContent", "new_string"]
+          }
+        },
+        replace_file_content: {
+          canonical_tool: "Edit",
+          arg_map: {
+            file_path: ["Path", "TargetFile", "file_path"],
+            old_string: ["Target", "TargetContent", "old_string"],
+            new_string: ["Replacement", "ReplacementContent", "new_string"]
+          }
+        },
+        read_file: {
+          canonical_tool: "Read",
+          arg_map: {
+            file_path: ["Path", "AbsolutePath", "file_path"]
+          }
+        },
+        view_file: {
+          canonical_tool: "Read",
+          arg_map: {
+            file_path: ["Path", "AbsolutePath", "file_path"]
+          }
+        },
+        call_mcp_tool: {
+          canonical_tool: "mcp",
+          arg_map: {},
+          json_parse_fields: ["Arguments"],
+          mcp_expand: {
+            server_field: "ServerName",
+            tool_field: "ToolName",
+            args_field: "Arguments",
+            prefix: "mcp__"
+          }
+        }
+      },
+      events: {
+        PreToolUse: {
+          canonical_event: "PreToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: { decision: "allow" },
+              store_context_in_mailbox: true
+            },
+            deny: {
+              exit_code: 0,
+              stdout: { decision: "deny", reason: "{{reason}}" }
+            },
+            ask: {
+              exit_code: 0,
+              stdout: { decision: "ask", reason: "{{reason}}" }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: { decision: "allow" }
+          }
+        },
+        PostToolUse: {
+          canonical_event: "PostToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              store_context_in_mailbox: true
+            },
+            deny: {
+              exit_code: 0,
+              stdout: {},
+              store_context_in_mailbox: true
+            },
+            ask: {
+              exit_code: 0,
+              stdout: {},
+              store_context_in_mailbox: true
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        PreInvocation: {
+          canonical_event: "PreInvocation",
+          drain_mailbox: true,
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                injectSteps: [
+                  {
+                    systemMessage: {
+                      systemMessage: "{{context}}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        SessionStart: {
+          canonical_event: "SessionStart",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                injectSteps: [
+                  {
+                    systemMessage: {
+                      systemMessage: "{{context}}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        Stop: {
+          canonical_event: "Stop",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: { decision: "allow" }
+            },
+            deny: {
+              exit_code: 0,
+              stdout: { decision: "continue", reason: "{{reason}}" }
+            },
+            ask: {
+              exit_code: 0,
+              stdout: { decision: "continue", reason: "{{reason}}" }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: { decision: "allow" }
+          }
+        }
+      }
+    };
+  }
+});
+
+// local-runtime/plugs/claudecode.json
+var claudecode_default;
+var init_claudecode = __esm({
+  "local-runtime/plugs/claudecode.json"() {
+    claudecode_default = {
+      schema_version: "1.0",
+      platform: "claudecode",
+      description: "Claude Code Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
+      input_map: {
+        conversation_id: ["session_id"],
+        workspace: ["cwd"],
+        tool_name: ["tool_name"],
+        tool_input: ["tool_input"],
+        user_prompt: ["prompt"],
+        transcript_path: ["transcript_path"],
+        stop_hook_active: ["stop_hook_active"],
+        agent_id: ["agent_id"],
+        agent_type: ["agent_type"]
+      },
+      tool_map: {
+        Bash: {
+          canonical_tool: "Bash",
+          arg_map: {
+            command: ["command"],
+            cwd: ["cwd"]
+          }
+        },
+        Write: {
+          canonical_tool: "Write",
+          arg_map: {
+            file_path: ["file_path"],
+            content: ["content"]
+          }
+        },
+        Edit: {
+          canonical_tool: "Edit",
+          arg_map: {
+            file_path: ["file_path"],
+            old_string: ["old_string"],
+            new_string: ["new_string"]
+          }
+        },
+        Read: {
+          canonical_tool: "Read",
+          arg_map: {
+            file_path: ["file_path"]
+          }
+        }
+      },
+      events: {
+        PreToolUse: {
+          canonical_event: "PreToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PreToolUse",
+                  additionalContext: "{{context}}"
+                }
+              }
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            },
+            ask: {
+              exit_code: 0,
+              stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PreToolUse",
+                  permissionDecision: "ask",
+                  permissionDecisionReason: "{{reason}}"
+                }
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        PostToolUse: {
+          canonical_event: "PostToolUse",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "PostToolUse",
+                  additionalContext: "{{context}}"
+                }
+              }
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        SessionStart: {
+          canonical_event: "SessionStart",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "SessionStart",
+                  additionalContext: "{{context}}"
+                }
+              }
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        UserPromptSubmit: {
+          canonical_event: "UserPromptSubmit",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {},
+              context_stdout: {
+                hookSpecificOutput: {
+                  hookEventName: "UserPromptSubmit",
+                  additionalContext: "{{context}}"
+                }
+              }
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        SubagentStop: {
+          canonical_event: "SubagentStop",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {}
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        },
+        Stop: {
+          canonical_event: "Stop",
+          outputs: {
+            allow: {
+              exit_code: 0,
+              stdout: {}
+            },
+            deny: {
+              exit_code: 2,
+              stderr: "{{reason}}"
+            }
+          },
+          fail_open: {
+            exit_code: 0,
+            stdout: {}
+          }
+        }
+      }
+    };
+  }
+});
+
+// cypher-executor/src/lib/rulebook-export.ts
+function safeSlug(raw2, fallback = "rule") {
+  const cleaned = String(raw2 || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
+  return cleaned || fallback;
+}
+function yamlQuote(raw2) {
+  return JSON.stringify(String(raw2 ?? "").replace(/\r?\n/g, " ").trim());
+}
+function formatSourceLabel(sec) {
+  const ver = sec.origin.version ? `@${sec.origin.version}` : "";
+  const base = `${sec.origin.layer_label}\u5C64\xB7${sec.origin.repo}${ver}`;
+  return sec.source ? `${sec.source}\uFF08${base}\uFF09` : base;
+}
+function rulesyncPathFor(sec, usedPaths) {
+  const kind = sec.kind ?? "rule";
+  const baseSlug = safeSlug(sec.id, "rule");
+  let slug2 = baseSlug;
+  let seq = 2;
+  const makePath = (s) => {
+    if (kind === "skill") return `.rulesync/skills/${s}/SKILL.md`;
+    if (kind === "command") return `.rulesync/commands/${s}.md`;
+    if (kind === "subagent") return `.rulesync/subagents/${s}.md`;
+    return `.rulesync/rules/${s}.md`;
+  };
+  while (usedPaths.has(makePath(slug2))) {
+    slug2 = `${baseSlug}-${seq++}`;
+  }
+  const path = makePath(slug2);
+  usedPaths.add(path);
+  return { path, slug: slug2, kind };
+}
+function renderRulesyncDoc(sec, slug2, kind, sourceLabel, guardIds) {
+  const targets2 = Array.isArray(sec.targets) && sec.targets.length > 0 ? sec.targets : ["*"];
+  const targetsYaml = `[${targets2.map((t) => JSON.stringify(t)).join(", ")}]`;
+  const descBase = sec.description?.trim() || `${sec.title}\uFF08${sourceLabel}\uFF09`;
+  const desc = descBase.slice(0, 180);
+  let frontmatter;
+  if (kind === "skill") {
+    frontmatter = [
+      "---",
+      `name: ${slug2}`,
+      `description: ${yamlQuote(desc)}`,
+      `targets: ${targetsYaml}`,
+      "---"
+    ].join("\n");
+  } else if (kind === "subagent") {
+    frontmatter = [
+      "---",
+      `name: ${slug2}`,
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  } else if (kind === "command") {
+    frontmatter = [
+      "---",
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  } else {
+    frontmatter = [
+      "---",
+      "root: true",
+      `targets: ${targetsYaml}`,
+      `description: ${yamlQuote(desc)}`,
+      "---"
+    ].join("\n");
+  }
+  const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
+  const metaParts = [
+    `\u4F86\u6E90\uFF1A${sourceLabel}`,
+    `\u5C64\u7D1A\uFF1A${level}`,
+    sec.mandatory ? "\u5FC5\u5B88\uFF1A\u662F\uFF08\u4E0B\u5C64\u4E0D\u53EF\u8986\u5BEB\u6216\u95DC\u9589\uFF09" : "\u5FC5\u5B88\uFF1A\u5426"
+  ];
+  if (sec.direction) {
+    metaParts.push(`\u56B4\u683C\u65B9\u5411\uFF1A${sec.direction}${sec.value !== void 0 ? `\uFF08\u751F\u6548\u503C\uFF1A${Array.isArray(sec.value) ? sec.value.join(", ") : String(sec.value)}\uFF09` : ""}`);
+  }
+  if (guardIds.length > 0) {
+    metaParts.push(`\u52D5\u614B\u628A\u95DC\uFF1A${guardIds.join(", ")}`);
+  }
+  const heading = `# ${sec.id} ${sec.title}`;
+  const metaLine = `> ${metaParts.join(" \uFF5C ")}`;
+  const body2 = (sec.body ?? "").trim() || `\uFF08\u689D\u6587 ${sec.id}\uFF1A${sec.title}\uFF09`;
+  return `${frontmatter}
+${heading}
+
+${metaLine}
+
+${body2}
+`;
+}
+function renderHierarchyOverviewDoc(hierarchy, sections, guards, blocked) {
+  const frontmatter = [
+    "---",
+    "root: true",
+    'targets: ["*"]',
+    `description: ${yamlQuote(`\u898F\u7AE0\u7E3D\u7DB1\u8207\u5C64\u7D1A\u9806\u5E8F\uFF1A${hierarchy.summary}`)}`,
+    "---"
+  ].join("\n");
+  const lines = [
+    frontmatter,
+    "# \u898F\u7AE0\u751F\u6548\u7E3D\u7DB1\uFF08\u5C64\u7D1A\u9806\u5E8F\u8207\u628A\u95DC\u898F\u5247\uFF09",
+    "",
+    `- **\u5C64\u7D1A\u512A\u5148\u5E8F**\uFF1A\u96C6\u5718\uFF08group\uFF09 > \u516C\u53F8\uFF08company\uFF09 > \u90E8\u9580\uFF08department\uFF09 > \u54E1\u5DE5\uFF0F\u500B\u4EBA\uFF08personal\uFF09`,
+    `- **\u76EE\u524D\u6A21\u5F0F**\uFF1A${hierarchy.summary}`,
+    `- **\u8986\u5BEB\u4FDD\u8B77**\uFF1A\u4E0A\u5C64\u6A19\u8A18\u70BA\u5FC5\u5B88\uFF08mandatory\uFF09\u7684\u689D\u6587\u8207\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF0C\u4E0B\u5C64\u4E0D\u5F97\u8986\u5BEB\u3001\u5F31\u5316\u6216\u95DC\u9589\uFF1B\u5E36\u65B9\u5411\u6027\u7684\u689D\u6587\u5F37\u5236\u53D6\u6700\u56B4\u683C\u503C\u3002`,
+    `- **\u52D5\u614B\u628A\u95DC\u88C1\u6C7A\u9806\u5E8F**\uFF1A\`deny > ask > allow\`\uFF08\u4EFB\u4E00\u689D\u516C\u53F8\u628A\u95DC\u56DE\u50B3 \`deny\` \u6642\uFF0C\u500B\u4EBA\u5C64\u4E0D\u5F97\u653E\u884C\uFF09\u3002`,
+    "",
+    `## \u751F\u6548\u689D\u6587\u6E05\u55AE\uFF08\u5171 ${sections.length} \u689D\uFF09`,
+    ...sections.map((s) => `- \`${s.id}\` **${s.title}**\uFF08${s.layer_label}\u5C64\uFF5C\u4F86\u6E90\uFF1A${s.source}${s.mandatory ? "\uFF5C\u5FC5\u5B88" : ""}${s.guard_workflows.length ? `\uFF5C\u628A\u95DC\uFF1A${s.guard_workflows.join(", ")}` : ""}\uFF09`)
+  ];
+  if (guards.length > 0) {
+    lines.push(
+      "",
+      `## \u52D5\u614B\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF08\u5171 ${guards.length} \u689D\uFF09`,
+      ...guards.map((g) => `- \`${g.id}\`\uFF08${g.label}\uFF5C\u4E8B\u4EF6\uFF1A${g.event}\uFF5C${g.layer_label}\u5C64${g.mandatory ? "\uFF5C\u5FC5\u5B88\u4E0D\u53EF\u95DC\u9589" : ""}\uFF5C\u5C0D\u61C9\u689D\u6587\uFF1A${g.section_id}\uFF09`)
+    );
+  }
+  if (blocked.length > 0) {
+    lines.push(
+      "",
+      `## \u5DF2\u88AB\u4E0A\u5C64\u64CB\u4E0B\u7684\u8986\u5BEB\uFF08\u5171 ${blocked.length} \u689D\uFF09`,
+      ...blocked.map((b) => `- \`${b.id}\` ${b.title}\uFF1A${b.from.layer_label}\u5C64\u300C${b.from.repo}\u300D\u88AB${b.by.layer_label}\u5C64\u300C${b.by.repo}\u300D\u64CB\u4E0B\uFF08${b.reason}\uFF09`)
+    );
+  }
+  return lines.join("\n") + "\n";
+}
+function canonicalizeJson(v) {
+  if (Array.isArray(v)) return v.map(canonicalizeJson);
+  if (v && typeof v === "object") {
+    const o = v;
+    return Object.fromEntries(
+      Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => [k, canonicalizeJson(o[k])])
+    );
+  }
+  return v;
+}
+async function sha256Hex(payload) {
+  const bytes = new TextEncoder().encode(JSON.stringify(canonicalizeJson(payload)));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function summarizeHierarchy(inputs) {
+  const present = /* @__PURE__ */ new Set();
+  for (const src of inputs) {
+    if (src.sections.length > 0) present.add(src.layer);
+  }
+  const active_layers = RULE_LAYERS.filter((l) => present.has(l));
+  const active_labels = active_layers.map((l) => RULE_LAYER_LABEL[l]);
+  const hasUpper = active_layers.some((l) => l !== "person");
+  const mode = hasUpper ? "hierarchy_enforced" : "personal_only";
+  const summary = active_layers.length === 0 ? "\u5C1A\u7121\u751F\u6548\u689D\u6587" : hasUpper ? `${active_labels.join(" > ")}\uFF08\u4E0A\u5C64\u5FC5\u5B88\u8207\u628A\u95DC\u5F37\u5236\u751F\u6548\uFF09` : "\u50C5\u500B\u4EBA\u5C64\uFF08\u55AE\u5C64\u6A21\u5F0F\uFF0C\u672A\u4F86\u639B\u4E0A\u516C\u53F8\u898F\u7AE0\u5373\u81EA\u52D5\u5957\u7528\u516C\u53F8\u512A\u5148\u4FDD\u8B77\uFF09";
+  return {
+    order: RULE_LAYERS,
+    canonical_order: ["group", "company", "department", "personal"],
+    active_layers,
+    active_labels,
+    mode,
+    company_over_employee: true,
+    summary
+  };
+}
+async function buildRulebookExportBundle(inputs, opts = {}) {
+  const exported_at = opts.exportedAt ?? (/* @__PURE__ */ new Date()).toISOString();
+  const target = opts.target ?? "all";
+  const flat = flattenRules(inputs);
+  const hierarchy = summarizeHierarchy(inputs);
+  const sortedSources = [...inputs].sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer) || a.order - b.order).map((s) => ({
+    id: s.source_id,
+    book_id: s.book_id,
+    kind: s.kind,
+    layer: s.layer,
+    level: RULE_LAYER_CANONICAL[s.layer],
+    layer_label: RULE_LAYER_LABEL[s.layer],
+    repo: s.repo,
+    ...s.version ? { version: s.version } : {},
+    count: s.sections.length
+  }));
+  const rulesync_files = {};
+  const workflows = {};
+  const usedPaths = /* @__PURE__ */ new Set([".rulesync/rules/00-rulebook-hierarchy.md"]);
+  const usedGuardFiles = /* @__PURE__ */ new Map();
+  const exportedSections = [];
+  const exportedGuards = [];
+  for (const sec of flat.sections) {
+    const sourceLabel = formatSourceLabel(sec);
+    const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
+    const secGuardIds = [];
+    for (const g of sec.guards ?? []) {
+      const dedupeKey = `${g.event}:${g.workflow}`;
+      let guardId = usedGuardFiles.get(dedupeKey);
+      if (!guardId) {
+        guardId = safeSlug(g.workflow.replace(/^.*__/, ""), "guard");
+        let suffix = 2;
+        while ([...usedGuardFiles.values()].includes(guardId)) {
+          guardId = `${safeSlug(g.workflow.replace(/^.*__/, ""), "guard")}-${suffix++}`;
+        }
+        usedGuardFiles.set(dedupeKey, guardId);
+        const workflowFile = `workflows/${guardId}.json`;
+        const hasGraph = !!(g.graph && typeof g.graph === "object" && !Array.isArray(g.graph));
+        const guardEntry = {
+          id: guardId,
+          workflow: g.workflow,
+          workflow_file: workflowFile,
+          section_id: sec.id,
+          section_title: sec.title,
+          label: g.label,
+          event: g.event,
+          ...g.matcher ? { matcher: g.matcher } : {},
+          layer: g.layer,
+          level: g.level,
+          layer_label: g.layer_label,
+          mandatory: g.mandatory,
+          source: g.source,
+          has_graph: hasGraph
+        };
+        exportedGuards.push(guardEntry);
+        if (hasGraph) {
+          workflows[workflowFile] = {
+            ...g.graph,
+            _rulebook_meta: {
+              id: guardId,
+              workflow: g.workflow,
+              section_id: sec.id,
+              section_title: sec.title,
+              label: g.label,
+              event: g.event,
+              ...g.matcher ? { matcher: g.matcher } : {},
+              layer: g.layer,
+              level: g.level,
+              layer_label: g.layer_label,
+              mandatory: g.mandatory,
+              source: g.source,
+              decision_precedence: ["deny", "ask", "allow"]
+            }
+          };
+        }
+      }
+      secGuardIds.push(guardId);
+    }
+    const { path, slug: slug2, kind } = rulesyncPathFor(sec, usedPaths);
+    rulesync_files[path] = renderRulesyncDoc(sec, slug2, kind, sourceLabel, secGuardIds);
+    exportedSections.push({
+      id: sec.id,
+      chapter: sec.chapter,
+      title: sec.title,
+      kind,
+      mandatory: sec.mandatory,
+      ...sec.direction ? { direction: sec.direction } : {},
+      ...sec.value !== void 0 ? { value: sec.value } : {},
+      source: sourceLabel,
+      layer: sec.origin.layer,
+      level,
+      layer_label: sec.origin.layer_label,
+      repo: sec.origin.repo,
+      rulesync_path: path,
+      guard_workflows: secGuardIds
+    });
+  }
+  exportedGuards.sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer));
+  rulesync_files[".rulesync/rules/00-rulebook-hierarchy.md"] = renderHierarchyOverviewDoc(
+    hierarchy,
+    exportedSections,
+    exportedGuards,
+    flat.blocked
+  );
+  const fingerprint_full = await sha256Hex({
+    schema_version: "1.0",
+    sources: sortedSources,
+    sections: exportedSections,
+    guards: exportedGuards,
+    blocked: flat.blocked,
+    rulesync_files,
+    workflows
+  });
+  const fingerprint = fingerprint_full.slice(0, 16);
+  const manifest = {
+    schema_version: "1.0",
+    fingerprint,
+    fingerprint_full,
+    exported_at,
+    decision_precedence: ["deny", "ask", "allow"],
+    hierarchy_order: ["group", "company", "department", "personal"],
+    sources: sortedSources,
+    sections: exportedSections,
+    guards: exportedGuards,
+    blocked: flat.blocked,
+    stats: {
+      total_sections: exportedSections.length,
+      mandatory_sections: exportedSections.filter((s) => s.mandatory).length,
+      total_guards: exportedGuards.length,
+      mandatory_guards: exportedGuards.filter((g) => g.mandatory).length,
+      blocked_overrides: flat.blocked.length
+    }
+  };
+  const plugs = {};
+  if (target === "all" || target === "codex") plugs.codex = codex_default;
+  if (target === "all" || target === "antigravity") plugs.antigravity = antigravity_default;
+  if (target === "all" || target === "claudecode") plugs.claudecode = claudecode_default;
+  return {
+    schema_version: "1.0",
+    exported_at,
+    fingerprint,
+    fingerprint_full,
+    hierarchy,
+    manifest,
+    rulesync_files,
+    workflows,
+    plugs,
+    platform_notes: {
+      codex: {
+        hooks_file: ".codex/hooks.json",
+        matcher: ".*",
+        required_config: "[features]\nhooks = true"
+      },
+      antigravity: {
+        hooks_file: "hooks.json",
+        matcher: "*",
+        mailbox_event: "PreInvocation"
+      },
+      claudecode: {
+        hooks_file: ".claude/hooks.json",
+        matcher: ".*"
+      }
+    }
+  };
+}
+var init_rulebook_export = __esm({
+  "cypher-executor/src/lib/rulebook-export.ts"() {
+    "use strict";
+    init_codex();
+    init_antigravity();
+    init_claudecode();
+    init_rule_sources();
+  }
+});
+
+// cypher-executor/src/lib/rule-upstream-pr.ts
+function artifactsUpstream(env) {
+  const open = async (p) => {
+    const b = pickArtifactsBinding(env, p.owner);
+    if (!b || typeof b.get !== "function") {
+      throw env.ARTIFACTS && typeof env.ARTIFACTS.get === "function" ? new UpstreamPrError("not_bound", `\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u7D81\u4E0A Artifacts \u7684\u547D\u540D\u7A7A\u9593\u300C${p.owner}\u300D\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u4E0A\u6E38\u958B\u63D0\u6848\u3002\u66F4\u65B0\u5BE6\u4F8B\u5F8C\u6703\u81EA\u52D5\u7D81\u4E0A\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002`) : new UpstreamPrError("no_artifacts", "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u4E0A\u6E38\u958B\u63D0\u6848\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002");
+    }
+    let h;
+    try {
+      h = await b.get(p.repo);
+    } catch (e) {
+      if (notFound2(e)) throw new UpstreamPrError("repo_missing", `\u9019\u500B\u5E33\u865F\u7684 Artifacts \u88E1\u6C92\u6709 repo\u300C${p.repo}\u300D\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
+      throw new UpstreamPrError("write_failed", `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
+    }
+    let info2 = null;
+    try {
+      info2 = await h.info();
+    } catch {
+    }
+    const remote = String(info2?.remote ?? "");
+    if (remote && !remote.toLowerCase().includes(`${p.account}.artifacts.cloudflare.net/git/${p.owner}/${p.repo}`.toLowerCase())) {
+      throw new UpstreamPrError("wrong_account", "\u9019\u500B\u9023\u7D50\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u6240\u5728\u5E33\u865F\u7684 Artifacts\uFF0C\u4E0D\u66FF\u5B83\u958B\u63D0\u6848\u3002");
+    }
+    return { h, info: info2, remote };
+  };
+  return {
+    async read(p) {
+      const { h, info: info2 } = await open(p);
+      const names = p.ref === "HEAD" ? ["main", "master", "HEAD"] : [p.ref];
+      for (const path of rulebookFiles(p)) {
+        for (const ref of names) {
+          let blob;
+          try {
+            blob = await h.readFile({ ref, path });
+          } catch {
+            continue;
+          }
+          if (!blob) continue;
+          const text = String(await blob.text());
+          const baseBranch = ref === "HEAD" ? String(info2?.defaultBranch || "main") : ref;
+          let base;
+          try {
+            const lg = await h.log?.({ ref, limit: 1 });
+            const first = Array.isArray(lg) ? lg[0] : Array.isArray(lg?.commits) ? lg.commits[0] : void 0;
+            const sha2 = String(first?.hash ?? first?.sha ?? first?.oid ?? "");
+            if (/^[0-9a-f]{40}$/.test(sha2)) base = sha2;
+          } catch {
+          }
+          return { path, text, baseBranch, ...base ? { base } : {} };
+        }
+      }
+      throw new UpstreamPrError("no_rulebook", `${p.owner}/${p.repo} \u88E1\u73FE\u5728\u627E\u4E0D\u5230 rulebook.json\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
+    },
+    async push(p, req) {
+      const { h, info: info2, remote } = await open(p);
+      const rem = remote || String(info2?.remote ?? "");
+      if (!rem) throw new UpstreamPrError("write_failed", "\u8B80\u4E0D\u5230\u4E0A\u6E38 repo \u7684 git \u4F4D\u5740\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
+      let tok = null;
+      try {
+        tok = await h.createToken("write", 120);
+        const res = await pushCommit({
+          remote: rem,
+          token: tok.plaintext,
+          handle: h,
+          branch: req.branch,
+          from: req.from,
+          message: req.message,
+          author: { name: "arcrun-ai", email: "rule-proposal@arcrun" },
+          files: [{ path: req.path, content: req.content }]
+        });
+        return { commit: res.commit, remote: rem };
+      } catch (e) {
+        if (e instanceof PushError) throw new UpstreamPrError("write_failed", `\u958B\u63D0\u6848\u5931\u6557\uFF1A${e.message}`);
+        throw new UpstreamPrError("write_failed", `\u958B\u63D0\u6848\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 160)}`);
+      } finally {
+        try {
+          if (tok?.id) await h.revokeToken(tok.id);
+        } catch {
+        }
+      }
+    }
+  };
+}
+function spanOf(text, from) {
+  let i = from;
+  const ws = () => {
+    while (i < text.length && /\s/.test(text[i])) i++;
+  };
+  const value = () => {
+    ws();
+    const start = i;
+    const c = text[i];
+    if (c === '"') {
+      i++;
+      while (i < text.length && text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
+      i++;
+      return { start, end: i };
+    }
+    if (c === "{") {
+      i++;
+      const props = /* @__PURE__ */ new Map();
+      ws();
+      if (text[i] === "}") {
+        i++;
+        return { start, end: i, props };
+      }
+      for (; ; ) {
+        ws();
+        const k = value();
+        ws();
+        if (text[i] !== ":") throw new Error("bad json");
+        i++;
+        props.set(JSON.parse(text.slice(k.start, k.end)), value());
+        ws();
+        if (text[i] === ",") {
+          i++;
+          continue;
+        }
+        if (text[i] === "}") {
+          i++;
+          return { start, end: i, props };
+        }
+        throw new Error("bad json");
+      }
+    }
+    if (c === "[") {
+      i++;
+      const items = [];
+      ws();
+      if (text[i] === "]") {
+        i++;
+        return { start, end: i, items };
+      }
+      for (; ; ) {
+        items.push(value());
+        ws();
+        if (text[i] === ",") {
+          i++;
+          continue;
+        }
+        if (text[i] === "]") {
+          i++;
+          return { start, end: i, items };
+        }
+        throw new Error("bad json");
+      }
+    }
+    while (i < text.length && !/[\s,\]}]/.test(text[i])) i++;
+    return { start, end: i };
+  };
+  return value();
+}
+function editRulebookText(text, sectionId, draft) {
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new UpstreamPrError("bad_rulebook", "\u4E0A\u6E38\u7684 rulebook.json \u73FE\u5728\u4E0D\u662F\u5408\u6CD5\u7684 JSON\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
+  }
+  const list = Array.isArray(json?.sections) ? json.sections : void 0;
+  const idx = list ? list.findIndex((s) => s && typeof s === "object" && s.id === sectionId) : -1;
+  if (!list || idx < 0) throw new UpstreamPrError("section_gone", `\u4E0A\u6E38\u73FE\u5728\u5DF2\u7D93\u6C92\u6709\u300C${sectionId}\u300D\u9019\u4E00\u689D\u4E86\uFF0C\u8ACB\u5148\u6309\u300C\u91CD\u65B0\u8B80\u53D6\u300D\u770B\u770B\u4E0A\u6E38\u6539\u4E86\u4EC0\u9EBC\u3002`);
+  const hit = list[idx];
+  if (hit.title === draft.title && hit.body === draft.body) throw new UpstreamPrError("no_change", "\u4E0A\u6E38\u73FE\u5728\u7684\u9019\u4E00\u689D\u5C31\u662F\u9019\u500B\u6A23\u5B50\uFF0C\u4E0D\u7528\u518D\u958B\u63D0\u6848\u3002");
+  try {
+    const root = spanOf(text, 0);
+    const node = root.props?.get("sections")?.items?.[idx];
+    const t = node?.props?.get("title"), b = node?.props?.get("body");
+    if (t && b && text[t.start] === '"' && text[b.start] === '"') {
+      const edits = [{ s: t, v: draft.title }, { s: b, v: draft.body }].sort((x, y) => y.s.start - x.s.start);
+      let out = text;
+      for (const e of edits) out = out.slice(0, e.s.start) + JSON.stringify(e.v) + out.slice(e.s.end);
+      const check = JSON.parse(out);
+      if (check.sections[idx].title === draft.title && check.sections[idx].body === draft.body) return out;
+    }
+  } catch {
+  }
+  hit.title = draft.title;
+  hit.body = draft.body;
+  const m = /^\s*[\[{]\s*\r?\n([ \t]+)\S/.exec(text);
+  const indent = m ? m[1] : 2;
+  return JSON.stringify(json, null, indent) + (text.endsWith("\n") ? "\n" : "");
+}
+function proposalBranch(sectionId, now2) {
+  const slug2 = String(sectionId).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "rule";
+  const ts = now2.toISOString().replace(/[-:T]/g, "").slice(0, 14);
+  const b = `arcrun-ai/${slug2}-${ts}`;
+  return branchOk(b) ? b : `arcrun-ai/rule-${ts}`;
+}
+function proposalMessage(a) {
+  return `AI \u63D0\u6848\uFF1A\u4FEE\u6539\u898F\u7AE0 ${a.section}\u300C${a.title}\u300D
+
+\u63D0\u51FA\u8005\uFF1A${a.by}
+\u8981\u6C42\uFF1A${a.instruction.replace(/\s+/g, " ").slice(0, 300)}
+${a.model ? `AI\uFF1A${a.model}
+` : ""}
+\u9019\u662F Arcrun \u4F9D\u4F7F\u7528\u8005\u5728\u689D\u6587\u4E0A\u7684\u7559\u8A00\uFF08@AI\uFF09\u66FF\u4E0A\u6E38\u958B\u7684\u63D0\u6848\uFF1A\u9019\u689D\u5206\u652F\u53EA\u6539\u9019\u4E00\u689D\u689D\u6587\u3002
+\u5408\u4F75\u4E4B\u5F8C\uFF0C\u639B\u4E86\u9019\u4EFD\u898F\u7AE0\u7684\u5BE6\u4F8B\u6703\u5148\u770B\u5230\u5DEE\u7570\uFF0C\u6838\u51C6\u624D\u751F\u6548\u3002`;
+}
+var UpstreamPrError, notFound2;
+var init_rule_upstream_pr = __esm({
+  "cypher-executor/src/lib/rule-upstream-pr.ts"() {
+    "use strict";
+    init_git_push();
+    init_rule_sources();
+    UpstreamPrError = class extends Error {
+      code;
+      constructor(code, message3) {
+        super(message3);
+        this.code = code;
+      }
+    };
+    notFound2 = (e) => e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message ?? ""));
+  }
+});
+
+// cypher-executor/src/lib/rule-sources-ops.ts
+var rule_sources_ops_exports = {};
+__export(rule_sources_ops_exports, {
+  SOURCES_WRITE_TRIES: () => SOURCES_WRITE_TRIES,
+  SRC_PREFIX: () => SRC_PREFIX,
+  addSource: () => addSource,
+  approveUpstream: () => approveUpstream,
+  ensureMirrors: () => ensureMirrors,
+  exportRulebookBundle: () => exportRulebookBundle,
+  moveSource: () => moveSource,
+  pendingFromApps: () => pendingFromApps,
+  pickAnchor: () => pickAnchor,
+  proposalView: () => proposalView,
+  proposeToUpstream: () => proposeToUpstream,
+  pullAllSources: () => pullAllSources,
+  readFlatBook: () => readFlatBook,
+  readGateRules: () => readGateRules,
+  readSourceSection: () => readSourceSection,
+  readUpstream: () => readUpstream,
+  refreshSource: () => refreshSource,
+  rejectUpstream: () => rejectUpstream,
+  removeSource: () => removeSource,
+  rollbackSource: () => rollbackSource,
+  settleTuning: () => settleTuning,
+  sourceIdOf: () => sourceIdOf
+});
+function pickAnchor(all) {
+  const apps = all.filter((a) => a.rulebook);
+  return apps.find((a) => a.id === "company_rules") ?? apps.sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
+}
+async function anchorApp(env, tenant2) {
+  return pickAnchor(await listInstalledApps(env, tenant2));
+}
+function pendingFromApps(apps) {
+  const a = pickAnchor(apps);
+  const doc = a ? layerOf(a).rule_sources : void 0;
+  return (doc?.items ?? []).filter((s) => s.pending).map((s) => ({
+    id: s.id,
+    label: s.label,
+    layer: s.layer,
+    repo: s.repo,
+    book_id: `${SRC_PREFIX}${s.id}`,
+    adopted_short: s.adopted ? s.adopted.slice(0, 7) : "",
+    ...pendingView(s)
+  }));
+}
+async function readSources(env, tenant2) {
+  const app2 = await anchorApp(env, tenant2);
+  return app2 ? layerOf(app2).rule_sources ?? emptySources() : emptySources();
+}
+function serial(key, job) {
+  const run2 = (queues.get(key) ?? Promise.resolve()).then(job, job);
+  const tail = run2.catch(() => void 0);
+  queues.set(key, tail);
+  tail.then(() => {
+    if (queues.get(key) === tail) queues.delete(key);
+  });
+  return run2;
+}
+async function mutateSources(env, tenant2, fn) {
+  return serial(`${tenant2}`, async () => {
+    let anchorId = null;
+    let last = emptySources();
+    for (let attempt = 0; attempt < SOURCES_WRITE_TRIES; attempt++) {
+      if (anchorId === null) {
+        const a = await anchorApp(env, tenant2);
+        if (!a) return { saved: false, doc: last };
+        anchorId = a.id;
+      }
+      const app2 = await readAppFresh(env, tenant2, anchorId);
+      if (!app2) return { saved: false, doc: last };
+      const layer = layerOf(app2);
+      const doc = layer.rule_sources ?? emptySources();
+      const verify = fn(doc);
+      if (verify === "skip") return { saved: true, doc };
+      const token = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      doc.w = token;
+      if (doc.items.length || doc.next > 1) layer.rule_sources = doc;
+      else delete layer.rule_sources;
+      const t0 = Date.now();
+      await appStore(env).put(appKey(tenant2, app2.id), JSON.stringify({ ...app2, user_layer: layer }));
+      const putMs = Date.now() - t0;
+      last = doc;
+      const mine = (b) => !!b && (b.w === token || !!verify && verify(b));
+      const back = (await readAppFresh(env, tenant2, app2.id))?.user_layer?.rule_sources;
+      if (!mine(back)) continue;
+      await new Promise((r) => setTimeout(r, settleMs(putMs)));
+      if (mine((await readAppFresh(env, tenant2, app2.id))?.user_layer?.rule_sources)) return { saved: true, doc };
+    }
+    return { saved: false, doc: last };
+  });
+}
+async function adopt(store2, tenant2, src, decl, upstream, by, kind) {
+  const repo = src.mirror ?? mirrorRepoName(tenant2, src.id);
+  const files = [
+    { path: MIRROR_FILE, content: JSON.stringify({ ...decl.title ? { title: decl.title } : {}, ...decl.workflows ? { workflows: decl.workflows } : {}, sections: decl.sections }, null, 2) + "\n" },
+    { path: MIRROR_META, content: JSON.stringify({ url: src.url, ...upstream ? { upstream_commit: upstream } : {}, note: "\u9019\u662F Arcrun \u66FF\u898F\u7AE0 plugin \u7559\u7684\u552F\u8B80\u526F\u672C\uFF1B\u8981\u6539\u689D\u6587\u8ACB\u6539\u4E0A\u6E38\u3002" }, null, 2) + "\n" }
+  ];
+  const w = await store2.write(repo, files, `\u63A1\u7528\u898F\u7AE0 ${src.url}${upstream ? `\uFF08\u4E0A\u6E38 ${upstream.slice(0, 7)}\uFF09` : ""}`);
+  const history = [...src.history ?? []];
+  let commit = w.commit;
+  if (!w.changed) commit = history.length ? history[history.length - 1].commit : null;
+  if (!commit) throw new MirrorError("write_failed", "\u526F\u672C\u5167\u5BB9\u6C92\u8B8A\uFF0C\u537B\u627E\u4E0D\u5230\u4E0A\u4E00\u500B commit");
+  if (w.changed) history.push({ commit, ...upstream ? { upstream } : {}, at: (/* @__PURE__ */ new Date()).toISOString(), by, kind });
+  return { mirror: repo, adopted: commit, history: history.slice(-MIRROR_HISTORY_MAX) };
+}
+async function ensureMirrors(env, tenant2, mirror) {
+  const doc = await readSources(env, tenant2);
+  const todo = doc.items.filter((x) => !x.mirror);
+  if (!todo.length) return { migrated: 0, pending: 0 };
+  const store2 = storeOf(env, mirror);
+  let migrated = 0;
+  for (const src of todo) {
+    try {
+      const a = await adopt(store2, tenant2, src, { ...src.title ? { title: src.title } : {}, sections: src.sections }, void 0, "system", "migrate");
+      await mutateSources(env, tenant2, (d) => {
+        const x = d.items.find((i) => i.id === src.id);
+        if (!x || x.mirror) return "skip";
+        x.mirror = a.mirror;
+        x.adopted = a.adopted;
+        x.history = a.history;
+        return (b) => b.items.find((i) => i.id === src.id)?.mirror === a.mirror;
+      });
+      migrated++;
+    } catch {
+    }
+  }
+  return { migrated, pending: todo.length - migrated };
+}
+function sourceIdOf(bookId) {
+  return bookId.startsWith(SRC_PREFIX) ? bookId.slice(SRC_PREFIX.length) : null;
+}
+async function readFlatInputs(env, tenant2, includeDetails = false) {
+  const apps = (await listInstalledApps(env, tenant2)).filter((a) => a.rulebook);
+  const books = (await Promise.all(apps.map((a) => readBook(env, tenant2, a)))).filter((b) => b !== null);
+  const appById = new Map(apps.map((a) => [a.id, a]));
+  const doc = await readSources(env, tenant2);
+  const appInputs = await Promise.all(books.map(async (b, i) => {
+    const app2 = appById.get(b.app_id);
+    const ul = layerOf(app2);
+    const sections = await Promise.all(b.sections.map(async (s) => {
+      if (!includeDetails) {
+        return { id: s.id, chapter: s.chapter, title: s.title, mandatory: s.mandatory };
+      }
+      const eff = await readEffectivePage(env, tenant2, pageId(app2.id, s.id), ul);
+      let guardGraph;
+      let resolvedGuard = eff?.guard;
+      if (eff?.guard?.workflow) {
+        const wfKey2 = guardWorkflowKey(app2.id, eff.guard.workflow);
+        resolvedGuard = { ...eff.guard, workflow: wfKey2 };
+        guardGraph = await getAppWorkflowGraph(env, tenant2, wfKey2).catch(() => null) ?? app2.rulebook?.workflows?.[eff.guard.workflow] ?? void 0;
+      }
+      return {
+        id: s.id,
+        chapter: eff?.chapter ?? s.chapter,
+        title: eff?.title ?? s.title,
+        mandatory: !!(eff?.mandatory ?? s.mandatory),
+        ...eff?.body !== void 0 ? { body: eff.body } : {},
+        ...eff?.direction ? { direction: eff.direction } : {},
+        ...eff?.value !== void 0 ? { value: eff.value } : {},
+        ...eff?.source ? { source: eff.source } : {},
+        ...eff?.kind ? { kind: eff.kind } : {},
+        ...eff?.description ? { description: eff.description } : {},
+        ...eff?.targets ? { targets: eff.targets } : {},
+        ...eff?.globs ? { globs: eff.globs } : {},
+        ...resolvedGuard ? { guard: resolvedGuard } : {},
+        ...eff?.permission ? { permission: eff.permission } : {},
+        ...guardGraph !== void 0 ? { guard_graph: guardGraph } : {},
+        ...eff?.rev !== void 0 ? { rev: eff.rev } : {},
+        ...eff?.approved_by ? { approved_by: eff.approved_by } : {}
+      };
+    }));
+    return {
+      source_id: `app.${b.app_id}`,
+      book_id: b.app_id,
+      kind: "app",
+      layer: "company",
+      repo: b.title,
+      order: -1e3 + i,
+      version: b.app_version,
+      ...app2.rulebook?.workflows ? { workflows: app2.rulebook.workflows } : {},
+      sections
+    };
+  }));
+  const gitInputs = doc.items.map((s) => ({
+    source_id: s.id,
+    book_id: `${SRC_PREFIX}${s.id}`,
+    kind: "git",
+    layer: s.layer,
+    repo: s.label,
+    order: s.order,
+    ...s.adopted ? { version: s.adopted.slice(0, 7) } : {},
+    ...s.workflows ? { workflows: s.workflows } : {},
+    sections: s.sections.map((x) => ({
+      id: x.id,
+      chapter: x.chapter,
+      title: x.title,
+      mandatory: !!x.mandatory,
+      ...includeDetails ? {
+        body: x.body,
+        ...x.direction ? { direction: x.direction } : {},
+        ...x.value !== void 0 ? { value: x.value } : {},
+        ...x.source ? { source: x.source } : {},
+        ...x.kind ? { kind: x.kind } : {},
+        ...x.description ? { description: x.description } : {},
+        ...x.targets ? { targets: x.targets } : {},
+        ...x.globs ? { globs: x.globs } : {},
+        ...x.guard ? { guard: x.guard } : {},
+        ...x.permission ? { permission: x.permission } : {}
+      } : {}
+    }))
+  }));
+  return { books, doc, inputs: [...appInputs, ...gitInputs] };
+}
+async function readFlatBook(env, tenant2) {
+  const { books, doc, inputs } = await readFlatInputs(env, tenant2, false);
+  const flat = flattenRules(inputs);
+  const pend = /* @__PURE__ */ new Map(), edited = /* @__PURE__ */ new Map();
+  for (const b of books) for (const s of b.sections) {
+    pend.set(`${b.app_id}\0${s.id}`, s.pending);
+    edited.set(`${b.app_id}\0${s.id}`, s.edited);
+  }
+  return {
+    sections: flat.sections.map((s) => ({ ...s, pending: pend.get(`${s.origin.book_id}\0${s.id}`) ?? false, edited: edited.get(`${s.origin.book_id}\0${s.id}`) ?? false })),
+    blocked: flat.blocked,
+    sources: [
+      ...books.map((b) => ({ id: `app.${b.app_id}`, builtin: true, layer: "company", layer_label: "\u516C\u53F8", label: b.title, repo: b.title, count: b.sections.length, book_id: b.app_id })),
+      ...doc.items.map((s) => ({ ...summarizeSource(s), builtin: false }))
+    ]
+  };
+}
+async function readGateRules(env, tenant2) {
+  const { inputs } = await readFlatInputs(env, tenant2, true);
+  return rulesFromFlat(flattenRules(inputs).sections);
+}
+async function exportRulebookBundle(env, tenant2, opts = {}) {
+  const { inputs } = await readFlatInputs(env, tenant2, true);
+  return buildRulebookExportBundle(inputs, opts);
+}
+async function addSource(env, tenant2, by, input, fetchImpl, mirror) {
+  const url = typeof input.url === "string" ? input.url.trim() : "";
+  const layer = normalizeRuleLayer(input.layer);
+  if (!layer || !RULE_LAYERS.includes(layer)) return err("bad_layer", "\u8ACB\u9078\u5C64\u7D1A\uFF1A\u96C6\u5718\u3001\u516C\u53F8\u3001\u90E8\u9580\u6216\u500B\u4EBA");
+  const p = parseRepoUrl(url);
+  if ("error" in p) return err("bad_url", p.error);
+  if (!await anchorApp(env, tenant2)) return err("no_book_app", NO_BOOK, 409);
+  const norm2 = `${p.host}/${p.owner}/${p.repo}/${p.ref}/${p.path}`.toLowerCase();
+  const sameRepo = (d) => d.items.some((s) => {
+    const q = parseRepoUrl(s.url);
+    return !("error" in q) && `${q.host}/${q.owner}/${q.repo}/${q.ref}/${q.path}`.toLowerCase() === norm2;
+  });
+  let reservedNo = 0, early = null;
+  const res = await mutateSources(env, tenant2, (d) => {
+    early = null;
+    if (d.items.length >= RULE_SOURCES_MAX) {
+      early = err("too_many", `\u6700\u591A\u639B ${RULE_SOURCES_MAX} \u500B\u898F\u7AE0\u4F86\u6E90`);
+      return "skip";
+    }
+    if (sameRepo(d)) {
+      early = err("duplicate", "\u9019\u500B repo \u5DF2\u7D93\u639B\u904E\u4E86", 409);
+      return "skip";
+    }
+    reservedNo = d.next;
+    d.next++;
+    const no = reservedNo;
+    return (b) => b.next > no;
+  });
+  if (early) return early;
+  if (!res.saved) return err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u5B58\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
+  const r = await fetchRepoRulebook(url, { token: env.RULE_REPO_TOKEN, fetchImpl, artifactsEnv: env });
+  if (!r.ok) return err(r.code, r.error, r.code === "unreachable" ? 502 : 422);
+  const label = (typeof input.label === "string" && input.label.trim() ? input.label.trim() : r.decl.title?.trim() || `${p.owner}/${p.repo}`).slice(0, 40);
+  const now2 = (/* @__PURE__ */ new Date()).toISOString();
+  const src = {
+    id: `s${reservedNo}`,
+    url,
+    layer,
+    label,
+    repo: `${p.owner}/${p.repo}`,
+    order: 0,
+    added_by: by,
+    added_at: now2,
+    fetched_at: now2,
+    ...r.decl.title ? { title: r.decl.title } : {},
+    sections: r.decl.sections,
+    ...r.decl.workflows ? { workflows: r.decl.workflows } : {},
+    ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {}
+  };
+  const store2 = storeOf(env, mirror);
+  try {
+    Object.assign(src, await adopt(store2, tenant2, src, r.decl, r.upstream, by, "install"));
+  } catch (e) {
+    if (e instanceof MirrorError) {
+      try {
+        await store2.remove(mirrorRepoName(tenant2, src.id));
+      } catch {
+      }
+      return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
+    }
+    throw e;
+  }
+  let dup = false;
+  const fin = await mutateSources(env, tenant2, (d) => {
+    dup = false;
+    if (d.items.some((x) => x.id === src.id)) return (b) => b.items.some((x) => x.id === src.id);
+    if (sameRepo(d)) {
+      dup = true;
+      return "skip";
+    }
+    const inLayer = d.items.filter((x) => x.layer === layer);
+    src.order = inLayer.length ? Math.max(...inLayer.map((x) => x.order)) + 1 : 0;
+    d.items.push({ ...src });
+    if (d.next <= reservedNo) d.next = reservedNo + 1;
+    return (b) => b.items.some((x) => x.id === src.id);
+  });
+  if (dup) {
+    try {
+      await store2.remove(src.mirror);
+    } catch {
+    }
+    return err("duplicate", "\u9019\u500B repo \u5DF2\u7D93\u639B\u904E\u4E86", 409);
+  }
+  if (!fin.saved) return err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u5B58\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
+  return { ok: true, source: summarizeSource(src) };
+}
+async function removeSource(env, tenant2, id, mirror) {
+  const doc = await readSources(env, tenant2);
+  const gone = doc.items.find((s) => s.id === id);
+  if (!gone) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (gone.mirror) {
+    try {
+      await storeOf(env, mirror).remove(gone.mirror);
+    } catch (e) {
+      if (e instanceof MirrorError) return err(`mirror_${e.code}`, `${e.message}\uFF08\u4F86\u6E90\u6C92\u6709\u79FB\u9664\uFF0C\u7A0D\u5F8C\u518D\u8A66\uFF09`, 502);
+      throw e;
+    }
+  }
+  const r = await mutateSources(env, tenant2, (d) => {
+    d.items = d.items.filter((s) => s.id !== id);
+    return (b) => !b.items.some((s) => s.id === id);
+  });
+  return r.saved ? { ok: true } : err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u4F86\u6E90\u9084\u5728\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u79FB\u9664\u3002", 409);
+}
+async function moveSource(env, tenant2, id, dir) {
+  if (!(await readSources(env, tenant2)).items.some((s) => s.id === id)) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  let gone = false;
+  const r = await mutateSources(env, tenant2, (d) => {
+    gone = false;
+    const me = d.items.find((s) => s.id === id);
+    if (!me) {
+      gone = true;
+      return "skip";
+    }
+    const row = d.items.filter((s) => s.layer === me.layer).sort((a, b) => a.order - b.order);
+    const i = row.findIndex((s) => s.id === id), j = dir === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= row.length) return "skip";
+    row.forEach((x, k) => {
+      x.order = k;
+    });
+    const tmp = row[i].order;
+    row[i].order = row[j].order;
+    row[j].order = tmp;
+    const want = row[j].id;
+    const wantOrder = row[j].order;
+    return (b) => b.items.find((x) => x.id === want)?.order === wantOrder;
+  });
+  if (gone) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  return r.saved ? { ok: true } : err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u79FB\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
+}
+async function mutate(env, tenant2, id, fn) {
+  let out = null;
+  await mutateSources(env, tenant2, (d) => {
+    out = null;
+    const s = d.items.find((x) => x.id === id);
+    if (!s) return "skip";
+    fn(s);
+    out = s;
+    const mine = JSON.stringify(s);
+    return (b) => {
+      const x = b.items.find((i) => i.id === id);
+      return !!x && JSON.stringify(x) === mine;
+    };
+  });
+  return out;
+}
+function markMerged(x, decl, at) {
+  for (const pr of x.proposals ?? []) {
+    if (pr.status !== "open") continue;
+    const cur = decl.sections.find((c) => c.id === pr.section);
+    if (cur && cur.title === pr.draft.title && cur.body === pr.draft.body) {
+      pr.status = "merged";
+      pr.merged_at = at;
+    }
+  }
+}
+async function refreshSource(env, tenant2, id, opts = {}) {
+  const now2 = opts.now ?? /* @__PURE__ */ new Date();
+  const first = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!first) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (opts.minIntervalMs && first.checked_at && now2.getTime() - Date.parse(first.checked_at) < opts.minIntervalMs) {
+    return { ok: true, upstream_ok: !first.upstream_error, state: "skipped", source: summarizeSource(first) };
+  }
+  const r = await fetchRepoRulebook(first.url, { token: opts.auto ? void 0 : env.RULE_REPO_TOKEN, fetchImpl: opts.fetchImpl, artifactsEnv: env });
+  const at = now2.toISOString();
+  if (!r.ok) {
+    if (opts.auto && r.code === "private_no_token") {
+      const s3 = await mutate(env, tenant2, id, (x) => {
+        x.checked_at = at;
+      });
+      return { ok: true, upstream_ok: true, state: "skipped", source: summarizeSource(s3 ?? first) };
+    }
+    const s2 = await mutate(env, tenant2, id, (x) => {
+      x.checked_at = at;
+      x.upstream_error = { at, code: r.code, error: r.error };
+    });
+    return { ok: true, upstream_ok: false, state: "unreachable", source: summarizeSource(s2 ?? first) };
+  }
+  const hash = await contentHash(r.decl);
+  let state = "current";
+  const s = await mutate(env, tenant2, id, (x) => {
+    x.checked_at = at;
+    x.fetched_at = at;
+    delete x.upstream_error;
+    markMerged(x, r.decl, at);
+    const d = diffRulebooks({ title: x.title, sections: x.sections }, r.decl);
+    if (d.counts.total === 0) {
+      delete x.pending;
+      delete x.rejected_hash;
+      state = "current";
+      return;
+    }
+    if (x.rejected_hash === hash) {
+      delete x.pending;
+      state = "rejected_same";
+      return;
+    }
+    state = "pending";
+    if (x.pending?.hash === hash) return;
+    x.pending = { found_at: at, hash, ...r.upstream ? { upstream: r.upstream } : {}, ...r.decl.title ? { title: r.decl.title } : {}, sections: r.decl.sections, ...r.decl.workflows ? { workflows: r.decl.workflows } : {}, ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {} };
+  });
+  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  return { ok: true, upstream_ok: true, state, source: summarizeSource(s) };
+}
+async function readUpstream(env, tenant2, id) {
+  const s = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (!s.pending) return { ok: true, pending: false, source: summarizeSource(s) };
+  const diff = diffRulebooks({ title: s.title, sections: s.sections }, { title: s.pending.title, sections: s.pending.sections });
+  return { ok: true, pending: true, source: summarizeSource(s), diff, hash: s.pending.hash, found_at: s.pending.found_at, ...s.pending.upstream ? { upstream_short: s.pending.upstream.slice(0, 7) } : {} };
+}
+async function approveUpstream(env, tenant2, id, by, hash, mirror) {
+  const s0 = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!s0) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  const p = s0.pending;
+  if (!p) return err("no_pending", "\u73FE\u5728\u6C92\u6709\u7B49\u6838\u51C6\u7684\u65B0\u7248\uFF08\u53EF\u80FD\u5DF2\u7D93\u6709\u4EBA\u8655\u7406\u4E86\uFF09", 409);
+  if (typeof hash !== "string" || hash !== p.hash) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570\u518D\u6838\u51C6", 409);
+  let a;
+  try {
+    a = await adopt(storeOf(env, mirror), tenant2, s0, { ...p.title ? { title: p.title } : {}, sections: p.sections }, p.upstream, by, "refresh");
+  } catch (e) {
+    if (e instanceof MirrorError) return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
+    throw e;
+  }
+  const s = await mutate(env, tenant2, id, (x) => {
+    if (x.pending?.hash !== p.hash || x.adopted !== s0.adopted) return;
+    x.sections = p.sections;
+    x.mirror = a.mirror;
+    x.adopted = a.adopted;
+    x.history = a.history;
+    if (p.title) x.title = p.title;
+    else delete x.title;
+    if (p.workflows) x.workflows = p.workflows;
+    else delete x.workflows;
+    if (p.dropped_guards) x.dropped_guards = p.dropped_guards;
+    else delete x.dropped_guards;
+    delete x.pending;
+    delete x.rejected_hash;
+  });
+  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (s.pending) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570\u518D\u6838\u51C6", 409);
+  return { ok: true, source: summarizeSource(s) };
+}
+async function rejectUpstream(env, tenant2, id, hash) {
+  const s0 = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!s0) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (!s0.pending) return err("no_pending", "\u73FE\u5728\u6C92\u6709\u7B49\u6838\u51C6\u7684\u65B0\u7248\uFF08\u53EF\u80FD\u5DF2\u7D93\u6709\u4EBA\u8655\u7406\u4E86\uFF09", 409);
+  if (typeof hash !== "string" || hash !== s0.pending.hash) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570", 409);
+  const s = await mutate(env, tenant2, id, (x) => {
+    if (x.pending?.hash === hash) {
+      x.rejected_hash = hash;
+      delete x.pending;
+    }
+  });
+  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  return { ok: true, source: summarizeSource(s) };
+}
+async function pullAllSources(env, tenant2, opts = {}) {
+  const ids = (await readSources(env, tenant2)).items.map((s) => s.id);
+  const out = [];
+  for (const id of ids) {
+    try {
+      const r = await refreshSource(env, tenant2, id, { ...opts, auto: true });
+      out.push({ id, state: r.ok ? r.state : "error" });
+    } catch {
+      out.push({ id, state: "error" });
+    }
+  }
+  return out;
+}
+async function rollbackSource(env, tenant2, id, mirror) {
+  const s = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  const i = adoptedIndex(s);
+  if (!s.mirror || i <= 0) return err("no_previous", "\u6C92\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u4EE5\u9000\u56DE", 409);
+  const prev = (s.history ?? [])[i - 1];
+  const from = s.adopted;
+  let text;
+  try {
+    text = await storeOf(env, mirror).read(s.mirror, prev.commit, MIRROR_FILE);
+  } catch (e) {
+    if (e instanceof MirrorError) return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
+    throw e;
+  }
+  if (text === null) return err("mirror_missing", `\u526F\u672C\u88E1\u627E\u4E0D\u5230 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return err("mirror_bad", `\u526F\u672C\u88E1 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\u7684\u5167\u5BB9\u58DE\u4E86\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
+  }
+  const n = normalizeRulebook(json, s.repo);
+  if (!n.ok) return err("mirror_bad", n.error, 502);
+  let moved = false;
+  const out = await mutate(env, tenant2, id, (x) => {
+    moved = false;
+    if (x.adopted === prev.commit) return;
+    if (x.adopted !== from) {
+      moved = true;
+      return;
+    }
+    x.sections = n.decl.sections;
+    x.adopted = prev.commit;
+    if (n.decl.title) x.title = n.decl.title;
+    else delete x.title;
+    if (n.decl.workflows) x.workflows = n.decl.workflows;
+    else delete x.workflows;
+  });
+  if (!out) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  if (moved) return err("stale", "\u9019\u500B\u4F86\u6E90\u525B\u525B\u6709\u5225\u7684\u8B8A\u52D5\uFF08\u53EF\u80FD\u525B\u6838\u51C6\u4E86\u65B0\u7248\uFF09\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u518D\u9000\u56DE\u3002", 409);
+  return { ok: true, source: summarizeSource(out) };
+}
+async function readSourceSection(env, tenant2, id, sec) {
+  const doc = await readSources(env, tenant2);
+  const s = doc.items.find((x) => x.id === id);
+  const d = s?.sections.find((x) => x.id === sec);
+  if (!s || !d) return null;
+  const flat = await readFlatBook(env, tenant2);
+  const row = flat.sections.find((x) => x.id === sec);
+  const blocked = flat.blocked.find((x) => x.id === sec && x.from.repo === s.label);
+  return {
+    book: s.title?.trim() || s.label,
+    app_id: `${SRC_PREFIX}${s.id}`,
+    page: sourcePage(s, d),
+    edited: false,
+    proposal: null,
+    history: [],
+    can_rollback: false,
+    guard: null,
+    readonly: true,
+    proposals: (s.proposals ?? []).filter((x) => x.section === sec).map(proposalView).reverse(),
+    can_propose: (() => {
+      const q = parseRepoUrl(s.url);
+      return !("error" in q) && q.host === "artifacts";
+    })(),
+    origin: { layer: s.layer, layer_label: summarizeSource(s).layer_label, repo: s.label, url: s.url, host: (() => {
+      const q = parseRepoUrl(s.url);
+      return "error" in q ? "" : q.host;
+    })(), fetched_at: s.fetched_at, ...s.adopted ? { adopted: s.adopted, adopted_short: s.adopted.slice(0, 7) } : {} },
+    ...row && row.origin.source_id !== s.id ? { superseded_by: row.origin } : {},
+    ...blocked ? { blocked } : {}
+  };
+}
+function proposalView(p) {
+  return {
+    id: p.id,
+    section: p.section,
+    section_title: p.section_title,
+    branch: p.branch,
+    commit_short: p.commit.slice(0, 7),
+    ...p.base ? { base_short: p.base.slice(0, 7) } : {},
+    remote: p.remote,
+    by: p.by,
+    instruction: p.instruction,
+    at: p.at,
+    draft: p.draft,
+    status: p.status,
+    ...p.merged_at ? { merged_at: p.merged_at } : {}
+  };
+}
+async function proposeToUpstream(env, tenant2, id, sectionId, by, instruction, draft, meta = {}, deps = {}) {
+  const src = (await readSources(env, tenant2)).items.find((x) => x.id === id);
+  if (!src) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
+  const sec = src.sections.find((x) => x.id === sectionId);
+  if (!sec) return err("not_found", "\u627E\u4E0D\u5230\u9019\u4E00\u689D", 404);
+  const p = parseRepoUrl(src.url);
+  if ("error" in p) return err("bad_url", p.error);
+  if (p.host !== "artifacts") return err("external_host", `\u9019\u4EFD\u898F\u7AE0\u4F86\u81EA ${p.host}\u3002\u5C0D\u5916\u90E8\u4E3B\u6A5F\u7684\u5BEB\u5165\u8981\u4EBA\u958B\u9598\uFF0CArcrun \u4E0D\u6703\u81EA\u52D5\u66FF\u4F60\u958B PR\uFF1B\u8ACB\u628A\u4FEE\u6539\u5EFA\u8B70\u76F4\u63A5\u4EA4\u7D66\u4E0A\u6E38\u7DAD\u8B77\u7684\u4EBA\u3002`, 403);
+  const up = deps.upstream ?? artifactsUpstream(env);
+  const now2 = deps.now ?? /* @__PURE__ */ new Date();
+  try {
+    const file = await up.read(p);
+    const content = editRulebookText(file.text, sectionId, draft);
+    const branch = proposalBranch(sectionId, now2);
+    const out = await up.push(p, {
+      branch,
+      from: file.base ?? file.baseBranch,
+      path: file.path,
+      content,
+      message: proposalMessage({ section: sectionId, title: draft.title, by, instruction, model: meta.model })
+    });
+    const pr = {
+      id: `p${now2.getTime().toString(36)}`,
+      section: sectionId,
+      section_title: sec.title,
+      branch,
+      commit: out.commit,
+      ...file.base ? { base: file.base } : {},
+      remote: out.remote,
+      by,
+      instruction: instruction.slice(0, 500),
+      at: now2.toISOString(),
+      draft,
+      status: "open"
+    };
+    await mutate(env, tenant2, id, (x) => {
+      x.proposals = [...x.proposals ?? [], pr].slice(-PROPOSALS_MAX);
+    });
+    return { ok: true, proposal: proposalView(pr) };
+  } catch (e) {
+    if (e instanceof UpstreamPrError) return err(`upstream_${e.code}`, e.message, e.code === "no_change" || e.code === "section_gone" ? 409 : e.code === "write_failed" ? 502 : 424);
+    throw e;
+  }
+}
+var err, NO_BOOK, queues, SOURCES_WRITE_TRIES, settleTuning, settleMs, mirrorStatus, storeOf, SRC_PREFIX;
+var init_rule_sources_ops = __esm({
+  "cypher-executor/src/lib/rule-sources-ops.ts"() {
+    "use strict";
+    init_app_system();
+    init_app_userlayer();
+    init_app_userlayer_ops();
+    init_rule_sources();
+    init_rule_mirror();
+    init_app_rulebook();
+    init_ai_gate();
+    init_rulebook_export();
+    init_rule_upstream_pr();
+    err = (code, error, status = 400) => ({ ok: false, code, error, status });
+    NO_BOOK = "\u9019\u53F0\u9084\u6C92\u5B89\u88DD\u300C\u898F\u7AE0\u300DApp\uFF0C\u6C92\u6709\u5730\u65B9\u639B\u3002\u8ACB\u7BA1\u7406\u54E1\u5148\u5230 App \u5E02\u96C6\u5B89\u88DD\u300C\u898F\u7AE0\u300D\u3002";
+    queues = /* @__PURE__ */ new Map();
+    SOURCES_WRITE_TRIES = 4;
+    settleTuning = { min: 100, factor: 2, pad: 100, max: 3e3 };
+    settleMs = (putMs) => Math.min(settleTuning.max, Math.max(settleTuning.min, putMs * settleTuning.factor + settleTuning.pad));
+    mirrorStatus = (e) => e.code === "no_artifacts" ? 424 : e.code === "too_large" ? 422 : 502;
+    storeOf = (env, m) => m ?? artifactsMirror(env);
+    SRC_PREFIX = "src.";
+  }
+});
+
 // cypher-executor/src/graph-executor.ts
 function allowUnresolvedRefs(env) {
   return env?.ARCRUN_UNRESOLVED_REF === "allow";
 }
-function createCloudflareHost(env, apiKey, isOwnKbdbAuthEnabled) {
+function createCloudflareHost(env, apiKey, isOwnKbdbAuthEnabled, opts = {}) {
+  const gateOn = opts.gate !== false && !!env && !!apiKey;
   return {
+    // inkstone/Arcrun#624：AI 關口。把關工作流自己跑時 gate=false（不被關口問自己）。lib 一律動態載入：沒有 AI 觸發的執行不付載入成本。
+    ...gateOn ? {
+      async gate(call) {
+        const [{ decideGate: decideGate2 }, { readGateRules: readGateRules2 }] = await Promise.all([
+          Promise.resolve().then(() => (init_ai_gate_io(), ai_gate_io_exports)),
+          Promise.resolve().then(() => (init_rule_sources_ops(), rule_sources_ops_exports))
+        ]);
+        return decideGate2(env, apiKey, call, {
+          loadRules: readGateRules2,
+          runHook: async (graph, payload) => {
+            const { createComponentLoader: createComponentLoader2, createWorkflowLoader: createWorkflowLoader2 } = await Promise.resolve().then(() => (init_component_loader(), component_loader_exports));
+            const hookRunner = new GraphExecutor(createComponentLoader2(env), createWorkflowLoader2(env, apiKey), env, apiKey).withoutGate();
+            const r = await hookRunner.execute(graph, payload);
+            return r.data;
+          }
+        });
+      }
+    } : {},
     allowUnresolvedRefs: allowUnresolvedRefs(env),
     prewarmRecipes(componentIds) {
       const kv = env?.RECIPES;
@@ -12520,6 +16315,13 @@ var init_graph_executor = __esm({
     init_endpoints();
     GraphExecutor = class _GraphExecutor extends GraphExecutorCore {
       env;
+      /** #624：把關工作流自己用的執行器不帶關口。 */
+      gateEnabled = true;
+      withoutGate() {
+        this.gateEnabled = false;
+        this.host = createCloudflareHost(this.env, this.apiKey, () => this.ownKbdbAuth, { gate: false });
+        return this;
+      }
       /** #399：http_request 打自己這台要驗身分的路由時，引擎替租戶補憑證。預設開。 */
       ownKbdbAuth = true;
       enableOwnKbdbAuth() {
@@ -12542,6 +16344,12 @@ var init_graph_executor = __esm({
         const outputStore = kvNamespace ? createKvNodeOutputStore(runId, kvNamespace) : void 0;
         return this.executeCore(graph, initialContext, outputStore);
       }
+      /** inkstone/Arcrun#624：人核准了 AI 關口停住的那一步，從那一步重跑。 */
+      async resumeGated(args) {
+        const runId = `${args.graph.id}-gate-${Date.now()}`;
+        const outputStore = args.kvNamespace ? createKvNodeOutputStore(runId, args.kvNamespace) : void 0;
+        return this.resumeGatedCore({ ...args, outputStore });
+      }
       async resumeFromPaused(args) {
         const runId = `${args.graph.id}-resume-${Date.now()}`;
         const outputStore = args.kvNamespace ? createKvNodeOutputStore(runId, args.kvNamespace) : void 0;
@@ -12557,82 +16365,6 @@ var init_graph_executor = __esm({
         });
       }
     };
-  }
-});
-
-// cypher-executor/src/lib/graph-fast-parse.ts
-function parseGraphFast(graph) {
-  const FAIL = { success: false };
-  if (!isObj2(graph)) return FAIL;
-  const { id, name, caller, nodes, edges } = graph;
-  if (typeof id !== "string" || id.length < 1 || typeof name !== "string" || name.length < 1) return FAIL;
-  let callerOut;
-  if (caller !== void 0) {
-    if (typeof caller === "boolean") callerOut = caller;
-    else if (isObj2(caller)) {
-      if (!optStr(caller.token_template) || !(caller.required === void 0 || typeof caller.required === "boolean")) return FAIL;
-      callerOut = {};
-      if ("token_template" in caller) callerOut.token_template = caller.token_template;
-      if ("required" in caller) callerOut.required = caller.required;
-    } else return FAIL;
-  }
-  if (!Array.isArray(nodes) || !Array.isArray(edges)) return FAIL;
-  const nodesOut = new Array(nodes.length);
-  for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i];
-    if (!isObj2(n) || typeof n.id !== "string" || typeof n.type !== "string" || !NODE_TYPES.has(n.type)) return FAIL;
-    if (!optStr(n.componentId) || !optStr(n.label)) return FAIL;
-    if (n.data !== void 0 && !isObj2(n.data)) return FAIL;
-    const o = { id: n.id, type: n.type };
-    if ("componentId" in n) o.componentId = n.componentId;
-    if ("label" in n) o.label = n.label;
-    if ("data" in n) o.data = n.data === void 0 ? void 0 : { ...n.data };
-    nodesOut[i] = o;
-  }
-  const edgesOut = new Array(edges.length);
-  for (let i = 0; i < edges.length; i++) {
-    const e = edges[i];
-    if (!isObj2(e) || typeof e.from !== "string" || typeof e.to !== "string" || typeof e.type !== "string" || !EDGE_TYPES.has(e.type)) return FAIL;
-    if (!optStr(e.condition) || !optStr(e.iterator) || !optStr(e.when) || !optStr(e.branch)) return FAIL;
-    const c = e.concurrency;
-    if (c !== void 0 && !(typeof c === "number" && Number.isInteger(c) && c >= 1 && c <= 64)) return FAIL;
-    const it = e.items;
-    if (it !== void 0 && typeof it !== "string" && !Array.isArray(it)) return FAIL;
-    const o = { from: e.from, to: e.to, type: e.type };
-    for (const k of ["condition", "iterator", "concurrency", "when", "branch"]) if (k in e) o[k] = e[k];
-    if ("items" in e) o.items = Array.isArray(it) ? it.slice() : it;
-    edgesOut[i] = o;
-  }
-  const data = { id, name };
-  if (caller !== void 0 || "caller" in graph) data.caller = callerOut;
-  data.nodes = nodesOut;
-  data.edges = edgesOut;
-  return { success: true, data };
-}
-var NODE_TYPES, EDGE_TYPES, isObj2, optStr;
-var init_graph_fast_parse = __esm({
-  "cypher-executor/src/lib/graph-fast-parse.ts"() {
-    "use strict";
-    NODE_TYPES = /* @__PURE__ */ new Set(["Input", "Component", "Output"]);
-    EDGE_TYPES = /* @__PURE__ */ new Set([
-      "PIPE",
-      "IF",
-      "FOREACH",
-      "CONTINUE",
-      "IS_A",
-      "ON_SUCCESS",
-      "ON_FAIL",
-      "ON_TRUE",
-      "ON_FALSE",
-      "ON_BRANCH",
-      "ON_CLICK",
-      "CALLS_SUBFLOW",
-      "CONTAINS",
-      "HAS_STYLE",
-      "HAS_BEHAVIOR"
-    ]);
-    isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-    optStr = (v) => v === void 0 || typeof v === "string";
   }
 });
 
@@ -12821,6 +16553,19 @@ async function executeWebhookGraph(env, graph, triggerContext, token, apiKey, ct
     if (!isPaused) {
       recordRecipeStats(env, executor.usedRecipeKeys, false, Date.now(), ctx);
     }
+    if (err3 instanceof WorkflowPaused && err3.task_id.startsWith("apv_")) {
+      const step = [...err3.trace_so_far].reverse().find((t) => t.gate);
+      const say = step?.output?.message;
+      if (say) {
+        return {
+          success: false,
+          error: `${say}\uFF08\u6838\u51C6\u78BC ${err3.task_id}\uFF09`,
+          trace: err3.trace_so_far.map((s) => ({ node: s.nodeId, status: s.nodeId === err3.paused_node_id ? "paused" : s.error ? "failed" : "success" })),
+          duration_ms,
+          failed_node: err3.paused_node_id
+        };
+      }
+    }
     if (err3 instanceof ExecutionError) {
       const traceFormatted = err3.trace.map((s) => ({
         node: s.nodeId,
@@ -12943,11 +16688,11 @@ function edgeLabel(type, edge) {
   }
 }
 function buildFlowSteps(nodes, edges, lastRun) {
-  const order = topoOrder(nodes, edges);
+  const order2 = topoOrder(nodes, edges);
   const failed = lastRun?.verdict === "failed" ? lastRun.failed_step ?? null : null;
   const downstream = failed ? reachableFrom(failed, edges) : /* @__PURE__ */ new Set();
   const onFailTargets = new Set(edges.filter((e) => e.type === "ON_FAIL" && e.from === failed).map((e) => e.to));
-  return order.map((n) => {
+  return order2.map((n) => {
     let last = "unknown";
     if (failed) {
       if (n.id === failed) last = "failed";
@@ -13006,6 +16751,8 @@ var init_run_explain = __esm({
     STEP_PREFIX_RE = /^步驟「([^」]{1,200})」失敗：/;
     LEGACY_NODE_RES = [/^節點 ([\w.\-:]+) 回傳 success:false/, /^節點 ([\w.\-:]+) 缺少 componentId/];
     RULES = [
+      { re: /【等核准】|waiting for task apv_/, say: "\u4F9D\u898F\u7AE0\u9019\u4E00\u6B65\u8981\u5148\u7D93\u7BA1\u7406\u8005\u6838\u51C6\uFF0C\u73FE\u5728\u505C\u5728\u90A3\u88E1\u7B49\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1B\u6838\u51C6\u5F8C\u6703\u63A5\u8457\u8DD1" },
+      { re: /【規章擋下】/, say: "\u88AB\u898F\u7AE0\u64CB\u4E0B\u4E86\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1A\u9019\u4E00\u6B65\u4F9D\u898F\u7AE0\u4E0D\u80FD\u505A\uFF0C\u539F\u56E0\u5BEB\u5728\u8A0A\u606F\u88E1" },
       { re: /workflow paused/i, say: "\u9084\u5728\u7B49\u5916\u90E8\u56DE\u8986\uFF0C\u66AB\u505C\u4E2D\uFF08\u4E0D\u662F\u58DE\u6389\uFF09" },
       { re: /\b401\b|unauthori[sz]ed|invalid api key|invalid token|token (?:expired|invalid)/i, say: "\u5C0D\u65B9\u670D\u52D9\u4E0D\u8A8D\u9019\u628A\u91D1\u9470\uFF08\u53EF\u80FD\u904E\u671F\u6216\u586B\u932F\uFF09" },
       { re: /\b403\b|forbidden|permission denied|沒有權限/i, say: "\u5C0D\u65B9\u670D\u52D9\u62D2\u7D55\uFF1A\u9019\u628A\u91D1\u9470\u6C92\u6709\u9019\u500B\u6B0A\u9650" },
@@ -13050,6 +16797,66 @@ var init_run_explain = __esm({
   }
 });
 
+// cypher-executor/src/lib/ai-audit.ts
+function newAiAudit() {
+  return { calls: [], dropped: 0 };
+}
+function withAiAuditState(env) {
+  return { ...env, __aiAudit: newAiAudit() };
+}
+function recordAiCall(env, e) {
+  const a = env?.__aiAudit;
+  if (!a) return;
+  if (a.calls.length >= KEEP) {
+    a.dropped++;
+    return;
+  }
+  a.calls.push({ ...e, ms: Math.max(0, Math.round(e.ms)) });
+}
+function hostOfUrl(raw2) {
+  if (typeof raw2 !== "string" || !raw2.trim()) return void 0;
+  const t = raw2.trim();
+  try {
+    const h = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : `https://${t}`).hostname;
+    return h || void 0;
+  } catch {
+    return void 0;
+  }
+}
+function takeAiCalls(env, scope) {
+  const a = env?.__aiAudit;
+  if (!a) return void 0;
+  const mine = [];
+  const rest = [];
+  for (const c of a.calls) (c.s === "wf" === (scope === "wf") ? mine : rest).push(c);
+  if (mine.length === 0) return void 0;
+  a.calls = rest;
+  const dropped = scope === "turn" ? a.dropped : 0;
+  if (scope === "turn") a.dropped = 0;
+  return { calls: mine, dropped };
+}
+function markStuck(env, why) {
+  const a = env?.__aiAudit;
+  if (a && !a.stuck) a.stuck = why;
+}
+function clearStuck(env) {
+  const a = env?.__aiAudit;
+  if (a) delete a.stuck;
+}
+var KEEP, HANDOFF_TEXT;
+var init_ai_audit = __esm({
+  "cypher-executor/src/lib/ai-audit.ts"() {
+    "use strict";
+    KEEP = 40;
+    HANDOFF_TEXT = {
+      no_pick: "\u5C0F\u6A21\u578B\u6C92\u6311\u5230\u5C0D\u61C9\u7684\u5DE5\u4F5C\u6D41\uFF0C\u4E5F\u6C92\u627E\u5230\u80FD\u56DE\u7B54\u7684\u77E5\u8B58\uFF0C\u5F85\u5927\u6A21\u578B\u8655\u7406",
+      router_failed: "\u5C0F\u6A21\u578B\u6311\u5DE5\u4F5C\u6D41\u90A3\u4E00\u6B65\u6C92\u6210\u529F\uFF0C\u5F85\u5927\u6A21\u578B\u8655\u7406",
+      tool_failed: "\u5C0F\u6A21\u578B\u6311\u4E86\u5DE5\u4F5C\u6D41\u4F46\u57F7\u884C\u5931\u6557\uFF0C\u5F85\u5927\u6A21\u578B\u8655\u7406",
+      answer_failed: "\u5C0F\u6A21\u578B\u56DE\u7B54\u5931\u6557\uFF0C\u5F85\u5927\u6A21\u578B\u8655\u7406"
+    };
+  }
+});
+
 // cypher-executor/src/actions/execution-logger.ts
 function runMessage(result) {
   if (!result.success) return result.error ?? "";
@@ -13083,8 +16890,10 @@ function extractTarget(input) {
   if (raw2 === void 0 || raw2 === null) return void 0;
   return typeof raw2 === "string" ? raw2 : JSON.stringify(raw2);
 }
-async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs, message3, input, apiKey, kbdbUsage, failedStep) {
+async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs, message3, input, apiKey, kbdbUsage, failedStep, aiScope = "wf") {
   void nodes;
+  const aiCalls = takeAiCalls(env, aiScope);
+  const stuck = aiScope === "turn" ? env.__aiAudit?.stuck : void 0;
   try {
     const { base, headers } = kbdbBase(env);
     const res = await kbdbFetchRaw(`${base}/execution-log/record`, {
@@ -13098,9 +16907,12 @@ async function writeExecutionVerdict(env, workflowId, nodes, verdict, durationMs
         verdict,
         duration_ms: Math.max(0, Math.round(durationMs)),
         // inkstone/Arcrun#219：失敗那一步記在 message 開頭（不加欄位、不動資料層，見 lib/run-explain.ts）
-        message: verdict === "failed" ? messageWithFailedStep(message3 ?? "", failedStep) : message3 ?? "",
+        message: verdict === "failed" ? messageWithFailedStep(message3 ?? "", failedStep) : message3 || (stuck ? HANDOFF_TEXT[stuck] : ""),
         target: extractTarget(input) ?? null,
-        ...kbdbUsage ? { kbdb_rows_written: kbdbUsage.rowsWritten, kbdb_rows_read: kbdbUsage.rowsRead } : {}
+        ...kbdbUsage ? { kbdb_rows_written: kbdbUsage.rowsWritten, kbdb_rows_read: kbdbUsage.rowsRead } : {},
+        // inkstone/Arcrun#625：用了哪個 AI（沒用 AI 的執行不帶這兩欄，跟舊資料一樣）
+        ...aiCalls ? { ai_calls: aiCalls } : {},
+        ...stuck ? { handoff: "pending_big_model" } : {}
       })
     });
     releaseBody(res);
@@ -13116,6 +16928,7 @@ var init_execution_logger = __esm({
     init_release_body();
     init_run_explain();
     init_kbdb_transport();
+    init_ai_audit();
     SLOW_RUN_MS = 8e3;
   }
 });
@@ -17606,7 +21419,8 @@ function buildPermissionTable(report, declared = [], recipes = []) {
       sends_to: [...c.sends_to],
       workflows: [...c.workflows],
       declared: Boolean(d),
-      used: true
+      used: true,
+      ...isEngineBuiltinCredential(c.name) ? { builtin: true } : {}
     });
   }
   for (const d of declared) {
@@ -17619,12 +21433,13 @@ function buildPermissionTable(report, declared = [], recipes = []) {
       workflows: [],
       declared: true,
       // 只出現在隨 App 帶的 recipe 裡也算「有用到」（掃描看不進 recipe 內部，不能因此說作者宣告錯）
-      used: viaRecipe.has(d.name)
+      used: viaRecipe.has(d.name),
+      ...isEngineBuiltinCredential(d.name) ? { builtin: true } : {}
     });
   }
   for (const name of viaRecipe) {
     if (rows.has(name)) continue;
-    rows.set(name, { name, ...labelOf(name), sends_to: [], workflows: [], declared: false, used: true });
+    rows.set(name, { name, ...labelOf(name), sends_to: [], workflows: [], declared: false, used: true, ...isEngineBuiltinCredential(name) ? { builtin: true } : {} });
   }
   const credentials = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
   const undeclared = credentials.filter((c) => c.used && !c.declared).map((c) => c.name);
@@ -17704,223 +21519,12 @@ var init_permission_core = __esm({
   "cypher-executor/src/lib/permission-core.ts"() {
     "use strict";
     init_dataflow_graph();
+    init_builtin_credentials();
     CRED_IN_TEXT_RE = /\{\{\s*(?:credential|secret)\.([\w.-]+)\s*\}\}/g;
     labelOf = (name) => {
       const f = familyOf(name);
       return f?.label ? { service_label: f.label } : {};
     };
-  }
-});
-
-// cypher-executor/src/lib/app-userlayer.ts
-function itemKey(kind, id) {
-  return `${kind}:${id}`;
-}
-function emptyLayer() {
-  return { v: 1, items: {}, log: [], next_n: 1 };
-}
-function layerOf(app2) {
-  const p = app2?.user_layer;
-  if (p && p.v === 1 && p.items && Array.isArray(p.log)) return JSON.parse(JSON.stringify(p));
-  return emptyLayer();
-}
-function stable(v) {
-  if (v === null || typeof v !== "object") return JSON.stringify(v ?? null);
-  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
-  const o = v;
-  return `{${Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(",")}}`;
-}
-function recipeBehavior(r) {
-  if (!r) return "null";
-  const o = {};
-  for (const k of RECIPE_FIELDS) {
-    const v = k === "method" ? String(r.method ?? "POST").toUpperCase() : r[k];
-    if (v !== void 0) o[k] = v;
-  }
-  return stable(o);
-}
-function workflowBehavior(w) {
-  if (!w) return "null";
-  return stable({ graph: w.graph, description: w.description ?? "", cron_expr: w.cron_expr ?? null });
-}
-function pageBehavior(p) {
-  if (!p) return "null";
-  return stable({
-    id: p.id,
-    chapter: p.chapter ?? null,
-    title: p.title,
-    body: p.body,
-    guard: p.guard ?? null,
-    mandatory: !!p.mandatory,
-    direction: p.direction ?? null,
-    value: p.value ?? null,
-    source: p.source ?? null,
-    kind: p.kind ?? null,
-    description: p.description ?? null
-  });
-}
-function sameContent(kind, a, b) {
-  if (kind === "page") return pageBehavior(a) === pageBehavior(b);
-  return kind === "recipe" ? recipeBehavior(a) === recipeBehavior(b) : workflowBehavior(a) === workflowBehavior(b);
-}
-function kindLabel(kind) {
-  return kind === "recipe" ? "recipe" : kind === "page" ? "\u689D\u6587" : "\u5DE5\u4F5C\u6D41";
-}
-function capSnapshot(v) {
-  const s = JSON.stringify(v ?? null);
-  return s.length <= SNAPSHOT_MAX_CHARS ? v : { _too_large: true, chars: s.length };
-}
-function isTooLarge(v) {
-  return !!v && typeof v === "object" && v._too_large === true;
-}
-function pushLog(layer, e, now2) {
-  const entry = { n: layer.next_n++, at: now2, ...e };
-  layer.log.push(entry);
-  if (layer.log.length > USER_LAYER_MAX_LOG) layer.log.splice(0, layer.log.length - USER_LAYER_MAX_LOG);
-  return entry;
-}
-function recordEdit(layer, kind, id, before, after, by, now2, extra) {
-  if (before != null && sameContent(kind, before, after)) return false;
-  const k = itemKey(kind, id);
-  if (!layer.items[k]) layer.items[k] = { kind, id, baseline: before ?? null, edited: true };
-  else layer.items[k].edited = true;
-  pushLog(layer, {
-    by: by || "unknown",
-    action: "edit",
-    kind,
-    id,
-    what: `${kindLabel(kind)}\u300C${id}\u300D\u88AB\u6539\uFF08${before == null ? "\u65B0\u589E" : "\u66F4\u65B0"}\uFF09`,
-    before: capSnapshot(before),
-    after: capSnapshot(after),
-    ...extra?.approved_by ? { approved_by: extra.approved_by } : {}
-  }, now2);
-  const it = layer.items[k];
-  if (it.baseline !== null && sameContent(kind, it.baseline, after)) it.edited = false;
-  return true;
-}
-function decideOnUpdate(layer, kind, id, publisher, by, now2) {
-  const it = layer.items[itemKey(kind, id)];
-  if (!it || !it.edited) return { keep: false, conflict: false, changed: false };
-  const publisherMoved = it.baseline === null ? false : !sameContent(kind, it.baseline, publisher);
-  if (!publisherMoved) return { keep: true, conflict: false, changed: false };
-  it.baseline = publisher;
-  pushLog(layer, {
-    by,
-    action: "update_conflict",
-    kind,
-    id,
-    what: `\u65B0\u7248\u8DDF\u4F60\u6539\u7684\u300C${id}\u300D\u885D\u7A81\uFF1A\u5DF2\u4FDD\u7559\u4F60\u6539\u7684\uFF1B\u8981\u6539\u7528\u65B0\u7248\u5C31 reset \u9019\u4E00\u9805\uFF08reset \u4E4B\u5F8C\u53EF\u7528 rollback \u9000\u56DE\u4F60\u7684\u7248\u672C\uFF09`
-  }, now2);
-  return { keep: true, conflict: true, changed: true };
-}
-function editedItems(layer) {
-  return Object.values(layer.items).filter((i) => i.edited);
-}
-function summarizeLayer(layer) {
-  return {
-    edited: editedItems(layer).map((i) => ({ kind: i.kind, id: i.id })),
-    ...Object.keys(layer.proposals ?? {}).length ? { pending: Object.keys(layer.proposals ?? {}) } : {},
-    log: layer.log.slice().reverse().map((e) => ({
-      n: e.n,
-      at: e.at,
-      by: e.by,
-      action: e.action,
-      kind: e.kind,
-      id: e.id,
-      what: e.what,
-      ...e.approved_by ? { approved_by: e.approved_by } : {},
-      ...e.undone ? { undone: true } : {},
-      ...e.action === "edit" || e.action === "reset" ? { can_rollback: !e.undone && !isTooLarge(e.before) } : {}
-    }))
-  };
-}
-async function resetLayer(layer, writer, by, now2, target) {
-  const out = { restored: [], removed: [], nothing: true };
-  const list = editedItems(layer).filter((i) => !target || i.kind === target.kind && i.id === target.id);
-  for (const it of list) {
-    const cur = await writer.read(it.kind, it.id);
-    if (it.baseline === null) {
-      await writer.remove(it.kind, it.id);
-      out.removed.push({ kind: it.kind, id: it.id });
-    } else {
-      await writer.write(it.kind, it.id, it.baseline);
-      out.restored.push({ kind: it.kind, id: it.id });
-    }
-    it.edited = false;
-    pushLog(layer, { by, action: "reset", kind: it.kind, id: it.id, what: `\u300C${it.id}\u300D\u6062\u5FA9\u6210\u767C\u884C\u8005\u90A3\u4E00\u7248`, before: capSnapshot(cur), after: capSnapshot(it.baseline) }, now2);
-    out.nothing = false;
-  }
-  return out;
-}
-async function rollbackLayer(layer, writer, by, now2, n) {
-  const cand = n === void 0 ? [...layer.log].reverse().find((e) => (e.action === "edit" || e.action === "reset") && !e.undone) : layer.log.find((e) => e.n === n);
-  if (!cand || cand.action !== "edit" && cand.action !== "reset") {
-    return { ok: false, code: "no_entry", error: n === void 0 ? "\u6C92\u6709\u53EF\u4EE5\u9000\u56DE\u7684\u4FEE\u6539\u3002" : `\u4FEE\u6539\u7D00\u9304\u88E1\u6C92\u6709\u7B2C ${n} \u7B46\u53EF\u9000\u56DE\u7684\u4FEE\u6539\u3002` };
-  }
-  if (cand.undone) return { ok: false, code: "already_undone", error: `\u7B2C ${cand.n} \u7B46\u5DF2\u7D93\u9000\u56DE\u904E\u4E86\u3002` };
-  if (isTooLarge(cand.before)) return { ok: false, code: "too_large", error: `\u7B2C ${cand.n} \u7B46\u6539\u52D5\u524D\u7684\u5167\u5BB9\u592A\u5927\u6C92\u6709\u7559\u5B58\uFF0C\u9000\u4E0D\u56DE\u53BB\uFF1B\u6539\u7528 reset \u6062\u5FA9\u6210\u767C\u884C\u8005\u90A3\u4E00\u7248\u3002` };
-  const it = layer.items[itemKey(cand.kind, cand.id)];
-  const cur = await writer.read(cand.kind, cand.id);
-  if (cand.before == null) await writer.remove(cand.kind, cand.id);
-  else await writer.write(cand.kind, cand.id, cand.before);
-  cand.undone = true;
-  if (it) it.edited = it.baseline === null ? cand.before != null : !sameContent(cand.kind, it.baseline, cand.before);
-  pushLog(layer, { by, action: "rollback", kind: cand.kind, id: cand.id, what: `\u9000\u56DE\u7B2C ${cand.n} \u7B46\u4FEE\u6539\uFF08\u300C${cand.id}\u300D\uFF09`, before: capSnapshot(cur), after: capSnapshot(cand.before) }, now2);
-  return { ok: true, entry: cand.n, restored: { kind: cand.kind, id: cand.id } };
-}
-function markKept(layer, kind, id, current, by, now2) {
-  const k = itemKey(kind, id);
-  if (layer.items[k]?.edited) return false;
-  if (layer.items[k]) layer.items[k].edited = true;
-  else layer.items[k] = { kind, id, baseline: current ?? null, edited: true };
-  pushLog(layer, { by: by || "unknown", action: "edit", kind, id, what: `${kindLabel(kind)}\u300C${id}\u300D\u7559\u7D66\u4F7F\u7528\u8005\u81EA\u5DF1\u7528\uFF08App \u66F4\u65B0\u4E0D\u6703\u8986\u84CB\u3001\u767C\u884C\u8005\u62FF\u6389\u5B83\u4E5F\u4E0D\u6703\u88AB\u522A\uFF09` }, now2);
-  return true;
-}
-function pageItemKey(id) {
-  return itemKey("page", id);
-}
-function putProposal(layer, id, p) {
-  if (!layer.proposals) layer.proposals = {};
-  const prop = { n: layer.next_n++, ...p };
-  layer.proposals[pageItemKey(id)] = prop;
-  return prop;
-}
-function getProposal(layer, id) {
-  return layer.proposals?.[pageItemKey(id)] ?? null;
-}
-function takeProposal(layer, id) {
-  const k = pageItemKey(id);
-  const p = layer.proposals?.[k] ?? null;
-  if (p && layer.proposals) {
-    delete layer.proposals[k];
-    if (!Object.keys(layer.proposals).length) delete layer.proposals;
-  }
-  return p;
-}
-function nextPageRev(layer, id, before) {
-  let hi = before?.rev ?? 1;
-  for (const e of layer.log) {
-    if (e.kind !== "page" || e.id !== id) continue;
-    for (const snap of [e.before, e.after]) {
-      if (snap && typeof snap.rev === "number" && snap.rev > hi) hi = snap.rev;
-    }
-  }
-  return hi + 1;
-}
-function lastRollbackable(layer, id) {
-  for (let i = layer.log.length - 1; i >= 0; i--) {
-    const e = layer.log[i];
-    if (e.kind === "page" && e.id === id && (e.action === "edit" || e.action === "reset") && !e.undone && !isTooLarge(e.before)) return e;
-  }
-  return null;
-}
-var USER_LAYER_MAX_LOG, RECIPE_FIELDS, SNAPSHOT_MAX_CHARS;
-var init_app_userlayer = __esm({
-  "cypher-executor/src/lib/app-userlayer.ts"() {
-    "use strict";
-    USER_LAYER_MAX_LOG = 20;
-    RECIPE_FIELDS = ["endpoint", "method", "headers", "body", "body_template", "response_map", "auth", "binding_name", "auth_service", "credentials_required"];
-    SNAPSHOT_MAX_CHARS = 8e3;
   }
 });
 
@@ -17968,188 +21572,13 @@ var init_app_lean = __esm({
   }
 });
 
-// cypher-executor/src/lib/app-rulebook.ts
-function rulebookTitle(rb) {
-  const t = rb?.title?.trim();
-  if (!t) return RULEBOOK_DEFAULT_TITLE;
-  return t === LEGACY_FACTORY_TITLE ? FACTORY_BOOK_TITLE : t;
-}
-function validateRulebook(raw2, workflowNames) {
-  const errors = [];
-  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return ["rulebook \u5FC5\u9808\u662F\u7269\u4EF6"];
-  const r = raw2;
-  if (r.title !== void 0 && (typeof r.title !== "string" || !r.title.trim() || r.title.length > 40)) errors.push("rulebook.title \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32");
-  const portableNames = [];
-  if (r.workflows !== void 0) {
-    if (!r.workflows || typeof r.workflows !== "object" || Array.isArray(r.workflows)) {
-      errors.push("rulebook.workflows \u5FC5\u9808\u662F\u7269\u4EF6\uFF08\u5DE5\u4F5C\u6D41\u540D \u2192 Cypher \u5716\uFF09");
-    } else {
-      for (const [k, v] of Object.entries(r.workflows)) {
-        if (!v || typeof v !== "object" || Array.isArray(v)) errors.push(`rulebook.workflows.${k} \u5FC5\u9808\u662F\u7269\u4EF6`);
-        else portableNames.push(k);
-      }
-    }
-  }
-  const knownWorkflows = [...workflowNames, ...portableNames];
-  if (!Array.isArray(r.sections) || r.sections.length === 0) return [...errors, "rulebook.sections \u5FC5\u9808\u662F\u81F3\u5C11\u4E00\u689D\u7684\u9663\u5217"];
-  if (r.sections.length > RULEBOOK_MAX_SECTIONS) errors.push(`rulebook.sections \u6700\u591A ${RULEBOOK_MAX_SECTIONS} \u689D\uFF08\u9019\u4EFD\u6709 ${r.sections.length} \u689D\uFF09`);
-  const seen = /* @__PURE__ */ new Set();
-  r.sections.forEach((sec, i) => {
-    if (!sec || typeof sec !== "object" || Array.isArray(sec)) {
-      errors.push(`rulebook.sections[${i}] \u5FC5\u9808\u662F\u7269\u4EF6`);
-      return;
-    }
-    const o = sec;
-    if (typeof o.id !== "string" || !SECTION_ID_RE.test(o.id) || o.id.includes("__")) {
-      errors.push(`rulebook.sections[${i}].id \u5FC5\u586B\uFF0C\u82F1\u6578\u5B57\uFF0F\u9EDE\uFF0F\u5E95\u7DDA\uFF0F\u9023\u5B57\u865F\uFF08\u226440 \u5B57\uFF09\uFF0C\u4E0D\u53EF\u542B\u5169\u500B\u5E95\u7DDA`);
-    } else if (seen.has(o.id)) errors.push(`rulebook.sections[${i}].id\u300C${o.id}\u300D\u91CD\u8907\u4E86`);
-    else seen.add(o.id);
-    if (typeof o.title !== "string" || !o.title.trim() || o.title.length > 60) errors.push(`rulebook.sections[${i}].title \u5FC5\u586B\uFF0C1\uFF5E60 \u5B57`);
-    if (typeof o.body !== "string" || !o.body.trim()) errors.push(`rulebook.sections[${i}].body \u5FC5\u586B\uFF0C\u4E0D\u53EF\u7A7A\u5B57\u4E32`);
-    else if (o.body.length > RULEBOOK_MAX_BODY) errors.push(`rulebook.sections[${i}].body \u592A\u9577\uFF08\u4E0A\u9650 ${RULEBOOK_MAX_BODY} \u5B57\uFF0C\u9019\u689D\u6709 ${o.body.length} \u5B57\uFF09`);
-    if (o.chapter !== void 0 && (typeof o.chapter !== "string" || !o.chapter.trim() || o.chapter.length > 60)) errors.push(`rulebook.sections[${i}].chapter \u5FC5\u9808\u662F 1\uFF5E60 \u5B57\u7684\u5B57\u4E32`);
-    if (o.mandatory !== void 0 && typeof o.mandatory !== "boolean") errors.push(`rulebook.sections[${i}].mandatory \u5FC5\u9808\u662F true\uFF0Ffalse`);
-    if (o.direction !== void 0 && !RULEBOOK_DIRECTIONS.includes(String(o.direction))) errors.push(`rulebook.sections[${i}].direction \u53EA\u80FD\u662F ${RULEBOOK_DIRECTIONS.join("\uFF0F")}`);
-    if (o.value !== void 0) {
-      const okVal = typeof o.value === "number" || typeof o.value === "string" || Array.isArray(o.value) && o.value.every((v) => typeof v === "string");
-      if (!okVal) errors.push(`rulebook.sections[${i}].value \u5FC5\u9808\u662F\u6578\u5B57\u3001\u5B57\u4E32\u6216\u5B57\u4E32\u9663\u5217`);
-    }
-    if (o.source !== void 0 && (typeof o.source !== "string" || !o.source.trim() || o.source.length > 80)) errors.push(`rulebook.sections[${i}].source \u5FC5\u9808\u662F 1\uFF5E80 \u5B57\u7684\u5B57\u4E32\uFF08\u7BC0\u9EDE@\u7248\u672C\uFF09`);
-    if (o.kind !== void 0 && !RULEBOOK_SECTION_KINDS.includes(String(o.kind))) {
-      errors.push(`rulebook.sections[${i}].kind \u53EA\u80FD\u662F ${RULEBOOK_SECTION_KINDS.join("\uFF0F")}`);
-    }
-    if (o.description !== void 0 && (typeof o.description !== "string" || !o.description.trim() || o.description.length > 160)) {
-      errors.push(`rulebook.sections[${i}].description \u5FC5\u9808\u662F 1\uFF5E160 \u5B57\u7684\u5B57\u4E32`);
-    }
-    if (o.guard !== void 0) {
-      const g = o.guard;
-      if (!g || typeof g !== "object" || typeof g.workflow !== "string" || !g.workflow.trim()) errors.push(`rulebook.sections[${i}].guard.workflow \u5FC5\u586B`);
-      else if (!g.workflow.includes("__") && !knownWorkflows.includes(g.workflow)) {
-        errors.push(`rulebook.sections[${i}].guard.workflow\u300C${g.workflow}\u300D\u627E\u4E0D\u5230\u2014\u2014\u8981\u662F\u9019\u500B App \u5BA3\u544A\u7684\u5DE5\u4F5C\u6D41\u4E4B\u4E00\uFF08${knownWorkflows.join("\uFF0F") || "\u9019\u4EFD\u5BA3\u544A\u6C92\u6709\u5DE5\u4F5C\u6D41"}\uFF09`);
-      }
-      if (g && g.label !== void 0 && (typeof g.label !== "string" || g.label.length > 40)) errors.push(`rulebook.sections[${i}].guard.label \u5FC5\u9808\u662F 40 \u5B57\u5167\u7684\u5B57\u4E32`);
-      if (g && g.event !== void 0 && (typeof g.event !== "string" || !g.event.trim() || g.event.length > 40)) errors.push(`rulebook.sections[${i}].guard.event \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32`);
-      if (g && g.matcher !== void 0 && (typeof g.matcher !== "string" || g.matcher.length > 120)) errors.push(`rulebook.sections[${i}].guard.matcher \u5FC5\u9808\u662F 120 \u5B57\u5167\u7684\u5B57\u4E32`);
-    }
-  });
-  return errors;
-}
-function pageId(appId, sectionId) {
-  return `${appId}__${sectionId}`;
-}
-function splitPageId(id) {
-  const i = id.lastIndexOf("__");
-  if (i <= 0 || i >= id.length - 2) return null;
-  return { appId: id.slice(0, i), sectionId: id.slice(i + 2) };
-}
-function guardWorkflowKey(appId, workflow) {
-  return workflow.includes("__") ? workflow : `${appId}__${workflow}`;
-}
-function publisherPage(sec) {
-  return {
-    id: sec.id,
-    ...sec.chapter ? { chapter: sec.chapter } : {},
-    title: sec.title,
-    body: sec.body,
-    ...sec.guard ? {
-      guard: {
-        workflow: sec.guard.workflow,
-        ...sec.guard.label ? { label: sec.guard.label } : {},
-        ...sec.guard.event ? { event: sec.guard.event } : {},
-        ...sec.guard.matcher ? { matcher: sec.guard.matcher } : {}
-      }
-    } : {},
-    ...sec.mandatory ? { mandatory: true } : {},
-    ...sec.direction ? { direction: sec.direction } : {},
-    ...sec.value !== void 0 ? { value: sec.value } : {},
-    ...sec.source ? { source: sec.source } : {},
-    ...sec.kind ? { kind: sec.kind } : {},
-    ...sec.description ? { description: sec.description } : {},
-    ...sec.targets ? { targets: sec.targets } : {},
-    ...sec.globs ? { globs: sec.globs } : {},
-    rev: 1
-  };
-}
-function buildBookRows(publisher, extraIds, effective, edited, pending) {
-  const ids = [...publisher.map((s) => s.id), ...extraIds.filter((x) => !publisher.some((s) => s.id === x))];
-  const rows = [];
-  for (const id of ids) {
-    const p = effective[id];
-    if (!p) continue;
-    rows.push({
-      id,
-      chapter: p.chapter ?? "",
-      title: p.title,
-      rev: p.rev ?? 1,
-      mandatory: !!p.mandatory,
-      edited: edited.has(id),
-      pending: pending.has(id),
-      guarded: !!p.guard
-    });
-  }
-  return rows;
-}
-function buildRewritePrompt(current, instruction) {
-  return {
-    system: [
-      "\u4F60\u662F\u516C\u53F8\u898F\u7AE0\u7684\u7DE8\u8F2F\u52A9\u7406\uFF0C\u5E6B\u4E3B\u7BA1\u628A\u4E00\u689D\u898F\u7AE0\u6539\u6210\u4ED6\u60F3\u8981\u7684\u6A23\u5B50\u3002",
-      "\u53EA\u4F9D\u7167\u4E3B\u7BA1\u8AAA\u7684\u90A3\u4E00\u53E5\u8A71\u4FEE\u6539\uFF1B\u4ED6\u6C92\u63D0\u5230\u7684\u5730\u65B9\u4FDD\u6301\u539F\u6587\u4E00\u5B57\u4E0D\u52D5\u3002",
-      "\u7528\u767D\u8A71\u6B63\u9AD4\u4E2D\u6587\uFF0C\u7DAD\u6301\u539F\u672C\u7684\u689D\u5217\u8207\u300C\u7B2C\u25CB\u689D\u300D\u5BEB\u6CD5\uFF0C\u4E0D\u8981\u52A0\u4EFB\u4F55\u8AAA\u660E\u3001\u524D\u8A00\u6216\u89E3\u91CB\u3002",
-      '\u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF1A{"title":"\u689D\u6587\u6A19\u984C","body":"\u6539\u5F8C\u7684\u6574\u689D\u672C\u6587\uFF08markdown\uFF09"}\u3002'
-    ].join("\n"),
-    prompt: `\u3010\u73FE\u884C\u689D\u6587\u3011
-\u6A19\u984C\uFF1A${current.title}
-\u672C\u6587\uFF1A
-${current.body}
-
-\u3010\u4E3B\u7BA1\u7684\u4FEE\u6539\u8981\u6C42\u3011
-${instruction}`
-  };
-}
-function parseRewrite(text, fallbackTitle) {
-  let t = text.trim();
-  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fence) t = fence[1].trim();
-  const a = t.indexOf("{"), b = t.lastIndexOf("}");
-  if (a < 0) return null;
-  const raw2 = t.slice(a);
-  const tries = [b > a ? t.slice(a, b + 1) : "", raw2, raw2 + "}", raw2 + '"}'].filter(Boolean).flatMap((x) => [x, x.replace(/\r?\n/g, "\\n")]);
-  let o = null;
-  for (const x of tries) {
-    try {
-      o = JSON.parse(x);
-      break;
-    } catch {
-    }
-  }
-  if (!o) return null;
-  if (typeof o.body !== "string" || !o.body.trim()) return null;
-  const title = typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 60) : fallbackTitle;
-  if (o.body.length > RULEBOOK_MAX_BODY) return null;
-  return { title, body: o.body.trim() };
-}
-var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS, RULEBOOK_SECTION_KINDS;
-var init_app_rulebook = __esm({
-  "cypher-executor/src/lib/app-rulebook.ts"() {
-    "use strict";
-    RULEBOOK_DEFAULT_TITLE = "\u898F\u7AE0";
-    LEGACY_FACTORY_TITLE = "\u672C\u516C\u53F8\u7BA1\u7406\u898F\u7AE0";
-    FACTORY_BOOK_TITLE = "\u51FA\u5EE0\u898F\u7AE0";
-    RULEBOOK_MAX_SECTIONS = 200;
-    RULEBOOK_MAX_BODY = 3e3;
-    SECTION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/;
-    RULEBOOK_DIRECTIONS = ["lower_is_stricter", "higher_is_stricter", "union"];
-    RULEBOOK_SECTION_KINDS = ["rule", "skill", "command", "subagent"];
-  }
-});
-
 // cypher-executor/src/lib/portal-actor.ts
-function hex2(buf) {
+function hex3(buf) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function hmacHex(secret, msg2) {
-  const key = await crypto.subtle.importKey("raw", enc2.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex2(await crypto.subtle.sign("HMAC", key, enc2.encode(msg2)));
+  const key = await crypto.subtle.importKey("raw", enc3.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex3(await crypto.subtle.sign("HMAC", key, enc3.encode(msg2)));
 }
 function message(a) {
   return [DOMAIN, a.tenant, a.login, a.role, String(a.ts), a.nonce].join("\n");
@@ -18222,13 +21651,13 @@ async function verifyPortalActor(env, tenant2, raw2, nowMs = Date.now()) {
   if (age < -5 || age > PORTAL_ACTOR_TTL_SEC) return { valid: false, reason: "expired" };
   return { valid: true, login, role };
 }
-var PORTAL_ACTOR_TTL_SEC, DOMAIN, enc2, issuedSigs, spentSigs, MEM_MAX;
+var PORTAL_ACTOR_TTL_SEC, DOMAIN, enc3, issuedSigs, spentSigs, MEM_MAX;
 var init_portal_actor = __esm({
   "cypher-executor/src/lib/portal-actor.ts"() {
     "use strict";
     PORTAL_ACTOR_TTL_SEC = 90;
     DOMAIN = "arcrun-portal-actor-v1";
-    enc2 = new TextEncoder();
+    enc3 = new TextEncoder();
     issuedSigs = /* @__PURE__ */ new Map();
     spentSigs = /* @__PURE__ */ new Map();
     MEM_MAX = 2e3;
@@ -18247,7 +21676,7 @@ function opOf(method, path) {
   const head = segs.slice(0, segs[0] === "records" && segs[1] === "by-source" ? 2 : segs[0] === "records" && segs[1] ? 2 : 1).join("/");
   return `${method} /${head}${segs.length > 2 && segs[0] === "records" && segs[1] === "by-source" ? "/:t" : ""}`;
 }
-function num(h, name) {
+function num2(h, name) {
   const m = h ? new RegExp(`${name};dur=([0-9.]+)`).exec(h) : null;
   return m ? Math.round(Number(m[1])) : void 0;
 }
@@ -18258,9 +21687,9 @@ function noteKbdbCall(method, path, t0, res) {
   marks.push({
     op: opOf(method.toUpperCase(), path),
     ms: Date.now() - t0,
-    inMs: num(st, "kbdb_in"),
-    gateMs: num(st, "kbdb_gate"),
-    d1Ms: num(st, "kbdb_d1"),
+    inMs: num2(st, "kbdb_in"),
+    gateMs: num2(st, "kbdb_gate"),
+    d1Ms: num2(st, "kbdb_d1"),
     colo: res.headers.get("x-kbdb-colo") ?? void 0,
     rowsRead: intHeader(res, "x-kbdb-rows-read"),
     rowsWritten: intHeader(res, "x-kbdb-rows-written")
@@ -18330,7 +21759,7 @@ async function kFetch(env, path, init) {
     throw new EphemeralStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex(input) {
+async function sha256Hex2(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -18380,7 +21809,7 @@ async function deleteRecordById(env, recordId) {
 }
 async function ephemeralPut(env, opts) {
   await ensureTemplate(env, opts.template, [...opts.slots, opts.hashField, "exp"]);
-  const hash = await sha256Hex(opts.rawKey);
+  const hash = await sha256Hex2(opts.rawKey);
   const exp = opts.ttlSeconds === null ? "never" : String(Date.now() + opts.ttlSeconds * 1e3);
   const values = { ...opts.values, [opts.hashField]: hash, exp };
   const existing = opts.fresh ? null : await findByHash(env, opts.template, opts.hashField, hash);
@@ -18401,7 +21830,7 @@ async function ephemeralPut(env, opts) {
   if (!res.ok) throw new EphemeralStoreError(`POST /records(${opts.template}) \u2192 ${res.status}`, res.status);
 }
 async function ephemeralClaimOnce(env, opts) {
-  const hash = await sha256Hex(opts.rawKey);
+  const hash = await sha256Hex2(opts.rawKey);
   const body2 = JSON.stringify({
     template: opts.template,
     record_id: `once_${opts.template}_${hash}`,
@@ -18436,7 +21865,7 @@ async function settleClaim(res, template) {
   return true;
 }
 async function ephemeralGet(env, opts) {
-  const hash = await sha256Hex(opts.rawKey);
+  const hash = await sha256Hex2(opts.rawKey);
   const found = await findByHash(env, opts.template, opts.hashField, hash);
   if (!found) return null;
   const exp = Number(found.values.exp);
@@ -18446,7 +21875,7 @@ async function ephemeralGet(env, opts) {
   return found.values;
 }
 async function ephemeralDelete(env, opts) {
-  const hash = await sha256Hex(opts.rawKey);
+  const hash = await sha256Hex2(opts.rawKey);
   const found = await findByHash(env, opts.template, opts.hashField, hash);
   if (found) await deleteRecordById(env, found.record_id);
 }
@@ -18485,7 +21914,7 @@ async function ephemeralDeleteById(env, recordId) {
   await deleteRecordById(env, recordId);
 }
 async function ephemeralGetFollow(env, opts) {
-  const hash = await sha256Hex(opts.rawKey);
+  const hash = await sha256Hex2(opts.rawKey);
   const found = await findByHash(env, opts.template, opts.hashField, hash, opts.follow);
   if (!found) return null;
   const exp = Number(found.values.exp);
@@ -18513,6 +21942,55 @@ var init_ephemeral_store = __esm({
       status;
     };
     ensuredTemplates = /* @__PURE__ */ new Set();
+  }
+});
+
+// cypher-executor/src/lib/anonymous-trigger.ts
+function markAnonymousCompat(req) {
+  ANON.add(req);
+}
+function isAnonymousCompat(req) {
+  return ANON.has(req);
+}
+function credentialNamesIn2(...parts) {
+  const found = /* @__PURE__ */ new Set();
+  const re = /\{\{\s*credential\.([\w.-]+)\s*\}\}/g;
+  for (const p of parts) {
+    const text = JSON.stringify(p) ?? "";
+    let m;
+    while ((m = re.exec(text)) !== null) found.add(m[1]);
+  }
+  return [...found].sort();
+}
+function sensitivityOf(env, name, graph, config) {
+  const credentials = credentialNamesIn2(graph, config);
+  let senders = 0;
+  try {
+    senders = runSecurityScan(env, [{ name, graph, config }]).inventory.message_senders.length;
+  } catch {
+  }
+  return { sensitive: credentials.length > 0 || senders > 0, credentials, senders };
+}
+function anonymousVerdict(env, name, graph, config) {
+  if (readCallerDecl(graph)) return { blocked: false };
+  const s = sensitivityOf(env, name, graph, config);
+  if (!s.sensitive) return { blocked: false };
+  const why = [
+    s.credentials.length ? `\u7528\u5230\u6191\u8B49\uFF08${s.credentials.map((n) => `{{credential.${n}}}`).join("\u3001")}\uFF09` : "",
+    s.senders ? "\u6703\u5C0D\u5916\u767C\u8A0A" : ""
+  ].filter(Boolean).join("\u3001");
+  return {
+    blocked: true,
+    message: `\u9019\u652F\u5DE5\u4F5C\u6D41${why}\uFF0C\u9810\u8A2D\u4E0D\u63A5\u53D7\u533F\u540D\u89F8\u767C\uFF1A\u8ACB\u5E36 Authorization: Bearer <\u6191\u8B49>\uFF08\u79DF\u6236\u670D\u52D9\u91D1\u9470\u6216\u767B\u5165 session\uFF09\u3002\u771F\u7684\u8981\u516C\u958B\uFF0C\u5728\u5716\u4E0A\u5BA3\u544A caller: true\uFF08\u6216 caller: {required: false}\uFF09\uFF1B\u8981\u9A57\u547C\u53EB\u8005\u5C31\u5BA3\u544A caller: {required: true}\u3002`
+  };
+}
+var ANON;
+var init_anonymous_trigger = __esm({
+  "cypher-executor/src/lib/anonymous-trigger.ts"() {
+    "use strict";
+    init_security_scan();
+    init_caller_verify();
+    ANON = /* @__PURE__ */ new WeakSet();
   }
 });
 
@@ -18571,10 +22049,16 @@ function readCredential(ctx) {
   }
   return { kind: "token", token: s };
 }
-async function resolveCaller(env, tenant2, graph, ctx, waitUntil) {
+async function resolveCaller(env, tenant2, graph, ctx, waitUntil, anon) {
   const base = stripCaller(ctx);
   const decl = readCallerDecl(graph);
-  if (!decl) return { ok: true, context: base };
+  if (!decl) {
+    if (anon?.anonymous) {
+      const v = anonymousVerdict(env, anon.name, graph, anon.config);
+      if (v.blocked) return fail("anonymous_not_allowed", v.message);
+    }
+    return { ok: true, context: base };
+  }
   const cred = readCredential(base);
   let caller;
   if (cred.kind === "none") {
@@ -18598,6 +22082,7 @@ var init_caller_verify = __esm({
     "use strict";
     init_portal_actor();
     init_ephemeral_store();
+    init_anonymous_trigger();
     CALLER_KEY = "_caller";
     SPENT_TEMPLATE = "portal_actor_spent";
     fail = (reason, error) => ({ ok: false, status: 401, error, reason });
@@ -18666,10 +22151,15 @@ var app_system_exports = {};
 __export(app_system_exports, {
   APP_PLACEHOLDERS: () => APP_PLACEHOLDERS,
   APP_UI_STYLES: () => APP_UI_STYLES,
+  APP_WIDGET_HTML_MAX: () => APP_WIDGET_HTML_MAX,
+  APP_WIDGET_MAX: () => APP_WIDGET_MAX,
+  APP_WIDGET_SIZES: () => APP_WIDGET_SIZES,
   APP_WORKFLOW_TRIGGERS: () => APP_WORKFLOW_TRIGGERS,
   DEFAULT_APP_UI_STYLE: () => DEFAULT_APP_UI_STYLE,
   FINAL_RESERVE: () => FINAL_RESERVE,
   FLOW_CANVAS_APP_ID: () => FLOW_CANVAS_APP_ID,
+  HQ_APP_ID: () => HQ_APP_ID,
+  HQ_APP_NAME: () => HQ_APP_NAME,
   INSTALL_REQUEST_BUDGET: () => INSTALL_REQUEST_BUDGET,
   MAX_SKILLS_PER_APP: () => MAX_SKILLS_PER_APP,
   MAX_SKILL_CHARS: () => MAX_SKILL_CHARS,
@@ -18698,8 +22188,11 @@ __export(app_system_exports, {
   getInstalledApp: () => getInstalledApp,
   getInstalledAppLean: () => getInstalledAppLean,
   getKeptUserLayer: () => getKeptUserLayer,
+  hasAppRecord: () => hasAppRecord,
+  hqNotInstalledBody: () => hqNotInstalledBody,
   installApp: () => installApp,
   isFlowCanvasInstalled: () => isFlowCanvasInstalled,
+  isHqInstalled: () => isHqInstalled,
   isPlatformWorkflow: () => isPlatformWorkflow,
   isStudioVisibleApp: () => isStudioVisibleApp,
   launchOf: () => launchOf,
@@ -18723,6 +22216,7 @@ __export(app_system_exports, {
   validateAppDeclaration: () => validateAppDeclaration,
   validateRequires: () => validateRequires,
   validateSkills: () => validateSkills,
+  validateWidgets: () => validateWidgets,
   workflowKvKey: () => workflowKvKey
 });
 function appStore(env) {
@@ -18740,7 +22234,32 @@ function resolveWorkflowTrigger(wf) {
   return extractCronExpr(wf.graph) ? "schedule" : "manual";
 }
 function normalizeRequiredCredentials(requires) {
-  return (requires?.credentials ?? []).map((c) => typeof c === "string" ? { name: c } : { name: c.name, ...c.purpose ? { purpose: c.purpose } : {} });
+  return (requires?.credentials ?? []).map((c) => {
+    const base = typeof c === "string" ? { name: c } : { name: c.name, ...c.purpose ? { purpose: c.purpose } : {} };
+    return isEngineBuiltinCredential(base.name) ? { ...base, builtin: true } : base;
+  });
+}
+function validateWidgets(w) {
+  if (w === void 0) return [];
+  if (!Array.isArray(w)) return ["ui.widgets \u5FC5\u9808\u662F\u9663\u5217"];
+  const errors = [];
+  if (w.length > APP_WIDGET_MAX) errors.push(`ui.widgets \u6700\u591A ${APP_WIDGET_MAX} \u500B\uFF08\u6536\u5230 ${w.length} \u500B\uFF09`);
+  const seen = /* @__PURE__ */ new Set();
+  w.forEach((x, i) => {
+    if (!x || typeof x !== "object") {
+      errors.push(`ui.widgets[${i}] \u5FC5\u9808\u662F\u7269\u4EF6`);
+      return;
+    }
+    const o = x;
+    if (typeof o.id !== "string" || !/^[a-z][a-z0-9_]{0,31}$/.test(o.id)) errors.push(`ui.widgets[${i}].id \u5FC5\u9808\u662F\u5C0F\u5BEB\u82F1\u6578\u8207\u5E95\u7DDA\u3001\u5B57\u6BCD\u958B\u982D\u3001\u6700\u9577 32 \u5B57`);
+    else if (seen.has(o.id)) errors.push(`ui.widgets[${i}].id\u300C${o.id}\u300D\u91CD\u8907`);
+    else seen.add(o.id);
+    if (typeof o.title !== "string" || !o.title.trim() || o.title.length > 20) errors.push(`ui.widgets[${i}].title \u5FC5\u586B\u3001\u6700\u9577 20 \u5B57`);
+    if (typeof o.size !== "string" || !APP_WIDGET_SIZES.includes(o.size)) errors.push(`ui.widgets[${i}].size \u53EA\u80FD\u662F ${APP_WIDGET_SIZES.join("\u3001")}`);
+    if (typeof o.html !== "string" || !o.html.trim()) errors.push(`ui.widgets[${i}].html \u5FC5\u586B\u4E14\u4E0D\u53EF\u7A7A`);
+    else if (o.html.length > APP_WIDGET_HTML_MAX) errors.push(`ui.widgets[${i}].html \u8D85\u904E ${APP_WIDGET_HTML_MAX} \u5B57`);
+  });
+  return errors;
 }
 function validateAppDeclaration(raw2) {
   const errors = [];
@@ -18810,7 +22329,7 @@ function validateAppDeclaration(raw2) {
     } else if (hasUi) errors.push("entry \u662F 'kb' \u7684\u5167\u5EFA\u529F\u80FD\u4E0D\u80FD\u518D\u5E36 ui");
   }
   errors.push(...validatePortalReads(d.portal_reads, Array.isArray(d.workflows) ? d.workflows.map((w) => String(w?.name)) : []));
-  if (d.access !== void 0 && d.access !== "graph") errors.push("access \u53EA\u80FD\u5BEB 'graph'\uFF08\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u77E5\u8B58\u7E3D\u5716\u7684\u4EBA\u770B\uFF09\uFF0C\u4E0D\u5BEB\uFF1D\u4EBA\u4EBA\u770B\u5F97\u5230");
+  if (d.access !== void 0 && d.access !== "graph" && d.access !== "admin") errors.push("access \u53EA\u80FD\u5BEB 'graph'\uFF08\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u77E5\u8B58\u7E3D\u5716\u7684\u4EBA\u770B\uFF09\u6216 'admin'\uFF08\u53EA\u7D66\u7BA1\u7406\u54E1\u770B\uFF09\uFF0C\u4E0D\u5BEB\uFF1D\u4EBA\u4EBA\u770B\u5F97\u5230");
   if (d.entry === void 0 && hasRulebook && !hasWorkflows && !hasUi) {
     errors.push("\u5E36\u898F\u7AE0\u7684 App \u8981\u6709\u81EA\u5DF1\u7684\u756B\u9762\uFF08ui\uFF09\uFF1A\u4F7F\u7528\u8005\u6253\u958B\u5B83\u8981\u770B\u5F97\u5230\u6771\u897F\uFF0C\u4E0D\u80FD\u53EA\u51FA\u73FE\u5728\u5225\u7684 App \u88E1");
   }
@@ -18828,6 +22347,7 @@ function validateAppDeclaration(raw2) {
     if (s !== void 0 && (typeof s !== "string" || !APP_UI_STYLES.includes(s))) {
       errors.push(`ui.style \u53EA\u80FD\u662F ${APP_UI_STYLES.join(" \u6216 ")}\uFF08\u7701\u7565\uFF1D${DEFAULT_APP_UI_STYLE}\uFF0C\u8DDF\u96A8\u5168\u5C40\uFF09`);
     }
+    errors.push(...validateWidgets(d.ui.widgets));
     const ui = d.ui;
     const assetErrors = validateUiAssets(ui.assets);
     errors.push(...assetErrors);
@@ -19093,6 +22613,7 @@ async function copyApp(env, tenant2, srcId, opts = {}) {
     ...src.ui_html ? { ui_html: swap(src.ui_html) } : {},
     ...src.ui_surface ? { ui_surface: src.ui_surface } : {},
     ...src.ui_style ? { ui_style: src.ui_style } : {},
+    ...src.widgets?.length ? { widgets: src.widgets } : {},
     keeps_data: src.keeps_data,
     ...src.requires ? { requires: src.requires } : {},
     ...src.declared ? { declared: src.declared } : {},
@@ -19111,6 +22632,20 @@ async function copyApp(env, tenant2, srcId, opts = {}) {
 }
 async function isFlowCanvasInstalled(env, tenant2) {
   return await getInstalledApp(env, tenant2, FLOW_CANVAS_APP_ID) !== null;
+}
+async function isHqInstalled(env, tenant2) {
+  return await getInstalledApp(env, tenant2, HQ_APP_ID) !== null;
+}
+async function hasAppRecord(env, tenant2, id) {
+  return await appStore(env).get(appKey(tenant2, id), "text") !== null;
+}
+function hqNotInstalledBody() {
+  return {
+    error: `\u9019\u53F0\u9084\u6C92\u5B89\u88DD\u300C${HQ_APP_NAME}\u300D`,
+    code: "hq_not_installed",
+    hint: `\u540C\u4EC1\u5E33\u865F\u3001\u7A3D\u6838\u7D00\u9304\u3001\u5EAB\u7684\u958B\u653E\u7BC4\u570D\u662F\u591A\u4EBA\u5171\u4E8B\u624D\u9700\u8981\u7684\u529F\u80FD\u3002\u8981\u548C\u540C\u4EC1\u5171\u4E8B\u7684\u8A71\uFF0C\u8ACB\u7BA1\u7406\u54E1\u5230\u300CApp \u5E02\u96C6\u300D\u5B89\u88DD\u300C${HQ_APP_NAME}\u300D\u3002`,
+    install: { app: HQ_APP_ID, where: "App \u5E02\u96C6" }
+  };
 }
 function flowCanvasNotInstalledBody() {
   return {
@@ -19307,6 +22842,7 @@ async function ensureAppRecipes(env, recipes, ul) {
   return { ok: true, installed, kept };
 }
 async function findMissingCredentials(env, tenant2, wanted) {
+  wanted = wanted.filter((w) => !isEngineBuiltinCredential(w.name));
   if (wanted.length === 0) return { missing: [], checked: true };
   try {
     const have = new Set((await listCredentialRows(env, String(tenant2))).map((r) => r.name));
@@ -19671,9 +23207,10 @@ ${securityText(scan)}`],
     ui_html: uiHtml,
     ...uiSurface ? { ui_surface: uiSurface } : {},
     ui_style: uiHtml ? decl.ui?.style ?? DEFAULT_APP_UI_STYLE : void 0,
+    ...decl.ui?.widgets?.length ? { widgets: decl.ui.widgets } : {},
     keeps_data: decl.keeps_data,
     ...decl.entry === "kb" && isBuiltinApp(decl.id) ? { entry: "kb" } : {},
-    ...decl.access === "graph" ? { access: "graph" } : {},
+    ...decl.access === "graph" || decl.access === "admin" ? { access: decl.access } : {},
     ...decl.portal_reads?.length ? { portal_reads: decl.portal_reads } : {},
     ...wantedRecipes.length || wantedCreds.length ? { requires: { recipes: wantedRecipes.map((r) => String(r.canonical_id).trim().toLowerCase()), credentials: wantedCreds } } : {},
     ...mcp ? { mcp } : {},
@@ -19719,6 +23256,8 @@ async function uninstallApp(env, tenant2, id) {
     if (keep) {
       const stub = { id, removed: true, keeps_data: true, removed_at: (/* @__PURE__ */ new Date()).toISOString(), user_layer: existing.user_layer };
       await appStore(env).put(appKey(tenant2, id), JSON.stringify(stub));
+    } else if (id === HQ_APP_ID) {
+      await appStore(env).put(appKey(tenant2, id), JSON.stringify({ id, removed: true, keeps_data: false, removed_at: (/* @__PURE__ */ new Date()).toISOString() }));
     } else {
       await appStore(env).delete(appKey(tenant2, id));
     }
@@ -19838,7 +23377,8 @@ function summarizeApp(app2) {
     icon,
     builtin: isBuiltinApp(app2.id),
     ...app2.entry === "kb" && isBuiltinApp(app2.id) ? { entry: "kb" } : {},
-    ...app2.access === "graph" ? { access: "graph" } : {},
+    ...app2.access === "graph" || app2.access === "admin" ? { access: app2.access } : {},
+    ...app2.widgets?.length ? { widgets: app2.widgets.map((w) => ({ id: w.id, title: w.title, size: w.size })) } : {},
     origin: app2.origin ?? "market",
     tier: studioTierOf(app2),
     ...app2.author ? { author: app2.author } : {},
@@ -19866,6 +23406,9 @@ function detailApp(app2) {
     has_ui: app2.has_ui,
     ui_html: app2.ui_html,
     ...app2.ui_surface ? { ui_surface: app2.ui_surface } : {},
+    ...app2.widgets?.length ? { widgets: app2.widgets } : {},
+    ...app2.requires ? { requires: { recipes: app2.requires.recipes ?? [], credentials: normalizeRequiredCredentials({ credentials: app2.requires.credentials ?? [] }) } } : {},
+    ...app2.author ? { author: app2.author } : {},
     // 舊安裝態（v0.1 裝的 App）沒有這一欄——一律當「跟隨全局」，不是「維持原樣」。
     // 那正是 leo 抱怨的那個狀態，預設值要把它修好，不是把它保留下來。
     ui_style: app2.ui_style ?? DEFAULT_APP_UI_STYLE,
@@ -19883,10 +23426,11 @@ function detailApp(app2) {
     ...l.run_action ? { run_action: l.run_action } : {}
   };
 }
-var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, ID_RE, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
+var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES, APP_WIDGET_MAX, APP_WIDGET_HTML_MAX, ID_RE, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, HQ_APP_ID, HQ_APP_NAME, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
+    init_builtin_credentials();
     init_app_portal_reads();
     init_builtin_ids();
     init_dataflow_graph();
@@ -19915,6 +23459,9 @@ var init_app_system = __esm({
     APP_WORKFLOW_TRIGGERS = ["manual", "schedule", "event"];
     APP_UI_STYLES = ["inherit", "own"];
     DEFAULT_APP_UI_STYLE = "inherit";
+    APP_WIDGET_SIZES = ["1x1", "2x1", "2x2"];
+    APP_WIDGET_MAX = 4;
+    APP_WIDGET_HTML_MAX = 65536;
     ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
     SKILL_TEMPLATE = "agent-skill";
     MAX_SKILLS_PER_APP = 50;
@@ -19927,6 +23474,8 @@ var init_app_system = __esm({
     RULES_APP_ID = "company_rules";
     RULES_APP_NAME = "\u898F\u7AE0";
     STUDIO_APP_ICON = "\u{1F9F0}";
+    HQ_APP_ID = "hq";
+    HQ_APP_NAME = "HQ";
     STUDIO_SHARED_TIERS = ["mine", "others"];
     STUDIO_SYSTEM_APP_IDS = [FLOW_CANVAS_APP_ID];
     PLATFORM_WORKFLOW_NAMES = /* @__PURE__ */ new Set([
@@ -20228,18 +23777,27 @@ function recipeCredentialNames(r) {
   scan(r.body_template);
   return [...names];
 }
-async function recipeAuthSecretNames(r, kv, cache4) {
+async function recipeAuthSecretNames(r, kv, cache5) {
   if (r.auth === "binding") return [];
   const service = r.auth_service || r.canonical_id;
   if (!service) return [];
-  let pending = cache4?.get(service);
+  let pending = cache5?.get(service);
   if (!pending) {
     pending = resolveAuthRecipe(service, kv).catch(() => null);
-    cache4?.set(service, pending);
+    cache5?.set(service, pending);
   }
   const ar = await pending;
   if (!ar || !DISPATCHABLE_AUTH_PRIMITIVES.has(ar.primitive)) return [];
   return (ar.required_secrets ?? []).filter((s) => s?.key && !s.optional).map((s) => s.key);
+}
+function validChatDecl(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const d = v;
+  if (typeof d.description !== "string" || !d.description.trim()) return false;
+  if (d.input_schema !== void 0 && (typeof d.input_schema !== "object" || d.input_schema === null || Array.isArray(d.input_schema))) return false;
+  if (d.fixed !== void 0 && (typeof d.fixed !== "object" || d.fixed === null || Array.isArray(d.fixed))) return false;
+  if (d.workflow !== void 0 && (typeof d.workflow !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(d.workflow))) return false;
+  return true;
 }
 async function installRecipeRecord(kv, recipe) {
   const uuid = recipe.uuid;
@@ -20280,6 +23838,7 @@ async function upsertPrivateRecipe(kv, body2) {
     binding_name: body2.binding_name,
     auth_service: body2.auth_service,
     credentials_required: body2.credentials_required,
+    chat: validChatDecl(body2.chat) ? body2.chat : void 0,
     created_at: existing?.created_at ?? now2,
     updated_at: now2
   };
@@ -20340,7 +23899,7 @@ var init_recipes = __esm({
     init_hash();
     init_endpoints();
     init_credential_verify();
-    recipesRouter = new Hono2();
+    recipesRouter = new Hono3();
     DISPATCHABLE_AUTH_PRIMITIVES = /* @__PURE__ */ new Set(["static_key", "service_account", "oauth2"]);
     kIdxCanonical = (canonicalId) => `idx:canonical:${canonicalId}`;
     kIdxInstalled = (canonicalId) => `idx:installed:${canonicalId}`;
@@ -20586,6 +24145,7 @@ var init_recipes = __esm({
           // 密鑰本身不進 recipe（D36，credential 只帶名字）：只收它在 credential 中心的名字（client_secret_key）。
           client_secret: "",
           ...typeof o.authorize_endpoint === "string" ? { authorize_endpoint: o.authorize_endpoint } : {},
+          ...typeof o.authorize_params === "string" && o.authorize_params ? { authorize_params: o.authorize_params } : {},
           ...typeof o.client_secret_key === "string" ? { client_secret_key: o.client_secret_key } : {},
           ...Array.isArray(o.scopes) ? { scopes: o.scopes.filter((x) => typeof x === "string") } : {}
         };
@@ -20720,6 +24280,209 @@ var init_recipe_payload = __esm({
   }
 });
 
+// cypher-executor/src/lib/extract-ai-providers.ts
+function findProvider(id) {
+  return EXTRACT_AI_PROVIDERS.find((p) => p.id === id);
+}
+function extractAiProviderSeeds() {
+  return EXTRACT_AI_PROVIDERS.filter((p) => p.kind === "http").map((p) => {
+    const body_template = {
+      model: "{{model}}",
+      messages: "{{messages}}",
+      max_tokens: "{{max_tokens}}",
+      temperature: "{{temperature}}",
+      response_format: "{{response_format}}"
+    };
+    return {
+      canonical_id: p.id,
+      display_name: `\u8403\u53D6 AI\uFF1A${p.label}`,
+      description: `${p.description}` + (p.credential ? ` \u91D1\u9470\u8D70 credential\u300C${p.credential}\u300D${p.key === "optional" ? "\uFF08\u9078\u586B\uFF0C\u6709\u8A2D\u624D\u5E36 Authorization\uFF09" : ""}\u3002` : ""),
+      endpoint: p.chat_url ?? "{{base_url}}/v1/chat/completions",
+      method: "POST",
+      ...p.credential ? { headers: { Authorization: `Bearer {{credential.${p.credential}}}` } } : {},
+      body_template,
+      response_map: { text_path: "choices.0.message.content" }
+    };
+  });
+}
+var GENERIC_OPENAI_COMPAT_ID, GENERIC_OPENAI_COMPAT_CREDENTIAL, LEMONADE_ID, LEMONADE_CREDENTIAL, EXTRACT_AI_PROVIDERS;
+var init_extract_ai_providers = __esm({
+  "cypher-executor/src/lib/extract-ai-providers.ts"() {
+    "use strict";
+    GENERIC_OPENAI_COMPAT_ID = "extract_ai_openai_compat";
+    GENERIC_OPENAI_COMPAT_CREDENTIAL = "extract_ai_api_key";
+    LEMONADE_ID = "extract_ai_lemonade";
+    LEMONADE_CREDENTIAL = "extract_ai_lemonade_key";
+    EXTRACT_AI_PROVIDERS = [
+      {
+        id: "extract_ai_workers_ai",
+        label: "Cloudflare Workers AI\uFF08\u514D\u91D1\u9470\uFF0C\u9810\u8A2D\uFF09",
+        group: "cloud",
+        kind: "binding",
+        key: "none",
+        live_binding: true,
+        // 精選清單只當後備：正常情況下選單是這個帳號此刻叫得到的全部文字模型（env.AI.models() 現場列，#357）
+        models: [
+          { id: "@cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B\uFF08\u9810\u8A2D\uFF09" },
+          { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B" },
+          { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
+          { id: "@cf/google/gemma-3-12b-it", label: "Gemma 3 12B" }
+        ],
+        description: "CF \u96F2\u9810\u8A2D\u3002\u8D70 env.AI binding\uFF0C\u4E0D\u9700\u8981\u4EFB\u4F55\u91D1\u9470\u3002\u4F01\u696D\u79C1\u6709\u96F2\u6C92\u6709\u9019\u500B binding \u21D2 \u8ACB\u6539\u9078\u5225\u5BB6\u3002"
+      },
+      {
+        id: "extract_ai_openai",
+        label: "OpenAI",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.openai.com/v1/chat/completions",
+        models_url: "https://api.openai.com/v1/models",
+        models: [{ id: "gpt-4o-mini" }, { id: "gpt-4o" }, { id: "gpt-4.1-mini" }, { id: "gpt-4.1" }],
+        credential: "extract_ai_openai_key",
+        description: "OpenAI \u5B98\u65B9 API\u3002"
+      },
+      {
+        id: "extract_ai_anthropic",
+        label: "Anthropic Claude",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.anthropic.com/v1/chat/completions",
+        models_url: "https://api.anthropic.com/v1/models",
+        models_headers: { "anthropic-version": "2023-06-01" },
+        models: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-5" }, { id: "claude-opus-5-5" }],
+        credential: "extract_ai_anthropic_key",
+        description: "Anthropic \u7684 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\u3002"
+      },
+      {
+        id: "extract_ai_gemini",
+        label: "Google Gemini",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        models_url: "https://generativelanguage.googleapis.com/v1beta/openai/models",
+        models: [{ id: "gemini-2.5-flash" }, { id: "gemini-2.5-pro" }, { id: "gemini-2.0-flash" }],
+        credential: "extract_ai_gemini_key",
+        description: "Google AI Studio \u7684 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\u3002"
+      },
+      {
+        id: "extract_ai_groq",
+        label: "Groq",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.groq.com/openai/v1/chat/completions",
+        models_url: "https://api.groq.com/openai/v1/models",
+        models: [{ id: "llama-3.3-70b-versatile" }, { id: "llama-3.1-8b-instant" }],
+        credential: "extract_ai_groq_key",
+        description: "Groq \u96F2\u7AEF\u63A8\u8AD6\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
+      },
+      {
+        id: "extract_ai_openrouter",
+        label: "OpenRouter",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://openrouter.ai/api/v1/chat/completions",
+        models_url: "https://openrouter.ai/api/v1/models",
+        models: [
+          { id: "openai/gpt-4o-mini" },
+          { id: "anthropic/claude-sonnet-4.5" },
+          { id: "google/gemini-2.5-flash" },
+          { id: "meta-llama/llama-3.3-70b-instruct" }
+        ],
+        credential: "extract_ai_openrouter_key",
+        description: "OpenRouter \u805A\u5408\uFF08\u4E00\u628A\u91D1\u9470\u901A\u591A\u5BB6\u6A21\u578B\uFF09\u3002"
+      },
+      {
+        id: "extract_ai_deepseek",
+        label: "DeepSeek",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.deepseek.com/chat/completions",
+        models_url: "https://api.deepseek.com/models",
+        models: [{ id: "deepseek-chat" }, { id: "deepseek-reasoner" }],
+        credential: "extract_ai_deepseek_key",
+        description: "DeepSeek \u5B98\u65B9 API\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
+      },
+      {
+        id: "extract_ai_mistral",
+        label: "Mistral",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.mistral.ai/v1/chat/completions",
+        models_url: "https://api.mistral.ai/v1/models",
+        models: [{ id: "mistral-small-latest" }, { id: "mistral-large-latest" }],
+        credential: "extract_ai_mistral_key",
+        description: "Mistral La Plateforme\u3002"
+      },
+      {
+        id: "extract_ai_xai",
+        label: "xAI Grok",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.x.ai/v1/chat/completions",
+        models_url: "https://api.x.ai/v1/models",
+        models: [{ id: "grok-3-mini" }, { id: "grok-3" }],
+        credential: "extract_ai_xai_key",
+        description: "xAI \u5B98\u65B9 API\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
+      },
+      {
+        id: "extract_ai_together",
+        label: "Together AI",
+        group: "hosted",
+        kind: "http",
+        key: "required",
+        chat_url: "https://api.together.xyz/v1/chat/completions",
+        models_url: "https://api.together.xyz/v1/models",
+        models: [{ id: "meta-llama/Llama-3.3-70B-Instruct-Turbo" }, { id: "Qwen/Qwen2.5-72B-Instruct-Turbo" }],
+        credential: "extract_ai_together_key",
+        description: "Together AI \u958B\u6E90\u6A21\u578B\u8A17\u7BA1\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
+      },
+      {
+        id: "extract_ai_ollama",
+        label: "Ollama\uFF08\u5730\u7AEF\uFF09",
+        group: "local",
+        kind: "http",
+        key: "optional",
+        needs_base_url: true,
+        default_base_url: "http://localhost:11434",
+        models: [],
+        credential: "extract_ai_ollama_key",
+        description: "\u5730\u7AEF\u6216\u5167\u7DB2\u7684 Ollama\u3002\u91D1\u9470\u901A\u5E38\u4E0D\u9700\u8981\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
+      },
+      {
+        id: LEMONADE_ID,
+        label: "Lemonade\uFF08\u5730\u7AEF\uFF09",
+        group: "local",
+        kind: "http",
+        key: "optional",
+        needs_base_url: true,
+        default_base_url: "http://localhost:13305",
+        models: [],
+        credential: LEMONADE_CREDENTIAL,
+        description: "\u5730\u7AEF\u6216\u5167\u7DB2\u7684 Lemonade\uFF08\u5B83\u8B1B OpenAI \u7684\u8A9E\u8A00\uFF0C\u6240\u4EE5\u9019\u88E1\u5E6B\u4F60\u8A2D\u597D\u4E86\uFF09\u3002\u586B\u4E3B\u6A5F\u7DB2\u5740\u5C31\u597D\uFF08\u65B0\u7248\u9810\u8A2D\u57E0 13305\uFF0C\u820A\u7248 8000\uFF09\uFF0C\u5F8C\u9762\u4E0D\u7528\u52A0 /v1\uFF1B\u65B0\u820A\u7248\u90FD\u8A8D\u5F97\u3002Lemonade \u6709\u8A2D\u91D1\u9470\u624D\u9700\u8981\u586B\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
+      },
+      {
+        id: GENERIC_OPENAI_COMPAT_ID,
+        label: "\u5176\u4ED6 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\uFF08vLLM\uFF0FLM Studio\uFF0F\u81EA\u5EFA\uFF09",
+        group: "local",
+        kind: "http",
+        key: "optional",
+        needs_base_url: true,
+        models: [],
+        credential: GENERIC_OPENAI_COMPAT_CREDENTIAL,
+        description: "\u4EFB\u4F55\u5BE6\u4F5C /v1/chat/completions \u7684\u7AEF\u9EDE\u3002\u91D1\u9470\u9078\u586B\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
+      }
+    ];
+  }
+});
+
 // cypher-executor/src/lib/self-dispatch.ts
 function disabled(env) {
   return /^(0|off|false|no)$/i.test(String(env.SELF_DISPATCH_MODE ?? "").trim());
@@ -20751,15 +24514,15 @@ var init_self_dispatch = __esm({
 
 // cypher-executor/src/lib/bg-dispatch.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
-function hex3(buf) {
+function hex4(buf) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function sha256Hex2(s) {
-  return hex3(await crypto.subtle.digest("SHA-256", enc3.encode(s)));
+async function sha256Hex3(s) {
+  return hex4(await crypto.subtle.digest("SHA-256", enc4.encode(s)));
 }
 async function hmacHex2(secret, msg2) {
-  const key = await crypto.subtle.importKey("raw", enc3.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return hex3(await crypto.subtle.sign("HMAC", key, enc3.encode(msg2)));
+  const key = await crypto.subtle.importKey("raw", enc4.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex4(await crypto.subtle.sign("HMAC", key, enc4.encode(msg2)));
 }
 function eq(a, b) {
   if (a.length !== b.length) return false;
@@ -20791,7 +24554,7 @@ async function dispatchBackground(env, body2, nowMs = Date.now()) {
   if (depth > MAX_BG_DEPTH || nowMs - t0 > MAX_BG_CHAIN_MS) return false;
   const text = JSON.stringify(body2);
   const meta = { depth, t0, ts: nowMs };
-  const sig2 = await hmacHex2(secretOf(env), message2(meta, await sha256Hex2(text)));
+  const sig2 = await hmacHex2(secretOf(env), message2(meta, await sha256Hex3(text)));
   try {
     const origin2 = env.SELF_ORIGIN || "https://self.invalid";
     const res = await env.SELF.fetch(new Request(`${origin2}/internal/bg-run`, {
@@ -20817,7 +24580,7 @@ async function verifyBackground(env, headers, text, nowMs = Date.now()) {
   const meta = { depth: Number(headers.get("x-bg-depth")), t0: Number(headers.get("x-bg-t0")), ts: Number(headers.get("x-bg-ts")) };
   const sig2 = (headers.get("x-bg-sig") ?? "").trim();
   if (!sig2 || ![meta.depth, meta.t0, meta.ts].every((n) => Number.isFinite(n) && n > 0)) return { ok: false, status: 401, error: "unauthorized" };
-  const want = await hmacHex2(secret, message2(meta, await sha256Hex2(text)));
+  const want = await hmacHex2(secret, message2(meta, await sha256Hex3(text)));
   if (!eq(sig2, want)) return { ok: false, status: 401, error: "unauthorized" };
   if (Math.abs(nowMs - meta.ts) > BG_SIG_TTL_SEC * 1e3) return { ok: false, status: 401, error: "expired" };
   if (meta.depth > MAX_BG_DEPTH || nowMs - meta.t0 > MAX_BG_CHAIN_MS) return { ok: false, status: 429, error: "chain_limit" };
@@ -20834,7 +24597,7 @@ async function verifyBackground(env, headers, text, nowMs = Date.now()) {
   }
   return { ok: true, meta, body: body2 };
 }
-var MAX_BG_DEPTH, MAX_BG_CHAIN_MS, BG_SIG_TTL_SEC, DOMAIN2, enc3, chainStore;
+var MAX_BG_DEPTH, MAX_BG_CHAIN_MS, BG_SIG_TTL_SEC, DOMAIN2, enc4, chainStore;
 var init_bg_dispatch = __esm({
   "cypher-executor/src/lib/bg-dispatch.ts"() {
     "use strict";
@@ -20842,12 +24605,23 @@ var init_bg_dispatch = __esm({
     MAX_BG_CHAIN_MS = 15 * 60 * 1e3;
     BG_SIG_TTL_SEC = 60;
     DOMAIN2 = "arcrun-bg-run-v1";
-    enc3 = new TextEncoder();
+    enc4 = new TextEncoder();
     chainStore = new AsyncLocalStorage2();
   }
 });
 
 // cypher-executor/src/lib/component-loader.ts
+var component_loader_exports = {};
+__export(component_loader_exports, {
+  RUNTIME_NATIVE_COMPONENT_IDS: () => RUNTIME_NATIVE_COMPONENT_IDS,
+  WASM_HTTP_RUNNER_IDS: () => WASM_HTTP_RUNNER_IDS,
+  aiRecipeAudit: () => aiRecipeAudit,
+  createComponentLoader: () => createComponentLoader,
+  createWorkflowLoader: () => createWorkflowLoader,
+  loadWorkflowGraph: () => loadWorkflowGraph,
+  runTriggeredWorkflow: () => runTriggeredWorkflow,
+  wasmWorkerUrl: () => wasmWorkerUrl
+});
 function wasmWorkerUrl(canonicalId, subdomain) {
   const kebab = canonicalId.replace(/_/g, "-");
   return `https://arcrun-${kebab}.${subdomain}.workers.dev`;
@@ -21010,7 +24784,35 @@ function makeLogicRunner(canonicalId, env) {
   return makeHttpRunner(componentUrl(canonicalId, env));
 }
 function pickRecipeRunner(recipe, env) {
-  return recipe.auth === "binding" ? makeBindingRecipeRunner(recipe, env) : makeRecipeRunner(recipe, env);
+  return withAiAuditRecord(
+    recipe,
+    env,
+    recipe.auth === "binding" ? makeBindingRecipeRunner(recipe, env) : makeRecipeRunner(recipe, env)
+  );
+}
+function aiRecipeAudit(recipe, ctx) {
+  const isBinding = recipe.auth === "binding" && (recipe.binding_name ?? "AI") === "AI";
+  if (!isBinding && !AI_RECIPE_IDS.has(recipe.canonical_id)) return null;
+  if (isBinding) return { p: recipe.canonical_id, m: String(recipe.endpoint ?? "") };
+  const base = typeof ctx.base_url === "string" ? ctx.base_url : "";
+  const x = hostOfUrl(String(recipe.endpoint ?? "").replace(/\{\{base_url\}\}/g, base));
+  return { p: recipe.canonical_id, m: typeof ctx.model === "string" ? ctx.model : "", ...x ? { x } : {} };
+}
+function withAiAuditRecord(recipe, env, runner) {
+  if (!(recipe.auth === "binding" || AI_RECIPE_IDS.has(recipe.canonical_id))) return runner;
+  return async (ctx) => {
+    const info2 = aiRecipeAudit(recipe, ctx && typeof ctx === "object" ? ctx : {});
+    if (!info2) return runner(ctx);
+    const t0 = Date.now();
+    let ok = false;
+    try {
+      const out = await runner(ctx);
+      ok = !(out && typeof out === "object" && out.success === false);
+      return out;
+    } finally {
+      recordAiCall(env, { ...info2, s: "wf", ok, ms: Date.now() - t0 });
+    }
+  };
 }
 function makeBindingRecipeRunner(recipe, env) {
   return async (ctx) => {
@@ -21141,7 +24943,7 @@ async function readBodyOnce(res) {
     return text;
   }
 }
-var LOGIC_BINDING_MAP;
+var LOGIC_BINDING_MAP, AI_RECIPE_IDS;
 var init_component_loader = __esm({
   "cypher-executor/src/lib/component-loader.ts"() {
     "use strict";
@@ -21152,6 +24954,8 @@ var init_component_loader = __esm({
     init_schemas();
     init_recipe_payload();
     init_endpoints();
+    init_ai_audit();
+    init_extract_ai_providers();
     init_self_dispatch();
     init_bg_dispatch();
     init_kbdb_trace();
@@ -21171,6 +24975,7 @@ var init_component_loader = __esm({
       date_ops: "SVC_DATE_OPS",
       validate_json: "SVC_VALIDATE_JSON"
     };
+    AI_RECIPE_IDS = /* @__PURE__ */ new Set(["workers_ai_chat", "claude_api", ...EXTRACT_AI_PROVIDERS.map((p) => p.id)]);
   }
 });
 
@@ -21571,14 +25376,14 @@ function randomHex2(bytes) {
   crypto.getRandomValues(arr);
   return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function sha256Hex3(input) {
+async function sha256Hex4(input) {
   const data = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function hashPassword(password, salt) {
   let h = `${salt}:${password}`;
-  for (let i = 0; i < 3; i++) h = await sha256Hex3(h);
+  for (let i = 0; i < 3; i++) h = await sha256Hex4(h);
   return h;
 }
 function tenantOf(c) {
@@ -21623,7 +25428,7 @@ var init_console_auth = __esm({
     init_ephemeral_store();
     init_tenant();
     init_kbdb_proxy_auth();
-    consoleAuthRouter = new Hono2();
+    consoleAuthRouter = new Hono3();
     SESSION_TEMPLATE = "console_session";
     SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
     consoleAuthRouter.get("/console/auth-status", async (c) => {
@@ -21762,19 +25567,19 @@ var init_console_auth = __esm({
 });
 
 // cypher-executor/src/lib/battery.ts
-function num2(n) {
+function num3(n) {
   const v = typeof n === "number" ? n : Number(n);
   return Number.isFinite(v) ? v : 0;
 }
 function monthPaid(m) {
   if (!m) return null;
-  const incR = num2(m.paid_included_rows_read);
-  const incW = num2(m.paid_included_rows_written);
+  const incR = num3(m.paid_included_rows_read);
+  const incW = num3(m.paid_included_rows_written);
   if (incR <= 0 || incW <= 0) return null;
-  const pr = num2(m.rows_read) / incR * 100;
-  const pw = num2(m.rows_written) / incW * 100;
-  const overR = Math.max(0, num2(m.rows_read) - incR);
-  const overW = Math.max(0, num2(m.rows_written) - incW);
+  const pr = num3(m.rows_read) / incR * 100;
+  const pw = num3(m.rows_written) / incW * 100;
+  const overR = Math.max(0, num3(m.rows_read) - incR);
+  const overW = Math.max(0, num3(m.rows_written) - incW);
   const usd = overR / 1e6 * PAID_PRICE_PER_MILLION_READ + overW / 1e6 * PAID_PRICE_PER_MILLION_WRITTEN;
   return { used: Math.max(pr, pw), usd: Math.round(usd * 100) / 100 };
 }
@@ -21782,8 +25587,8 @@ function computeBattery(input) {
   const paidMonth = monthPaid(input.month);
   const isPaid = paidMonth !== null && (input.brake_enabled === false || input.month?.exceeded_free_daily === true || input.kbdb_plan === "paid");
   const reset_at = (isPaid ? input.month?.next_reset_at : null) ?? input.reset_at ?? null;
-  const d1Used = isPaid ? paidMonth.used : Math.max(num2(input.percent_written), num2(input.percent_read));
-  const aiUsed = num2(input.percent_ai);
+  const d1Used = isPaid ? paidMonth.used : Math.max(num3(input.percent_written), num3(input.percent_read));
+  const aiUsed = num3(input.percent_ai);
   const limiting = aiUsed > d1Used ? "ai" : "d1";
   const rawUsed = Math.max(d1Used, aiUsed);
   const used = Math.min(100, Math.max(0, rawUsed));
@@ -22067,24 +25872,24 @@ async function getCfMonth(env, now2, f = fetch) {
   const accountId = env.CF_ACCOUNT_ID || "";
   if (!token || !accountId) return null;
   const key = `${accountId}|${token.slice(-6)}`;
-  if (cache && cache.key === key && now2 - cache.at < CF_LIVE_TTL_MS) return cache.data;
+  if (cache2 && cache2.key === key && now2 - cache2.at < CF_LIVE_TTL_MS) return cache2.data;
   let data = null;
   try {
     data = await fetchCfAnalytics(token, accountId, now2, f);
   } catch (e) {
     console.warn("[cf-live] CF \u5206\u6790\u8B80\u4E0D\u5230\uFF1A", e instanceof Error ? e.message : e);
   }
-  cache = { key, at: now2, data };
+  cache2 = { key, at: now2, data };
   return data;
 }
-var CF_LIVE_TTL_MS, cache;
+var CF_LIVE_TTL_MS, cache2;
 var init_cf_live = __esm({
   "cypher-executor/src/lib/cf-live.ts"() {
     "use strict";
     init_endpoints();
     init_cf_usage();
     CF_LIVE_TTL_MS = 6e4;
-    cache = null;
+    cache2 = null;
   }
 });
 
@@ -22127,6 +25932,64 @@ var init_ai_brake = __esm({
     init_cf_usage();
     init_cf_live();
     AI_BRAKE_LIMIT = AI_DAILY_FREE_NEURONS;
+  }
+});
+
+// cypher-executor/src/lib/ai-audit-turn.ts
+function ownerOf(env) {
+  try {
+    return String(knowledgeOwner(env));
+  } catch {
+    return void 0;
+  }
+}
+async function failureNote(res) {
+  try {
+    const j = await res.clone().json();
+    const code = typeof j?.code === "string" ? j.code.slice(0, 60) : "";
+    return code ? `HTTP ${res.status} ${code}` : `HTTP ${res.status}`;
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+async function auditAiTurnEnd(env, workflowId, t0, res, ctx) {
+  try {
+    const a = env.__aiAudit;
+    const hasTurnCalls = !!a && a.calls.some((c) => c.s !== "wf");
+    if (!a || !hasTurnCalls && !a.stuck) return res;
+    const failed = res.status >= 400;
+    const write = writeExecutionVerdict(
+      env,
+      workflowId,
+      [],
+      failed ? "failed" : "success",
+      Date.now() - t0,
+      failed ? await failureNote(res) : "",
+      void 0,
+      ownerOf(env),
+      env.__kbdbTally,
+      void 0,
+      "turn"
+    );
+    if (ctx) ctx.waitUntil(write);
+    else await write;
+  } catch {
+  }
+  return res;
+}
+async function auditLeftoverAi(env, t0, res, ctx) {
+  const first = env.__aiAudit?.calls.find((c) => c.s !== "wf");
+  if (!first) return res;
+  return auditAiTurnEnd(env, `ai:${first.s}`.slice(0, 60), t0, res, ctx);
+}
+var AI_TURN_CHAT, AI_TURN_EXTRACT;
+var init_ai_audit_turn = __esm({
+  "cypher-executor/src/lib/ai-audit-turn.ts"() {
+    "use strict";
+    init_execution_logger();
+    init_tenant();
+    AI_TURN_CHAT = "portal:chat";
+    AI_TURN_EXTRACT = "portal:extract";
   }
 });
 
@@ -22187,7 +26050,7 @@ function randomHex3(bytes) {
   crypto.getRandomValues(arr);
   return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function sha256Hex4(input) {
+async function sha256Hex5(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -22404,209 +26267,6 @@ var init_portal_seeds = __esm({
           "machine"
         ],
         created_by: "system"
-      }
-    ];
-  }
-});
-
-// cypher-executor/src/lib/extract-ai-providers.ts
-function findProvider(id) {
-  return EXTRACT_AI_PROVIDERS.find((p) => p.id === id);
-}
-function extractAiProviderSeeds() {
-  return EXTRACT_AI_PROVIDERS.filter((p) => p.kind === "http").map((p) => {
-    const body_template = {
-      model: "{{model}}",
-      messages: "{{messages}}",
-      max_tokens: "{{max_tokens}}",
-      temperature: "{{temperature}}",
-      response_format: "{{response_format}}"
-    };
-    return {
-      canonical_id: p.id,
-      display_name: `\u8403\u53D6 AI\uFF1A${p.label}`,
-      description: `${p.description}` + (p.credential ? ` \u91D1\u9470\u8D70 credential\u300C${p.credential}\u300D${p.key === "optional" ? "\uFF08\u9078\u586B\uFF0C\u6709\u8A2D\u624D\u5E36 Authorization\uFF09" : ""}\u3002` : ""),
-      endpoint: p.chat_url ?? "{{base_url}}/v1/chat/completions",
-      method: "POST",
-      ...p.credential ? { headers: { Authorization: `Bearer {{credential.${p.credential}}}` } } : {},
-      body_template,
-      response_map: { text_path: "choices.0.message.content" }
-    };
-  });
-}
-var GENERIC_OPENAI_COMPAT_ID, GENERIC_OPENAI_COMPAT_CREDENTIAL, LEMONADE_ID, LEMONADE_CREDENTIAL, EXTRACT_AI_PROVIDERS;
-var init_extract_ai_providers = __esm({
-  "cypher-executor/src/lib/extract-ai-providers.ts"() {
-    "use strict";
-    GENERIC_OPENAI_COMPAT_ID = "extract_ai_openai_compat";
-    GENERIC_OPENAI_COMPAT_CREDENTIAL = "extract_ai_api_key";
-    LEMONADE_ID = "extract_ai_lemonade";
-    LEMONADE_CREDENTIAL = "extract_ai_lemonade_key";
-    EXTRACT_AI_PROVIDERS = [
-      {
-        id: "extract_ai_workers_ai",
-        label: "Cloudflare Workers AI\uFF08\u514D\u91D1\u9470\uFF0C\u9810\u8A2D\uFF09",
-        group: "cloud",
-        kind: "binding",
-        key: "none",
-        live_binding: true,
-        // 精選清單只當後備：正常情況下選單是這個帳號此刻叫得到的全部文字模型（env.AI.models() 現場列，#357）
-        models: [
-          { id: "@cf/meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout 17B\uFF08\u9810\u8A2D\uFF09" },
-          { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", label: "Llama 3.3 70B" },
-          { id: "@cf/mistralai/mistral-small-3.1-24b-instruct", label: "Mistral Small 3.1 24B" },
-          { id: "@cf/google/gemma-3-12b-it", label: "Gemma 3 12B" }
-        ],
-        description: "CF \u96F2\u9810\u8A2D\u3002\u8D70 env.AI binding\uFF0C\u4E0D\u9700\u8981\u4EFB\u4F55\u91D1\u9470\u3002\u4F01\u696D\u79C1\u6709\u96F2\u6C92\u6709\u9019\u500B binding \u21D2 \u8ACB\u6539\u9078\u5225\u5BB6\u3002"
-      },
-      {
-        id: "extract_ai_openai",
-        label: "OpenAI",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.openai.com/v1/chat/completions",
-        models_url: "https://api.openai.com/v1/models",
-        models: [{ id: "gpt-4o-mini" }, { id: "gpt-4o" }, { id: "gpt-4.1-mini" }, { id: "gpt-4.1" }],
-        credential: "extract_ai_openai_key",
-        description: "OpenAI \u5B98\u65B9 API\u3002"
-      },
-      {
-        id: "extract_ai_anthropic",
-        label: "Anthropic Claude",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.anthropic.com/v1/chat/completions",
-        models_url: "https://api.anthropic.com/v1/models",
-        models_headers: { "anthropic-version": "2023-06-01" },
-        models: [{ id: "claude-haiku-5-5" }, { id: "claude-sonnet-5-5" }, { id: "claude-opus-5-5" }],
-        credential: "extract_ai_anthropic_key",
-        description: "Anthropic \u7684 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\u3002"
-      },
-      {
-        id: "extract_ai_gemini",
-        label: "Google Gemini",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        models_url: "https://generativelanguage.googleapis.com/v1beta/openai/models",
-        models: [{ id: "gemini-2.5-flash" }, { id: "gemini-2.5-pro" }, { id: "gemini-2.0-flash" }],
-        credential: "extract_ai_gemini_key",
-        description: "Google AI Studio \u7684 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\u3002"
-      },
-      {
-        id: "extract_ai_groq",
-        label: "Groq",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.groq.com/openai/v1/chat/completions",
-        models_url: "https://api.groq.com/openai/v1/models",
-        models: [{ id: "llama-3.3-70b-versatile" }, { id: "llama-3.1-8b-instant" }],
-        credential: "extract_ai_groq_key",
-        description: "Groq \u96F2\u7AEF\u63A8\u8AD6\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
-      },
-      {
-        id: "extract_ai_openrouter",
-        label: "OpenRouter",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://openrouter.ai/api/v1/chat/completions",
-        models_url: "https://openrouter.ai/api/v1/models",
-        models: [
-          { id: "openai/gpt-4o-mini" },
-          { id: "anthropic/claude-sonnet-4.5" },
-          { id: "google/gemini-2.5-flash" },
-          { id: "meta-llama/llama-3.3-70b-instruct" }
-        ],
-        credential: "extract_ai_openrouter_key",
-        description: "OpenRouter \u805A\u5408\uFF08\u4E00\u628A\u91D1\u9470\u901A\u591A\u5BB6\u6A21\u578B\uFF09\u3002"
-      },
-      {
-        id: "extract_ai_deepseek",
-        label: "DeepSeek",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.deepseek.com/chat/completions",
-        models_url: "https://api.deepseek.com/models",
-        models: [{ id: "deepseek-chat" }, { id: "deepseek-reasoner" }],
-        credential: "extract_ai_deepseek_key",
-        description: "DeepSeek \u5B98\u65B9 API\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
-      },
-      {
-        id: "extract_ai_mistral",
-        label: "Mistral",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.mistral.ai/v1/chat/completions",
-        models_url: "https://api.mistral.ai/v1/models",
-        models: [{ id: "mistral-small-latest" }, { id: "mistral-large-latest" }],
-        credential: "extract_ai_mistral_key",
-        description: "Mistral La Plateforme\u3002"
-      },
-      {
-        id: "extract_ai_xai",
-        label: "xAI Grok",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.x.ai/v1/chat/completions",
-        models_url: "https://api.x.ai/v1/models",
-        models: [{ id: "grok-3-mini" }, { id: "grok-3" }],
-        credential: "extract_ai_xai_key",
-        description: "xAI \u5B98\u65B9 API\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
-      },
-      {
-        id: "extract_ai_together",
-        label: "Together AI",
-        group: "hosted",
-        kind: "http",
-        key: "required",
-        chat_url: "https://api.together.xyz/v1/chat/completions",
-        models_url: "https://api.together.xyz/v1/models",
-        models: [{ id: "meta-llama/Llama-3.3-70B-Instruct-Turbo" }, { id: "Qwen/Qwen2.5-72B-Instruct-Turbo" }],
-        credential: "extract_ai_together_key",
-        description: "Together AI \u958B\u6E90\u6A21\u578B\u8A17\u7BA1\uFF08OpenAI \u76F8\u5BB9\uFF09\u3002"
-      },
-      {
-        id: "extract_ai_ollama",
-        label: "Ollama\uFF08\u5730\u7AEF\uFF09",
-        group: "local",
-        kind: "http",
-        key: "optional",
-        needs_base_url: true,
-        default_base_url: "http://localhost:11434",
-        models: [],
-        credential: "extract_ai_ollama_key",
-        description: "\u5730\u7AEF\u6216\u5167\u7DB2\u7684 Ollama\u3002\u91D1\u9470\u901A\u5E38\u4E0D\u9700\u8981\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
-      },
-      {
-        id: LEMONADE_ID,
-        label: "Lemonade\uFF08\u5730\u7AEF\uFF09",
-        group: "local",
-        kind: "http",
-        key: "optional",
-        needs_base_url: true,
-        default_base_url: "http://localhost:13305",
-        models: [],
-        credential: LEMONADE_CREDENTIAL,
-        description: "\u5730\u7AEF\u6216\u5167\u7DB2\u7684 Lemonade\uFF08\u5B83\u8B1B OpenAI \u7684\u8A9E\u8A00\uFF0C\u6240\u4EE5\u9019\u88E1\u5E6B\u4F60\u8A2D\u597D\u4E86\uFF09\u3002\u586B\u4E3B\u6A5F\u7DB2\u5740\u5C31\u597D\uFF08\u65B0\u7248\u9810\u8A2D\u57E0 13305\uFF0C\u820A\u7248 8000\uFF09\uFF0C\u5F8C\u9762\u4E0D\u7528\u52A0 /v1\uFF1B\u65B0\u820A\u7248\u90FD\u8A8D\u5F97\u3002Lemonade \u6709\u8A2D\u91D1\u9470\u624D\u9700\u8981\u586B\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
-      },
-      {
-        id: GENERIC_OPENAI_COMPAT_ID,
-        label: "\u5176\u4ED6 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\uFF08vLLM\uFF0FLM Studio\uFF0F\u81EA\u5EFA\uFF09",
-        group: "local",
-        kind: "http",
-        key: "optional",
-        needs_base_url: true,
-        models: [],
-        credential: GENERIC_OPENAI_COMPAT_CREDENTIAL,
-        description: "\u4EFB\u4F55\u5BE6\u4F5C /v1/chat/completions \u7684\u7AEF\u9EDE\u3002\u91D1\u9470\u9078\u586B\uFF1B\u6A21\u578B\u6E05\u55AE\u73FE\u5834\u5411\u7AEF\u9EDE\u53D6\u3002"
       }
     ];
   }
@@ -22869,6 +26529,22 @@ function workersAiBackoffMs(attempt, rand = Math.random) {
   return (attempt === 1 ? 1e3 : 3e3) + Math.floor(rand() * 250);
 }
 async function runExtractAi(env, tenant2, config, req) {
+  const t0 = Date.now();
+  const r = await runExtractAiRaw(env, tenant2, config, req);
+  const prov = EXTRACT_AI_PROVIDERS.find((p) => p.id === config.recipe);
+  const x = prov?.kind === "http" ? hostOfUrl(prov.chat_url ?? config.base_url) : void 0;
+  recordAiCall(env, {
+    p: r.ok ? r.provider : config.recipe,
+    // 失敗時沒有回傳的模型：用「這次本來要用的」——指定的、設定的、再不然 recipe 種子預設的（Workers AI 的模型 id 就是種子的 endpoint）
+    m: r.ok ? r.model : req.model || config.model || (prov?.kind === "binding" ? API_RECIPE_SEEDS.find((x2) => x2.canonical_id === config.recipe)?.endpoint ?? "" : ""),
+    s: req.source ?? "extract",
+    ...x ? { x } : {},
+    ok: r.ok,
+    ms: Date.now() - t0
+  });
+  return r;
+}
+async function runExtractAiRaw(env, tenant2, config, req) {
   const recipe = await loadRecipe(env, config.recipe);
   if (!recipe) {
     return { ok: false, code: "ai_recipe_missing", error: `\u627E\u4E0D\u5230\u8403\u53D6 AI recipe\u300C${config.recipe}\u300D` };
@@ -23114,6 +26790,7 @@ var init_extract_ai = __esm({
     init_extract_ai_providers();
     init_auth_dispatcher();
     init_recipes();
+    init_ai_audit();
     EXTRACT_AI_TEMPLATE = "portal_extract_ai";
     DEFAULT_EXTRACT_AI_RECIPE = "extract_ai_workers_ai";
     EXTRACT_AI_RECIPE_IDS = EXTRACT_AI_PROVIDERS.map((p) => p.id);
@@ -23213,34 +26890,34 @@ function authCacheWindow(env) {
 }
 function authCacheGet(token, windowMs = AUTH_CACHE_MS, now2 = Date.now()) {
   if (windowMs <= 0) return null;
-  const hit = cache2.get(token);
+  const hit = cache3.get(token);
   if (!hit) return null;
   if (now2 - hit.at >= windowMs) {
-    cache2.delete(token);
+    cache3.delete(token);
     return null;
   }
   if (Number.isFinite(hit.sessExp) && hit.sessExp < now2) {
-    cache2.delete(token);
+    cache3.delete(token);
     return null;
   }
   return hit;
 }
 function authCacheSet(token, entry, startedGen, windowMs = AUTH_CACHE_MS, now2 = Date.now()) {
   if (windowMs <= 0 || startedGen !== gen) return;
-  if (cache2.size >= AUTH_CACHE_MAX) cache2.clear();
-  cache2.set(token, { at: now2, ...entry });
+  if (cache3.size >= AUTH_CACHE_MAX) cache3.clear();
+  cache3.set(token, { at: now2, ...entry });
 }
 function authCacheClear() {
   gen++;
-  cache2.clear();
+  cache3.clear();
 }
-var AUTH_CACHE_MS, AUTH_CACHE_MAX, cache2, gen;
+var AUTH_CACHE_MS, AUTH_CACHE_MAX, cache3, gen;
 var init_portal_session_cache = __esm({
   "cypher-executor/src/lib/portal-session-cache.ts"() {
     "use strict";
     AUTH_CACHE_MS = 1e4;
     AUTH_CACHE_MAX = 200;
-    cache2 = /* @__PURE__ */ new Map();
+    cache3 = /* @__PURE__ */ new Map();
     gen = 0;
   }
 });
@@ -23251,7 +26928,7 @@ function randomHex4(bytes) {
   crypto.getRandomValues(a);
   return Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-function clip(s, n) {
+function clip2(s, n) {
   return (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 }
 async function ensureDayIndex(env) {
@@ -23284,10 +26961,10 @@ async function recordAudit(env, ev) {
         ts,
         day: ts.slice(0, 10),
         actor_id: ev.actorId ?? "",
-        actor: clip(ev.actor, 120),
+        actor: clip2(ev.actor, 120),
         action: ev.action,
-        target: clip(ev.target, 120),
-        detail: clip(ev.detail, 160)
+        target: clip2(ev.target, 120),
+        detail: clip2(ev.detail, 160)
       },
       ttlSeconds: AUDIT_RETENTION_DAYS * 86400,
       fresh: true
@@ -23697,6 +27374,21 @@ async function callStoredLink(env, userRecordId, l, path, timeoutMs = REMOTE_TIM
     return { ok: false, reason: "reconnect", detail: l.needs_reconnect ? RECONNECT_DETAIL : SECRET_MISSING_DETAIL };
   }
   return callLinkedAccount(l.base_url, key, path, timeoutMs);
+}
+async function tellPeerLinkRemoved(env, userRecordId, l, timeoutMs = 5e3) {
+  try {
+    const key = await resolveLinkKey(env, userRecordId, l);
+    if (!key) return "pending";
+    const res = await fetch(`${l.base_url}/portal/link/self`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    await res.body?.cancel().catch(() => void 0);
+    return res.ok || res.status === 401 ? "notified" : "pending";
+  } catch {
+    return "pending";
+  }
 }
 async function callLinkedAccount(baseUrl, key, path, timeoutMs = REMOTE_TIMEOUT_MS) {
   let res;
@@ -24511,7 +28203,20 @@ var init_catalog = __esm({
           icon: "\u{1F4DA}",
           summary: "\u4F60\u7684\u77E5\u8B58\u5EAB\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\u3001\u77E5\u8B58\u5361\u8207\u7B46\u8A18\uFF0C\u5728\u9019\u88E1\u8B80\u3001\u5BEB\u3001\u6574\u7406\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u50CF\u5176\u4ED6 App \u4E00\u6A23\u55AE\u7368\u66F4\u65B0\u3002",
           author: "Arcrun \u5167\u5EFA",
-          declaration: "declarations/kb.json"
+          declaration: "declarations/kb.json",
+          intro: {
+            body: [
+              "\u77E5\u8B58\u5EAB\u662F\u4F60\u653E\u6771\u897F\u7684\u5730\u65B9\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\uFF0C\u88E1\u9762\u662F\u77E5\u8B58\u5361\u548C\u4F60\u96A8\u624B\u5BEB\u7684\u7B46\u8A18\u3002\u5DE6\u908A\u50CF\u6A94\u6848\u7E3D\u7BA1\u4E00\u6A23\u5C55\u958B\u8CC7\u6599\u593E\uFF0C\u9EDE\u4E00\u5F35\u5361\u5C31\u5728\u53F3\u908A\u8B80\uFF1B\u60F3\u8A18\u9EDE\u4EC0\u9EBC\uFF0C\u6309\u300C\u5BEB\u7B46\u8A18\u300D\u5C31\u597D\u3002",
+              "\u300C\u4F9D\u76EE\u9304\u300D\u770B\u8CC7\u6599\u593E\u600E\u9EBC\u5206\uFF0C\u300C\u4F9D\u65E5\u671F\u300D\u770B\u54EA\u5929\u5BEB\u4E86\u4EC0\u9EBC\u3002\u898F\u7AE0\u4E5F\u5728\u9019\u88E1\u8B80\uFF1A\u6BCF\u4E00\u689D\u689D\u6587\u53EF\u4EE5\u9EDE\u958B\u770B\u539F\u6587\u3002",
+              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E0D\u7528\u53E6\u5916\u88DD\uFF1B\u5B83\u4E5F\u80FD\u50CF\u5176\u4ED6 App \u4E00\u6A23\u55AE\u7368\u66F4\u65B0\u3002"
+            ],
+            screenshots: [
+              {
+                file: "intro/kb/1.webp",
+                alt: "\u77E5\u8B58\u5EAB\uFF1A\u5DE6\u908A\u662F\u8CC7\u6599\u593E\u8207\u898F\u7AE0\u689D\u6587\uFF0C\u53F3\u908A\u8B80\u9078\u5230\u7684\u5361"
+              }
+            ]
+          }
         },
         {
           id: "kb_search",
@@ -24519,7 +28224,20 @@ var init_catalog = __esm({
           icon: "\u{1F50E}",
           summary: "\u5728\u77E5\u8B58\u5EAB\u88E1\u641C\u5C0B\uFF0C\u9644\u51FA\u8655\u8207\u6AA2\u7D22\u904E\u7A0B\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
           author: "Arcrun \u5167\u5EFA",
-          declaration: "declarations/kb_search.json"
+          declaration: "declarations/kb_search.json",
+          intro: {
+            body: [
+              "\u5728\u6574\u500B\u77E5\u8B58\u5EAB\u88E1\u627E\u6771\u897F\uFF1A\u6253\u5E7E\u500B\u5B57\u6309\u300C\u641C\u300D\uFF0C\u5217\u51FA\u547D\u4E2D\u7684\u5361\uFF0C\u6BCF\u4E00\u7B46\u90FD\u770B\u5F97\u51FA\u51FA\u8655\u3002",
+              "\u5207\u5230\u300C\u5716\u8B5C\u300D\u53EF\u4EE5\u9806\u8457\u77E5\u8B58\u4E4B\u9593\u7684\u95DC\u806F\u627E\uFF1B\u4E5F\u53EF\u4EE5\u7528\u4E00\u53E5\u8A71\u76F4\u63A5\u554F AI\uFF0C\u5B83\u53EA\u6839\u64DA\u77E5\u8B58\u5EAB\u88E1\u7684\u5361\u56DE\u7B54\uFF0C\u7B54\u6848\u9644\u51FA\u8655\uFF0C\u4F60\u80FD\u56DE\u982D\u9A57\u8B49\u3002",
+              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002"
+            ],
+            screenshots: [
+              {
+                file: "intro/kb_search/1.webp",
+                alt: "\u77E5\u8B58\u5EAB\u641C\u5C0B\uFF1A\u641C\u5C0B\u6846\u3001\u95DC\u9375\u5B57\u8207\u5716\u8B5C\u5169\u7A2E\u627E\u6CD5\u3001\u554F AI"
+              }
+            ]
+          }
         },
         {
           id: "kb_map",
@@ -24527,7 +28245,20 @@ var init_catalog = __esm({
           icon: "\u{1F578}\uFE0F",
           summary: "\u5168\u5EAB\u4E09\u5143\u7D44\u95DC\u806F\u5716\uFF0C\u770B\u77E5\u8B58\u4E4B\u9593\u600E\u9EBC\u9023\u8D77\u4F86\uFF1B\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u7E3D\u5716\u7684\u4EBA\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
           author: "Arcrun \u5167\u5EFA",
-          declaration: "declarations/kb_map.json"
+          declaration: "declarations/kb_map.json",
+          intro: {
+            body: [
+              "\u628A\u6574\u500B\u77E5\u8B58\u5EAB\u756B\u6210\u4E00\u5F35\u95DC\u806F\u5716\uFF1A\u6BCF\u500B\u5713\u9EDE\u662F\u4E00\u500B\u6771\u897F\uFF08\u4EBA\u3001\u516C\u53F8\u3001\u6982\u5FF5\uFF09\uFF0C\u7DDA\u4EE3\u8868\u5B83\u5011\u4E4B\u9593\u7684\u95DC\u4FC2\u3002\u770B\u4E00\u773C\u5C31\u77E5\u9053\u77E5\u8B58\u600E\u9EBC\u9023\u8D77\u4F86\u3001\u54EA\u88E1\u9023\u5F97\u7279\u5225\u5BC6\u3002",
+              "\u9EDE\u4E00\u500B\u5713\u9EDE\u6703\u5E36\u4F60\u5230\u77E5\u8B58\u5EAB\u641C\u5C0B\uFF0C\u770B\u8207\u5B83\u6709\u95DC\u7684\u5361\u3002\u9019\u5F35\u7E3D\u5716\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u7684\u4EBA\u3002",
+              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002"
+            ],
+            screenshots: [
+              {
+                file: "intro/kb_map/1.webp",
+                alt: "\u77E5\u8B58\u7E3D\u5716\uFF1A\u5713\u9EDE\u662F\u5BE6\u9AD4\u3001\u7DDA\u662F\u95DC\u806F\uFF0C\u6A19\u984C\u5217\u986F\u793A\u5BE6\u9AD4\u8207\u95DC\u806F\u7684\u6578\u91CF"
+              }
+            ]
+          }
         },
         {
           id: "notes",
@@ -24544,6 +28275,14 @@ var init_catalog = __esm({
           summary: "\u7D66\u958B\u767C\u7684\u4EBA\u7528\uFF1A\u770B\u4F60\u505A\u7684 App\uFF0C\u4E00\u5C64\u5C64\u9EDE\u9032\u53BB\u770B\u5B83\u7684\u5DE5\u4F5C\u6D41\u3001\u7BC0\u9EDE\u8207 Recipe\uFF0C\u518D\u8ACB AI \u5E6B\u4F60\u505A\u6216\u6539\u3002\u5225\u4EBA\u505A\u7684 App \u552F\u8B80\u53EF\u770B\uFF0C\u60F3\u6539\u5148\u8907\u88FD\u4E00\u4EFD\uFF1B\u4E00\u822C\u540C\u4E8B\u4E0D\u9700\u8981\uFF0C\u6C92\u88DD\u5C31\u5B8C\u5168\u770B\u4E0D\u5230\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "declarations/flow_canvas.json"
+        },
+        {
+          id: "hq",
+          name: "HQ",
+          icon: "\u{1F3E2}",
+          summary: "\u4F01\u696D\u7248\uFF1A\u548C\u540C\u4EC1\u5171\u4E8B\u624D\u9700\u8981\u7684\u7BA1\u7406\u2014\u2014\u65B0\u589E\u540C\u4EC1\u5E33\u865F\u3001\u6539\u6B0A\u9650\u3001\u79FB\u51FA\u96E2\u8077\u540C\u4EC1\uFF0C\u770B\u7A3D\u6838\u7D00\u9304\uFF0C\u6C7A\u5B9A\u5EAB\u300C\u8AB0\u9001\u7684\u3001\u958B\u653E\u7D66\u8AB0\u300D\u3002\u53EA\u6709\u4F60\u4E00\u500B\u4EBA\u7528\u5C31\u4E0D\u7528\u88DD\uFF0C\u6C92\u88DD\u5C31\u5B8C\u5168\u770B\u4E0D\u5230\u9019\u4E9B\u3002",
+          author: "Arcrun \u5167\u5EFA",
+          declaration: "declarations/hq.json"
         },
         {
           id: "global_index",
@@ -24568,7 +28307,20 @@ var init_catalog = __esm({
           icon: "\u{1F9ED}",
           summary: "\u628A\u7968\u3001\u7559\u8A00\u3001\u6A19\u7C64\u3001\u76F8\u4F9D\u8207\u91CC\u7A0B\u7891\u5B58\u5728\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB\u88E1\uFF0C\u7528\u548C Gitea \u4E00\u6A23\u7684\u65B9\u5F0F\u8B80\u5BEB\uFF1B\u6253\u958B\u5C31\u80FD\u65B0\u589E\u3001\u4FEE\u6539\u3001\u95DC\u9589\u7968\u8207\u91CC\u7A0B\u7891\uFF0C\u7559\u8A00\u7528 Markdown\uFF0C\u7C3D\u6838\u4EBA\u7531\u4F60\u5728\u300C\u8A2D\u5B9A\u300D\u6307\u5B9A\u3002\u9023\u4E0A Arcrun MCP \u7684 AI \u81EA\u52D5\u62FF\u5230\u7BA1\u7968\u8207\u8ACB\u4F60\u7C3D\u6838\u7684\u5DE5\u5177\u3002\u9078\u88DD\uFF0C\u6C92\u88DD\u7684\u5BE6\u4F8B\u4E0D\u53D7\u5F71\u97FF\u3002",
           author: "Arcrun \u5167\u5EFA",
-          declaration: "../workflows/ahub.app.json"
+          declaration: "../workflows/ahub.app.json",
+          intro: {
+            body: [
+              "AHub \u662F\u4F60\u81EA\u5DF1\u7684\u7968\u52D9\u4E2D\u5FC3\uFF1A\u7968\u3001\u7559\u8A00\u3001\u6A19\u7C64\u3001\u76F8\u4F9D\u95DC\u4FC2\u90FD\u5B58\u5728\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB\u88E1\uFF0C\u4E0D\u7528\u53E6\u5916\u79DF\u670D\u52D9\u3002",
+              "\u300C\u610F\u5716\u300D\u9801\u628A\u4E00\u4EF6\u60F3\u5B8C\u6210\u7684\u4E8B\u548C\u5E95\u4E0B\u7684\u7968\u9023\u5728\u4E00\u8D77\uFF0C\u770B\u5F97\u51FA\u505A\u5230\u54EA\uFF1B\u300C\u7968\u300D\u9801\u5217\u51FA\u6240\u6709\u7968\uFF0C\u53EF\u4EE5\u4F9D repo\u3001\u610F\u5716\u6216\u6A19\u7C64\u7BE9\u9078\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u95DC\u9589\u7968\u90FD\u5728\u9019\u88E1\uFF0C\u7559\u8A00\u652F\u63F4 Markdown\u3002",
+              "\u9023\u4E0A Arcrun MCP \u7684 AI \u6703\u81EA\u52D5\u62FF\u5230\u7BA1\u7968\u548C\u8ACB\u4F60\u7C3D\u6838\u7684\u5DE5\u5177\uFF0C\u7C3D\u6838\u4EBA\u7531\u4F60\u5728\u8A2D\u5B9A\u88E1\u6307\u5B9A\u3002\u9078\u88DD\uFF0C\u6C92\u88DD\u7684\u5BE6\u4F8B\u4E0D\u53D7\u5F71\u97FF\u3002"
+            ],
+            screenshots: [
+              {
+                file: "intro/ahub/1.webp",
+                alt: "AHub \u7968\u9801\uFF1A\u7BE9\u9078\u5217\u3001\u641C\u5C0B\u6846\u8207\u4E00\u5F35\u4E00\u5F35\u7684\u7968"
+              }
+            ]
+          }
         },
         {
           id: "releases",
@@ -24600,7 +28352,19 @@ var init_catalog = __esm({
           icon: "\u{1F4D8}",
           summary: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF1A\u51FA\u5EE0\u7684\u4E00\u672C\u3001\u5404\u500B\u639B\u4E0A\u4F86\u7684 A \u516C\u53F8\u3001\u884C\u92B7\u90E8\u3001\u500B\u4EBA\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u4E0A\u4E00\u7248\u3002",
           author: "Arcrun \u793A\u7BC4",
-          declaration: "declarations/company_rules.json"
+          declaration: "declarations/company_rules.json",
+          intro: {
+            body: [
+              "\u516C\u53F8\u898F\u7AE0\u4E00\u4EFD\u4E00\u4EFD\u5730\u653E\uFF1A\u51FA\u5EE0\u9644\u7684\u4E00\u672C\uFF0C\u52A0\u4E0A\u5404\u500B\u639B\u4E0A\u4F86\u7684\u516C\u53F8\u3001\u90E8\u9580\u3001\u500B\u4EBA\u898F\u7AE0\u3002\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\u3002",
+              "\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u54EA\u4E00\u689D\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u5230\u4E0A\u4E00\u7248\u3002\u4E0A\u5C64\u7684\u5FC5\u5B88\u689D\u6587\uFF0C\u4E0B\u5C64\u6539\u4E0D\u52D5\u3002"
+            ],
+            screenshots: [
+              {
+                file: "intro/company_rules/1.webp",
+                alt: "\u898F\u7AE0\uFF1A\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\u6E05\u55AE\u8207\u300C\u65B0\u589E\u898F\u7AE0\u300D\u6309\u9215"
+              }
+            ]
+          }
         },
         {
           id: "shortlink",
@@ -26229,9 +29993,9 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.1.0",
-      notes: "1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u77E5\u8B58\u5EAB\uFF08\u4F9D\u76EE\u9304\u3001\u4F9D\u65E5\u671F\uFF1D\u7B46\u8A18\u3001\u898F\u7AE0\u3001\u7DE8\u8F2F\u3001\u767C\u4F48\u3001\u6821\u5C0D\uFF09\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1A\u7B46\u8A18\u3001\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\uFF1B\u820A\u66F8\u7C64 #/kb\u3001#/kb/r\u3001#/kb/c/\u2026 \u81EA\u52D5\u5E36\u9032 App\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u5165\u53E3\u5F9E Portal \u5BEB\u6B7B\u7684\u78DA\u584A\u8B8A\u6210\u4E00\u822C App\u3002",
-      engine_min: "1.4.382",
+      version: "1.2.1",
+      notes: "1.2.1\uFF08inkstone/Arcrun#619\uFF09\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u4E0D\u518D\u81EA\u5DF1\u591A\u52A0\u5DE6\u53F3\u7559\u767D\uFF0C\u8DDF\u5176\u4ED6 App \u4E00\u6A23\u8CBC\u9F4A\u6BBC\u7D71\u4E00\u7684\u908A\uFF08\u684C\u9762 24px\u3001\u624B\u6A5F 16px\uFF09\u3002\n1.2.0\uFF08inkstone/Arcrun#623\uFF09\uFF1A\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\u5F9E Portal \u7684\u300CApp \u958B\u767C\u300D\u9801\u7C64\u642C\u9032\u77E5\u8B58\u5EAB\u2014\u2014\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF08.md\uFF0F.txt\uFF0C\u9032\u540C\u4E00\u689D\u6536\u4EF6\u7BA1\u7DDA\uFF1B\u5BE6\u4F8B\u6C92\u555F\u7528\u4E0A\u50B3\u5C31\u4E0D\u51FA\u73FE\uFF09\u3002\u820A\u66F8\u7C64 #/upload \u5E36\u4F86\u9019\u88E1\u3002\u9700\u8981\u5E73\u53F0 1.4.390 \u4EE5\u4E0A\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u77E5\u8B58\u5EAB\uFF08\u4F9D\u76EE\u9304\u3001\u4F9D\u65E5\u671F\uFF1D\u7B46\u8A18\u3001\u898F\u7AE0\u3001\u7DE8\u8F2F\u3001\u767C\u4F48\u3001\u6821\u5C0D\uFF09\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1A\u7B46\u8A18\u3001\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\uFF1B\u820A\u66F8\u7C64 #/kb\u3001#/kb/r\u3001#/kb/c/\u2026 \u81EA\u52D5\u5E36\u9032 App\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u5165\u53E3\u5F9E Portal \u5BEB\u6B7B\u7684\u78DA\u584A\u8B8A\u6210\u4E00\u822C App\u3002",
+      engine_min: "1.4.390",
       portal_reads: [
         {
           name: "session",
@@ -26358,6 +30122,11 @@ var init_kb = __esm({
           method: "POST"
         },
         {
+          name: "upload_add",
+          path: "/portal/data/upload",
+          method: "POST"
+        },
+        {
           name: "publish_add",
           path: "/portal/data/publish",
           method: "POST"
@@ -26406,10 +30175,13 @@ var init_kb = __esm({
   #v-kb.on { max-width: none; padding: 0 0 24px; }
   #v-kb > .pagehead { padding-left: 22px; padding-right: 22px; }
   .kb-top { display: flex; align-items: center; gap: 10px; padding: 12px 22px; flex-wrap: wrap; }
+  /* \u5728 App \u756B\u5E03\u88E1\uFF08html.arcrun-frame\uFF09\u5DE6\u53F3\u7559\u767D\u7531\u6BBC\u7D71\u4E00\u7D66\uFF08--ds-gutter\uFF09\uFF0C\u9019\u88E1\u4E0D\u518D\u81EA\u5DF1\u52A0\u4E00\u5C64\uFF08inkstone/Arcrun#619\uFF1A\u684C\u9762\u91CF\u5230 46px\u3001\u624B\u6A5F 30px\uFF09\u3002 */
+  html.arcrun-frame .kb-top { padding-left: 0; padding-right: 0; }
   .kb-seg { display: flex; border: 1px solid rgba(var(--ink-rgb),.2); border-radius: 10px; padding: 3px; gap: 2px; background: var(--paper-a); }
   .kb-seg a { padding: 6px 16px; border-radius: 7px; font-size: 13.5px; text-decoration: none; color: rgba(var(--ink-rgb),.6); min-height: 32px; display: inline-flex; align-items: center; }
   .kb-seg a.on { background: var(--amber); color: var(--ds-on-primary); font-weight: 600; }
   .kb-up { display: none; border: 0; background: none; color: var(--amber); font-size: 15px; padding: 6px 8px; cursor: pointer; min-height: 44px; }
+  .kb-upbtn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; min-height: 44px; font-size: 14px; }
   .kb-note { font-size: 12.5px; color: rgba(var(--ink-rgb),.55); }
   .kb { display: grid; grid-template-columns: 240px 300px minmax(0,1fr); border-top: 1px solid rgba(var(--ink-rgb),.12); min-height: 60vh; }
   .kb[data-mode="river"] { grid-template-columns: 240px minmax(0,1fr); }
@@ -26631,6 +30403,8 @@ var init_kb = __esm({
     </div>
     <span class="kb-note" id="kb-note"></span>
     <span class="kb-note" id="kb-meta" style="margin-left:auto"></span>
+    <button type="button" class="btn kb-upbtn hide" id="kb-upbtn" aria-label="\u4E0A\u50B3\u6587\u4EF6\uFF08.md\uFF0F.txt\uFF09" title="\u4E0A\u50B3\u6587\u4EF6\uFF08.md\uFF0F.txt\uFF09"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>\u4E0A\u50B3</span></button>
+    <input type="file" id="kb-upfile" accept=".md,.txt" multiple style="display:none">
   </div>
   <div class="kb" id="kb" data-mode="dir" data-level="rail">
     <aside class="kb-rail" id="kb-rail" aria-label="\u5EAB\u8207\u8CC7\u6599\u593E"></aside>
@@ -26679,6 +30453,7 @@ var init_kb = __esm({
     ['rules_sec_reject', 'POST', '/portal/data/rules/:app/:sec/reject'],
     ['rules_sec_rollback', 'POST', '/portal/data/rules/:app/:sec/rollback'],
     ['note_image_add', 'POST', '/portal/data/note-images'],
+    ['upload_add', 'POST', '/portal/data/upload'],
     ['publish_add', 'POST', '/portal/data/publish'],
     ['publish_revoke', 'POST', '/portal/data/publish/:code/revoke'],
     ['publish_policy_set', 'PUT', '/portal/admin/publish-policy'],
@@ -29134,6 +32909,40 @@ var init_kb = __esm({
   })();
 
 
+  // \u2500\u2500 \u4E0A\u50B3 .md\uFF0F.txt\uFF08inkstone/Arcrun#623\uFF1A\u539F\u672C\u662F Portal\u300CApp \u958B\u767C\u300D\u9801\u7C64\u88E1\u7684\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\uFF0C\u642C\u9032\u77E5\u8B58\u5EAB\uFF09\u2500\u2500
+  // \u9010\u6A94 POST /portal/data/upload\uFF08\u5BA3\u544A\u88E1\u7684 upload_add\uFF09\uFF1BGitea \u4F4D\u7F6E\u8207 token \u90FD\u5728\u4F3A\u670D\u5668\uFF0C\u9019\u88E1\u770B\u4E0D\u5230\u3002\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
+  // \u5BE6\u4F8B\u6C92\u555F\u7528\u4E0A\u50B3\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u6309\u9215\u4E0D\u51FA\u73FE\u3002
+  function kbUploadInit() {
+    var btn = $('kb-upbtn'), inp = $('kb-upfile'); if (!btn || !inp) return;
+    fetch(API_BASE + '/portal/session', { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (s) {
+      if (s && s.upload_enabled) btn.classList.remove('hide');
+    }).catch(function () { /* \u8B80\u4E0D\u5230\u5C31\u4E0D\u51FA\u73FE\uFF0C\u4E0D\u64CB\u756B\u9762 */ });
+    btn.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
+      var note = $('kb-note'), done = 0, fail = 0, left = files.length;
+      if (!left) return;
+      note.textContent = '\u4E0A\u50B3\u4E2D 0\uFF0F' + left;
+      files.forEach(function (f) {
+        function fin(ok, why) {
+          if (ok) done++; else { fail++; if (why) note.title = why; }
+          note.textContent = (done + fail < files.length) ? ('\u4E0A\u50B3\u4E2D ' + (done + fail) + '\uFF0F' + files.length) : ('\u5DF2\u6536\u4EF6 ' + done + (fail ? '\uFF0C\u5931\u6557 ' + fail : '') + (fail && why ? '\uFF1A' + why : ''));
+        }
+        if (!/\\.(md|txt)$/i.test(f.name)) return fin(false, '\u53EA\u6536 .md\uFF0F.txt');
+        var fr = new FileReader();
+        fr.onerror = function () { fin(false, '\u8B80\u4E0D\u5230\u6A94\u6848'); };
+        fr.onload = function () {
+          var i = String(fr.result).indexOf(',');
+          fetch(API_BASE + '/portal/data/upload', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ filename: f.name, content_b64: i >= 0 ? String(fr.result).slice(i + 1) : '' }) })
+            .then(function (x) { fin(!!x.ok, x.ok ? '' : ((x.d && x.d.error) || ('HTTP ' + x.status))); })
+            .catch(function (e) { fin(false, friendlyErr(e)); });
+        };
+        fr.readAsDataURL(f);
+      });
+    });
+  }
+  kbUploadInit();
+
   // \u2500\u2500 \u958B\u5834 \u2500\u2500
   // \u672C\u756B\u9762\u8981\u6574\u500B\u5BEC\u5EA6\uFF08\u4E09\u6B04\uFF09\uFF1A\u8ACB Portal \u628A\u5074\u6B04\u8207\u804A\u5929\u6B04\u8B93\u958B\uFF08Portal \u53EA\u7BA1\u7248\u9762\uFF0C\u4E0D\u77E5\u9053\u9019\u662F\u54EA\u500B App\uFF09
   try { window.arcrunApp.layout({ full: true }); } catch (e) { /* \u820A\u7684 Portal \u6C92\u6709\u9019\u500B\u53E3\uFF1A\u7167\u5E38\u986F\u793A */ }
@@ -29568,16 +33377,16 @@ var init_kb_map = __esm({
       id: "kb_map",
       name: "\u77E5\u8B58\u7E3D\u5716",
       icon: "\u{1F578}\uFE0F",
-      version: "1.1.2",
+      version: "1.2.0",
       access: "graph",
-      notes: "1.1.2\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u9EDE\u7BC0\u9EDE\u76F4\u63A5\u843D\u5230\u300C\u77E5\u8B58\u5EAB\u641C\u5C0B\u300DApp \u7684\u5716\u8B5C\u6A21\u5F0F\uFF08#/app/kb_search/graph/<\u540D\u7A31>\uFF09\uFF0C\u4E0D\u518D\u7D93\u904E Portal \u7684\u820A\u7DB2\u5740\u3002\n1.1.1\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u756B\u9762\u6A19\u984C\u7531\u300C\u7E3D\u5716\u300D\u6539\u6210\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF0C\u8207 App \u540D\u5B57\u4E00\u81F4\u3002\u53EA\u6539\u9019\u500B App \u7684\u756B\u9762\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u7E3D\u5716\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u7E3D\u5716\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1B\u9EDE\u7BC0\u9EDE\u4ECD\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002",
+      notes: "1.2.0\uFF08inkstone/Arcrun#620\uFF09\uFF1A\u591A\u4E00\u500B\u684C\u9762\u5C0F\u5143\u4EF6\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF08\u5BE6\u9AD4\u6578\u8207\u95DC\u806F\u6578\uFF09\u2014\u2014\u5F9E\u62BD\u5C5C\u62C9\u5230\u684C\u9762\u5C31\u770B\u5F97\u5230\uFF0C\u9EDE\u5B83\u6253\u958B\u7E3D\u5716\u3002\u9700\u8981\u5E73\u53F0 1.4.386 \u4EE5\u4E0A\u3002\n1.1.2\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u9EDE\u7BC0\u9EDE\u76F4\u63A5\u843D\u5230\u300C\u77E5\u8B58\u5EAB\u641C\u5C0B\u300DApp \u7684\u5716\u8B5C\u6A21\u5F0F\uFF08#/app/kb_search/graph/<\u540D\u7A31>\uFF09\uFF0C\u4E0D\u518D\u7D93\u904E Portal \u7684\u820A\u7DB2\u5740\u3002\n1.1.1\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u756B\u9762\u6A19\u984C\u7531\u300C\u7E3D\u5716\u300D\u6539\u6210\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF0C\u8207 App \u540D\u5B57\u4E00\u81F4\u3002\u53EA\u6539\u9019\u500B App \u7684\u756B\u9762\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u7E3D\u5716\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u7E3D\u5716\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1B\u9EDE\u7BC0\u9EDE\u4ECD\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002",
       portal_reads: [
         {
           name: "graph_overview",
           path: "/portal/data/graph/overview"
         }
       ],
-      engine_min: "1.4.380",
+      engine_min: "1.4.386",
       ui: {
         html: `<style>
   .kbmap-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 14px }
@@ -29716,7 +33525,55 @@ var init_kb_map = __esm({
   load();
 })();
 <\/script>
+`,
+        widgets: [
+          {
+            id: "overview",
+            title: "\u5BE6\u9AD4\u8207\u95DC\u806F\u6578",
+            size: "2x1",
+            html: `<style>
+  body { padding: 10px 14px; line-height: 1.35; }
+  .w { display: flex; align-items: center; gap: 14px; min-height: 64px; }
+  .n { font-size: 28px; font-weight: 700; letter-spacing: .02em; }
+  .u { font-size: 12.5px; color: rgba(var(--ink-rgb),.55); }
+  .c { flex: 1; min-width: 0; }
+  .t { font-size: 13px; color: rgba(var(--ink-rgb),.65); margin-bottom: 2px; }
+  .err { color: var(--bad, #b04a2f); font-size: 13px; }
+</style>
+<div class="w" id="w"><div class="c"><div class="t">\u77E5\u8B58\u7E3D\u5716</div><div class="u">\u8B80\u53D6\u4E2D\u2026</div></div></div>
+<script>
+(function () {
+  var box = document.getElementById('w');
+  function show(html) { box.innerHTML = html; }
+  window.arcrunApp.action('graph_overview', {}).then(function (x) {
+    var d = x && x.ok && x.d && x.d.result;
+    if (!d || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) { show('<div class="c"><div class="t">\u77E5\u8B58\u7E3D\u5716</div><div class="err">\u8B80\u4E0D\u5230</div></div>'); return; }
+    show('<div class="c"><div class="t">\u77E5\u8B58\u7E3D\u5716</div><div class="n">' + d.nodes.length + ' <span class="u">\u500B\u5BE6\u9AD4</span></div></div>' +
+         '<div class="c"><div class="t">&nbsp;</div><div class="n">' + d.edges.length + ' <span class="u">\u689D\u95DC\u806F</span></div></div>');
+  }).catch(function () { show('<div class="c"><div class="t">\u77E5\u8B58\u7E3D\u5716</div><div class="err">\u8B80\u4E0D\u5230</div></div>'); });
+})();
+<\/script>
 `
+          }
+        ]
+      }
+    };
+  }
+});
+
+// app-market/declarations/hq.json
+var hq_default;
+var init_hq = __esm({
+  "app-market/declarations/hq.json"() {
+    hq_default = {
+      id: "hq",
+      name: "HQ",
+      icon: "\u{1F3E2}",
+      version: "0.1.0",
+      access: "admin",
+      notes: "0.1.0\uFF08inkstone/Arcrun#512\uFF09\uFF1A\u65B0 App\u3002\u540C\u4EC1\u5E33\u865F\uFF08\u65B0\u589E\u3001\u6539\u6B0A\u9650\u3001\u79FB\u51FA\uFF09\u3001\u7A3D\u6838\u7D00\u9304\uFF08\u6309\u300C\u67E5\u8A62\u300D\u624D\u8F09\u5165\uFF09\u3001\u5EAB\u300C\u8AB0\u9001\u7684\u3001\u958B\u653E\u7D66\u8AB0\u300D\u5F9E AR \u7684\u300C\u7BA1\u7406\u300D\u9801\u642C\u5230\u9019\u88E1\uFF1B\u6C92\u88DD HQ \u7684 AR \u6C92\u6709\u9019\u4E9B\u5165\u53E3\uFF0C\u7BA1\u7406\u8DEF\u7531\u4E5F\u4E00\u5F8B\u62D2\u7D55\u3002\u9700\u8981\u5E73\u53F0\u51FA\u4E86\u9019\u500B\u6539\u52D5\u7684\u90A3\u4E00\u7248\u3002",
+      ui: {
+        html: '<div style="padding:20px"><p>HQ\uFF1A\u591A\u4EBA\u5171\u4E8B\u624D\u9700\u8981\u7684\u7BA1\u7406\u2014\u2014\u540C\u4EC1\u5E33\u865F\u3001\u7A3D\u6838\u7D00\u9304\u3001\u5EAB\u7684\u958B\u653E\u7BC4\u570D\u3002</p><p><a href="#/hq">\u958B\u555F HQ</a></p></div>'
       }
     };
   }
@@ -29783,7 +33640,8 @@ function catalogListing(installed, entries = APP_CATALOG, engineVersion) {
       ...gate ? { engine_blocked: { needs: gate.needs, have: gate.have, note: engineGateNote(gate) } } : {},
       source: isMarketEntry(e) ? "market" : "bundled",
       builtin: isBuiltinApp(e.id),
-      ...e.notes ? { notes: e.notes } : {}
+      ...e.notes ? { notes: e.notes } : {},
+      has_intro: !!e.intro && (e.intro.body.length > 0 || e.intro.screenshots.length > 0)
     };
   });
 }
@@ -29801,6 +33659,7 @@ var init_app_catalog = __esm({
     init_kb();
     init_kb_search();
     init_kb_map();
+    init_hq();
     marketRow = (id) => {
       const r = catalog_default.apps.find((a) => a.id === id);
       if (!r) throw new Error(`app-market/catalog.json \u627E\u4E0D\u5230\u5167\u5EFA App\u300C${id}\u300D`);
@@ -29826,7 +33685,10 @@ var init_app_catalog = __esm({
       builtinEntry("kb_search", kb_search_default),
       builtinEntry("kb_map", kb_map_default),
       builtinEntry("notes", notes_default),
-      builtinEntry("company_rules", company_rules_default)
+      builtinEntry("company_rules", company_rules_default),
+      // HQ（inkstone/Arcrun#512，leo 2026-12-06）：企業版。一般 App（不在 builtin-ids.ts）：要裝才有、有自己的圖示、可卸載；
+      // 已經有同仁的實例升級時由 `ensureHqForTeamInstances`（builtin-apps.ts）補裝一次，不會突然失去帳號管理。
+      builtinEntry("hq", hq_default)
     ];
     for (const id of BUILTIN_APP_IDS) {
       if (!APP_CATALOG.some((e) => e.id === id)) throw new Error(`builtin-ids.ts \u7684\u5167\u5EFA App\u300C${id}\u300D\u5728 app-catalog.ts \u7684 APP_CATALOG \u88E1\u6C92\u6709\u689D\u76EE`);
@@ -29897,7 +33759,7 @@ async function fetchInstallerLatest(env, fetchImpl = fetch) {
 function normalizeLedgerSummary(raw2) {
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return null;
   const r = raw2;
-  const num3 = (v) => {
+  const num4 = (v) => {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
   };
@@ -29907,17 +33769,17 @@ function normalizeLedgerSummary(raw2) {
       if (!x || typeof x !== "object") continue;
       const k = String(x.kind ?? "");
       const kind = LEDGER_KINDS.includes(k) ? k : "other";
-      const count2 = num3(x.count);
+      const count2 = num4(x.count);
       if (count2 <= 0) continue;
       reasons.push({ kind, count: count2, sample: String(x.sample ?? "").slice(0, 200) });
     }
   }
   const out = {
     round_at: typeof r.round_at === "string" ? r.round_at.slice(0, 40) : "",
-    total: num3(r.total),
-    confirmed: num3(r.confirmed),
-    retrying: num3(r.retrying),
-    stalled: num3(r.stalled),
+    total: num4(r.total),
+    confirmed: num4(r.confirmed),
+    retrying: num4(r.retrying),
+    stalled: num4(r.stalled),
     reasons
   };
   const fs = typeof r.fix_state === "string" ? r.fix_state : "";
@@ -30580,6 +34442,10 @@ function isValidLibraryName(name) {
 function validLibrariesInput(libs) {
   return Array.isArray(libs) && libs.length > 0 && libs.every((x) => typeof x === "string" && isValidLibraryName(x));
 }
+async function countLiveAccounts(env) {
+  const users = await listRecordsByTemplate(env, USER_TEMPLATE);
+  return users.filter((u) => (u.values.status ?? "") !== "removed").length;
+}
 function toPublicUser(rec) {
   const v = rec.values;
   return {
@@ -30800,6 +34666,14 @@ async function requirePortalAdmin(c) {
   if (!auth.ok) return auth;
   if ((auth.user.values.role ?? "") !== "admin") {
     return { ok: false, res: c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403) };
+  }
+  return auth;
+}
+async function requirePortalHq(c) {
+  const auth = await requirePortalAdmin(c);
+  if (!auth.ok) return auth;
+  if (!await isHqInstalled(c.env, knowledgeOwner(c.env))) {
+    return { ok: false, res: c.json(hqNotInstalledBody(), 404) };
   }
   return auth;
 }
@@ -31045,7 +34919,7 @@ async function handlePasswordChange(c) {
   const currentHash = findPortalPasswordHash(c.env, auth.user.recordId) ?? auth.user.values.password_hash ?? "";
   const ok = await verifyPassword(current, currentHash);
   if (!ok) return c.json({ error: "\u820A\u5BC6\u78BC\u4E0D\u6B63\u78BA" }, 401);
-  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex4(auth.user.token));
+  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex5(auth.user.token));
   return c.json({ success: true, via: "current_password", sessions_revoked: revoked });
 }
 function toPublicLibrary(rec) {
@@ -31090,7 +34964,7 @@ function normalizeFolderNode(raw2) {
   if (!raw2 || typeof raw2 !== "object") return null;
   const r = raw2;
   const path = typeof r.path === "string" ? r.path : "";
-  const num3 = (v) => {
+  const num4 = (v) => {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
   };
@@ -31098,13 +34972,13 @@ function normalizeFolderNode(raw2) {
     path,
     name: typeof r.name === "string" && r.name ? r.name : path.split("/").pop() || "",
     parent: typeof r.parent === "string" ? r.parent : "-",
-    depth: num3(r.depth),
-    total_files: num3(r.total_files),
-    synced_files: num3(r.synced_files),
-    pending_files: num3(r.pending_files),
-    error_files: num3(r.error_files),
-    unsupported_files: num3(r.unsupported_files),
-    excluded_files: num3(r.excluded_files)
+    depth: num4(r.depth),
+    total_files: num4(r.total_files),
+    synced_files: num4(r.synced_files),
+    pending_files: num4(r.pending_files),
+    error_files: num4(r.error_files),
+    unsupported_files: num4(r.unsupported_files),
+    excluded_files: num4(r.excluded_files)
   };
   if (r.skipped === true) {
     node.skipped = true;
@@ -31188,6 +35062,17 @@ function summarizeFolderTree(tree) {
     generated_at: tree.generated_at,
     received_at: tree.received_at
   };
+}
+function auditedDaemonAi(c, fn) {
+  const t0 = Date.now();
+  return fn().then((res) => {
+    let bg;
+    try {
+      bg = c.executionCtx;
+    } catch {
+    }
+    return auditAiTurnEnd(c.env, AI_TURN_EXTRACT, t0, res, bg);
+  });
 }
 async function readExtractAiRow(env) {
   const ns = portalNamespace(env);
@@ -31352,6 +35237,7 @@ var init_portal = __esm({
     init_kbdb_busy();
     init_battery();
     init_ai_brake();
+    init_ai_audit_turn();
     init_cf_live();
     init_cf_usage();
     init_dist();
@@ -31389,7 +35275,7 @@ var init_portal = __esm({
     init_instance_update();
     init_update_center();
     init_kbdb_proxy_key();
-    portalRouter = new Hono2();
+    portalRouter = new Hono3();
     SESSION_TEMPLATE2 = "portal_session";
     LOCKFAIL_TEMPLATE = "portal_lockfail";
     LOCK_LIMIT = 5;
@@ -31407,7 +35293,7 @@ var init_portal = __esm({
         this.status = m ? Number(m[1]) : /失敗|不可達|沒有收到回應/.test(message3) ? void 0 : 0;
       }
     };
-    DAEMON_KEY_PORTAL_PATHS = /^\/portal\/(session|data(\/|$))/;
+    DAEMON_KEY_PORTAL_PATHS = /^\/portal\//;
     DAEMON_KEY_BLOCKED = [
       { method: "POST", path: /^\/portal\/data\/apps\/catalog\/[^/]+\/install$/ },
       { method: "POST", path: /^\/portal\/data\/apps\/(import|pack)$/ },
@@ -31508,7 +35394,7 @@ var init_portal = __esm({
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex4(auth.user.token));
+        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
         const life = sessionTtl(c.env) * 1e3;
         const now2 = Date.now();
         return c.json({
@@ -31528,7 +35414,7 @@ var init_portal = __esm({
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
         const id = c.req.param("id");
-        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex4(auth.user.token));
+        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
         const hit = rows.find((r) => r.id === id);
         if (!hit) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7DDA\uFF08\u53EF\u80FD\u5DF2\u7D93\u767B\u51FA\u6216\u904E\u671F\u4E86\uFF09" }, 404);
         authCacheClear();
@@ -31547,7 +35433,7 @@ var init_portal = __esm({
         const revoked = await revokeSessionsFor(
           c.env,
           auth.user.recordId,
-          includeCurrent ? void 0 : await sha256Hex4(auth.user.token)
+          includeCurrent ? void 0 : await sha256Hex5(auth.user.token)
         );
         return c.json({ success: true, revoked, include_current: includeCurrent });
       })
@@ -31572,6 +35458,8 @@ var init_portal = __esm({
           // inkstone/Arcrun#429：工作流畫布是可裝可卸的開發者 App。角色看得到工作流、而且這台裝了它，前端才露出畫布入口；
           // 一般成員（或沒裝）不查 KV、直接 false。同樣只是顯示提示——真閘在 /portal/data/* 路由。
           flow_canvas: workflowsVisible(c.env, role) && await isFlowCanvasInstalled(c.env, knowledgeOwner(c.env)),
+          // inkstone/Arcrun#512：HQ（企業版）App 裝了、而且是管理員，前端才露出 HQ 頁。同樣只是顯示提示——真閘在 requirePortalHq。
+          hq: role === "admin" && await isHqInstalled(c.env, knowledgeOwner(c.env)),
           // portal-demo-suite：上傳頁能力（bindings 齊全才 true；同上，只是顯示提示，真閘在路由層）
           upload_enabled: uploadEnabled(c.env)
         });
@@ -31594,7 +35482,7 @@ var init_portal = __esm({
         if (!rec.record_id || !rec.api_origin) return c.json({ ok: false }, 404);
         const token = await issueResetToken(c.env, rec.record_id, rec.email ?? "");
         const link = `${rec.api_origin}/portal/password/reset-link?token=${encodeURIComponent(token)}`;
-        return c.json({ ok: true, email_sha256: await sha256Hex4(rec.email ?? ""), link });
+        return c.json({ ok: true, email_sha256: await sha256Hex5(rec.email ?? ""), link });
       })
     );
     portalRouter.get("/portal/password/reset-link", (c) => {
@@ -31749,7 +35637,7 @@ var init_portal = __esm({
     portalRouter.get(
       "/portal/admin/users",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const users = await listRecordsByTemplate(c.env, USER_TEMPLATE);
         return c.json({ success: true, users: users.map(toPublicUser), count: users.length });
@@ -31758,7 +35646,7 @@ var init_portal = __esm({
     portalRouter.post(
       "/portal/admin/users",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const body2 = await c.req.json().catch(() => null);
         const email = String(body2?.email ?? "").trim().toLowerCase();
@@ -31807,7 +35695,7 @@ var init_portal = __esm({
     portalRouter.patch(
       "/portal/admin/users/:id",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const recordId = c.req.param("id");
         const rec = await assertPortalUserRecord(c.env, recordId);
@@ -31874,7 +35762,7 @@ var init_portal = __esm({
     portalRouter.post(
       "/portal/admin/users/:id/reset-password",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const recordId = c.req.param("id");
         const rec = await assertPortalUserRecord(c.env, recordId);
@@ -31888,7 +35776,7 @@ var init_portal = __esm({
     portalRouter.post(
       "/portal/admin/users/:id/unlock",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const rec = await assertPortalUserRecord(c.env, c.req.param("id"));
         if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
@@ -31901,12 +35789,12 @@ var init_portal = __esm({
     portalRouter.post(
       "/portal/admin/users/:id/revoke-sessions",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const recordId = c.req.param("id");
         const rec = await assertPortalUserRecord(c.env, recordId);
         if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const keep = recordId === auth.user.recordId ? await sha256Hex4(auth.user.token) : void 0;
+        const keep = recordId === auth.user.recordId ? await sha256Hex5(auth.user.token) : void 0;
         const revoked = await revokeSessionsFor(c.env, recordId, keep);
         await recordAudit(c.env, { ...auditWho(auth.user), action: "user_revoke_sessions", target: rec.values.email ?? recordId, detail: `${revoked} \u689D\u9023\u7DDA` });
         return c.json({ success: true, revoked });
@@ -31915,7 +35803,7 @@ var init_portal = __esm({
     portalRouter.post(
       "/portal/admin/users/:id/remove",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const recordId = c.req.param("id");
         const rec = await assertPortalUserRecord(c.env, recordId);
@@ -31970,7 +35858,7 @@ var init_portal = __esm({
     portalRouter.get(
       "/portal/admin/audit",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const action = c.req.query("action") ?? "";
         if (action && !AUDIT_ACTIONS.includes(action)) {
@@ -32097,7 +35985,7 @@ var init_portal = __esm({
     portalRouter.put(
       "/portal/admin/libraries/:name/share",
       (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
+        const auth = await requirePortalHq(c);
         if (!auth.ok) return auth.res;
         const name = c.req.param("name");
         if (!isValidLibraryName(name) || name === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
@@ -32152,7 +36040,7 @@ var init_portal = __esm({
     );
     portalRouter.post(
       "/portal/daemon/extract",
-      (c) => run(c, async () => {
+      (c) => run(c, () => auditedDaemonAi(c, async () => {
         const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
         if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
         const body2 = await c.req.json().catch(() => null);
@@ -32262,13 +36150,13 @@ ${srcText}`;
         } catch (e) {
           return c.json({ error: `Workers AI \u57F7\u884C\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
         }
-      })
+      }))
     );
     READ_IMAGE_MAX_BASE64 = 6 * 1024 * 1024;
     READ_IMAGE_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
     portalRouter.post(
       "/portal/daemon/read-image",
-      (c) => run(c, async () => {
+      (c) => run(c, () => auditedDaemonAi(c, async () => {
         const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
         if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
         const body2 = await c.req.json().catch(() => null);
@@ -32309,7 +36197,9 @@ ${srcText}`;
           temperature: 0.1,
           // 抑制「同一頁重複亂轉」（實測 mistral 讀勾選框多的表單會轉到吃滿 token）
           extra: { frequency_penalty: 0.4 },
-          jsonObject: false
+          jsonObject: false,
+          source: "extract_image"
+          // #625 稽核
         });
         if (!ran.ok) {
           if (ran.code === "ai_binding_missing") return honestStop(c, "ai_binding_missing");
@@ -32328,7 +36218,7 @@ ${srcText}`;
           page,
           prompt: { name: loaded.table.name, source: loaded.source, blocks: assembled.used, ...loaded.note ? { note: loaded.note } : {} }
         });
-      })
+      }))
     );
     portalRouter.post(
       "/portal/daemon/libraries",
@@ -33416,7 +37306,7 @@ ${srcText}`;
         const service = (c.req.query("service") ?? "").trim();
         if (!/^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(service)) return c.json({ success: true, found: false, fields: [], scopes: [] });
         const shape2 = await credentialShape(c.env, service);
-        return c.json({ success: true, found: !!shape2, fields: shape2?.fields ?? [], scopes: shape2?.scopes ?? [], token_url: shape2?.token_url ?? "", authorize_url: shape2?.authorize_url ?? "", verify_url: shape2?.verify_url ?? "" });
+        return c.json({ success: true, found: !!shape2, fields: shape2?.fields ?? [], scopes: shape2?.scopes ?? [], token_url: shape2?.token_url ?? "", authorize_url: shape2?.authorize_url ?? "", verify_url: shape2?.verify_url ?? "", extra_params: shape2?.extra_params ?? "" });
       })
     );
     portalRouter.post(
@@ -33662,6 +37552,7 @@ async function cypherTenantAuth(c, next) {
   const until = claimed && !mismatch && !path.startsWith("/artifacts/repos/") ? compatWindowOpen(c.env) : null;
   if (until) {
     console.warn(`[cypher-auth] compat: plaintext tenant accepted until ${until} ${c.req.method} ${path}`);
+    markAnonymousCompat(c.req.raw);
     await next();
     c.res.headers.set("X-Arcrun-Auth-Deprecated", `plaintext tenant is accepted until ${until}; send Authorization: Bearer <key>`);
     return;
@@ -33715,2584 +37606,13 @@ var init_kbdb_proxy_auth = __esm({
     init_console_auth();
     init_portal();
     init_tenant();
+    init_anonymous_trigger();
     init_kbdb_proxy_key();
     UNAUTHORIZED = {
       error: "unauthorized",
       message: "\u9700\u8981\u8EAB\u5206\u8B49\u660E\uFF1A\u9664\u4E86 X-Arcrun-API-Key\uFF08\u79DF\u6236\u540D\uFF09\uFF0C\u9084\u8981\u5E36 Authorization: Bearer <\u6191\u8B49>\u3002\u53EA\u77E5\u9053\u7DB2\u5740\u8207\u79DF\u6236\u540D\u4E0D\u5920\u3002\u6191\u8B49\u5F9E\u5DF2\u767B\u5165\u7684 console \u53D6\uFF08GET /console/kbdb-key\uFF09\u3001\u5C0F\u5E6B\u624B\u9023\u7DDA\u8A2D\u5B9A\uFF08POST /portal/daemon/config\uFF09\u53D6\u5F97\uFF0C\u6216\u7531\u5F15\u64CE\u66FF\u5DF2\u5B58\u5DE5\u4F5C\u6D41\u81EA\u52D5\u88DC\u4E0A\u3002"
     };
     MEMBER_OPEN_WORKFLOWS = /* @__PURE__ */ new Set(["feedback_report"]);
-  }
-});
-
-// cypher-executor/src/lib/rule-sources.ts
-function normalizeRuleLayer(raw2) {
-  const s = String(raw2 ?? "").trim().toLowerCase();
-  if (s === "group") return "group";
-  if (s === "company") return "company";
-  if (s === "dept" || s === "department") return "dept";
-  if (s === "person" || s === "personal" || s === "employee") return "person";
-  return null;
-}
-function emptySources() {
-  return { v: 1, items: [], next: 1 };
-}
-function parseArtifactsUrl(u, account) {
-  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  if (parts[0] !== "git" || parts.length < 3) return { error: "\u9023\u7D50\u8981\u50CF https://\u2026artifacts.cloudflare.net/git/\u547D\u540D\u7A7A\u9593/\u898F\u7AE0" };
-  const ns = parts[1], repo = parts[2].replace(/\.git$/i, ""), rest = parts.slice(3);
-  if (!/^[A-Za-z0-9_.-]+$/.test(ns) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return { error: "\u9019\u500B repo \u9023\u7D50\u770B\u8D77\u4F86\u4E0D\u5C0D" };
-  let ref = "HEAD", path = "";
-  if (rest.length) {
-    if (rest[0] !== "tree" || !rest[1]) return { error: "\u9023\u7D50\u53EA\u8981\u5230 repo \u672C\u8EAB\uFF0C\u6216\u50CF \u2026/tree/main/\u8CC7\u6599\u593E \u9019\u6A23\u6307\u5230\u8CC7\u6599\u593E" };
-    ref = rest[1];
-    path = rest.slice(2).join("/");
-  }
-  if (!/^[A-Za-z0-9_./-]+$/.test(ref) || ref.includes("..") || path.includes("..")) return { error: "\u5206\u652F\u6216\u8CC7\u6599\u593E\u540D\u7A31\u4E0D\u5408\u6CD5" };
-  return { host: "artifacts", owner: ns, repo, ref, path, account };
-}
-function parseRepoUrl(input) {
-  const s = String(input ?? "").trim();
-  if (!s) return { error: "\u8ACB\u8CBC\u4E0A git repo \u7684\u9023\u7D50" };
-  let u;
-  try {
-    u = new URL(s.replace(/\.git$/i, ""));
-  } catch {
-    return { error: "\u9019\u4E0D\u662F\u4E00\u500B\u7DB2\u5740\uFF0C\u8ACB\u8CBC\u4E0A\u50CF https://github.com/\u516C\u53F8/\u898F\u7AE0 \u9019\u6A23\u7684\u9023\u7D50" };
-  }
-  if (u.protocol !== "https:") return { error: "\u53EA\u63A5\u53D7 https \u958B\u982D\u7684\u9023\u7D50" };
-  if (u.username || u.password) return { error: "\u9023\u7D50\u88E1\u4E0D\u8981\u653E\u5E33\u865F\u5BC6\u78BC\uFF1B\u8B80\u79C1\u6709 repo \u7684\u91D1\u9470\u7531\u7BA1\u7406\u54E1\u5B58\u5728\u96F2\u7AEF\uFF0C\u4E0D\u5728\u9019\u88E1\u8CBC" };
-  const host2 = u.hostname.toLowerCase();
-  const am = ARTIFACTS_HOST.exec(host2);
-  if (am) return parseArtifactsUrl(new URL(s), am[1]);
-  if (host2 !== "github.com" && host2 !== "gitlab.com") return { error: "\u53EA\u80FD\u639B Artifacts\u3001github.com \u6216 gitlab.com \u7684 repo" };
-  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-  if (parts.length < 2) return { error: "\u9023\u7D50\u8981\u6307\u5230\u4E00\u500B repo\uFF08\u50CF https://github.com/\u516C\u53F8/\u898F\u7AE0\uFF09" };
-  const [owner, repo, ...rest] = parts;
-  if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return { error: "\u9019\u500B repo \u9023\u7D50\u770B\u8D77\u4F86\u4E0D\u5C0D" };
-  let ref = "HEAD", path = "";
-  if (rest.length) {
-    const at = host2 === "github.com" ? 0 : 1;
-    const ok = host2 === "github.com" ? rest[0] === "tree" : rest[0] === "-" && rest[1] === "tree";
-    if (!ok || !rest[at + 1]) return { error: "\u9023\u7D50\u53EA\u8981\u5230 repo \u672C\u8EAB\uFF0C\u6216\u50CF \u2026/tree/main/\u8CC7\u6599\u593E \u9019\u6A23\u6307\u5230\u8CC7\u6599\u593E" };
-    ref = rest[at + 1];
-    path = rest.slice(at + 2).join("/");
-  }
-  if (!/^[A-Za-z0-9_./-]+$/.test(ref) || ref.includes("..") || path.includes("..")) return { error: "\u5206\u652F\u6216\u8CC7\u6599\u593E\u540D\u7A31\u4E0D\u5408\u6CD5" };
-  return { host: host2, owner, repo, ref, path };
-}
-function rulebookFiles(p) {
-  const base = p.path ? `${p.path.replace(/\/$/, "")}/` : "";
-  return [`${base}rulebook.json`, `${base}.claude-plugin/rulebook.json`, `${base}rules/rulebook.json`];
-}
-function rulebookCandidates(p) {
-  const files = rulebookFiles(p);
-  return files.map((f) => p.host === "github.com" ? `https://raw.githubusercontent.com/${p.owner}/${p.repo}/${p.ref}/${f}` : `https://gitlab.com/${p.owner}/${p.repo}/-/raw/${p.ref}/${f}`);
-}
-async function resolveUpstreamCommit(p, f, token) {
-  try {
-    if (p.host === "github.com") {
-      const r = await f(`https://api.github.com/repos/${p.owner}/${p.repo}/commits/${encodeURIComponent(p.ref)}`, { headers: { Accept: "application/vnd.github.sha", ...token ? { Authorization: `token ${token}` } : {} } });
-      const t = r.ok ? (await r.text()).trim() : "";
-      return /^[0-9a-f]{40}$/.test(t) ? t : void 0;
-    }
-    if (p.host === "gitlab.com") {
-      const r = await f(`https://gitlab.com/api/v4/projects/${encodeURIComponent(`${p.owner}/${p.repo}`)}/repository/commits/${encodeURIComponent(p.ref)}`, { headers: token ? { "PRIVATE-TOKEN": token } : {} });
-      const j = r.ok ? await r.json() : null;
-      return j && /^[0-9a-f]{40}$/.test(String(j.id)) ? String(j.id) : void 0;
-    }
-  } catch {
-  }
-  return void 0;
-}
-async function fetchRepoRulebook(url, opts = {}) {
-  const p = parseRepoUrl(url);
-  if ("error" in p) return { ok: false, code: "bad_url", error: p.error };
-  if (p.host === "artifacts") return fetchArtifactsRulebook(p, opts.artifactsEnv ?? { ARTIFACTS: opts.artifacts });
-  const f = opts.fetchImpl ?? fetch;
-  const repo = `${p.owner}/${p.repo}`;
-  let sawDenied = false;
-  for (const raw2 of rulebookCandidates(p)) {
-    let res;
-    try {
-      res = await f(raw2, { headers: opts.token ? p.host === "github.com" ? { Authorization: `token ${opts.token}` } : { "PRIVATE-TOKEN": opts.token } : {}, redirect: "follow" });
-    } catch (e) {
-      return { ok: false, code: "unreachable", error: `\u9023\u4E0D\u4E0A ${p.host}\uFF1A${e instanceof Error ? e.message : String(e)}` };
-    }
-    if (res.status === 404) continue;
-    if (res.status === 401 || res.status === 403) {
-      sawDenied = true;
-      continue;
-    }
-    if (!res.ok) return { ok: false, code: "unreachable", error: `${p.host} \u56DE ${res.status}\uFF0C\u7A0D\u5F8C\u518D\u8A66` };
-    const text = await res.text();
-    if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
-    }
-    const norm2 = normalizeRulebook(json, repo);
-    if (!norm2.ok) return norm2;
-    const upstream = await resolveUpstreamCommit(p, f, opts.token);
-    return upstream ? { ...norm2, upstream } : norm2;
-  }
-  if (opts.token && sawDenied) {
-    return { ok: false, code: "private_denied", error: `\u8B80\u4E0D\u5230 ${repo}\uFF1A\u96F2\u7AEF\u8A2D\u5B9A\u7684\u8B80\u53D6\u91D1\u9470\u6C92\u6709\u9019\u500B repo \u7684\u6B0A\u9650\u3002` };
-  }
-  if (!opts.token) {
-    return { ok: false, code: "private_no_token", error: `\u8B80\u4E0D\u5230 ${repo} \u7684 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002\u8ACB\u78BA\u8A8D repo \u662F\u516C\u958B\u7684\u3001\u6839\u76EE\u9304\u6709 rulebook.json\uFF1B\u76EE\u524D\u53EA\u652F\u63F4\u516C\u958B repo\uFF0C\u79C1\u6709 repo \u5C1A\u672A\u652F\u63F4\uFF08\u8ACB\u4E0D\u8981\u8CBC token\uFF09\u3002` };
-  }
-  return { ok: false, code: "not_found", error: `${repo} \u88E1\u627E\u4E0D\u5230 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002` };
-}
-function pickArtifactsBinding(env, ns) {
-  const declared = String(env.ARTIFACTS_NAMESPACE ?? "").trim();
-  if (!declared || declared === ns) return env.ARTIFACTS ?? null;
-  const name = artifactsNsBindingName(ns);
-  return name && env[name] || null;
-}
-async function fetchArtifactsRulebook(p, env) {
-  const repo = `${p.owner}/${p.repo}`;
-  const binding = pickArtifactsBinding(env, p.owner);
-  if (!binding || typeof binding.get !== "function") {
-    return env.ARTIFACTS && typeof env.ARTIFACTS.get === "function" ? { ok: false, code: "not_found", error: `\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u7D81\u4E0A Artifacts \u7684\u547D\u540D\u7A7A\u9593\u300C${p.owner}\u300D\uFF08\u53EA\u7D81\u4E86\u300C${String(env.ARTIFACTS_NAMESPACE || "\u9810\u8A2D")}\u300D\uFF09\u3002\u66F4\u65B0\u5BE6\u4F8B\u5F8C\u6703\u81EA\u52D5\u7D81\u4E0A\u5E33\u865F\u88E1\u6240\u6709\u547D\u540D\u7A7A\u9593\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002` } : { ok: false, code: "unreachable", error: "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF08\u5E33\u865F\u6C92\u958B\u6216\u9084\u6C92\u7D81\uFF09\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002" };
-  }
-  let h;
-  try {
-    h = await binding.get(p.repo);
-  } catch (e) {
-    if (e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message))) {
-      return { ok: false, code: "not_found", error: `\u9019\u500B\u5E33\u865F\u7684 Artifacts \u88E1\u6C92\u6709 repo\u300C${p.repo}\u300D\uFF0C\u8ACB\u78BA\u8A8D\u9023\u7D50\u3002` };
-    }
-    return { ok: false, code: "unreachable", error: `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}` };
-  }
-  try {
-    const remote = String((await h?.info?.())?.remote ?? "");
-    if (remote && !remote.toLowerCase().includes(`${p.account}.artifacts.cloudflare.net/git/${p.owner}/${p.repo}`.toLowerCase())) {
-      return { ok: false, code: "not_found", error: `\u9019\u500B\u9023\u7D50\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u6240\u5728\u5E33\u865F\u7684 Artifacts\uFF08\u5E33\u865F\u6216\u547D\u540D\u7A7A\u9593\u5C0D\u4E0D\u4E0A\uFF09\uFF0C\u4E0D\u8B80\u3002` };
-    }
-  } catch {
-  }
-  const refs = p.ref === "HEAD" ? ["HEAD", "main", "master"] : [p.ref];
-  let lastErr = "";
-  for (const path of rulebookFiles(p)) {
-    for (const ref of refs) {
-      let blob;
-      try {
-        blob = await h.readFile({ ref, path });
-      } catch (e) {
-        lastErr = String(e?.message ?? e);
-        continue;
-      }
-      if (!blob) continue;
-      if (typeof blob.size === "number" && blob.size > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
-      const text = String(await blob.text());
-      if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
-      let json;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
-      }
-      const norm2 = normalizeRulebook(json, repo);
-      if (!norm2.ok) return norm2;
-      let upstream;
-      try {
-        const lg = await h.log?.({ ref, limit: 1 });
-        const first = Array.isArray(lg) ? lg[0] : Array.isArray(lg?.commits) ? lg.commits[0] : void 0;
-        const sha2 = String(first?.hash ?? first?.sha ?? first?.oid ?? "");
-        if (/^[0-9a-f]{40}$/.test(sha2)) upstream = sha2;
-      } catch {
-      }
-      return upstream ? { ...norm2, upstream } : norm2;
-    }
-  }
-  return { ok: false, code: "not_found", error: `${repo} \u88E1\u627E\u4E0D\u5230 rulebook.json\uFF08\u627E\u904E\u6839\u76EE\u9304\u3001.claude-plugin/\u3001rules/\uFF09\u3002${lastErr && !/not found|no such|404/i.test(lastErr) ? `\uFF08\u8B80\u53D6\u56DE\u5831\uFF1A${lastErr.slice(0, 80)}\uFF09` : ""}` };
-}
-function normalizeRulebook(raw2, repo) {
-  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5FC5\u9808\u662F\u7269\u4EF6` };
-  const r = raw2;
-  const portableWorkflows = r.workflows && typeof r.workflows === "object" && !Array.isArray(r.workflows) ? r.workflows : void 0;
-  let dropped = 0;
-  const sections = Array.isArray(r.sections) ? r.sections.map((s) => {
-    if (s && typeof s === "object" && !Array.isArray(s) && s.guard !== void 0) {
-      const g = s.guard;
-      const wfName = g && typeof g === "object" && typeof g.workflow === "string" ? g.workflow.trim() : "";
-      if (portableWorkflows && wfName && Object.prototype.hasOwnProperty.call(portableWorkflows, wfName)) {
-        return s;
-      }
-      dropped++;
-      const { guard: _g, ...rest } = s;
-      return rest;
-    }
-    return s;
-  }) : r.sections;
-  const decl = {
-    ...r.title !== void 0 ? { title: r.title } : {},
-    ...portableWorkflows ? { workflows: portableWorkflows } : {},
-    sections
-  };
-  const errors = validateRulebook(decl, []);
-  if (errors.length) return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u5167\u5BB9\u6709\u554F\u984C\uFF1A${errors.slice(0, 3).join("\uFF1B")}${errors.length > 3 ? `\uFF08\u9084\u6709 ${errors.length - 3} \u9805\uFF09` : ""}` };
-  return { ok: true, repo, decl, dropped_guards: dropped };
-}
-function parseStrictNumber(v) {
-  if (typeof v === "number" && Number.isFinite(v)) return v;
-  if (typeof v === "string" && v.trim() !== "") {
-    const n = Number(v.trim());
-    if (Number.isFinite(n)) return n;
-  }
-  return null;
-}
-function toStringSet(v, body2) {
-  const items = [];
-  if (Array.isArray(v)) {
-    for (const x of v) {
-      const t = String(x ?? "").trim();
-      if (t) items.push(t);
-    }
-  } else if (typeof v === "string" && v.trim()) {
-    for (const part of v.split(/[\n,，、]+/)) {
-      const t = part.trim();
-      if (t) items.push(t);
-    }
-  } else if (body2) {
-    for (const line of body2.split(/\r?\n/)) {
-      const m = line.match(/^\s*[-*•]\s+(.+)$/);
-      if (m && m[1].trim()) items.push(m[1].trim());
-    }
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const item2 of items) {
-    if (!seen.has(item2)) {
-      seen.add(item2);
-      out.push(item2);
-    }
-  }
-  return out;
-}
-function buildSourceTag(src, explicitSource) {
-  const layerLabel = RULE_LAYER_LABEL[src.layer];
-  const base = `${layerLabel}\u5C64\xB7${src.repo}${src.version ? `@${src.version}` : ""}`;
-  return explicitSource ? `${explicitSource}\uFF08${base}\uFF09` : base;
-}
-function makeGuardEntries(src, s) {
-  if (!s.guard || !s.guard.workflow) return [];
-  const wf = s.guard.workflow;
-  const graph = s.guard_graph ?? src.workflows?.[wf] ?? src.workflows?.[wf.replace(/^.*__/, "")];
-  return [{
-    workflow: wf,
-    label: s.guard.label || wf.replace(/^.*__/, ""),
-    event: s.guard.event || "PreToolUse",
-    ...s.guard.matcher ? { matcher: s.guard.matcher } : {},
-    layer: src.layer,
-    level: RULE_LAYER_CANONICAL[src.layer],
-    layer_label: RULE_LAYER_LABEL[src.layer],
-    repo: src.repo,
-    source_id: src.source_id,
-    book_id: src.book_id,
-    // 上層（集團／公司／部門）或必守條文的把關工作流一律強制納入，員工層不可移除或關閉
-    mandatory: src.layer !== "person" || !!s.mandatory,
-    source: buildSourceTag(src, s.source),
-    ...graph !== void 0 ? { graph } : {}
-  }];
-}
-function mergeGuardLists(upper, lower) {
-  const result = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const g of upper ?? []) {
-    const k = `${g.event}:${g.workflow}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      result.push({ ...g, mandatory: true });
-    }
-  }
-  for (const g of lower ?? []) {
-    const k = `${g.event}:${g.workflow}`;
-    if (!seen.has(k)) {
-      seen.add(k);
-      result.push(g);
-    }
-  }
-  return result;
-}
-function flattenRules(inputs) {
-  const sorted = [...inputs].sort((a, b) => rank(a.layer) - rank(b.layer) || a.order - b.order);
-  const byId = /* @__PURE__ */ new Map();
-  const orderIds = [];
-  const blocked = [];
-  const tag = (i) => ({ layer: i.layer, layer_label: RULE_LAYER_LABEL[i.layer], repo: i.repo });
-  for (const src of sorted) {
-    for (const s of src.sections) {
-      const guards = makeGuardEntries(src, s);
-      const row = {
-        id: s.id,
-        chapter: s.chapter ?? "",
-        title: s.title,
-        mandatory: !!s.mandatory,
-        level: RULE_LAYER_CANONICAL[src.layer],
-        origin: {
-          ...tag(src),
-          level: RULE_LAYER_CANONICAL[src.layer],
-          kind: src.kind,
-          book_id: src.book_id,
-          source_id: src.source_id,
-          ...src.version ? { version: src.version } : {}
-        },
-        ...s.body !== void 0 ? { body: s.body } : {},
-        ...s.direction ? { direction: s.direction } : {},
-        ...s.value !== void 0 ? { value: s.value } : {},
-        ...s.source ? { source: s.source } : {},
-        ...s.kind ? { kind: s.kind } : {},
-        ...s.description ? { description: s.description } : {},
-        ...s.targets ? { targets: s.targets } : {},
-        ...s.globs ? { globs: s.globs } : {},
-        ...s.rev !== void 0 ? { rev: s.rev } : {},
-        ...s.approved_by ? { approved_by: s.approved_by } : {},
-        ...guards.length ? { guards } : {}
-      };
-      const cur = byId.get(s.id);
-      if (!cur) {
-        byId.set(s.id, row);
-        orderIds.push(s.id);
-        continue;
-      }
-      const by = { layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo };
-      if (cur.origin.layer === src.layer) {
-        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "duplicate_same_layer", by });
-        continue;
-      }
-      if (cur.mandatory) {
-        blocked.push({ id: s.id, title: s.title, from: tag(src), reason: "mandatory_above", by });
-        continue;
-      }
-      const effDirection = cur.direction || s.direction;
-      if (cur.direction === "lower_is_stricter" || cur.direction === "higher_is_stricter") {
-        const upperVal = parseStrictNumber(cur.value);
-        const lowerVal = parseStrictNumber(s.value);
-        if (upperVal !== null) {
-          if (lowerVal === null) {
-            blocked.push({
-              id: s.id,
-              title: s.title,
-              from: tag(src),
-              reason: "direction_weaker",
-              by,
-              detail: `\u4E0A\u5C64\u8981\u6C42 ${cur.direction}\uFF08\u9580\u6ABB ${upperVal}\uFF09\uFF0C\u4E0B\u5C64\u672A\u63D0\u4F9B\u6709\u6548\u6578\u503C\uFF0C\u7DAD\u6301\u4E0A\u5C64\u8F03\u56B4\u683C\u503C`
-            });
-            continue;
-          }
-          const weaker = cur.direction === "lower_is_stricter" ? lowerVal > upperVal : lowerVal < upperVal;
-          if (weaker) {
-            blocked.push({
-              id: s.id,
-              title: s.title,
-              from: tag(src),
-              reason: "direction_weaker",
-              by,
-              detail: `\u4E0A\u5C64\u9580\u6ABB ${upperVal} \u8F03\u56B4\u683C\uFF08${cur.direction}\uFF09\uFF0C\u4E0B\u5C64 ${lowerVal} \u8F03\u5BEC\u9B06\u5DF2\u64CB\u4E0B`
-            });
-            continue;
-          }
-        }
-        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
-        row.direction = cur.direction;
-        row.overrides = by;
-        if (mergedGuards2.length) row.guards = mergedGuards2;
-        row.merged_from = [
-          ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: cur.value }],
-          { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: s.value }
-        ];
-        byId.set(s.id, row);
-        continue;
-      }
-      if (cur.direction === "union") {
-        const upperSet = toStringSet(cur.value, cur.body);
-        const lowerSet = toStringSet(s.value, s.body);
-        const unionSet = [...upperSet];
-        for (const item2 of lowerSet) {
-          if (!unionSet.includes(item2)) unionSet.push(item2);
-        }
-        const mergedGuards2 = mergeGuardLists(cur.guards, row.guards);
-        const extraBody = s.body && cur.body && s.body.trim() !== cur.body.trim() ? `${cur.body.trim()}
-
-<!-- ${RULE_LAYER_LABEL[src.layer]}\u5C64\uFF08${src.repo}\uFF09\u8FFD\u52A0 -->
-${s.body.trim()}` : cur.body ?? s.body;
-        byId.set(s.id, {
-          ...row,
-          // 聯集保留上層規則身份並標記已與下層合併，確保上層條目絕不丟失
-          title: cur.title,
-          chapter: cur.chapter || row.chapter,
-          direction: "union",
-          value: unionSet,
-          ...extraBody !== void 0 ? { body: extraBody } : {},
-          overrides: by,
-          ...mergedGuards2.length ? { guards: mergedGuards2 } : {},
-          merged_from: [
-            ...cur.merged_from ?? [{ layer: cur.origin.layer, layer_label: cur.origin.layer_label, repo: cur.origin.repo, value: upperSet }],
-            { layer: src.layer, layer_label: RULE_LAYER_LABEL[src.layer], repo: src.repo, value: lowerSet }
-          ]
-        });
-        continue;
-      }
-      const mergedGuards = mergeGuardLists(cur.guards, row.guards);
-      if (effDirection && !row.direction) row.direction = effDirection;
-      if (mergedGuards.length) row.guards = mergedGuards;
-      row.overrides = by;
-      byId.set(s.id, row);
-    }
-  }
-  return { sections: orderIds.map((id) => byId.get(id)), blocked };
-}
-function sourcePage(src, sec) {
-  return {
-    id: sec.id,
-    chapter: sec.chapter,
-    title: sec.title,
-    body: sec.body.slice(0, RULEBOOK_MAX_BODY),
-    ...sec.mandatory ? { mandatory: true } : {},
-    ...sec.direction ? { direction: sec.direction } : {},
-    ...sec.source ? { source: sec.source } : {},
-    rev: 1,
-    approved_by: `${RULE_LAYER_LABEL[src.layer]}\u5C64 ${src.repo}`
-  };
-}
-function diffRulebooks(before, after) {
-  const b = new Map(before.sections.map((x) => [x.id, x])), a = new Map(after.sections.map((x) => [x.id, x]));
-  const added = after.sections.filter((x) => !b.has(x.id)).map((x) => ({ id: x.id, title: x.title, chapter: x.chapter ?? "", mandatory: !!x.mandatory }));
-  const removed = before.sections.filter((x) => !a.has(x.id)).map((x) => ({ id: x.id, title: x.title, chapter: x.chapter ?? "" }));
-  const changed = [];
-  for (const n of after.sections) {
-    const o = b.get(n.id);
-    if (!o) continue;
-    const fields = [];
-    for (const f of ["chapter", "title", "body", "mandatory", "direction", "source"]) {
-      const x = fieldText(o, f), y = fieldText(n, f);
-      if (x !== y) fields.push({ field: f, label: FIELD_LABEL[f], before: clip2(x), after: clip2(y) });
-    }
-    if (fields.length) changed.push({ id: n.id, title: n.title, fields });
-  }
-  const t0 = before.title ?? "", t1 = after.title ?? "";
-  const out = { added, removed, changed, counts: { added: added.length, removed: removed.length, changed: changed.length, total: added.length + removed.length + changed.length } };
-  if (t0 !== t1) {
-    out.title = { before: t0, after: t1 };
-    out.counts.total++;
-  }
-  return out;
-}
-async function contentHash(decl) {
-  const canon = (v) => Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
-  const bytes = new TextEncoder().encode(JSON.stringify(canon({ title: decl.title ?? "", sections: decl.sections })));
-  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return [...d.slice(0, 8)].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
-function adoptedIndex(s) {
-  return s.adopted && s.history ? s.history.findIndex((h) => h.commit === s.adopted) : -1;
-}
-function summarizeSource(s) {
-  return {
-    id: s.id,
-    url: s.url,
-    layer: s.layer,
-    layer_label: RULE_LAYER_LABEL[s.layer],
-    label: s.label,
-    repo: s.repo,
-    order: s.order,
-    added_by: s.added_by,
-    added_at: s.added_at,
-    fetched_at: s.fetched_at,
-    count: s.sections.length,
-    book_id: `src.${s.id}`,
-    ...s.dropped_guards ? { dropped_guards: s.dropped_guards } : {},
-    // inkstone/Arcrun#503：副本與採用歷史（畫面顯示「副本 <commit>」、退回上一版、上游連不上）
-    mirrored: !!s.mirror,
-    ...s.mirror ? { mirror_repo: s.mirror } : {},
-    ...s.adopted ? { adopted: s.adopted, adopted_short: s.adopted.slice(0, 7) } : {},
-    can_rollback: adoptedIndex(s) > 0,
-    ...adoptedIndex(s) > 0 ? { previous_short: (s.history ?? [])[adoptedIndex(s) - 1].commit.slice(0, 7) } : {},
-    history: (s.history ?? []).slice(-10).map((h) => ({ commit: h.commit, short: h.commit.slice(0, 7), ...h.upstream ? { upstream: h.upstream, upstream_short: h.upstream.slice(0, 7) } : {}, at: h.at, by: h.by, kind: h.kind })),
-    ...s.upstream_error ? { upstream_error: s.upstream_error } : {},
-    ...s.checked_at ? { checked_at: s.checked_at } : {},
-    ...s.pending ? { pending: pendingView(s) } : {}
-  };
-}
-function pendingView(s) {
-  const p = s.pending;
-  const d = diffRulebooks({ title: s.title, sections: s.sections }, { title: p.title, sections: p.sections });
-  return { found_at: p.found_at, hash: p.hash, ...p.upstream ? { upstream: p.upstream, upstream_short: p.upstream.slice(0, 7) } : {}, counts: d.counts };
-}
-var RULE_LAYERS, RULE_LAYER_LABEL, RULE_LAYER_CANONICAL, RULE_SOURCES_MAX, RULE_REPO_MAX_CHARS, PROPOSALS_MAX, MIRROR_HISTORY_MAX, ARTIFACTS_HOST, artifactsNsBindingName, rank, DIFF_TEXT_MAX, FIELD_LABEL, fieldText, clip2;
-var init_rule_sources = __esm({
-  "cypher-executor/src/lib/rule-sources.ts"() {
-    "use strict";
-    init_app_rulebook();
-    RULE_LAYERS = ["group", "company", "dept", "person"];
-    RULE_LAYER_LABEL = { group: "\u96C6\u5718", company: "\u516C\u53F8", dept: "\u90E8\u9580", person: "\u500B\u4EBA" };
-    RULE_LAYER_CANONICAL = {
-      group: "group",
-      company: "company",
-      dept: "department",
-      person: "personal"
-    };
-    RULE_SOURCES_MAX = 12;
-    RULE_REPO_MAX_CHARS = 7e5;
-    PROPOSALS_MAX = 20;
-    MIRROR_HISTORY_MAX = 30;
-    ARTIFACTS_HOST = /^([0-9a-f]{32})\.artifacts\.cloudflare\.net$/;
-    artifactsNsBindingName = (ns) => /^[A-Za-z][A-Za-z0-9_]*$/.test(ns) ? `ARTIFACTS_NS_${ns}` : null;
-    rank = (l) => RULE_LAYERS.indexOf(l);
-    DIFF_TEXT_MAX = 600;
-    FIELD_LABEL = { chapter: "\u7AE0", title: "\u6A19\u984C", body: "\u5167\u6587", mandatory: "\u5FC5\u5B88", direction: "\u65B9\u5411", source: "\u4F86\u6E90" };
-    fieldText = (s, f) => f === "mandatory" ? s.mandatory ? "\u5FC5\u5B88" : "\u4E00\u822C" : String(s[f] ?? "");
-    clip2 = (t) => t.length > DIFF_TEXT_MAX ? `${t.slice(0, DIFF_TEXT_MAX)}\u2026` : t;
-  }
-});
-
-// cypher-executor/src/lib/git-push.ts
-function hex4(b) {
-  const u = b instanceof Uint8Array ? b : new Uint8Array(b);
-  let s = "";
-  for (let i = 0; i < u.length; i++) s += u[i].toString(16).padStart(2, "0");
-  return s;
-}
-function fromHex(h) {
-  const out = new Uint8Array(h.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-function concat(parts) {
-  let n = 0;
-  for (const p of parts) n += p.length;
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const p of parts) {
-    out.set(p, o);
-    o += p.length;
-  }
-  return out;
-}
-async function sha1(data) {
-  return new Uint8Array(await crypto.subtle.digest("SHA-1", data));
-}
-function b64ToBytes(s) {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-async function makeObj(type, body2) {
-  const header = enc4.encode(`${type} ${body2.length}\0`);
-  return { type, body: body2, sha: hex4(await sha1(concat([header, body2]))) };
-}
-function treeSortKey(e) {
-  return e.type === "tree" || e.mode === "40000" ? e.name + "/" : e.name;
-}
-function serializeTree(entries) {
-  const sorted = entries.slice().sort((a, b) => {
-    const ka = enc4.encode(treeSortKey(a)), kb = enc4.encode(treeSortKey(b));
-    const n = Math.min(ka.length, kb.length);
-    for (let i = 0; i < n; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-    return ka.length - kb.length;
-  });
-  return concat(sorted.map((e) => concat([enc4.encode(`${e.mode === "040000" ? "40000" : e.mode} ${e.name}\0`), fromHex(e.hash)])));
-}
-async function deflate(data) {
-  const cs = new CompressionStream("deflate");
-  const w = cs.writable.getWriter();
-  void w.write(data);
-  void w.close();
-  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
-}
-function packObjHeader(type, size) {
-  const out = [];
-  let first = type << 4 | size & 15;
-  size = Math.floor(size / 16);
-  if (size > 0) first |= 128;
-  out.push(first);
-  while (size > 0) {
-    let b = size & 127;
-    size = Math.floor(size / 128);
-    if (size > 0) b |= 128;
-    out.push(b);
-  }
-  return new Uint8Array(out);
-}
-async function buildPack(objs) {
-  const head = new Uint8Array(12);
-  head.set(enc4.encode("PACK"), 0);
-  new DataView(head.buffer).setUint32(4, 2);
-  new DataView(head.buffer).setUint32(8, objs.length);
-  const parts = [head];
-  for (const o of objs) {
-    parts.push(packObjHeader(TYPE_NUM[o.type], o.body.length));
-    parts.push(await deflate(o.body));
-  }
-  const body2 = concat(parts);
-  return concat([body2, await sha1(body2)]);
-}
-function pkt(s) {
-  const b = typeof s === "string" ? enc4.encode(s) : s;
-  return concat([enc4.encode((b.length + 4).toString(16).padStart(4, "0")), b]);
-}
-function parseAdvertisedRefs(text) {
-  const refs = {};
-  const re = /([0-9a-f]{40}) (refs\/[^\u0000\n\r]+)/g;
-  let m;
-  while (m = re.exec(text)) refs[m[2]] = m[1];
-  return refs;
-}
-function cleanPath(p) {
-  const s = String(p ?? "").replace(/^\/+|\/+$/g, "");
-  if (!s || s.length > 400 || /[\u0000-\u001f\\]/.test(s)) throw new PushError("bad_path", `path \u683C\u5F0F\u4E0D\u5C0D\uFF1A${JSON.stringify(p)}\uFF08\u4E0D\u51C6\u7A7A\u3001\u53CD\u659C\u7DDA\u3001\u63A7\u5236\u5B57\u5143\uFF09`);
-  const a = s.split("/");
-  for (const seg of a) if (!seg || seg === "." || seg === ".." || seg === ".git") throw new PushError("bad_path", `path \u683C\u5F0F\u4E0D\u5C0D\uFF1A${p}\uFF08\u4E0D\u51C6\u6709 ..\u3001\u7A7A\u6BB5\u3001.git\uFF09`);
-  return a;
-}
-function branchOk(b) {
-  return typeof b === "string" && b.length > 0 && b.length <= 200 && /^[A-Za-z0-9._\/-]+$/.test(b) && !b.includes("..") && !b.startsWith("/") && !b.endsWith("/") && !b.endsWith(".lock") && !b.includes("//") && !b.startsWith("-");
-}
-async function pushCommit(req) {
-  const f = req.fetchImpl ?? ((u, i) => fetch(u, i));
-  if (!branchOk(req.branch)) throw new PushError("bad_branch", `\u5206\u652F\u540D\u4E0D\u5408\u6CD5\uFF1A${req.branch}`);
-  if (!req.files.length) throw new PushError("no_files", "\u6C92\u6709\u8981\u5BEB\u7684\u6A94\u6848\uFF08files \u662F\u7A7A\u7684\uFF09");
-  if (req.files.length > MAX_FILES) throw new PushError("too_many_files", `\u4E00\u6B21\u6700\u591A ${MAX_FILES} \u500B\u6A94\uFF0C\u9019\u6B21\u7D66\u4E86 ${req.files.length} \u500B`);
-  const msg2 = String(req.message ?? "").trim();
-  if (!msg2) throw new PushError("no_message", "message\uFF08commit \u8A0A\u606F\uFF09\u4E0D\u80FD\u7A7A");
-  const root = { children: /* @__PURE__ */ new Map() };
-  const seen = /* @__PURE__ */ new Set();
-  for (const fc of req.files) {
-    const segs = cleanPath(fc.path);
-    const key = segs.join("/");
-    if (seen.has(key)) throw new PushError("dup_path", `\u540C\u4E00\u500B path \u51FA\u73FE\u5169\u6B21\uFF1A${key}`);
-    seen.add(key);
-    let content = null;
-    if (!fc.delete) {
-      if (typeof fc.content === "string") content = enc4.encode(fc.content);
-      else if (typeof fc.content_base64 === "string") {
-        try {
-          content = b64ToBytes(fc.content_base64);
-        } catch {
-          throw new PushError("bad_content", `${key} \u7684 content_base64 \u4E0D\u662F\u5408\u6CD5 base64`);
-        }
-      } else throw new PushError("no_content", `${key} \u8981\u7D66 content\uFF08\u6587\u5B57\uFF09\u6216 content_base64\uFF0C\u6216 delete:true`);
-      if (content.length > MAX_FILE_BYTES) throw new PushError("file_too_large", `${key} \u6709 ${content.length} \u4F4D\u5143\u7D44\uFF0C\u8D85\u904E\u55AE\u6A94\u4E0A\u9650 ${MAX_FILE_BYTES}`, 413);
-    }
-    let cur = root;
-    for (let i = 0; i < segs.length; i++) {
-      let n = cur.children.get(segs[i]);
-      if (!n) {
-        n = { children: /* @__PURE__ */ new Map() };
-        cur.children.set(segs[i], n);
-      }
-      if (i === segs.length - 1) {
-        if (n.children.size) throw new PushError("path_conflict", `${key} \u8207\u5E95\u4E0B\u7684\u5176\u4ED6\u8DEF\u5F91\u885D\u7A81\uFF08\u4E00\u500B\u662F\u6A94\u3001\u4E00\u500B\u662F\u76EE\u9304\uFF09`);
-        n.file = { content };
-      } else {
-        if (n.file) throw new PushError("path_conflict", `${segs.slice(0, i + 1).join("/")} \u540C\u6642\u88AB\u7576\u6210\u6A94\u548C\u76EE\u9304`);
-        cur = n;
-      }
-    }
-  }
-  const auth = { Authorization: "Basic " + btoa("x:" + req.token) };
-  const adv = await f(`${req.remote}/info/refs?service=git-receive-pack`, { headers: auth });
-  if (!adv.ok) throw new PushError("artifacts_refs", `\u8B80\u4E0D\u5230 repo \u7684\u5206\u652F\uFF08HTTP ${adv.status}\uFF09`, adv.status === 404 ? 404 : 502);
-  const refs = parseAdvertisedRefs(await adv.text());
-  const ZERO = "0".repeat(40);
-  const oldSha = refs[`refs/heads/${req.branch}`] ?? ZERO;
-  let baseSha = oldSha !== ZERO ? oldSha : null;
-  if (!baseSha) {
-    const from = (req.from ?? "main").trim();
-    baseSha = SHA_RE.test(from) ? from : refs[`refs/heads/${from}`] ?? refs[`refs/tags/${from}`] ?? null;
-    const hasAnyBranch = Object.keys(refs).some((k) => k.startsWith("refs/heads/"));
-    if (!baseSha && hasAnyBranch) throw new PushError("from_not_found", `\u5206\u652F ${req.branch} \u4E0D\u5B58\u5728\uFF0C\u800C\u4E14 from\uFF08${from}\uFF09\u4E5F\u627E\u4E0D\u5230\uFF1B\u7D66\u4E00\u500B\u5B58\u5728\u7684\u5206\u652F\u540D\u6216 40 \u78BC sha`, 404);
-  }
-  let baseTree = null;
-  if (baseSha) {
-    const c = await req.handle.readCommit(baseSha);
-    if (!c) throw new PushError("base_not_found", `\u627E\u4E0D\u5230\u8D77\u9EDE commit ${baseSha}`, 404);
-    baseTree = c.treeHash;
-  }
-  const objs = [];
-  const changed = [];
-  async function rebuild(node, treeSha, prefix) {
-    const existing = treeSha ? await req.handle.readTree(treeSha) : null;
-    if (treeSha && existing === null) throw new PushError("tree_not_found", `\u8B80\u4E0D\u5230 tree ${treeSha}`, 502);
-    const entries = /* @__PURE__ */ new Map();
-    for (const e of existing ?? []) entries.set(e.name, e);
-    for (const [name, child] of node.children) {
-      const path = prefix + name;
-      const old = entries.get(name);
-      if (child.file) {
-        if (old && old.type === "tree") throw new PushError("path_conflict", `${path} \u73FE\u5728\u662F\u76EE\u9304\uFF0C\u4E0D\u80FD\u76F4\u63A5\u5BEB\u6210\u6A94`);
-        if (child.file.content === null) {
-          if (!old) throw new PushError("delete_missing", `\u8981\u522A\u7684\u6A94\u4E0D\u5B58\u5728\uFF1A${path}`, 404);
-          entries.delete(name);
-          changed.push({ path, status: "deleted" });
-        } else {
-          const blob = await makeObj("blob", child.file.content);
-          if (old && old.hash === blob.sha) changed.push({ path, status: "unchanged" });
-          else {
-            objs.push(blob);
-            entries.set(name, { name, mode: old && old.type === "blob" ? old.mode : "100644", hash: blob.sha, type: "blob" });
-            changed.push({ path, status: old ? "modified" : "added" });
-          }
-        }
-      } else {
-        if (old && old.type !== "tree") throw new PushError("path_conflict", `${path} \u73FE\u5728\u662F\u6A94\uFF0C\u4E0D\u80FD\u7576\u76EE\u9304\u7528`);
-        const sub = await rebuild(child, old ? old.hash : null, path + "/");
-        if (sub === null) entries.delete(name);
-        else entries.set(name, { name, mode: "40000", hash: sub, type: "tree" });
-      }
-    }
-    if (entries.size === 0) return null;
-    const t = await makeObj("tree", serializeTree([...entries.values()]));
-    if (!(existing && treeSha === t.sha)) objs.push(t);
-    return t.sha;
-  }
-  const newTree = await rebuild(root, baseTree, "");
-  if (newTree === null) throw new PushError("empty_tree", "\u9019\u6B21\u6539\u52D5\u6703\u8B93\u6574\u500B repo \u8B8A\u7A7A\uFF0C\u4E0D\u505A");
-  if (baseTree === newTree) throw new PushError("no_change", "\u9019\u4E9B\u5167\u5BB9\u8DDF\u73FE\u5728\u7684\u7248\u672C\u4E00\u6A21\u4E00\u6A23\uFF0C\u6C92\u6709\u6771\u897F\u53EF\u4EE5 commit", 409);
-  const ts = Math.floor(req.now ?? Date.now() / 1e3);
-  const who = `${req.author.name.replace(/[<>\n]/g, "")} <${req.author.email.replace(/[<>\n]/g, "")}> ${ts} +0000`;
-  const commitText = `tree ${newTree}
-${baseSha ? `parent ${baseSha}
-` : ""}author ${who}
-committer ${who}
-
-${msg2}
-`;
-  const commit = await makeObj("commit", enc4.encode(commitText));
-  objs.push(commit);
-  const pack = await buildPack(objs);
-  const cmd = pkt(`${oldSha} ${commit.sha} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`);
-  const body2 = concat([cmd, enc4.encode("0000"), pack]);
-  const res = await f(`${req.remote}/git-receive-pack`, {
-    method: "POST",
-    headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request", Accept: "application/x-git-receive-pack-result" },
-    body: body2
-  });
-  const report = await res.text();
-  const cleaned = report.replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
-  const okRef = new RegExp(`ok refs/heads/${req.branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-  if (!res.ok || !/unpack ok/.test(cleaned) || !okRef.test(cleaned)) {
-    throw new PushError("push_rejected", `Artifacts \u6C92\u6709\u63A5\u53D7\u9019\u6B21\u5BEB\u5165\uFF08HTTP ${res.status}\uFF09\uFF1A${cleaned.trim().slice(0, 300)}`, res.status === 401 || res.status === 403 ? 502 : 409);
-  }
-  return { ok: true, commit: commit.sha, parent: baseSha, branch: req.branch, created_branch: oldSha === ZERO, changed, objects: objs.length, report: cleaned.trim().slice(0, 200) };
-}
-async function createBranch(req) {
-  const f = req.fetchImpl ?? ((u, i) => fetch(u, i));
-  if (!branchOk(req.branch)) throw new PushError("bad_branch", `\u5206\u652F\u540D\u4E0D\u5408\u6CD5\uFF1A${req.branch}`);
-  const auth = { Authorization: "Basic " + btoa("x:" + req.token) };
-  const adv = await f(`${req.remote}/info/refs?service=git-receive-pack`, { headers: auth });
-  if (!adv.ok) throw new PushError("artifacts_refs", `\u8B80\u4E0D\u5230 repo \u7684\u5206\u652F\uFF08HTTP ${adv.status}\uFF09`, adv.status === 404 ? 404 : 502);
-  const refs = parseAdvertisedRefs(await adv.text());
-  if (refs[`refs/heads/${req.branch}`]) throw new PushError("branch_exists", `\u5206\u652F ${req.branch} \u5DF2\u7D93\u5B58\u5728`, 409);
-  const from = (req.from ?? "main").trim();
-  const sha2 = SHA_RE.test(from) ? from : refs[`refs/heads/${from}`] ?? refs[`refs/tags/${from}`];
-  if (!sha2) throw new PushError("from_not_found", `from\uFF08${from}\uFF09\u627E\u4E0D\u5230`, 404);
-  const pack = await buildPack([]);
-  const body2 = concat([pkt(`${"0".repeat(40)} ${sha2} refs/heads/${req.branch}\0 report-status agent=arcrun-engine/416`), enc4.encode("0000"), pack]);
-  const res = await f(`${req.remote}/git-receive-pack`, { method: "POST", headers: { ...auth, "Content-Type": "application/x-git-receive-pack-request" }, body: body2 });
-  const rep = (await res.text()).replace(/[\u0000-\u0008\u000b-\u001f]/g, " ");
-  if (!res.ok || !/unpack ok/.test(rep) || !/ok refs\/heads\//.test(rep)) throw new PushError("push_rejected", `Artifacts \u6C92\u6709\u63A5\u53D7\u5EFA\u5206\u652F\uFF08HTTP ${res.status}\uFF09\uFF1A${rep.trim().slice(0, 300)}`, 409);
-  return { ok: true, branch: req.branch, sha: sha2 };
-}
-var MAX_FILES, MAX_FILE_BYTES, PushError, enc4, SHA_RE, TYPE_NUM;
-var init_git_push = __esm({
-  "cypher-executor/src/lib/git-push.ts"() {
-    "use strict";
-    MAX_FILES = 20;
-    MAX_FILE_BYTES = 256 * 1024;
-    PushError = class extends Error {
-      code;
-      status;
-      constructor(code, message3, status = 422) {
-        super(message3);
-        this.code = code;
-        this.status = status;
-      }
-    };
-    enc4 = new TextEncoder();
-    SHA_RE = /^[0-9a-f]{40}$/;
-    TYPE_NUM = { commit: 1, tree: 2, blob: 3 };
-  }
-});
-
-// cypher-executor/src/lib/rule-mirror.ts
-function mirrorRepoName(tenant2, sourceId) {
-  const slug2 = String(tenant2).replace(/[^A-Za-z0-9]/g, "").slice(0, 16) || "t";
-  let h = 5381;
-  for (const ch of String(tenant2)) h = (h * 33 ^ ch.charCodeAt(0)) >>> 0;
-  return `${MIRROR_PREFIX}${slug2}-${h.toString(36)}-${String(sourceId).replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 100);
-}
-function artifactsMirror(env) {
-  const bind = () => {
-    const b = env.ARTIFACTS;
-    if (!b || typeof b.get !== "function") throw new MirrorError("no_artifacts", "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF08\u5E33\u865F\u6C92\u958B\u6216\u9084\u6C92\u7D81\uFF09\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u898F\u7AE0\u7559\u526F\u672C\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002");
-    return b;
-  };
-  const open = async (repo, create2) => {
-    const b = bind();
-    try {
-      return await b.get(repo);
-    } catch (e) {
-      if (!notFound(e)) throw new MirrorError("write_failed", `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
-      if (!create2) return null;
-    }
-    if (typeof b.create !== "function") throw new MirrorError("write_failed", "\u9019\u500B Artifacts \u7D81\u5B9A\u4E0D\u80FD\u5EFA\u7ACB repo\uFF08\u6C92\u6709 create\uFF09\u3002");
-    try {
-      await b.create(repo);
-      return await b.get(repo);
-    } catch (e) {
-      throw new MirrorError("write_failed", `\u5EFA\u7ACB\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
-    }
-  };
-  return {
-    async write(repo, files, message3) {
-      for (const f of files) {
-        if (new TextEncoder().encode(f.content).length > MAX_FILE_BYTES) {
-          throw new MirrorError("too_large", `\u898F\u7AE0\u6A94 ${f.path} \u8D85\u904E ${Math.floor(MAX_FILE_BYTES / 1024)} KB\uFF0C\u526F\u672C\u653E\u4E0D\u4E0B\uFF0C\u8ACB\u62C6\u5C0F\u6216\u7CBE\u7C21\u689D\u6587\u3002`);
-        }
-      }
-      const h = await open(repo, true);
-      let tok = null;
-      try {
-        const info2 = await h.info();
-        tok = await h.createToken("write", 120);
-        const res = await pushCommit({
-          remote: info2.remote,
-          token: tok.plaintext,
-          handle: h,
-          branch: "main",
-          message: message3,
-          author: { name: "arcrun-rule-mirror", email: "rule-mirror@arcrun" },
-          files
-        });
-        return { changed: true, commit: res.commit };
-      } catch (e) {
-        if (e instanceof PushError) {
-          if (e.code === "no_change") return { changed: false, commit: null };
-          throw new MirrorError(e.code === "file_too_large" ? "too_large" : "write_failed", `\u5BEB\u526F\u672C\u5931\u6557\uFF1A${e.message}`);
-        }
-        throw new MirrorError("write_failed", `\u5BEB\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 160)}`);
-      } finally {
-        try {
-          if (tok?.id) await h.revokeToken(tok.id);
-        } catch {
-        }
-      }
-    },
-    async read(repo, ref, path) {
-      const h = await open(repo, false);
-      if (!h) return null;
-      try {
-        const blob = await h.readFile({ ref, path });
-        return blob ? String(await blob.text()) : null;
-      } catch (e) {
-        throw new MirrorError("read_failed", `\u8B80\u526F\u672C\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
-      }
-    },
-    async remove(repo) {
-      const b = bind();
-      if (typeof b.delete !== "function") throw new MirrorError("delete_failed", "\u9019\u500B Artifacts \u7D81\u5B9A\u4E0D\u80FD\u522A\u9664 repo\uFF08\u6C92\u6709 delete\uFF09\uFF0C\u526F\u672C\u522A\u4E0D\u6389\u3002");
-      try {
-        await b.delete(repo);
-      } catch (e) {
-        if (!notFound(e)) throw new MirrorError("delete_failed", `\u526F\u672C\u522A\u4E0D\u6389\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
-      }
-    },
-    async exists(repo) {
-      return await open(repo, false) !== null;
-    }
-  };
-}
-var MirrorError, MIRROR_PREFIX, MIRROR_FILE, MIRROR_META, notFound;
-var init_rule_mirror = __esm({
-  "cypher-executor/src/lib/rule-mirror.ts"() {
-    "use strict";
-    init_git_push();
-    MirrorError = class extends Error {
-      code;
-      constructor(code, message3) {
-        super(message3);
-        this.code = code;
-      }
-    };
-    MIRROR_PREFIX = "rulemirror-";
-    MIRROR_FILE = "rulebook.json";
-    MIRROR_META = "SOURCE.json";
-    notFound = (e) => e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message ?? ""));
-  }
-});
-
-// local-runtime/plugs/codex.json
-var codex_default;
-var init_codex = __esm({
-  "local-runtime/plugs/codex.json"() {
-    codex_default = {
-      schema_version: "1.0",
-      platform: "codex",
-      description: "Codex CLI Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
-      input_map: {
-        conversation_id: ["session_id", "thread_id", "conversation_id"],
-        workspace: ["cwd", "workspace"],
-        tool_name: ["tool_name"],
-        tool_input: ["tool_input"],
-        user_prompt: ["prompt", "user_prompt"]
-      },
-      tool_map: {
-        Bash: {
-          canonical_tool: "Bash",
-          arg_map: {
-            command: ["command", "cmd"],
-            cwd: ["cwd", "workdir"]
-          }
-        },
-        shell: {
-          canonical_tool: "Bash",
-          arg_map: {
-            command: ["command", "cmd"],
-            cwd: ["cwd", "workdir"]
-          }
-        },
-        Write: {
-          canonical_tool: "Write",
-          arg_map: {
-            file_path: ["file_path", "path"],
-            content: ["content"]
-          }
-        },
-        Edit: {
-          canonical_tool: "Edit",
-          arg_map: {
-            file_path: ["file_path", "path"],
-            old_string: ["old_string"],
-            new_string: ["new_string"]
-          }
-        },
-        Read: {
-          canonical_tool: "Read",
-          arg_map: {
-            file_path: ["file_path", "path"]
-          }
-        }
-      },
-      events: {
-        PreToolUse: {
-          canonical_event: "PreToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PreToolUse",
-                  additionalContext: "{{context}}"
-                }
-              }
-            },
-            deny: {
-              exit_code: 2,
-              stderr: "{{reason}}"
-            },
-            ask: {
-              exit_code: 0,
-              stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PreToolUse",
-                  permissionDecision: "ask",
-                  permissionDecisionReason: "{{reason}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        PostToolUse: {
-          canonical_event: "PostToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PostToolUse",
-                  additionalContext: "{{context}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        SessionStart: {
-          canonical_event: "SessionStart",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "SessionStart",
-                  additionalContext: "{{context}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        Stop: {
-          canonical_event: "Stop",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {}
-            },
-            deny: {
-              exit_code: 2,
-              stderr: "{{reason}}"
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        }
-      }
-    };
-  }
-});
-
-// local-runtime/plugs/antigravity.json
-var antigravity_default;
-var init_antigravity = __esm({
-  "local-runtime/plugs/antigravity.json"() {
-    antigravity_default = {
-      schema_version: "1.0",
-      platform: "antigravity",
-      description: "Antigravity 2.x Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08camelCase toolCall + Lazy MCP \u5C55\u958B + mailbox \u8DE8\u8F2A\u6CE8\u5165\uFF09",
-      input_map: {
-        conversation_id: ["conversationId", "session_id"],
-        workspace: ["workspaceRoots.0", "cwd"],
-        tool_name: ["toolCall.name", "tool_name"],
-        tool_input: ["toolCall.args", "tool_input"],
-        user_prompt: ["lastUserInput", "prompt"]
-      },
-      tool_map: {
-        run_command: {
-          canonical_tool: "Bash",
-          arg_map: {
-            command: ["CommandLine", "command"],
-            cwd: ["Cwd", "cwd"]
-          }
-        },
-        write_file: {
-          canonical_tool: "Write",
-          arg_map: {
-            file_path: ["Path", "TargetFile", "file_path"],
-            content: ["Content", "CodeContent", "content"]
-          }
-        },
-        write_to_file: {
-          canonical_tool: "Write",
-          arg_map: {
-            file_path: ["Path", "TargetFile", "file_path"],
-            content: ["Content", "CodeContent", "content"]
-          }
-        },
-        edit_file: {
-          canonical_tool: "Edit",
-          arg_map: {
-            file_path: ["Path", "TargetFile", "file_path"],
-            old_string: ["Target", "TargetContent", "old_string"],
-            new_string: ["Replacement", "ReplacementContent", "new_string"]
-          }
-        },
-        replace_file_content: {
-          canonical_tool: "Edit",
-          arg_map: {
-            file_path: ["Path", "TargetFile", "file_path"],
-            old_string: ["Target", "TargetContent", "old_string"],
-            new_string: ["Replacement", "ReplacementContent", "new_string"]
-          }
-        },
-        read_file: {
-          canonical_tool: "Read",
-          arg_map: {
-            file_path: ["Path", "AbsolutePath", "file_path"]
-          }
-        },
-        view_file: {
-          canonical_tool: "Read",
-          arg_map: {
-            file_path: ["Path", "AbsolutePath", "file_path"]
-          }
-        },
-        call_mcp_tool: {
-          canonical_tool: "mcp",
-          arg_map: {},
-          json_parse_fields: ["Arguments"],
-          mcp_expand: {
-            server_field: "ServerName",
-            tool_field: "ToolName",
-            args_field: "Arguments",
-            prefix: "mcp__"
-          }
-        }
-      },
-      events: {
-        PreToolUse: {
-          canonical_event: "PreToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: { decision: "allow" },
-              store_context_in_mailbox: true
-            },
-            deny: {
-              exit_code: 0,
-              stdout: { decision: "deny", reason: "{{reason}}" }
-            },
-            ask: {
-              exit_code: 0,
-              stdout: { decision: "ask", reason: "{{reason}}" }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: { decision: "allow" }
-          }
-        },
-        PostToolUse: {
-          canonical_event: "PostToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              store_context_in_mailbox: true
-            },
-            deny: {
-              exit_code: 0,
-              stdout: {},
-              store_context_in_mailbox: true
-            },
-            ask: {
-              exit_code: 0,
-              stdout: {},
-              store_context_in_mailbox: true
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        PreInvocation: {
-          canonical_event: "PreInvocation",
-          drain_mailbox: true,
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                injectSteps: [
-                  {
-                    systemMessage: {
-                      systemMessage: "{{context}}"
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        SessionStart: {
-          canonical_event: "SessionStart",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                injectSteps: [
-                  {
-                    systemMessage: {
-                      systemMessage: "{{context}}"
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        Stop: {
-          canonical_event: "Stop",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: { decision: "allow" }
-            },
-            deny: {
-              exit_code: 0,
-              stdout: { decision: "continue", reason: "{{reason}}" }
-            },
-            ask: {
-              exit_code: 0,
-              stdout: { decision: "continue", reason: "{{reason}}" }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: { decision: "allow" }
-          }
-        }
-      }
-    };
-  }
-});
-
-// local-runtime/plugs/claudecode.json
-var claudecode_default;
-var init_claudecode = __esm({
-  "local-runtime/plugs/claudecode.json"() {
-    claudecode_default = {
-      schema_version: "1.0",
-      platform: "claudecode",
-      description: "Claude Code Hook \u5E73\u53F0\u63D2\u982D Recipe\uFF08snake_case payload\uFF1BPreToolUse deny \u8D70 exit 2 + stderr\uFF0Callow \u8D70 exit 0\uFF09",
-      input_map: {
-        conversation_id: ["session_id"],
-        workspace: ["cwd"],
-        tool_name: ["tool_name"],
-        tool_input: ["tool_input"],
-        user_prompt: ["prompt"]
-      },
-      tool_map: {
-        Bash: {
-          canonical_tool: "Bash",
-          arg_map: {
-            command: ["command"],
-            cwd: ["cwd"]
-          }
-        },
-        Write: {
-          canonical_tool: "Write",
-          arg_map: {
-            file_path: ["file_path"],
-            content: ["content"]
-          }
-        },
-        Edit: {
-          canonical_tool: "Edit",
-          arg_map: {
-            file_path: ["file_path"],
-            old_string: ["old_string"],
-            new_string: ["new_string"]
-          }
-        },
-        Read: {
-          canonical_tool: "Read",
-          arg_map: {
-            file_path: ["file_path"]
-          }
-        }
-      },
-      events: {
-        PreToolUse: {
-          canonical_event: "PreToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PreToolUse",
-                  additionalContext: "{{context}}"
-                }
-              }
-            },
-            deny: {
-              exit_code: 2,
-              stderr: "{{reason}}"
-            },
-            ask: {
-              exit_code: 0,
-              stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PreToolUse",
-                  permissionDecision: "ask",
-                  permissionDecisionReason: "{{reason}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        PostToolUse: {
-          canonical_event: "PostToolUse",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "PostToolUse",
-                  additionalContext: "{{context}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        SessionStart: {
-          canonical_event: "SessionStart",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {},
-              context_stdout: {
-                hookSpecificOutput: {
-                  hookEventName: "SessionStart",
-                  additionalContext: "{{context}}"
-                }
-              }
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        },
-        Stop: {
-          canonical_event: "Stop",
-          outputs: {
-            allow: {
-              exit_code: 0,
-              stdout: {}
-            },
-            deny: {
-              exit_code: 2,
-              stderr: "{{reason}}"
-            }
-          },
-          fail_open: {
-            exit_code: 0,
-            stdout: {}
-          }
-        }
-      }
-    };
-  }
-});
-
-// cypher-executor/src/lib/rulebook-export.ts
-function safeSlug(raw2, fallback = "rule") {
-  const cleaned = String(raw2 || "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-  return cleaned || fallback;
-}
-function yamlQuote(raw2) {
-  return JSON.stringify(String(raw2 ?? "").replace(/\r?\n/g, " ").trim());
-}
-function formatSourceLabel(sec) {
-  const ver = sec.origin.version ? `@${sec.origin.version}` : "";
-  const base = `${sec.origin.layer_label}\u5C64\xB7${sec.origin.repo}${ver}`;
-  return sec.source ? `${sec.source}\uFF08${base}\uFF09` : base;
-}
-function rulesyncPathFor(sec, usedPaths) {
-  const kind = sec.kind ?? "rule";
-  const baseSlug = safeSlug(sec.id, "rule");
-  let slug2 = baseSlug;
-  let seq = 2;
-  const makePath = (s) => {
-    if (kind === "skill") return `.rulesync/skills/${s}/SKILL.md`;
-    if (kind === "command") return `.rulesync/commands/${s}.md`;
-    if (kind === "subagent") return `.rulesync/subagents/${s}.md`;
-    return `.rulesync/rules/${s}.md`;
-  };
-  while (usedPaths.has(makePath(slug2))) {
-    slug2 = `${baseSlug}-${seq++}`;
-  }
-  const path = makePath(slug2);
-  usedPaths.add(path);
-  return { path, slug: slug2, kind };
-}
-function renderRulesyncDoc(sec, slug2, kind, sourceLabel, guardIds) {
-  const targets2 = Array.isArray(sec.targets) && sec.targets.length > 0 ? sec.targets : ["*"];
-  const targetsYaml = `[${targets2.map((t) => JSON.stringify(t)).join(", ")}]`;
-  const descBase = sec.description?.trim() || `${sec.title}\uFF08${sourceLabel}\uFF09`;
-  const desc = descBase.slice(0, 180);
-  let frontmatter;
-  if (kind === "skill") {
-    frontmatter = [
-      "---",
-      `name: ${slug2}`,
-      `description: ${yamlQuote(desc)}`,
-      `targets: ${targetsYaml}`,
-      "---"
-    ].join("\n");
-  } else if (kind === "subagent") {
-    frontmatter = [
-      "---",
-      `name: ${slug2}`,
-      `targets: ${targetsYaml}`,
-      `description: ${yamlQuote(desc)}`,
-      "---"
-    ].join("\n");
-  } else if (kind === "command") {
-    frontmatter = [
-      "---",
-      `targets: ${targetsYaml}`,
-      `description: ${yamlQuote(desc)}`,
-      "---"
-    ].join("\n");
-  } else {
-    frontmatter = [
-      "---",
-      "root: true",
-      `targets: ${targetsYaml}`,
-      `description: ${yamlQuote(desc)}`,
-      "---"
-    ].join("\n");
-  }
-  const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
-  const metaParts = [
-    `\u4F86\u6E90\uFF1A${sourceLabel}`,
-    `\u5C64\u7D1A\uFF1A${level}`,
-    sec.mandatory ? "\u5FC5\u5B88\uFF1A\u662F\uFF08\u4E0B\u5C64\u4E0D\u53EF\u8986\u5BEB\u6216\u95DC\u9589\uFF09" : "\u5FC5\u5B88\uFF1A\u5426"
-  ];
-  if (sec.direction) {
-    metaParts.push(`\u56B4\u683C\u65B9\u5411\uFF1A${sec.direction}${sec.value !== void 0 ? `\uFF08\u751F\u6548\u503C\uFF1A${Array.isArray(sec.value) ? sec.value.join(", ") : String(sec.value)}\uFF09` : ""}`);
-  }
-  if (guardIds.length > 0) {
-    metaParts.push(`\u52D5\u614B\u628A\u95DC\uFF1A${guardIds.join(", ")}`);
-  }
-  const heading = `# ${sec.id} ${sec.title}`;
-  const metaLine = `> ${metaParts.join(" \uFF5C ")}`;
-  const body2 = (sec.body ?? "").trim() || `\uFF08\u689D\u6587 ${sec.id}\uFF1A${sec.title}\uFF09`;
-  return `${frontmatter}
-${heading}
-
-${metaLine}
-
-${body2}
-`;
-}
-function renderHierarchyOverviewDoc(hierarchy, sections, guards, blocked) {
-  const frontmatter = [
-    "---",
-    "root: true",
-    'targets: ["*"]',
-    `description: ${yamlQuote(`\u898F\u7AE0\u7E3D\u7DB1\u8207\u5C64\u7D1A\u9806\u5E8F\uFF1A${hierarchy.summary}`)}`,
-    "---"
-  ].join("\n");
-  const lines = [
-    frontmatter,
-    "# \u898F\u7AE0\u751F\u6548\u7E3D\u7DB1\uFF08\u5C64\u7D1A\u9806\u5E8F\u8207\u628A\u95DC\u898F\u5247\uFF09",
-    "",
-    `- **\u5C64\u7D1A\u512A\u5148\u5E8F**\uFF1A\u96C6\u5718\uFF08group\uFF09 > \u516C\u53F8\uFF08company\uFF09 > \u90E8\u9580\uFF08department\uFF09 > \u54E1\u5DE5\uFF0F\u500B\u4EBA\uFF08personal\uFF09`,
-    `- **\u76EE\u524D\u6A21\u5F0F**\uFF1A${hierarchy.summary}`,
-    `- **\u8986\u5BEB\u4FDD\u8B77**\uFF1A\u4E0A\u5C64\u6A19\u8A18\u70BA\u5FC5\u5B88\uFF08mandatory\uFF09\u7684\u689D\u6587\u8207\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF0C\u4E0B\u5C64\u4E0D\u5F97\u8986\u5BEB\u3001\u5F31\u5316\u6216\u95DC\u9589\uFF1B\u5E36\u65B9\u5411\u6027\u7684\u689D\u6587\u5F37\u5236\u53D6\u6700\u56B4\u683C\u503C\u3002`,
-    `- **\u52D5\u614B\u628A\u95DC\u88C1\u6C7A\u9806\u5E8F**\uFF1A\`deny > ask > allow\`\uFF08\u4EFB\u4E00\u689D\u516C\u53F8\u628A\u95DC\u56DE\u50B3 \`deny\` \u6642\uFF0C\u500B\u4EBA\u5C64\u4E0D\u5F97\u653E\u884C\uFF09\u3002`,
-    "",
-    `## \u751F\u6548\u689D\u6587\u6E05\u55AE\uFF08\u5171 ${sections.length} \u689D\uFF09`,
-    ...sections.map((s) => `- \`${s.id}\` **${s.title}**\uFF08${s.layer_label}\u5C64\uFF5C\u4F86\u6E90\uFF1A${s.source}${s.mandatory ? "\uFF5C\u5FC5\u5B88" : ""}${s.guard_workflows.length ? `\uFF5C\u628A\u95DC\uFF1A${s.guard_workflows.join(", ")}` : ""}\uFF09`)
-  ];
-  if (guards.length > 0) {
-    lines.push(
-      "",
-      `## \u52D5\u614B\u628A\u95DC\u5DE5\u4F5C\u6D41\uFF08\u5171 ${guards.length} \u689D\uFF09`,
-      ...guards.map((g) => `- \`${g.id}\`\uFF08${g.label}\uFF5C\u4E8B\u4EF6\uFF1A${g.event}\uFF5C${g.layer_label}\u5C64${g.mandatory ? "\uFF5C\u5FC5\u5B88\u4E0D\u53EF\u95DC\u9589" : ""}\uFF5C\u5C0D\u61C9\u689D\u6587\uFF1A${g.section_id}\uFF09`)
-    );
-  }
-  if (blocked.length > 0) {
-    lines.push(
-      "",
-      `## \u5DF2\u88AB\u4E0A\u5C64\u64CB\u4E0B\u7684\u8986\u5BEB\uFF08\u5171 ${blocked.length} \u689D\uFF09`,
-      ...blocked.map((b) => `- \`${b.id}\` ${b.title}\uFF1A${b.from.layer_label}\u5C64\u300C${b.from.repo}\u300D\u88AB${b.by.layer_label}\u5C64\u300C${b.by.repo}\u300D\u64CB\u4E0B\uFF08${b.reason}\uFF09`)
-    );
-  }
-  return lines.join("\n") + "\n";
-}
-function canonicalizeJson(v) {
-  if (Array.isArray(v)) return v.map(canonicalizeJson);
-  if (v && typeof v === "object") {
-    const o = v;
-    return Object.fromEntries(
-      Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => [k, canonicalizeJson(o[k])])
-    );
-  }
-  return v;
-}
-async function sha256Hex5(payload) {
-  const bytes = new TextEncoder().encode(JSON.stringify(canonicalizeJson(payload)));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-function summarizeHierarchy(inputs) {
-  const present = /* @__PURE__ */ new Set();
-  for (const src of inputs) {
-    if (src.sections.length > 0) present.add(src.layer);
-  }
-  const active_layers = RULE_LAYERS.filter((l) => present.has(l));
-  const active_labels = active_layers.map((l) => RULE_LAYER_LABEL[l]);
-  const hasUpper = active_layers.some((l) => l !== "person");
-  const mode = hasUpper ? "hierarchy_enforced" : "personal_only";
-  const summary = active_layers.length === 0 ? "\u5C1A\u7121\u751F\u6548\u689D\u6587" : hasUpper ? `${active_labels.join(" > ")}\uFF08\u4E0A\u5C64\u5FC5\u5B88\u8207\u628A\u95DC\u5F37\u5236\u751F\u6548\uFF09` : "\u50C5\u500B\u4EBA\u5C64\uFF08\u55AE\u5C64\u6A21\u5F0F\uFF0C\u672A\u4F86\u639B\u4E0A\u516C\u53F8\u898F\u7AE0\u5373\u81EA\u52D5\u5957\u7528\u516C\u53F8\u512A\u5148\u4FDD\u8B77\uFF09";
-  return {
-    order: RULE_LAYERS,
-    canonical_order: ["group", "company", "department", "personal"],
-    active_layers,
-    active_labels,
-    mode,
-    company_over_employee: true,
-    summary
-  };
-}
-async function buildRulebookExportBundle(inputs, opts = {}) {
-  const exported_at = opts.exportedAt ?? (/* @__PURE__ */ new Date()).toISOString();
-  const target = opts.target ?? "all";
-  const flat = flattenRules(inputs);
-  const hierarchy = summarizeHierarchy(inputs);
-  const sortedSources = [...inputs].sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer) || a.order - b.order).map((s) => ({
-    id: s.source_id,
-    book_id: s.book_id,
-    kind: s.kind,
-    layer: s.layer,
-    level: RULE_LAYER_CANONICAL[s.layer],
-    layer_label: RULE_LAYER_LABEL[s.layer],
-    repo: s.repo,
-    ...s.version ? { version: s.version } : {},
-    count: s.sections.length
-  }));
-  const rulesync_files = {};
-  const workflows = {};
-  const usedPaths = /* @__PURE__ */ new Set([".rulesync/rules/00-rulebook-hierarchy.md"]);
-  const usedGuardFiles = /* @__PURE__ */ new Map();
-  const exportedSections = [];
-  const exportedGuards = [];
-  for (const sec of flat.sections) {
-    const sourceLabel = formatSourceLabel(sec);
-    const level = sec.level ?? RULE_LAYER_CANONICAL[sec.origin.layer];
-    const secGuardIds = [];
-    for (const g of sec.guards ?? []) {
-      const dedupeKey = `${g.event}:${g.workflow}`;
-      let guardId = usedGuardFiles.get(dedupeKey);
-      if (!guardId) {
-        guardId = safeSlug(g.workflow.replace(/^.*__/, ""), "guard");
-        let suffix = 2;
-        while ([...usedGuardFiles.values()].includes(guardId)) {
-          guardId = `${safeSlug(g.workflow.replace(/^.*__/, ""), "guard")}-${suffix++}`;
-        }
-        usedGuardFiles.set(dedupeKey, guardId);
-        const workflowFile = `workflows/${guardId}.json`;
-        const hasGraph = !!(g.graph && typeof g.graph === "object" && !Array.isArray(g.graph));
-        const guardEntry = {
-          id: guardId,
-          workflow: g.workflow,
-          workflow_file: workflowFile,
-          section_id: sec.id,
-          section_title: sec.title,
-          label: g.label,
-          event: g.event,
-          ...g.matcher ? { matcher: g.matcher } : {},
-          layer: g.layer,
-          level: g.level,
-          layer_label: g.layer_label,
-          mandatory: g.mandatory,
-          source: g.source,
-          has_graph: hasGraph
-        };
-        exportedGuards.push(guardEntry);
-        if (hasGraph) {
-          workflows[workflowFile] = {
-            ...g.graph,
-            _rulebook_meta: {
-              id: guardId,
-              workflow: g.workflow,
-              section_id: sec.id,
-              section_title: sec.title,
-              label: g.label,
-              event: g.event,
-              ...g.matcher ? { matcher: g.matcher } : {},
-              layer: g.layer,
-              level: g.level,
-              layer_label: g.layer_label,
-              mandatory: g.mandatory,
-              source: g.source,
-              decision_precedence: ["deny", "ask", "allow"]
-            }
-          };
-        }
-      }
-      secGuardIds.push(guardId);
-    }
-    const { path, slug: slug2, kind } = rulesyncPathFor(sec, usedPaths);
-    rulesync_files[path] = renderRulesyncDoc(sec, slug2, kind, sourceLabel, secGuardIds);
-    exportedSections.push({
-      id: sec.id,
-      chapter: sec.chapter,
-      title: sec.title,
-      kind,
-      mandatory: sec.mandatory,
-      ...sec.direction ? { direction: sec.direction } : {},
-      ...sec.value !== void 0 ? { value: sec.value } : {},
-      source: sourceLabel,
-      layer: sec.origin.layer,
-      level,
-      layer_label: sec.origin.layer_label,
-      repo: sec.origin.repo,
-      rulesync_path: path,
-      guard_workflows: secGuardIds
-    });
-  }
-  exportedGuards.sort((a, b) => RULE_LAYERS.indexOf(a.layer) - RULE_LAYERS.indexOf(b.layer));
-  rulesync_files[".rulesync/rules/00-rulebook-hierarchy.md"] = renderHierarchyOverviewDoc(
-    hierarchy,
-    exportedSections,
-    exportedGuards,
-    flat.blocked
-  );
-  const fingerprint_full = await sha256Hex5({
-    schema_version: "1.0",
-    sources: sortedSources,
-    sections: exportedSections,
-    guards: exportedGuards,
-    blocked: flat.blocked,
-    rulesync_files,
-    workflows
-  });
-  const fingerprint = fingerprint_full.slice(0, 16);
-  const manifest = {
-    schema_version: "1.0",
-    fingerprint,
-    fingerprint_full,
-    exported_at,
-    decision_precedence: ["deny", "ask", "allow"],
-    hierarchy_order: ["group", "company", "department", "personal"],
-    sources: sortedSources,
-    sections: exportedSections,
-    guards: exportedGuards,
-    blocked: flat.blocked,
-    stats: {
-      total_sections: exportedSections.length,
-      mandatory_sections: exportedSections.filter((s) => s.mandatory).length,
-      total_guards: exportedGuards.length,
-      mandatory_guards: exportedGuards.filter((g) => g.mandatory).length,
-      blocked_overrides: flat.blocked.length
-    }
-  };
-  const plugs = {};
-  if (target === "all" || target === "codex") plugs.codex = codex_default;
-  if (target === "all" || target === "antigravity") plugs.antigravity = antigravity_default;
-  if (target === "all" || target === "claudecode") plugs.claudecode = claudecode_default;
-  return {
-    schema_version: "1.0",
-    exported_at,
-    fingerprint,
-    fingerprint_full,
-    hierarchy,
-    manifest,
-    rulesync_files,
-    workflows,
-    plugs,
-    platform_notes: {
-      codex: {
-        hooks_file: ".codex/hooks.json",
-        matcher: ".*",
-        required_config: "[features]\nhooks = true"
-      },
-      antigravity: {
-        hooks_file: "hooks.json",
-        matcher: "*",
-        mailbox_event: "PreInvocation"
-      },
-      claudecode: {
-        hooks_file: ".claude/hooks.json",
-        matcher: ".*"
-      }
-    }
-  };
-}
-var init_rulebook_export = __esm({
-  "cypher-executor/src/lib/rulebook-export.ts"() {
-    "use strict";
-    init_codex();
-    init_antigravity();
-    init_claudecode();
-    init_rule_sources();
-  }
-});
-
-// cypher-executor/src/lib/rule-upstream-pr.ts
-function artifactsUpstream(env) {
-  const open = async (p) => {
-    const b = pickArtifactsBinding(env, p.owner);
-    if (!b || typeof b.get !== "function") {
-      throw env.ARTIFACTS && typeof env.ARTIFACTS.get === "function" ? new UpstreamPrError("not_bound", `\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u7D81\u4E0A Artifacts \u7684\u547D\u540D\u7A7A\u9593\u300C${p.owner}\u300D\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u4E0A\u6E38\u958B\u63D0\u6848\u3002\u66F4\u65B0\u5BE6\u4F8B\u5F8C\u6703\u81EA\u52D5\u7D81\u4E0A\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002`) : new UpstreamPrError("no_artifacts", "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u6709\u9023\u4E0A Artifacts\uFF0C\u6C92\u8FA6\u6CD5\u66FF\u4E0A\u6E38\u958B\u63D0\u6848\u3002Artifacts \u958B\u901A\u5F8C\u91CD\u65B0\u5B89\u88DD\u6216\u66F4\u65B0\u5BE6\u4F8B\u5373\u53EF\uFF0C\u4E0D\u7528\u8A2D\u4EFB\u4F55\u91D1\u9470\u3002");
-    }
-    let h;
-    try {
-      h = await b.get(p.repo);
-    } catch (e) {
-      if (notFound2(e)) throw new UpstreamPrError("repo_missing", `\u9019\u500B\u5E33\u865F\u7684 Artifacts \u88E1\u6C92\u6709 repo\u300C${p.repo}\u300D\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
-      throw new UpstreamPrError("write_failed", `Artifacts \u6C92\u6709\u6B63\u5E38\u56DE\u61C9\uFF1A${String(e?.message ?? e).slice(0, 120)}`);
-    }
-    let info2 = null;
-    try {
-      info2 = await h.info();
-    } catch {
-    }
-    const remote = String(info2?.remote ?? "");
-    if (remote && !remote.toLowerCase().includes(`${p.account}.artifacts.cloudflare.net/git/${p.owner}/${p.repo}`.toLowerCase())) {
-      throw new UpstreamPrError("wrong_account", "\u9019\u500B\u9023\u7D50\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u6240\u5728\u5E33\u865F\u7684 Artifacts\uFF0C\u4E0D\u66FF\u5B83\u958B\u63D0\u6848\u3002");
-    }
-    return { h, info: info2, remote };
-  };
-  return {
-    async read(p) {
-      const { h, info: info2 } = await open(p);
-      const names = p.ref === "HEAD" ? ["main", "master", "HEAD"] : [p.ref];
-      for (const path of rulebookFiles(p)) {
-        for (const ref of names) {
-          let blob;
-          try {
-            blob = await h.readFile({ ref, path });
-          } catch {
-            continue;
-          }
-          if (!blob) continue;
-          const text = String(await blob.text());
-          const baseBranch = ref === "HEAD" ? String(info2?.defaultBranch || "main") : ref;
-          let base;
-          try {
-            const lg = await h.log?.({ ref, limit: 1 });
-            const first = Array.isArray(lg) ? lg[0] : Array.isArray(lg?.commits) ? lg.commits[0] : void 0;
-            const sha2 = String(first?.hash ?? first?.sha ?? first?.oid ?? "");
-            if (/^[0-9a-f]{40}$/.test(sha2)) base = sha2;
-          } catch {
-          }
-          return { path, text, baseBranch, ...base ? { base } : {} };
-        }
-      }
-      throw new UpstreamPrError("no_rulebook", `${p.owner}/${p.repo} \u88E1\u73FE\u5728\u627E\u4E0D\u5230 rulebook.json\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002`);
-    },
-    async push(p, req) {
-      const { h, info: info2, remote } = await open(p);
-      const rem = remote || String(info2?.remote ?? "");
-      if (!rem) throw new UpstreamPrError("write_failed", "\u8B80\u4E0D\u5230\u4E0A\u6E38 repo \u7684 git \u4F4D\u5740\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
-      let tok = null;
-      try {
-        tok = await h.createToken("write", 120);
-        const res = await pushCommit({
-          remote: rem,
-          token: tok.plaintext,
-          handle: h,
-          branch: req.branch,
-          from: req.from,
-          message: req.message,
-          author: { name: "arcrun-ai", email: "rule-proposal@arcrun" },
-          files: [{ path: req.path, content: req.content }]
-        });
-        return { commit: res.commit, remote: rem };
-      } catch (e) {
-        if (e instanceof PushError) throw new UpstreamPrError("write_failed", `\u958B\u63D0\u6848\u5931\u6557\uFF1A${e.message}`);
-        throw new UpstreamPrError("write_failed", `\u958B\u63D0\u6848\u5931\u6557\uFF1A${String(e?.message ?? e).slice(0, 160)}`);
-      } finally {
-        try {
-          if (tok?.id) await h.revokeToken(tok.id);
-        } catch {
-        }
-      }
-    }
-  };
-}
-function spanOf(text, from) {
-  let i = from;
-  const ws = () => {
-    while (i < text.length && /\s/.test(text[i])) i++;
-  };
-  const value = () => {
-    ws();
-    const start = i;
-    const c = text[i];
-    if (c === '"') {
-      i++;
-      while (i < text.length && text[i] !== '"') i += text[i] === "\\" ? 2 : 1;
-      i++;
-      return { start, end: i };
-    }
-    if (c === "{") {
-      i++;
-      const props = /* @__PURE__ */ new Map();
-      ws();
-      if (text[i] === "}") {
-        i++;
-        return { start, end: i, props };
-      }
-      for (; ; ) {
-        ws();
-        const k = value();
-        ws();
-        if (text[i] !== ":") throw new Error("bad json");
-        i++;
-        props.set(JSON.parse(text.slice(k.start, k.end)), value());
-        ws();
-        if (text[i] === ",") {
-          i++;
-          continue;
-        }
-        if (text[i] === "}") {
-          i++;
-          return { start, end: i, props };
-        }
-        throw new Error("bad json");
-      }
-    }
-    if (c === "[") {
-      i++;
-      const items = [];
-      ws();
-      if (text[i] === "]") {
-        i++;
-        return { start, end: i, items };
-      }
-      for (; ; ) {
-        items.push(value());
-        ws();
-        if (text[i] === ",") {
-          i++;
-          continue;
-        }
-        if (text[i] === "]") {
-          i++;
-          return { start, end: i, items };
-        }
-        throw new Error("bad json");
-      }
-    }
-    while (i < text.length && !/[\s,\]}]/.test(text[i])) i++;
-    return { start, end: i };
-  };
-  return value();
-}
-function editRulebookText(text, sectionId, draft) {
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new UpstreamPrError("bad_rulebook", "\u4E0A\u6E38\u7684 rulebook.json \u73FE\u5728\u4E0D\u662F\u5408\u6CD5\u7684 JSON\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
-  }
-  const list = Array.isArray(json?.sections) ? json.sections : void 0;
-  const idx = list ? list.findIndex((s) => s && typeof s === "object" && s.id === sectionId) : -1;
-  if (!list || idx < 0) throw new UpstreamPrError("section_gone", `\u4E0A\u6E38\u73FE\u5728\u5DF2\u7D93\u6C92\u6709\u300C${sectionId}\u300D\u9019\u4E00\u689D\u4E86\uFF0C\u8ACB\u5148\u6309\u300C\u91CD\u65B0\u8B80\u53D6\u300D\u770B\u770B\u4E0A\u6E38\u6539\u4E86\u4EC0\u9EBC\u3002`);
-  const hit = list[idx];
-  if (hit.title === draft.title && hit.body === draft.body) throw new UpstreamPrError("no_change", "\u4E0A\u6E38\u73FE\u5728\u7684\u9019\u4E00\u689D\u5C31\u662F\u9019\u500B\u6A23\u5B50\uFF0C\u4E0D\u7528\u518D\u958B\u63D0\u6848\u3002");
-  try {
-    const root = spanOf(text, 0);
-    const node = root.props?.get("sections")?.items?.[idx];
-    const t = node?.props?.get("title"), b = node?.props?.get("body");
-    if (t && b && text[t.start] === '"' && text[b.start] === '"') {
-      const edits = [{ s: t, v: draft.title }, { s: b, v: draft.body }].sort((x, y) => y.s.start - x.s.start);
-      let out = text;
-      for (const e of edits) out = out.slice(0, e.s.start) + JSON.stringify(e.v) + out.slice(e.s.end);
-      const check = JSON.parse(out);
-      if (check.sections[idx].title === draft.title && check.sections[idx].body === draft.body) return out;
-    }
-  } catch {
-  }
-  hit.title = draft.title;
-  hit.body = draft.body;
-  const m = /^\s*[\[{]\s*\r?\n([ \t]+)\S/.exec(text);
-  const indent = m ? m[1] : 2;
-  return JSON.stringify(json, null, indent) + (text.endsWith("\n") ? "\n" : "");
-}
-function proposalBranch(sectionId, now2) {
-  const slug2 = String(sectionId).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "rule";
-  const ts = now2.toISOString().replace(/[-:T]/g, "").slice(0, 14);
-  const b = `arcrun-ai/${slug2}-${ts}`;
-  return branchOk(b) ? b : `arcrun-ai/rule-${ts}`;
-}
-function proposalMessage(a) {
-  return `AI \u63D0\u6848\uFF1A\u4FEE\u6539\u898F\u7AE0 ${a.section}\u300C${a.title}\u300D
-
-\u63D0\u51FA\u8005\uFF1A${a.by}
-\u8981\u6C42\uFF1A${a.instruction.replace(/\s+/g, " ").slice(0, 300)}
-${a.model ? `AI\uFF1A${a.model}
-` : ""}
-\u9019\u662F Arcrun \u4F9D\u4F7F\u7528\u8005\u5728\u689D\u6587\u4E0A\u7684\u7559\u8A00\uFF08@AI\uFF09\u66FF\u4E0A\u6E38\u958B\u7684\u63D0\u6848\uFF1A\u9019\u689D\u5206\u652F\u53EA\u6539\u9019\u4E00\u689D\u689D\u6587\u3002
-\u5408\u4F75\u4E4B\u5F8C\uFF0C\u639B\u4E86\u9019\u4EFD\u898F\u7AE0\u7684\u5BE6\u4F8B\u6703\u5148\u770B\u5230\u5DEE\u7570\uFF0C\u6838\u51C6\u624D\u751F\u6548\u3002`;
-}
-var UpstreamPrError, notFound2;
-var init_rule_upstream_pr = __esm({
-  "cypher-executor/src/lib/rule-upstream-pr.ts"() {
-    "use strict";
-    init_git_push();
-    init_rule_sources();
-    UpstreamPrError = class extends Error {
-      code;
-      constructor(code, message3) {
-        super(message3);
-        this.code = code;
-      }
-    };
-    notFound2 = (e) => e?.code === "NOT_FOUND" || /not found/i.test(String(e?.message ?? ""));
-  }
-});
-
-// cypher-executor/src/lib/rule-sources-ops.ts
-function pickAnchor(all) {
-  const apps = all.filter((a) => a.rulebook);
-  return apps.find((a) => a.id === "company_rules") ?? apps.sort((a, b) => a.id.localeCompare(b.id))[0] ?? null;
-}
-async function anchorApp(env, tenant2) {
-  return pickAnchor(await listInstalledApps(env, tenant2));
-}
-function pendingFromApps(apps) {
-  const a = pickAnchor(apps);
-  const doc = a ? layerOf(a).rule_sources : void 0;
-  return (doc?.items ?? []).filter((s) => s.pending).map((s) => ({
-    id: s.id,
-    label: s.label,
-    layer: s.layer,
-    repo: s.repo,
-    book_id: `${SRC_PREFIX}${s.id}`,
-    adopted_short: s.adopted ? s.adopted.slice(0, 7) : "",
-    ...pendingView(s)
-  }));
-}
-async function readSources(env, tenant2) {
-  const app2 = await anchorApp(env, tenant2);
-  return app2 ? layerOf(app2).rule_sources ?? emptySources() : emptySources();
-}
-function serial(key, job) {
-  const run2 = (queues.get(key) ?? Promise.resolve()).then(job, job);
-  const tail = run2.catch(() => void 0);
-  queues.set(key, tail);
-  tail.then(() => {
-    if (queues.get(key) === tail) queues.delete(key);
-  });
-  return run2;
-}
-async function mutateSources(env, tenant2, fn) {
-  return serial(`${tenant2}`, async () => {
-    let anchorId = null;
-    let last = emptySources();
-    for (let attempt = 0; attempt < SOURCES_WRITE_TRIES; attempt++) {
-      if (anchorId === null) {
-        const a = await anchorApp(env, tenant2);
-        if (!a) return { saved: false, doc: last };
-        anchorId = a.id;
-      }
-      const app2 = await readAppFresh(env, tenant2, anchorId);
-      if (!app2) return { saved: false, doc: last };
-      const layer = layerOf(app2);
-      const doc = layer.rule_sources ?? emptySources();
-      const verify = fn(doc);
-      if (verify === "skip") return { saved: true, doc };
-      const token = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-      doc.w = token;
-      if (doc.items.length || doc.next > 1) layer.rule_sources = doc;
-      else delete layer.rule_sources;
-      const t0 = Date.now();
-      await appStore(env).put(appKey(tenant2, app2.id), JSON.stringify({ ...app2, user_layer: layer }));
-      const putMs = Date.now() - t0;
-      last = doc;
-      const mine = (b) => !!b && (b.w === token || !!verify && verify(b));
-      const back = (await readAppFresh(env, tenant2, app2.id))?.user_layer?.rule_sources;
-      if (!mine(back)) continue;
-      await new Promise((r) => setTimeout(r, settleMs(putMs)));
-      if (mine((await readAppFresh(env, tenant2, app2.id))?.user_layer?.rule_sources)) return { saved: true, doc };
-    }
-    return { saved: false, doc: last };
-  });
-}
-async function adopt(store2, tenant2, src, decl, upstream, by, kind) {
-  const repo = src.mirror ?? mirrorRepoName(tenant2, src.id);
-  const files = [
-    { path: MIRROR_FILE, content: JSON.stringify({ ...decl.title ? { title: decl.title } : {}, ...decl.workflows ? { workflows: decl.workflows } : {}, sections: decl.sections }, null, 2) + "\n" },
-    { path: MIRROR_META, content: JSON.stringify({ url: src.url, ...upstream ? { upstream_commit: upstream } : {}, note: "\u9019\u662F Arcrun \u66FF\u898F\u7AE0 plugin \u7559\u7684\u552F\u8B80\u526F\u672C\uFF1B\u8981\u6539\u689D\u6587\u8ACB\u6539\u4E0A\u6E38\u3002" }, null, 2) + "\n" }
-  ];
-  const w = await store2.write(repo, files, `\u63A1\u7528\u898F\u7AE0 ${src.url}${upstream ? `\uFF08\u4E0A\u6E38 ${upstream.slice(0, 7)}\uFF09` : ""}`);
-  const history = [...src.history ?? []];
-  let commit = w.commit;
-  if (!w.changed) commit = history.length ? history[history.length - 1].commit : null;
-  if (!commit) throw new MirrorError("write_failed", "\u526F\u672C\u5167\u5BB9\u6C92\u8B8A\uFF0C\u537B\u627E\u4E0D\u5230\u4E0A\u4E00\u500B commit");
-  if (w.changed) history.push({ commit, ...upstream ? { upstream } : {}, at: (/* @__PURE__ */ new Date()).toISOString(), by, kind });
-  return { mirror: repo, adopted: commit, history: history.slice(-MIRROR_HISTORY_MAX) };
-}
-async function ensureMirrors(env, tenant2, mirror) {
-  const doc = await readSources(env, tenant2);
-  const todo = doc.items.filter((x) => !x.mirror);
-  if (!todo.length) return { migrated: 0, pending: 0 };
-  const store2 = storeOf(env, mirror);
-  let migrated = 0;
-  for (const src of todo) {
-    try {
-      const a = await adopt(store2, tenant2, src, { ...src.title ? { title: src.title } : {}, sections: src.sections }, void 0, "system", "migrate");
-      await mutateSources(env, tenant2, (d) => {
-        const x = d.items.find((i) => i.id === src.id);
-        if (!x || x.mirror) return "skip";
-        x.mirror = a.mirror;
-        x.adopted = a.adopted;
-        x.history = a.history;
-        return (b) => b.items.find((i) => i.id === src.id)?.mirror === a.mirror;
-      });
-      migrated++;
-    } catch {
-    }
-  }
-  return { migrated, pending: todo.length - migrated };
-}
-function sourceIdOf(bookId) {
-  return bookId.startsWith(SRC_PREFIX) ? bookId.slice(SRC_PREFIX.length) : null;
-}
-async function readFlatInputs(env, tenant2, includeDetails = false) {
-  const apps = (await listInstalledApps(env, tenant2)).filter((a) => a.rulebook);
-  const books = (await Promise.all(apps.map((a) => readBook(env, tenant2, a)))).filter((b) => b !== null);
-  const appById = new Map(apps.map((a) => [a.id, a]));
-  const doc = await readSources(env, tenant2);
-  const appInputs = await Promise.all(books.map(async (b, i) => {
-    const app2 = appById.get(b.app_id);
-    const ul = layerOf(app2);
-    const sections = await Promise.all(b.sections.map(async (s) => {
-      if (!includeDetails) {
-        return { id: s.id, chapter: s.chapter, title: s.title, mandatory: s.mandatory };
-      }
-      const eff = await readEffectivePage(env, tenant2, pageId(app2.id, s.id), ul);
-      let guardGraph;
-      let resolvedGuard = eff?.guard;
-      if (eff?.guard?.workflow) {
-        const wfKey2 = guardWorkflowKey(app2.id, eff.guard.workflow);
-        resolvedGuard = { ...eff.guard, workflow: wfKey2 };
-        guardGraph = await getAppWorkflowGraph(env, tenant2, wfKey2).catch(() => null) ?? app2.rulebook?.workflows?.[eff.guard.workflow] ?? void 0;
-      }
-      return {
-        id: s.id,
-        chapter: eff?.chapter ?? s.chapter,
-        title: eff?.title ?? s.title,
-        mandatory: !!(eff?.mandatory ?? s.mandatory),
-        ...eff?.body !== void 0 ? { body: eff.body } : {},
-        ...eff?.direction ? { direction: eff.direction } : {},
-        ...eff?.value !== void 0 ? { value: eff.value } : {},
-        ...eff?.source ? { source: eff.source } : {},
-        ...eff?.kind ? { kind: eff.kind } : {},
-        ...eff?.description ? { description: eff.description } : {},
-        ...eff?.targets ? { targets: eff.targets } : {},
-        ...eff?.globs ? { globs: eff.globs } : {},
-        ...resolvedGuard ? { guard: resolvedGuard } : {},
-        ...guardGraph !== void 0 ? { guard_graph: guardGraph } : {},
-        ...eff?.rev !== void 0 ? { rev: eff.rev } : {},
-        ...eff?.approved_by ? { approved_by: eff.approved_by } : {}
-      };
-    }));
-    return {
-      source_id: `app.${b.app_id}`,
-      book_id: b.app_id,
-      kind: "app",
-      layer: "company",
-      repo: b.title,
-      order: -1e3 + i,
-      version: b.app_version,
-      ...app2.rulebook?.workflows ? { workflows: app2.rulebook.workflows } : {},
-      sections
-    };
-  }));
-  const gitInputs = doc.items.map((s) => ({
-    source_id: s.id,
-    book_id: `${SRC_PREFIX}${s.id}`,
-    kind: "git",
-    layer: s.layer,
-    repo: s.label,
-    order: s.order,
-    ...s.adopted ? { version: s.adopted.slice(0, 7) } : {},
-    ...s.workflows ? { workflows: s.workflows } : {},
-    sections: s.sections.map((x) => ({
-      id: x.id,
-      chapter: x.chapter,
-      title: x.title,
-      mandatory: !!x.mandatory,
-      ...includeDetails ? {
-        body: x.body,
-        ...x.direction ? { direction: x.direction } : {},
-        ...x.value !== void 0 ? { value: x.value } : {},
-        ...x.source ? { source: x.source } : {},
-        ...x.kind ? { kind: x.kind } : {},
-        ...x.description ? { description: x.description } : {},
-        ...x.targets ? { targets: x.targets } : {},
-        ...x.globs ? { globs: x.globs } : {},
-        ...x.guard ? { guard: x.guard } : {}
-      } : {}
-    }))
-  }));
-  return { books, doc, inputs: [...appInputs, ...gitInputs] };
-}
-async function readFlatBook(env, tenant2) {
-  const { books, doc, inputs } = await readFlatInputs(env, tenant2, false);
-  const flat = flattenRules(inputs);
-  const pend = /* @__PURE__ */ new Map(), edited = /* @__PURE__ */ new Map();
-  for (const b of books) for (const s of b.sections) {
-    pend.set(`${b.app_id}\0${s.id}`, s.pending);
-    edited.set(`${b.app_id}\0${s.id}`, s.edited);
-  }
-  return {
-    sections: flat.sections.map((s) => ({ ...s, pending: pend.get(`${s.origin.book_id}\0${s.id}`) ?? false, edited: edited.get(`${s.origin.book_id}\0${s.id}`) ?? false })),
-    blocked: flat.blocked,
-    sources: [
-      ...books.map((b) => ({ id: `app.${b.app_id}`, builtin: true, layer: "company", layer_label: "\u516C\u53F8", label: b.title, repo: b.title, count: b.sections.length, book_id: b.app_id })),
-      ...doc.items.map((s) => ({ ...summarizeSource(s), builtin: false }))
-    ]
-  };
-}
-async function exportRulebookBundle(env, tenant2, opts = {}) {
-  const { inputs } = await readFlatInputs(env, tenant2, true);
-  return buildRulebookExportBundle(inputs, opts);
-}
-async function addSource(env, tenant2, by, input, fetchImpl, mirror) {
-  const url = typeof input.url === "string" ? input.url.trim() : "";
-  const layer = normalizeRuleLayer(input.layer);
-  if (!layer || !RULE_LAYERS.includes(layer)) return err("bad_layer", "\u8ACB\u9078\u5C64\u7D1A\uFF1A\u96C6\u5718\u3001\u516C\u53F8\u3001\u90E8\u9580\u6216\u500B\u4EBA");
-  const p = parseRepoUrl(url);
-  if ("error" in p) return err("bad_url", p.error);
-  if (!await anchorApp(env, tenant2)) return err("no_book_app", NO_BOOK, 409);
-  const norm2 = `${p.host}/${p.owner}/${p.repo}/${p.ref}/${p.path}`.toLowerCase();
-  const sameRepo = (d) => d.items.some((s) => {
-    const q = parseRepoUrl(s.url);
-    return !("error" in q) && `${q.host}/${q.owner}/${q.repo}/${q.ref}/${q.path}`.toLowerCase() === norm2;
-  });
-  let reservedNo = 0, early = null;
-  const res = await mutateSources(env, tenant2, (d) => {
-    early = null;
-    if (d.items.length >= RULE_SOURCES_MAX) {
-      early = err("too_many", `\u6700\u591A\u639B ${RULE_SOURCES_MAX} \u500B\u898F\u7AE0\u4F86\u6E90`);
-      return "skip";
-    }
-    if (sameRepo(d)) {
-      early = err("duplicate", "\u9019\u500B repo \u5DF2\u7D93\u639B\u904E\u4E86", 409);
-      return "skip";
-    }
-    reservedNo = d.next;
-    d.next++;
-    const no = reservedNo;
-    return (b) => b.next > no;
-  });
-  if (early) return early;
-  if (!res.saved) return err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u5B58\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
-  const r = await fetchRepoRulebook(url, { token: env.RULE_REPO_TOKEN, fetchImpl, artifactsEnv: env });
-  if (!r.ok) return err(r.code, r.error, r.code === "unreachable" ? 502 : 422);
-  const label = (typeof input.label === "string" && input.label.trim() ? input.label.trim() : r.decl.title?.trim() || `${p.owner}/${p.repo}`).slice(0, 40);
-  const now2 = (/* @__PURE__ */ new Date()).toISOString();
-  const src = {
-    id: `s${reservedNo}`,
-    url,
-    layer,
-    label,
-    repo: `${p.owner}/${p.repo}`,
-    order: 0,
-    added_by: by,
-    added_at: now2,
-    fetched_at: now2,
-    ...r.decl.title ? { title: r.decl.title } : {},
-    sections: r.decl.sections,
-    ...r.decl.workflows ? { workflows: r.decl.workflows } : {},
-    ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {}
-  };
-  const store2 = storeOf(env, mirror);
-  try {
-    Object.assign(src, await adopt(store2, tenant2, src, r.decl, r.upstream, by, "install"));
-  } catch (e) {
-    if (e instanceof MirrorError) {
-      try {
-        await store2.remove(mirrorRepoName(tenant2, src.id));
-      } catch {
-      }
-      return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
-    }
-    throw e;
-  }
-  let dup = false;
-  const fin = await mutateSources(env, tenant2, (d) => {
-    dup = false;
-    if (d.items.some((x) => x.id === src.id)) return (b) => b.items.some((x) => x.id === src.id);
-    if (sameRepo(d)) {
-      dup = true;
-      return "skip";
-    }
-    const inLayer = d.items.filter((x) => x.layer === layer);
-    src.order = inLayer.length ? Math.max(...inLayer.map((x) => x.order)) + 1 : 0;
-    d.items.push({ ...src });
-    if (d.next <= reservedNo) d.next = reservedNo + 1;
-    return (b) => b.items.some((x) => x.id === src.id);
-  });
-  if (dup) {
-    try {
-      await store2.remove(src.mirror);
-    } catch {
-    }
-    return err("duplicate", "\u9019\u500B repo \u5DF2\u7D93\u639B\u904E\u4E86", 409);
-  }
-  if (!fin.saved) return err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u5B58\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
-  return { ok: true, source: summarizeSource(src) };
-}
-async function removeSource(env, tenant2, id, mirror) {
-  const doc = await readSources(env, tenant2);
-  const gone = doc.items.find((s) => s.id === id);
-  if (!gone) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (gone.mirror) {
-    try {
-      await storeOf(env, mirror).remove(gone.mirror);
-    } catch (e) {
-      if (e instanceof MirrorError) return err(`mirror_${e.code}`, `${e.message}\uFF08\u4F86\u6E90\u6C92\u6709\u79FB\u9664\uFF0C\u7A0D\u5F8C\u518D\u8A66\uFF09`, 502);
-      throw e;
-    }
-  }
-  const r = await mutateSources(env, tenant2, (d) => {
-    d.items = d.items.filter((s) => s.id !== id);
-    return (b) => !b.items.some((s) => s.id === id);
-  });
-  return r.saved ? { ok: true } : err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u4F86\u6E90\u9084\u5728\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u79FB\u9664\u3002", 409);
-}
-async function moveSource(env, tenant2, id, dir) {
-  if (!(await readSources(env, tenant2)).items.some((s) => s.id === id)) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  let gone = false;
-  const r = await mutateSources(env, tenant2, (d) => {
-    gone = false;
-    const me = d.items.find((s) => s.id === id);
-    if (!me) {
-      gone = true;
-      return "skip";
-    }
-    const row = d.items.filter((s) => s.layer === me.layer).sort((a, b) => a.order - b.order);
-    const i = row.findIndex((s) => s.id === id), j = dir === "up" ? i - 1 : i + 1;
-    if (j < 0 || j >= row.length) return "skip";
-    row.forEach((x, k) => {
-      x.order = k;
-    });
-    const tmp = row[i].order;
-    row[i].order = row[j].order;
-    row[j].order = tmp;
-    const want = row[j].id;
-    const wantOrder = row[j].order;
-    return (b) => b.items.find((x) => x.id === want)?.order === wantOrder;
-  });
-  if (gone) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  return r.saved ? { ok: true } : err("save_conflict", "\u8A2D\u5B9A\u525B\u597D\u88AB\u5225\u7684\u64CD\u4F5C\u6539\u52D5\uFF0C\u9019\u6B21\u6C92\u79FB\u6210\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21\u3002", 409);
-}
-async function mutate(env, tenant2, id, fn) {
-  let out = null;
-  await mutateSources(env, tenant2, (d) => {
-    out = null;
-    const s = d.items.find((x) => x.id === id);
-    if (!s) return "skip";
-    fn(s);
-    out = s;
-    const mine = JSON.stringify(s);
-    return (b) => {
-      const x = b.items.find((i) => i.id === id);
-      return !!x && JSON.stringify(x) === mine;
-    };
-  });
-  return out;
-}
-function markMerged(x, decl, at) {
-  for (const pr of x.proposals ?? []) {
-    if (pr.status !== "open") continue;
-    const cur = decl.sections.find((c) => c.id === pr.section);
-    if (cur && cur.title === pr.draft.title && cur.body === pr.draft.body) {
-      pr.status = "merged";
-      pr.merged_at = at;
-    }
-  }
-}
-async function refreshSource(env, tenant2, id, opts = {}) {
-  const now2 = opts.now ?? /* @__PURE__ */ new Date();
-  const first = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!first) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (opts.minIntervalMs && first.checked_at && now2.getTime() - Date.parse(first.checked_at) < opts.minIntervalMs) {
-    return { ok: true, upstream_ok: !first.upstream_error, state: "skipped", source: summarizeSource(first) };
-  }
-  const r = await fetchRepoRulebook(first.url, { token: opts.auto ? void 0 : env.RULE_REPO_TOKEN, fetchImpl: opts.fetchImpl, artifactsEnv: env });
-  const at = now2.toISOString();
-  if (!r.ok) {
-    if (opts.auto && r.code === "private_no_token") {
-      const s3 = await mutate(env, tenant2, id, (x) => {
-        x.checked_at = at;
-      });
-      return { ok: true, upstream_ok: true, state: "skipped", source: summarizeSource(s3 ?? first) };
-    }
-    const s2 = await mutate(env, tenant2, id, (x) => {
-      x.checked_at = at;
-      x.upstream_error = { at, code: r.code, error: r.error };
-    });
-    return { ok: true, upstream_ok: false, state: "unreachable", source: summarizeSource(s2 ?? first) };
-  }
-  const hash = await contentHash(r.decl);
-  let state = "current";
-  const s = await mutate(env, tenant2, id, (x) => {
-    x.checked_at = at;
-    x.fetched_at = at;
-    delete x.upstream_error;
-    markMerged(x, r.decl, at);
-    const d = diffRulebooks({ title: x.title, sections: x.sections }, r.decl);
-    if (d.counts.total === 0) {
-      delete x.pending;
-      delete x.rejected_hash;
-      state = "current";
-      return;
-    }
-    if (x.rejected_hash === hash) {
-      delete x.pending;
-      state = "rejected_same";
-      return;
-    }
-    state = "pending";
-    if (x.pending?.hash === hash) return;
-    x.pending = { found_at: at, hash, ...r.upstream ? { upstream: r.upstream } : {}, ...r.decl.title ? { title: r.decl.title } : {}, sections: r.decl.sections, ...r.decl.workflows ? { workflows: r.decl.workflows } : {}, ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {} };
-  });
-  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  return { ok: true, upstream_ok: true, state, source: summarizeSource(s) };
-}
-async function readUpstream(env, tenant2, id) {
-  const s = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (!s.pending) return { ok: true, pending: false, source: summarizeSource(s) };
-  const diff = diffRulebooks({ title: s.title, sections: s.sections }, { title: s.pending.title, sections: s.pending.sections });
-  return { ok: true, pending: true, source: summarizeSource(s), diff, hash: s.pending.hash, found_at: s.pending.found_at, ...s.pending.upstream ? { upstream_short: s.pending.upstream.slice(0, 7) } : {} };
-}
-async function approveUpstream(env, tenant2, id, by, hash, mirror) {
-  const s0 = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!s0) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  const p = s0.pending;
-  if (!p) return err("no_pending", "\u73FE\u5728\u6C92\u6709\u7B49\u6838\u51C6\u7684\u65B0\u7248\uFF08\u53EF\u80FD\u5DF2\u7D93\u6709\u4EBA\u8655\u7406\u4E86\uFF09", 409);
-  if (typeof hash !== "string" || hash !== p.hash) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570\u518D\u6838\u51C6", 409);
-  let a;
-  try {
-    a = await adopt(storeOf(env, mirror), tenant2, s0, { ...p.title ? { title: p.title } : {}, sections: p.sections }, p.upstream, by, "refresh");
-  } catch (e) {
-    if (e instanceof MirrorError) return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
-    throw e;
-  }
-  const s = await mutate(env, tenant2, id, (x) => {
-    if (x.pending?.hash !== p.hash || x.adopted !== s0.adopted) return;
-    x.sections = p.sections;
-    x.mirror = a.mirror;
-    x.adopted = a.adopted;
-    x.history = a.history;
-    if (p.title) x.title = p.title;
-    else delete x.title;
-    if (p.workflows) x.workflows = p.workflows;
-    else delete x.workflows;
-    if (p.dropped_guards) x.dropped_guards = p.dropped_guards;
-    else delete x.dropped_guards;
-    delete x.pending;
-    delete x.rejected_hash;
-  });
-  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (s.pending) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570\u518D\u6838\u51C6", 409);
-  return { ok: true, source: summarizeSource(s) };
-}
-async function rejectUpstream(env, tenant2, id, hash) {
-  const s0 = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!s0) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (!s0.pending) return err("no_pending", "\u73FE\u5728\u6C92\u6709\u7B49\u6838\u51C6\u7684\u65B0\u7248\uFF08\u53EF\u80FD\u5DF2\u7D93\u6709\u4EBA\u8655\u7406\u4E86\uFF09", 409);
-  if (typeof hash !== "string" || hash !== s0.pending.hash) return err("stale", "\u4E0A\u6E38\u525B\u525B\u53C8\u6539\u4E86\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u5DEE\u7570", 409);
-  const s = await mutate(env, tenant2, id, (x) => {
-    if (x.pending?.hash === hash) {
-      x.rejected_hash = hash;
-      delete x.pending;
-    }
-  });
-  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  return { ok: true, source: summarizeSource(s) };
-}
-async function pullAllSources(env, tenant2, opts = {}) {
-  const ids = (await readSources(env, tenant2)).items.map((s) => s.id);
-  const out = [];
-  for (const id of ids) {
-    try {
-      const r = await refreshSource(env, tenant2, id, { ...opts, auto: true });
-      out.push({ id, state: r.ok ? r.state : "error" });
-    } catch {
-      out.push({ id, state: "error" });
-    }
-  }
-  return out;
-}
-async function rollbackSource(env, tenant2, id, mirror) {
-  const s = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  const i = adoptedIndex(s);
-  if (!s.mirror || i <= 0) return err("no_previous", "\u6C92\u6709\u66F4\u65E9\u7684\u7248\u672C\u53EF\u4EE5\u9000\u56DE", 409);
-  const prev = (s.history ?? [])[i - 1];
-  const from = s.adopted;
-  let text;
-  try {
-    text = await storeOf(env, mirror).read(s.mirror, prev.commit, MIRROR_FILE);
-  } catch (e) {
-    if (e instanceof MirrorError) return err(`mirror_${e.code}`, e.message, mirrorStatus(e));
-    throw e;
-  }
-  if (text === null) return err("mirror_missing", `\u526F\u672C\u88E1\u627E\u4E0D\u5230 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
-  let json;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return err("mirror_bad", `\u526F\u672C\u88E1 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\u7684\u5167\u5BB9\u58DE\u4E86\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
-  }
-  const n = normalizeRulebook(json, s.repo);
-  if (!n.ok) return err("mirror_bad", n.error, 502);
-  let moved = false;
-  const out = await mutate(env, tenant2, id, (x) => {
-    moved = false;
-    if (x.adopted === prev.commit) return;
-    if (x.adopted !== from) {
-      moved = true;
-      return;
-    }
-    x.sections = n.decl.sections;
-    x.adopted = prev.commit;
-    if (n.decl.title) x.title = n.decl.title;
-    else delete x.title;
-    if (n.decl.workflows) x.workflows = n.decl.workflows;
-    else delete x.workflows;
-  });
-  if (!out) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  if (moved) return err("stale", "\u9019\u500B\u4F86\u6E90\u525B\u525B\u6709\u5225\u7684\u8B8A\u52D5\uFF08\u53EF\u80FD\u525B\u6838\u51C6\u4E86\u65B0\u7248\uFF09\uFF0C\u8ACB\u91CD\u65B0\u770B\u4E00\u6B21\u518D\u9000\u56DE\u3002", 409);
-  return { ok: true, source: summarizeSource(out) };
-}
-async function readSourceSection(env, tenant2, id, sec) {
-  const doc = await readSources(env, tenant2);
-  const s = doc.items.find((x) => x.id === id);
-  const d = s?.sections.find((x) => x.id === sec);
-  if (!s || !d) return null;
-  const flat = await readFlatBook(env, tenant2);
-  const row = flat.sections.find((x) => x.id === sec);
-  const blocked = flat.blocked.find((x) => x.id === sec && x.from.repo === s.label);
-  return {
-    book: s.title?.trim() || s.label,
-    app_id: `${SRC_PREFIX}${s.id}`,
-    page: sourcePage(s, d),
-    edited: false,
-    proposal: null,
-    history: [],
-    can_rollback: false,
-    guard: null,
-    readonly: true,
-    proposals: (s.proposals ?? []).filter((x) => x.section === sec).map(proposalView).reverse(),
-    can_propose: (() => {
-      const q = parseRepoUrl(s.url);
-      return !("error" in q) && q.host === "artifacts";
-    })(),
-    origin: { layer: s.layer, layer_label: summarizeSource(s).layer_label, repo: s.label, url: s.url, host: (() => {
-      const q = parseRepoUrl(s.url);
-      return "error" in q ? "" : q.host;
-    })(), fetched_at: s.fetched_at, ...s.adopted ? { adopted: s.adopted, adopted_short: s.adopted.slice(0, 7) } : {} },
-    ...row && row.origin.source_id !== s.id ? { superseded_by: row.origin } : {},
-    ...blocked ? { blocked } : {}
-  };
-}
-function proposalView(p) {
-  return {
-    id: p.id,
-    section: p.section,
-    section_title: p.section_title,
-    branch: p.branch,
-    commit_short: p.commit.slice(0, 7),
-    ...p.base ? { base_short: p.base.slice(0, 7) } : {},
-    remote: p.remote,
-    by: p.by,
-    instruction: p.instruction,
-    at: p.at,
-    draft: p.draft,
-    status: p.status,
-    ...p.merged_at ? { merged_at: p.merged_at } : {}
-  };
-}
-async function proposeToUpstream(env, tenant2, id, sectionId, by, instruction, draft, meta = {}, deps = {}) {
-  const src = (await readSources(env, tenant2)).items.find((x) => x.id === id);
-  if (!src) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  const sec = src.sections.find((x) => x.id === sectionId);
-  if (!sec) return err("not_found", "\u627E\u4E0D\u5230\u9019\u4E00\u689D", 404);
-  const p = parseRepoUrl(src.url);
-  if ("error" in p) return err("bad_url", p.error);
-  if (p.host !== "artifacts") return err("external_host", `\u9019\u4EFD\u898F\u7AE0\u4F86\u81EA ${p.host}\u3002\u5C0D\u5916\u90E8\u4E3B\u6A5F\u7684\u5BEB\u5165\u8981\u4EBA\u958B\u9598\uFF0CArcrun \u4E0D\u6703\u81EA\u52D5\u66FF\u4F60\u958B PR\uFF1B\u8ACB\u628A\u4FEE\u6539\u5EFA\u8B70\u76F4\u63A5\u4EA4\u7D66\u4E0A\u6E38\u7DAD\u8B77\u7684\u4EBA\u3002`, 403);
-  const up = deps.upstream ?? artifactsUpstream(env);
-  const now2 = deps.now ?? /* @__PURE__ */ new Date();
-  try {
-    const file = await up.read(p);
-    const content = editRulebookText(file.text, sectionId, draft);
-    const branch = proposalBranch(sectionId, now2);
-    const out = await up.push(p, {
-      branch,
-      from: file.base ?? file.baseBranch,
-      path: file.path,
-      content,
-      message: proposalMessage({ section: sectionId, title: draft.title, by, instruction, model: meta.model })
-    });
-    const pr = {
-      id: `p${now2.getTime().toString(36)}`,
-      section: sectionId,
-      section_title: sec.title,
-      branch,
-      commit: out.commit,
-      ...file.base ? { base: file.base } : {},
-      remote: out.remote,
-      by,
-      instruction: instruction.slice(0, 500),
-      at: now2.toISOString(),
-      draft,
-      status: "open"
-    };
-    await mutate(env, tenant2, id, (x) => {
-      x.proposals = [...x.proposals ?? [], pr].slice(-PROPOSALS_MAX);
-    });
-    return { ok: true, proposal: proposalView(pr) };
-  } catch (e) {
-    if (e instanceof UpstreamPrError) return err(`upstream_${e.code}`, e.message, e.code === "no_change" || e.code === "section_gone" ? 409 : e.code === "write_failed" ? 502 : 424);
-    throw e;
-  }
-}
-var err, NO_BOOK, queues, SOURCES_WRITE_TRIES, settleTuning, settleMs, mirrorStatus, storeOf, SRC_PREFIX;
-var init_rule_sources_ops = __esm({
-  "cypher-executor/src/lib/rule-sources-ops.ts"() {
-    "use strict";
-    init_app_system();
-    init_app_userlayer();
-    init_app_userlayer_ops();
-    init_rule_sources();
-    init_rule_mirror();
-    init_app_rulebook();
-    init_rulebook_export();
-    init_rule_upstream_pr();
-    err = (code, error, status = 400) => ({ ok: false, code, error, status });
-    NO_BOOK = "\u9019\u53F0\u9084\u6C92\u5B89\u88DD\u300C\u898F\u7AE0\u300DApp\uFF0C\u6C92\u6709\u5730\u65B9\u639B\u3002\u8ACB\u7BA1\u7406\u54E1\u5148\u5230 App \u5E02\u96C6\u5B89\u88DD\u300C\u898F\u7AE0\u300D\u3002";
-    queues = /* @__PURE__ */ new Map();
-    SOURCES_WRITE_TRIES = 4;
-    settleTuning = { min: 100, factor: 2, pad: 100, max: 3e3 };
-    settleMs = (putMs) => Math.min(settleTuning.max, Math.max(settleTuning.min, putMs * settleTuning.factor + settleTuning.pad));
-    mirrorStatus = (e) => e.code === "no_artifacts" ? 424 : e.code === "too_large" ? 422 : 502;
-    storeOf = (env, m) => m ?? artifactsMirror(env);
-    SRC_PREFIX = "src.";
   }
 });
 
@@ -36319,7 +37639,7 @@ var init_rule_upstream_hook = __esm({
     init_rule_sources_ops();
     RULE_PULL_MIN_INTERVAL_MS = 30 * 6e4;
     ruleWebhookConfigured = (env) => !!String(env.RULE_WEBHOOK_SECRET ?? "").trim();
-    ruleUpstreamHookRouter = new Hono2();
+    ruleUpstreamHookRouter = new Hono3();
     ruleUpstreamHookRouter.post("/hooks/rule-source/:tenant/:id/:token", async (c) => {
       if (!ruleWebhookConfigured(c.env)) return c.json({ error: "webhook_disabled", message: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u958B\u898F\u7AE0\u4E0A\u6E38 webhook\u3002" }, 503);
       const tenant2 = knowledgeOwner(c.env), id = c.req.param("id");
@@ -36330,53 +37650,6 @@ var init_rule_upstream_hook = __esm({
       if (!r.ok) return c.json({ error: r.code }, r.status);
       return c.json({ ok: true, pulled: r.state !== "skipped", state: r.state }, 202);
     });
-  }
-});
-
-// cypher-executor/src/actions/triplet-parser.ts
-function parseTriplets(rawTriplets) {
-  const edges = [];
-  const nodeNames = /* @__PURE__ */ new Set();
-  const fromSet = /* @__PURE__ */ new Set();
-  const toSet = /* @__PURE__ */ new Set();
-  for (const line of rawTriplets) {
-    if (typeof line !== "string") continue;
-    const parts = line.split(">>").map((s) => s.trim());
-    if (parts.length !== 3) continue;
-    const [from, action, to] = parts;
-    edges.push({ from, to, label: action });
-    nodeNames.add(from);
-    nodeNames.add(to);
-    fromSet.add(from);
-    toSet.add(to);
-  }
-  if (nodeNames.size === 0) return null;
-  const sourceNodes = new Set([...fromSet].filter((n) => !toSet.has(n)));
-  const sinkNodes = new Set([...toSet].filter((n) => !fromSet.has(n)));
-  return { edges, nodeNames, sourceNodes, sinkNodes };
-}
-function isVirtualIoName(name) {
-  const lower = name.toLowerCase();
-  return INPUT_NAMES.has(lower) || OUTPUT_NAMES.has(lower);
-}
-function resolveNodeRole(name, parsed) {
-  if (INPUT_NAMES.has(name.toLowerCase())) return "Input";
-  if (OUTPUT_NAMES.has(name.toLowerCase())) return "Output";
-  if (parsed.sourceNodes.has(name)) return "Input";
-  return "Component";
-}
-function toEdgeType(label) {
-  const upper = label.toUpperCase();
-  if (VALID_EDGE_TYPES.has(upper)) return upper;
-  return SEMANTIC_EDGE_MAP[label] ?? SEMANTIC_EDGE_MAP[upper] ?? "PIPE";
-}
-var INPUT_NAMES, OUTPUT_NAMES;
-var init_triplet_parser = __esm({
-  "cypher-executor/src/actions/triplet-parser.ts"() {
-    "use strict";
-    init_constants();
-    INPUT_NAMES = /* @__PURE__ */ new Set(["input", "trigger", "webhook", "start"]);
-    OUTPUT_NAMES = /* @__PURE__ */ new Set(["output", "result", "end", "done"]);
   }
 });
 
@@ -39280,7 +40553,7 @@ function buildExecutionGraph(parsed, nodeResults, graphId, graphName, config) {
     let iterator;
     let concurrency;
     let label = e.label;
-    const foreachMatch = label.match(FOREACH_LABEL_RE);
+    const foreachMatch = label.match(FOREACH_LABEL_RE2);
     if (foreachMatch) {
       iterator = foreachMatch[1];
       if (foreachMatch[2]) concurrency = Number(foreachMatch[2]);
@@ -39304,12 +40577,12 @@ function buildExecutionGraph(parsed, nodeResults, graphId, graphName, config) {
   });
   return { id: graphId, name: graphName, nodes, edges };
 }
-var FOREACH_LABEL_RE;
+var FOREACH_LABEL_RE2;
 var init_graph_builder = __esm({
   "cypher-executor/src/actions/graph-builder.ts"() {
     "use strict";
     init_triplet_parser();
-    FOREACH_LABEL_RE = /^(?:對每個|FOREACH)\s+(\w+)(?:\s+(?:並行|PARALLEL)\s*[（(]?\s*(\d+)\s*[）)]?)?$/i;
+    FOREACH_LABEL_RE2 = /^(?:對每個|FOREACH)\s+(\w+)(?:\s+(?:並行|PARALLEL)\s*[（(]?\s*(\d+)\s*[）)]?)?$/i;
   }
 });
 
@@ -39419,7 +40692,7 @@ async function searchNodes(parsed, config, env, mode = "discover", target) {
   return { nodeResults, missingNodes };
 }
 function isStructuralLabel(label) {
-  return toEdgeType(label) !== "PIPE" || FOREACH_LABEL_RE.test(label) || /^(?:ON_BRANCH|分支)\s*[（(]/i.test(label);
+  return toEdgeType(label) !== "PIPE" || FOREACH_LABEL_RE2.test(label) || /^(?:ON_BRANCH|分支)\s*[（(]/i.test(label);
 }
 function labelHint(nodeName, parsed, entries) {
   for (const e of parsed.edges) {
@@ -39941,18 +41214,18 @@ function hasLexicalEvidence(sentence, phrases) {
 async function embed(env, texts) {
   if (!env.AI) return null;
   const out = [];
-  const need = [...new Set(texts.filter((t) => !cache3.has(t)))];
+  const need = [...new Set(texts.filter((t) => !cache4.has(t)))];
   try {
     for (let i = 0; i < need.length; i += 90) {
       const chunk = need.slice(i, i + 90);
       const r = await env.AI.run(EMBED_MODEL, { text: chunk });
       if (!r?.data || r.data.length !== chunk.length) return null;
-      chunk.forEach((t, k) => cache3.set(t, r.data[k]));
+      chunk.forEach((t, k) => cache4.set(t, r.data[k]));
     }
   } catch {
     return null;
   }
-  for (const t of texts) out.push(cache3.get(t));
+  for (const t of texts) out.push(cache4.get(t));
   return out;
 }
 function cosine(a, b) {
@@ -39990,7 +41263,7 @@ async function rankParts(env, sentences, recipes = [], topN = 3, keywordHit = /*
   });
   return out;
 }
-var EMBED_MODEL, SEMANTIC_ALONE, SEMANTIC_FLOOR, cache3;
+var EMBED_MODEL, SEMANTIC_ALONE, SEMANTIC_FLOOR, cache4;
 var init_part_vectors = __esm({
   "cypher-executor/src/lib/part-vectors.ts"() {
     "use strict";
@@ -39999,7 +41272,7 @@ var init_part_vectors = __esm({
     EMBED_MODEL = "@cf/baai/bge-m3";
     SEMANTIC_ALONE = 0.62;
     SEMANTIC_FLOOR = 0.5;
-    cache3 = /* @__PURE__ */ new Map();
+    cache4 = /* @__PURE__ */ new Map();
   }
 });
 
@@ -41352,14 +42625,14 @@ var init_structure_fingerprint = __esm({
 });
 
 // cypher-executor/src/routes/webhooks-named.ts
-async function gateCaller(c, apiKey, graph, ctx) {
+async function gateCaller(c, apiKey, graph, ctx, who) {
   let bg;
   try {
     const ec = c.executionCtx;
     bg = (p) => ec.waitUntil(p);
   } catch {
   }
-  const r = await resolveCaller(c.env, apiKey, graph, ctx, bg);
+  const r = await resolveCaller(c.env, apiKey, graph, ctx, bg, who ? { anonymous: isAnonymousCompat(c.req.raw), name: who.name, config: who.config } : void 0);
   if (!r.ok) return { res: c.json({ success: false, error: r.error, reason: r.reason }, r.status) };
   return { ctx: r.context };
 }
@@ -41391,12 +42664,7 @@ async function writeWorkflowSearchEntry(env, apiKey, name, description, workflow
   });
 }
 function extractCredentialNames(graph) {
-  const found = /* @__PURE__ */ new Set();
-  const re = /\{\{\s*credential\.([\w.-]+)\s*\}\}/g;
-  let m;
-  const text = JSON.stringify(graph) ?? "";
-  while ((m = re.exec(text)) !== null) found.add(m[1]);
-  return [...found].sort();
+  return credentialNamesIn2(graph);
 }
 async function triggerNamed(c, apiKey, name) {
   const raw2 = await c.env.WEBHOOKS.get(kvKey(apiKey, name), "text");
@@ -41421,7 +42689,7 @@ async function triggerNamed(c, apiKey, name) {
   const workflowId = graph.id ?? name;
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
   const userAgent = c.req.header("User-Agent") ?? void 0;
-  const gate = await gateCaller(c, apiKey, record.graph, triggerContext);
+  const gate = await gateCaller(c, apiKey, record.graph, triggerContext, { name, config: record.config });
   if ("res" in gate) return gate.res;
   triggerContext = gate.ctx;
   if (c.req.query("async") === "1") {
@@ -41486,7 +42754,7 @@ async function queryNamedRun(c, apiKey, name, triggerContext) {
   const workflowId = graph.id ?? name;
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
   const userAgent = c.req.header("User-Agent") ?? void 0;
-  const gate = await gateCaller(c, apiKey, record.graph, triggerContext);
+  const gate = await gateCaller(c, apiKey, record.graph, triggerContext, { name, config: record.config });
   if ("res" in gate) return gate.res;
   const verifiedCtx = gate.ctx;
   const result = await executeWebhookGraph(
@@ -41550,6 +42818,8 @@ var init_webhooks_named = __esm({
     init_webhook_handlers();
     init_http_response_spec();
     init_caller_verify();
+    init_kbdb_proxy_auth();
+    init_anonymous_trigger();
     init_cypher_handlers();
     init_schemas();
     init_execution_logger();
@@ -41567,7 +42837,7 @@ var init_webhooks_named = __esm({
     init_intent_gate();
     init_structure_fingerprint();
     init_security_scan();
-    webhooksNamedRouter = new Hono2();
+    webhooksNamedRouter = new Hono3();
     webhooksNamedRouter.post("/webhooks/named", async (c) => {
       const apiKey = c.req.header("X-Arcrun-API-Key");
       if (!apiKey) {
@@ -41719,8 +42989,22 @@ var init_webhooks_named = __esm({
         webhook_url: `${baseUrl}/webhooks/named/${name}/trigger`,
         description: record.description,
         created_at: record.created_at,
-        // Arcrun#292：公開觸發是設計（無需金鑰即可 POST）；帶憑證的工作流據此在 push 輸出明講
-        public_trigger: true,
+        // Arcrun#292：匿名（沒帶憑證）現在打得動這支嗎——如實回報，不再寫死 true。
+        //   · 帶憑證／會發訊且沒宣告 caller ⇒ false（預設擋）；宣告 caller 照宣告；不敏感的照相容期。
+        ...(() => {
+          const anon = anonymousVerdict(c.env, name, graph, body2.config);
+          const open = compatWindowOpen(c.env) !== null;
+          const decl = readCallerDecl(graph);
+          const publicNow = open && !anon.blocked && !decl?.required;
+          return {
+            public_trigger: publicNow,
+            anonymous_trigger: {
+              allowed: publicNow,
+              reason: !open ? "tenant_auth_enforced" : anon.blocked ? "sensitive_without_caller_declaration" : decl?.required ? "caller_required" : decl ? "declared_public" : "no_credentials_used",
+              ...anon.blocked ? { how_to_open: "\u771F\u7684\u8981\u516C\u958B\uFF1A\u5716\u4E0A\u5BA3\u544A caller: true\uFF08\u6216 {required:false}\uFF09\uFF1B\u8981\u9A57\u547C\u53EB\u8005\uFF1Acaller: {required:true}" } : {}
+            }
+          };
+        })(),
         credentials_used: extractCredentialNames({ graph, config: body2.config }),
         // Arcrun#339：讀寫／呼叫檢查（存了不代表沒問題——errors 不是空的就是會空轉）
         dataflow,
@@ -42535,6 +43819,18 @@ function resolveUrl(rel, base) {
     return null;
   }
 }
+function parseIntro(raw2) {
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return void 0;
+  const r = raw2;
+  const body2 = (Array.isArray(r.body) ? r.body : []).filter((p) => typeof p === "string" && p.trim().length > 0).slice(0, INTRO_MAX_BODY).map((p) => p.trim().slice(0, INTRO_MAX_PARAGRAPH));
+  const screenshots = [];
+  for (const s of (Array.isArray(r.screenshots) ? r.screenshots : []).slice(0, INTRO_MAX_SHOTS)) {
+    const o = s && typeof s === "object" ? s : {};
+    if (typeof o.src !== "string" || o.src.length > INTRO_MAX_SRC_CHARS || !DATA_IMAGE_RE.test(o.src)) continue;
+    screenshots.push({ alt: str3(o.alt, 200) ?? "", src: o.src });
+  }
+  return body2.length || screenshots.length ? { body: body2, screenshots } : void 0;
+}
 function parseMarketIndex(raw2, sourceUrl) {
   const rejected = [];
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return { entries: [], rejected, fatal: "\u76EE\u9304\u6A94\u4E0D\u662F JSON \u7269\u4EF6" };
@@ -42548,7 +43844,7 @@ function parseMarketIndex(raw2, sourceUrl) {
   for (const [i, r] of idx.apps.slice(0, MAX_INDEX_APPS).entries()) {
     const a = r && typeof r === "object" ? r : {};
     const label = typeof a.id === "string" ? a.id : `\u7B2C ${i + 1} \u884C`;
-    const id = str2(a.id, 64);
+    const id = str3(a.id, 64);
     if (!id || !ID_RE2.test(id)) {
       rejected.push(`${label}\uFF1Aid \u4E0D\u5408\u898F\u5247`);
       continue;
@@ -42557,28 +43853,28 @@ function parseMarketIndex(raw2, sourceUrl) {
       rejected.push(`${label}\uFF1A\u540C\u4E00\u500B id \u51FA\u73FE\u7B2C\u4E8C\u6B21\uFF0C\u53EA\u6536\u7B2C\u4E00\u884C`);
       continue;
     }
-    const version = str2(a.version, 40);
+    const version = str3(a.version, 40);
     if (!version || compareVersions(version, "0.0.0") === null) {
       rejected.push(`${label}\uFF1A\u7248\u672C\u4E0D\u662F \u4E3B.\u6B21.\u4FEE \u4E09\u6BB5\u6578\u5B57`);
       continue;
     }
-    const name = str2(a.name, 80);
+    const name = str3(a.name, 80);
     if (!name) {
       rejected.push(`${label}\uFF1A\u6C92\u6709\u540D\u5B57`);
       continue;
     }
     const pkg = a.package && typeof a.package === "object" ? a.package : {};
-    const pkgUrl = str2(pkg.url, 1e3) ? resolveUrl(String(pkg.url), sourceUrl) : null;
+    const pkgUrl = str3(pkg.url, 1e3) ? resolveUrl(String(pkg.url), sourceUrl) : null;
     if (!pkgUrl) {
       rejected.push(`${label}\uFF1Apackage.url \u7F3A\u6216\u4E0D\u662F\u7DB2\u5740`);
       continue;
     }
-    const sha2 = str2(pkg.sha256, 64)?.toLowerCase();
+    const sha2 = str3(pkg.sha256, 64)?.toLowerCase();
     if (sha2 !== void 0 && !/^[0-9a-f]{64}$/.test(sha2)) {
       rejected.push(`${label}\uFF1Apackage.sha256 \u4E0D\u662F 64 \u78BC\u5341\u516D\u9032\u4F4D`);
       continue;
     }
-    const engineMin = str2(a.engine_min, 40);
+    const engineMin = str3(a.engine_min, 40);
     if (engineMin !== void 0 && compareVersions(engineMin, "0.0.0") === null) {
       rejected.push(`${label}\uFF1Aengine_min \u4E0D\u662F \u4E3B.\u6B21.\u4FEE \u4E09\u6BB5\u6578\u5B57`);
       continue;
@@ -42587,12 +43883,13 @@ function parseMarketIndex(raw2, sourceUrl) {
     entries.push({
       id,
       name,
-      icon: str2(a.icon, 16) ?? "\u{1F4E6}",
-      summary: str2(a.summary, 600) ?? "",
+      icon: str3(a.icon, 16) ?? "\u{1F4E6}",
+      summary: str3(a.summary, 600) ?? "",
       version,
-      author: str2(a.author, 80) ?? "\u5E02\u96C6\u4F86\u6E90",
+      author: str3(a.author, 80) ?? "\u5E02\u96C6\u4F86\u6E90",
       ...engineMin ? { engine_min: engineMin } : {},
-      ...str2(a.notes, 2e3) ? { notes: str2(a.notes, 2e3) } : {},
+      ...str3(a.notes, 2e3) ? { notes: str3(a.notes, 2e3) } : {},
+      ...parseIntro(a.intro) ? { intro: parseIntro(a.intro) } : {},
       ...a.retired === true ? { retired: true } : {},
       ...a.requires && typeof a.requires === "object" ? { requires: a.requires } : {},
       package: { url: pkgUrl, ...sha2 ? { sha256: sha2 } : {} },
@@ -42643,19 +43940,26 @@ async function readSource(url, fetchImpl) {
 }
 function mergeCatalogs(...lists) {
   const byId = /* @__PURE__ */ new Map();
-  const order = [];
+  const order2 = [];
   for (const list of lists) {
     for (const e of list) {
       const cur = byId.get(e.id);
       if (!cur) {
         byId.set(e.id, e);
-        order.push(e.id);
+        order2.push(e.id);
         continue;
       }
       if (compareVersions(catalogVersion(e), catalogVersion(cur)) === 1) byId.set(e.id, e);
     }
   }
-  return order.map((id) => byId.get(id));
+  for (const list of lists) {
+    for (const e of list) {
+      if (!e.intro) continue;
+      const win = byId.get(e.id);
+      if (win && win !== e) byId.set(e.id, { ...win, intro: e.intro });
+    }
+  }
+  return order2.map((id) => byId.get(id));
 }
 async function resolveCatalog(env, fetchImpl = fetch, bundled = APP_CATALOG) {
   const urls = marketSourceUrls(env);
@@ -42701,7 +44005,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   }
   return { ok: true, declaration: decl };
 }
-var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str2, feedCache;
+var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str3, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, feedCache;
 var init_app_market = __esm({
   "cypher-executor/src/lib/app-market.ts"() {
     "use strict";
@@ -42716,7 +44020,12 @@ var init_app_market = __esm({
     MAX_INDEX_CHARS = 2e6;
     MAX_PACKAGE_BYTES = 16e6;
     ID_RE2 = /^[a-z][a-z0-9_-]{0,63}$/;
-    str2 = (v, max = 2e3) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : void 0;
+    str3 = (v, max = 2e3) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : void 0;
+    INTRO_MAX_BODY = 8;
+    INTRO_MAX_PARAGRAPH = 800;
+    INTRO_MAX_SHOTS = 3;
+    INTRO_MAX_SRC_CHARS = 12e4;
+    DATA_IMAGE_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
     feedCache = /* @__PURE__ */ new Map();
   }
 });
@@ -42793,6 +44102,44 @@ async function ensureBuiltinApps(env, tenant2, installed, coords, now2 = Date.no
     inflight2.delete(key);
   }
 }
+async function ensureHqForTeamInstances(env, tenant2, installed, coords, countAccounts, now2 = Date.now) {
+  if (installed.some((a) => a.id === HQ_APP_ID)) return [];
+  const last = hqCheckedAt.get(tenant2);
+  if (last !== void 0 && now2() - last < HQ_RECHECK_MS) return [];
+  const running = hqInflight.get(tenant2);
+  if (running) return running;
+  const job = (async () => {
+    try {
+      if (await hasAppRecord(env, tenant2, HQ_APP_ID)) {
+        hqCheckedAt.set(tenant2, now2());
+        return [];
+      }
+      if (await countAccounts() < 2) {
+        hqCheckedAt.set(tenant2, now2());
+        return [];
+      }
+      const entry = APP_CATALOG.find((e) => e.id === HQ_APP_ID);
+      if (!entry) return [];
+      const src = await pickBuiltinSource(env, entry);
+      const r = await installApp(env, tenant2, src.declaration, { coords, origin: "market", catalogAuthor: src.author });
+      if (!r.ok || r.in_progress) {
+        console.warn(`[hq-upgrade] \u88DC\u88DD HQ \u5931\u6557\uFF1A${(r.errors ?? [r.hint ?? "\u5B89\u88DD\u5931\u6557"]).join("\uFF1B")}`);
+        return [];
+      }
+      hqCheckedAt.set(tenant2, now2());
+      return [HQ_APP_ID];
+    } catch (e) {
+      console.warn(`[hq-upgrade] \u88DC\u88DD HQ \u4F8B\u5916\uFF1A${e instanceof Error ? e.message : String(e)}`);
+      return [];
+    }
+  })();
+  hqInflight.set(tenant2, job);
+  try {
+    return await job;
+  } finally {
+    hqInflight.delete(tenant2);
+  }
+}
 async function listAppsWithBuiltins(env, tenant2, base, preloaded) {
   const apps = preloaded ?? await listInstalledApps(env, tenant2);
   if (missingBuiltinIds(apps.map((a) => a.id)).length === 0) return apps;
@@ -42801,7 +44148,7 @@ async function listAppsWithBuiltins(env, tenant2, base, preloaded) {
   if (r.installed.length === 0) return apps;
   return listInstalledApps(env, tenant2);
 }
-var RETRY_AFTER_FAIL_MS, MAX_RESUME_STEPS, inflight2, failedAt, progress;
+var RETRY_AFTER_FAIL_MS, MAX_RESUME_STEPS, inflight2, failedAt, progress, HQ_RECHECK_MS, hqCheckedAt, hqInflight;
 var init_builtin_apps = __esm({
   "cypher-executor/src/lib/builtin-apps.ts"() {
     "use strict";
@@ -42814,6 +44161,9 @@ var init_builtin_apps = __esm({
     inflight2 = /* @__PURE__ */ new Map();
     failedAt = /* @__PURE__ */ new Map();
     progress = /* @__PURE__ */ new Map();
+    HQ_RECHECK_MS = 10 * 6e4;
+    hqCheckedAt = /* @__PURE__ */ new Map();
+    hqInflight = /* @__PURE__ */ new Map();
   }
 });
 
@@ -42827,6 +44177,7 @@ function listingMetaOf(id, installed) {
 function isListed(meta, viewer) {
   if (meta.entry === "kb") return false;
   if (meta.access === "graph" && !viewer.graphAllowed) return false;
+  if (meta.access === "admin" && !viewer.isAdmin) return false;
   return true;
 }
 var init_app_listing = __esm({
@@ -42972,6 +44323,107 @@ var init_app_auto_update = __esm({
   }
 });
 
+// cypher-executor/src/lib/chat-ground.ts
+function editDistance2(a, b, limit) {
+  if (Math.abs(a.length - b.length) > limit) return limit + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      cur.push(v);
+      if (v < rowMin) rowMin = v;
+    }
+    if (rowMin > limit) return limit + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function snapLimit(len) {
+  if (len <= 2) return 1;
+  return Math.max(1, Math.floor(len * 0.5));
+}
+function snapToSource(value, source) {
+  const v = Array.from(value);
+  if (v.length < 2 || v.length > MAX_VALUE_CHARS) return null;
+  const s = Array.from(source.slice(0, MAX_SOURCE_CHARS));
+  const limit = snapLimit(v.length);
+  const startOk = (i) => i === 0 || PUNCT.test(s[i - 1]) || LABEL_BEFORE.test(s.slice(Math.max(0, i - 3), i).join(""));
+  const endOk = (j) => j >= s.length || PUNCT.test(s[j]) || LABEL_AFTER.test(s.slice(j, j + 3).join(""));
+  let best = null;
+  for (let len = Math.max(2, v.length - limit); len <= v.length + limit; len++) {
+    for (let i = 0; i + len <= s.length; i++) {
+      if (!startOk(i)) continue;
+      const j = i + len;
+      if (!endOk(j)) continue;
+      const d = editDistance2(v, s.slice(i, j), limit);
+      if (d > limit) continue;
+      const gap = Math.abs(len - v.length);
+      if (!best || d < best.d || d === best.d && gap < best.gap) best = { d, gap, i, j };
+    }
+  }
+  if (!best || best.d >= v.length) return null;
+  return s.slice(best.i, best.j).join("");
+}
+function trailingPunct(tail) {
+  const m = /^[！？!?…]+/.exec(tail)?.[0] ?? "";
+  return tail.slice(m.length) === "\u3002" ? `${m}\u3002` : m;
+}
+function groundArgs(schema, args, sources) {
+  const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+  const out = { ...args };
+  const snapped = [];
+  const ungrounded = [];
+  const srcs = sources.filter((s) => typeof s === "string" && s.length > 0);
+  const one = (v) => {
+    for (const s of srcs) {
+      const i = s.indexOf(v);
+      if (i < 0) continue;
+      const ext = trailingPunct(s.slice(i + v.length));
+      return ext ? { value: v + ext, snapped: v + ext } : { value: v };
+    }
+    for (const s of srcs) {
+      const hit = snapToSource(v, s);
+      if (hit) return { value: hit, snapped: hit };
+    }
+    return { value: v, miss: true };
+  };
+  for (const [k, v] of Object.entries(args)) {
+    const p = props[k];
+    if (!p || Array.isArray(p.enum) && p.enum.length > 0) continue;
+    if (p.type === "string" && typeof v === "string") {
+      const r = one(v);
+      if (r.snapped !== void 0) {
+        out[k] = r.value;
+        snapped.push({ name: k, from: v, to: r.value });
+      } else if (r.miss) ungrounded.push(k);
+    } else if (p.type === "array" && p.items?.type === "string" && Array.isArray(v)) {
+      let miss = false;
+      out[k] = v.map((e, i) => {
+        if (typeof e !== "string") return e;
+        const r = one(e);
+        if (r.snapped !== void 0) snapped.push({ name: `${k}[${i}]`, from: e, to: r.value });
+        if (r.miss) miss = true;
+        return r.value;
+      });
+      if (miss) ungrounded.push(k);
+    }
+  }
+  return { args: out, snapped, ungrounded };
+}
+var PUNCT, LABEL_BEFORE, LABEL_AFTER, MAX_VALUE_CHARS, MAX_SOURCE_CHARS;
+var init_chat_ground = __esm({
+  "cypher-executor/src/lib/chat-ground.ts"() {
+    "use strict";
+    PUNCT = /[\s，,。.；;：:、！!？?「」『』"“”'‘’（）()【】\[\]<>《》\-—~～…]/;
+    LABEL_BEFORE = /(標題|主旨|題目|名稱|內文|內容|信件|文字|叫做|叫|為|是|寫|說|：|:)$/;
+    LABEL_AFTER = /^(標題|主旨|題目|名稱|內文|內容|信件|文字|然後|並且|並|再|給|寄|傳|到|，|,|。)/;
+    MAX_VALUE_CHARS = 200;
+    MAX_SOURCE_CHARS = 2e3;
+  }
+});
+
 // cypher-executor/src/lib/chat-tools.ts
 function chatToolsOf(apps) {
   const out = [];
@@ -42994,6 +44446,55 @@ function chatToolsOf(apps) {
   }
   out.sort((x, y) => x.id.localeCompare(y.id));
   return out.slice(0, MAX_CHAT_TOOLS);
+}
+function chatToolOfRecipe(r) {
+  return {
+    id: `${RECIPE_TOOL_APP}.${r.canonical_id}`,
+    app_id: RECIPE_TOOL_APP,
+    app_name: r.chat.group?.trim() || "\u96F6\u4EF6",
+    name: r.canonical_id,
+    description: r.chat.description,
+    input_schema: r.chat.input_schema ?? { type: "object", properties: {} },
+    wf_key: `recipe:${r.canonical_id}`,
+    read_only: r.chat.read_only === true,
+    ...r.chat.workflow ? { workflow: r.chat.workflow } : {},
+    ...r.chat.fixed ? { map: recipeFixedMap(r.chat.input_schema, r.chat.fixed) } : {}
+  };
+}
+function recipeFixedMap(schema, fixed) {
+  const m = {};
+  for (const k of Object.keys(propsOf(schema ?? {}))) m[k] = k;
+  for (const [k, v] of Object.entries(fixed)) m[k] = { const: v };
+  return m;
+}
+function mergeChatTools(appTools, recipeTools) {
+  const out = [...appTools, ...recipeTools];
+  out.sort((x, y) => x.id.localeCompare(y.id));
+  return out.slice(0, MAX_CHAT_TOOLS);
+}
+function recipeToolGraph(tool, input = {}) {
+  const data = {};
+  for (const [k, v] of Object.entries(input)) if (v !== void 0 && !k.startsWith("_")) data[k] = `{{input.${k}}}`;
+  if (tool.workflow) {
+    return {
+      id: `chat_${tool.name}`,
+      name: `chat_${tool.name}`,
+      nodes: [
+        { id: "input", type: "Input", label: "input" },
+        { id: "call", type: "Component", label: "call", componentId: `workflow://${tool.workflow}` }
+      ],
+      edges: [{ from: "input", to: "call", type: "CALLS_SUBFLOW" }]
+    };
+  }
+  return {
+    id: `chat_${tool.name}`,
+    name: `chat_${tool.name}`,
+    nodes: [
+      { id: "input", type: "Input", label: "input" },
+      { id: "call", type: "Component", label: "call", componentId: tool.name, data }
+    ],
+    edges: [{ from: "input", to: "call", type: "ON_SUCCESS" }]
+  };
 }
 async function cachedChatTools(tenant2, load, now2 = Date.now()) {
   const hit = catalogCache.get(tenant2);
@@ -43125,7 +44626,7 @@ function firstJsonObject(text) {
   }
   return void 0;
 }
-function parseRouterOutput(text, tools) {
+function parseRouterOutput(text, tools, sources = []) {
   const j = firstJsonObject(text);
   if (!isObj3(j)) return { kind: "none", reason: "\u56DE\u7B54\u4E0D\u662F JSON \u7269\u4EF6" };
   const id = j.tool;
@@ -43134,16 +44635,18 @@ function parseRouterOutput(text, tools) {
   const tool = tools.find((t) => t.id === id.trim()) ?? tools.find((t) => t.id.toLowerCase() === id.trim().toLowerCase());
   if (!tool) return { kind: "none", reason: `\u76EE\u9304\u88E1\u6C92\u6709\u300C${id.slice(0, 60)}\u300D` };
   const c = coerceArgs(tool.input_schema, j.args);
-  return { kind: "call", tool, args: c.args, missing: c.missing, dropped: c.dropped };
+  const g = sources.length ? groundArgs(tool.input_schema, c.args, sources) : { args: c.args, ungrounded: [] };
+  return { kind: "call", tool, args: g.args, missing: c.missing, dropped: c.dropped, ungrounded: g.ungrounded };
 }
 function valueText(v) {
   const s = typeof v === "string" ? v : JSON.stringify(v);
   return s.length > 80 ? `${s.slice(0, 80)}\u2026` : s;
 }
-function describeCall(tool, args) {
+function describeCall(tool, args, ungrounded = []) {
   const entries = Object.entries(args).slice(0, 8);
   const body2 = entries.length ? entries.map(([k, v]) => `${k}\uFF1D${valueText(v)}`).join("\uFF1B") : "\uFF08\u6C92\u6709\u5E36\u4EFB\u4F55\u8CC7\u6599\uFF09";
-  return `${tool.app_name}\u300C${tool.name}\u300D\uFF1A${tool.description.replace(/\s+/g, " ").trim().slice(0, 100)}\u3002\u5E36\u7684\u8CC7\u6599\uFF1A${body2}`;
+  const note = ungrounded.length ? `\uFF08\u6CE8\u610F\uFF1A${ungrounded.join("\u3001")} \u4E0D\u662F\u4F60\u7684\u539F\u8A71\uFF0C\u662F\u6211\u64EC\u7684\uFF0C\u8ACB\u78BA\u8A8D\u5B57\u53E5\uFF09` : "";
+  return `${tool.app_name}\u300C${tool.name}\u300D\uFF1A${tool.description.replace(/\s+/g, " ").trim().slice(0, 100)}\u3002\u5E36\u7684\u8CC7\u6599\uFF1A${body2}${note}`;
 }
 function missingText(tool, missing) {
   const props = propsOf(tool.input_schema);
@@ -43210,12 +44713,14 @@ function fallbackAnswer(tool, ok, text) {
   return ok ? `\u5DF2\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u3002\u7D50\u679C\uFF1A
 ${text}` : `\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u6C92\u6709\u6210\u529F\uFF1A${text}`;
 }
-var MAX_CHAT_TOOLS, MAX_DESC_CHARS, CATALOG_TTL_MS, catalogCache, ROUTER_SYSTEM, CONFIRM_CODE_KEY, CONFIRM_DECISION_KEY, CONFIRM_RUN, CONFIRM_CANCEL, CONFIRM_REPLY_RE, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
+var MAX_CHAT_TOOLS, MAX_DESC_CHARS, RECIPE_TOOL_APP, CATALOG_TTL_MS, catalogCache, ROUTER_SYSTEM, CONFIRM_CODE_KEY, CONFIRM_DECISION_KEY, CONFIRM_RUN, CONFIRM_CANCEL, CONFIRM_REPLY_RE, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
 var init_chat_tools = __esm({
   "cypher-executor/src/lib/chat-tools.ts"() {
     "use strict";
+    init_chat_ground();
     MAX_CHAT_TOOLS = 30;
     MAX_DESC_CHARS = 160;
+    RECIPE_TOOL_APP = "recipe";
     CATALOG_TTL_MS = 6e4;
     catalogCache = /* @__PURE__ */ new Map();
     ROUTER_SYSTEM = [
@@ -43243,23 +44748,42 @@ var init_chat_tools = __esm({
 
 // cypher-executor/src/lib/chat-tools-run.ts
 async function loadChatTools(env, tenant2) {
-  return cachedChatTools(tenant2, async () => chatToolsOf(await listInstalledApps(env, tenant2)));
+  return cachedChatTools(tenant2, async () => {
+    const appTools = chatToolsOf(await listInstalledApps(env, tenant2));
+    const recipeTools = await listChatRecipeTools(env).catch((e) => {
+      console.warn("[chat-tools] \u8B80 recipe \u7D22\u5F15\u5931\u6557\uFF0C\u9019\u4E00\u8F2A\u53EA\u7528 App \u5DE5\u5177\uFF1A", e instanceof Error ? e.message : e);
+      return [];
+    });
+    return mergeChatTools(appTools, recipeTools);
+  });
+}
+async function listChatRecipeTools(env) {
+  const all = await listAllRecipes(env.RECIPES);
+  return all.filter((r) => validChatDecl(r.chat)).map((r) => chatToolOfRecipe({ canonical_id: r.canonical_id, display_name: r.display_name, chat: r.chat }));
 }
 async function freshChatTool(env, tenant2, appId, toolName) {
+  if (appId === RECIPE_TOOL_APP) {
+    const r = await resolveRecipe(toolName, env.RECIPES);
+    return r && validChatDecl(r.chat) ? chatToolOfRecipe({ canonical_id: r.canonical_id, display_name: r.display_name, chat: r.chat }) : null;
+  }
   const app2 = await getInstalledApp(env, tenant2, appId);
   if (!app2 || app2.status !== "active") return null;
   return chatToolsOf([app2]).find((t) => t.name === toolName) ?? null;
 }
 async function runChatTool(env, tenant2, user, tool, args, ctx) {
-  const raw2 = await appStore(env).get(workflowKvKey(tenant2, tool.wf_key), "text");
-  if (!raw2) return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u4E0D\u5728\u9019\u53F0\u4E0A\uFF08App \u53EF\u80FD\u5DF2\u79FB\u9664\u6216\u88DD\u58DE\u4E86\uFF09`, duration_ms: 0 };
   let graph;
-  try {
-    const parsed = JSON.parse(raw2);
-    if (!parsed.graph) throw new Error("no graph");
-    graph = parsed.graph;
-  } catch {
-    return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u5B9A\u7FA9\u640D\u6BC0`, duration_ms: 0 };
+  if (tool.app_id === RECIPE_TOOL_APP) {
+    graph = recipeToolGraph(tool, applyToolMap(tool.map, args));
+  } else {
+    const raw2 = await appStore(env).get(workflowKvKey(tenant2, tool.wf_key), "text");
+    if (!raw2) return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u4E0D\u5728\u9019\u53F0\u4E0A\uFF08App \u53EF\u80FD\u5DF2\u79FB\u9664\u6216\u88DD\u58DE\u4E86\uFF09`, duration_ms: 0 };
+    try {
+      const parsed = JSON.parse(raw2);
+      if (!parsed.graph) throw new Error("no graph");
+      graph = parsed.graph;
+    } catch {
+      return { ok: false, error: `${tool.app_name} \u7684\u5DE5\u4F5C\u6D41\u5B9A\u7FA9\u640D\u6BC0`, duration_ms: 0 };
+    }
   }
   const payload = { ...applyToolMap(tool.map, args), _tool: tool.id, _triggered_by: "chat" };
   delete payload._portal_actor;
@@ -43300,6 +44824,7 @@ var init_chat_tools_run = __esm({
     init_caller_verify();
     init_portal_actor();
     init_chat_tools();
+    init_recipes();
   }
 });
 
@@ -43312,7 +44837,9 @@ async function summarize(input, tool, question, ok, text) {
       prompt: buildSummaryPrompt(question, tool, ok, text),
       maxTokens: 600,
       temperature: 0.1,
-      jsonObject: false
+      jsonObject: false,
+      source: "chat_summary"
+      // #625 稽核
     }).catch(() => null);
     if (r?.ok) {
       const t = normalizeAiText(r.out).text.trim();
@@ -43327,6 +44854,7 @@ async function runAndAnswer(input, tool, args, question) {
     const s2 = await summarize(input, tool, question, true, resultText(run2.value));
     return { handled: true, answer: s2.answer, model: s2.model, tool: info(tool, "ran", { duration_ms: run2.duration_ms }) };
   }
+  markStuck(input.env, "tool_failed");
   const s = await summarize(input, tool, question, false, run2.error);
   return { handled: true, answer: s.answer, model: s.model, tool: info(tool, "failed", { duration_ms: run2.duration_ms }) };
 }
@@ -43384,12 +44912,24 @@ async function chatToolTurn(input) {
     prompt: buildRouterPrompt(input.question, input.history, tools),
     maxTokens: 300,
     temperature: 0,
-    jsonObject: true
+    jsonObject: true,
+    source: "chat_pick"
+    // #625 稽核
   }).catch(() => null);
-  if (!r?.ok) return { handled: false };
-  const decision = parseRouterOutput(normalizeAiText(r.out).text, tools);
-  if (decision.kind === "none") return { handled: false };
-  const { tool, args, missing } = decision;
+  if (!r?.ok) {
+    markStuck(input.env, "router_failed");
+    return { handled: false };
+  }
+  const decision = parseRouterOutput(
+    normalizeAiText(r.out).text,
+    tools,
+    [input.question, ...input.history.filter((h) => h.role === "user").map((h) => h.content).reverse()]
+  );
+  if (decision.kind === "none") {
+    markStuck(input.env, "no_pick");
+    return { handled: false };
+  }
+  const { tool, args, missing, ungrounded } = decision;
   if (missing.length > 0) {
     return { handled: true, answer: missingText(tool, missing), model: r.model, tool: info(tool, "missing_args") };
   }
@@ -43397,7 +44937,7 @@ async function chatToolTurn(input) {
     const t = await runAndAnswer(input, tool, args, input.question);
     return t;
   }
-  const summary = describeCall(tool, args);
+  const summary = describeCall(tool, args, ungrounded);
   const code = await persistApproval(input.env.EXEC_CONTEXT, input.tenant, {
     kind: "chat_tool",
     login: input.user.login,
@@ -43426,21 +44966,22 @@ var init_chat_tool_turn = __esm({
     init_paused_runs();
     init_chat_tools();
     init_chat_tools_run();
+    init_ai_audit();
     info = (tool, status, extra = {}) => ({ id: tool.id, app: tool.app_name, name: tool.name, status, read_only: tool.read_only, ...extra });
   }
 });
 
 // cypher-executor/src/lib/proofread.ts
 function mergeSettings(raw2) {
-  const num3 = (v, d, min, max) => {
+  const num4 = (v, d, min, max) => {
     const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : NaN;
     return Number.isFinite(n) && n >= min && n <= max ? Math.floor(n) : d;
   };
   return {
-    supportMin: num3(raw2?.supportMin, DEFAULT_SETTINGS.supportMin, 1, 20),
-    fadeDays: num3(raw2?.fadeDays, DEFAULT_SETTINGS.fadeDays, 1, 365),
-    probeDailyCap: num3(raw2?.probeDailyCap, DEFAULT_SETTINGS.probeDailyCap, 0, 50),
-    probeStopVotes: num3(raw2?.probeStopVotes, DEFAULT_SETTINGS.probeStopVotes, 2, 100)
+    supportMin: num4(raw2?.supportMin, DEFAULT_SETTINGS.supportMin, 1, 20),
+    fadeDays: num4(raw2?.fadeDays, DEFAULT_SETTINGS.fadeDays, 1, 365),
+    probeDailyCap: num4(raw2?.probeDailyCap, DEFAULT_SETTINGS.probeDailyCap, 0, 50),
+    probeStopVotes: num4(raw2?.probeStopVotes, DEFAULT_SETTINGS.probeStopVotes, 2, 100)
   };
 }
 function normalizeParagraph(s) {
@@ -43743,25 +45284,25 @@ function toObjection(r) {
   const status = ["pending", "held", "adopted", "rejected", "withdrawn"].find((s) => s === v.status) ?? "pending";
   return {
     id: r.record_id,
-    card_key: str3(v.card_key),
-    library: str3(v.library),
-    page_name: str3(v.page_name),
-    paragraph: str3(v.paragraph),
-    paragraph_id: str3(v.paragraph_id),
-    claim_b: str3(v.claim_b),
-    source: str3(v.source),
-    author_id: str3(v.author_id),
-    author_name: str3(v.author_name),
-    created_at: str3(v.created_at),
+    card_key: str4(v.card_key),
+    library: str4(v.library),
+    page_name: str4(v.page_name),
+    paragraph: str4(v.paragraph),
+    paragraph_id: str4(v.paragraph_id),
+    claim_b: str4(v.claim_b),
+    source: str4(v.source),
+    author_id: str4(v.author_id),
+    author_name: str4(v.author_name),
+    created_at: str4(v.created_at),
     status,
-    card_version: str3(v.card_version),
-    question: str3(v.question),
-    reason: str3(v.reason),
-    decided_by: str3(v.decided_by),
-    decided_at: str3(v.decided_at),
-    decision_reason: str3(v.decision_reason),
-    source_path: str3(v.source_path),
-    machine: str3(v.machine)
+    card_version: str4(v.card_version),
+    question: str4(v.question),
+    reason: str4(v.reason),
+    decided_by: str4(v.decided_by),
+    decided_at: str4(v.decided_at),
+    decision_reason: str4(v.decision_reason),
+    source_path: str4(v.source_path),
+    machine: str4(v.machine)
   };
 }
 function toVote(r) {
@@ -43769,15 +45310,15 @@ function toVote(r) {
   const choice = v.choice === "a" || v.choice === "b" ? v.choice : "unsure";
   const channel = v.channel === "mcp" || v.channel === "helper" ? v.channel : "portal";
   return {
-    objection_id: str3(v.objection_id),
-    voter_id: str3(v.voter_id),
-    voter_name: str3(v.voter_name),
+    objection_id: str4(v.objection_id),
+    voter_id: str4(v.voter_id),
+    voter_name: str4(v.voter_name),
     choice,
-    basis: str3(v.basis),
-    quote: str3(v.quote),
+    basis: str4(v.basis),
+    quote: str4(v.quote),
     channel,
     weight: Number(v.weight) || 0,
-    created_at: str3(v.created_at)
+    created_at: str4(v.created_at)
   };
 }
 async function getSettings(env, library) {
@@ -43845,10 +45386,10 @@ function viewsOf(proofs) {
 }
 async function listAssignments(env, library) {
   return (await listBy(env, T_ASSIGN, "library", library)).map((r) => ({
-    scope: str3(r.values.scope),
-    library: str3(r.values.library),
-    owner_id: str3(r.values.owner_id),
-    owner_name: str3(r.values.owner_name),
+    scope: str4(r.values.scope),
+    library: str4(r.values.library),
+    owner_id: str4(r.values.owner_id),
+    owner_name: str4(r.values.owner_name),
     active: r.values.active !== "false"
   }));
 }
@@ -44090,7 +45631,7 @@ async function digestFor(env, library, now2 = Date.now()) {
 async function recordSignal(env, kind, library, pageName, userId, question, now2 = Date.now()) {
   await create(env, T_SIGNAL, { card_key: cardKeyOf(library, pageName), kind, user_id: userId, question: question.slice(0, 300), created_at: new Date(now2).toISOString() });
 }
-var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS3, ProofreadStoreError, ensured2, str3, idxCache, IDX_TTL_MS;
+var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS3, ProofreadStoreError, ensured2, str4, idxCache, IDX_TTL_MS;
 var init_proofread_store = __esm({
   "cypher-executor/src/lib/proofread-store.ts"() {
     "use strict";
@@ -44129,7 +45670,7 @@ var init_proofread_store = __esm({
       status;
     };
     ensured2 = /* @__PURE__ */ new Set();
-    str3 = (v) => typeof v === "string" ? v : "";
+    str4 = (v) => typeof v === "string" ? v : "";
     idxCache = /* @__PURE__ */ new Map();
     IDX_TTL_MS = 2e4;
   }
@@ -44319,7 +45860,9 @@ async function answerFromCards(env, tenant2, config, question, cards, history) {
     prompt: buildUserPrompt(question, cards, history),
     maxTokens: 900,
     temperature: 0.1,
-    jsonObject: false
+    jsonObject: false,
+    source: "portal_chat"
+    // #625 稽核：這次呼叫的來源
   });
   if (!r.ok) return { ok: false, error: r.error, code: r.code };
   const text = normalizeAiText(r.out).text.trim();
@@ -44417,7 +45960,9 @@ async function rerankPassages(env, tenant2, config, question, passages) {
     prompt: buildRerankPrompt(question, candidates),
     maxTokens: 80,
     temperature: 0,
-    jsonObject: false
+    jsonObject: false,
+    source: "rerank"
+    // #625 稽核
   });
   const fallback = (error) => ({
     passages: candidates.slice(0, RERANK_KEEP),
@@ -44452,17 +45997,17 @@ var init_passage_rerank = __esm({
 });
 
 // cypher-executor/src/lib/form-surface.ts
-function str4(v, max = 200) {
+function str5(v, max = 200) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
 function parseFormSpec(body2) {
   if (!body2 || typeof body2 !== "object") return { ok: false, error: "\u9700\u8981 JSON \u7269\u4EF6\uFF1A{ name, title, fields[] }" };
   const b = body2;
-  const name = str4(b.name, 40);
+  const name = str5(b.name, 40);
   if (!NAME_RE4.test(name)) return { ok: false, error: "name \u5FC5\u9808\u662F\u5C0F\u5BEB\u82F1\u6587\u5B57\u6BCD\u958B\u982D\u3001\u53EA\u542B\u5C0F\u5BEB\u82F1\u6578\u8207\u5E95\u7DDA\u3001\u6700\u9577 40 \u5B57\uFF08\u4F8B\uFF1Aleave_request\uFF09" };
-  const title = str4(b.title, 80);
+  const title = str5(b.title, 80);
   if (!title) return { ok: false, error: "title \u5FC5\u586B\uFF08\u8868\u55AE\u6A19\u984C\uFF0C\u7D66\u4EBA\u770B\u7684\u5B57\uFF09" };
-  const template = b.template === void 0 ? name : str4(b.template, 40);
+  const template = b.template === void 0 ? name : str5(b.template, 40);
   if (!NAME_RE4.test(template)) {
     return { ok: false, error: "template \u5FC5\u9808\u662F\u5C0F\u5BEB\u82F1\u6587\u5B57\u6BCD\u958B\u982D\u3001\u53EA\u542B\u5C0F\u5BEB\u82F1\u6578\u8207\u5E95\u7DDA\uFF08\u9810\u8A2D\u8207 name \u76F8\u540C\uFF09" };
   }
@@ -44474,11 +46019,11 @@ function parseFormSpec(body2) {
     const f = b.fields[i];
     const at = `fields[${i}]`;
     if (!f || typeof f !== "object") return { ok: false, error: `${at} \u5FC5\u9808\u662F\u7269\u4EF6` };
-    const key = str4(f.key, 40);
+    const key = str5(f.key, 40);
     if (!KEY_RE2.test(key)) return { ok: false, error: `${at}.key \u5FC5\u9808\u662F\u82F1\u6587\u5B57\u6BCD\u958B\u982D\u3001\u53EA\u542B\u82F1\u6578\u8207\u5E95\u7DDA\u3001\u6700\u9577 40 \u5B57\uFF08\u8CC7\u6599\u8868\u6B04\u4F4D\u540D\uFF09` };
     if (seen.has(key)) return { ok: false, error: `${at}.key\u300C${key}\u300D\u91CD\u8907` };
     seen.add(key);
-    const label = str4(f.label, 80);
+    const label = str5(f.label, 80);
     if (!label) return { ok: false, error: `${at}.label \u5FC5\u586B\uFF08\u6B04\u4F4D\u6A19\u7C64\uFF0C\u7D66\u4EBA\u770B\u7684\u5B57\uFF09` };
     const type = f.type === void 0 ? "text" : f.type;
     if (!FORM_FIELD_TYPES.includes(type)) return { ok: false, error: `${at}.type\u300C${String(f.type)}\u300D\u4E0D\u8A8D\u5F97\uFF0C\u53EF\u7528\uFF1A${FORM_FIELD_TYPES.join("\uFF0F")}` };
@@ -44490,7 +46035,7 @@ function parseFormSpec(body2) {
       const opts = [];
       const vals = /* @__PURE__ */ new Set();
       for (const o of f.options) {
-        const opt = typeof o === "string" ? { label: str4(o, 80), value: str4(o, 80) } : { label: str4(o?.label, 80), value: str4(o?.value, 80) };
+        const opt = typeof o === "string" ? { label: str5(o, 80), value: str5(o, 80) } : { label: str5(o?.label, 80), value: str5(o?.value, 80) };
         if (!opt.label || !opt.value) return { ok: false, error: `${at}.options \u6BCF\u500B\u9078\u9805\u8981\u6709 label \u8207 value\uFF08\u6216\u76F4\u63A5\u7D66\u5B57\u4E32\uFF09` };
         if (vals.has(opt.value)) return { ok: false, error: `${at}.options \u7684 value\u300C${opt.value}\u300D\u91CD\u8907` };
         vals.add(opt.value);
@@ -44505,8 +46050,8 @@ function parseFormSpec(body2) {
     value: {
       name,
       title,
-      description: str4(b.description, 400),
-      submit_label: str4(b.submit_label, 20) || "\u9001\u51FA",
+      description: str5(b.description, 400),
+      submit_label: str5(b.submit_label, 20) || "\u9001\u51FA",
       template,
       fields
     }
@@ -44698,7 +46243,7 @@ async function loadPeople(env) {
     byEmail: new Map(live.map((r) => [(r.values.email ?? "").toLowerCase(), { id: r.record_id, name: nameOf2(r.values) }]))
   };
 }
-async function ownerOf(env, people, library, sourcePath, machine) {
+async function ownerOf2(env, people, library, sourcePath, machine) {
   const assignments = await listAssignments(env, library);
   return resolveOwner(assignments, { library, sourcePath, machine }, people.root, people.active);
 }
@@ -44747,7 +46292,7 @@ function publicObjection(o, ev, viewerId) {
 }
 async function requireOwnerOf(env, auth, library, sourcePath, machine) {
   const people = await loadPeople(env);
-  const owner = await ownerOf(env, people, library, sourcePath, machine);
+  const owner = await ownerOf2(env, people, library, sourcePath, machine);
   const isRoot = people.root?.id === auth.recordId;
   return owner?.id === auth.recordId || isRoot ? { ok: true, people } : { ok: false };
 }
@@ -44766,7 +46311,7 @@ var init_portal_proofread = __esm({
     init_tenant();
     init_proofread();
     init_proofread_store();
-    portalProofreadRouter = new Hono2();
+    portalProofreadRouter = new Hono3();
     notFound3 = (c) => c.json({ error: "\u627E\u4E0D\u5230\u9019\u7B46\u8CC7\u6599" }, 404);
     strField = (b, k, max) => typeof b?.[k] === "string" ? b[k].trim().slice(0, max) : "";
     portalProofreadRouter.post(
@@ -44805,7 +46350,7 @@ var init_portal_proofread = __esm({
           return c.json({ error: "\u9019\u6BB5\u6587\u5B57\u4E0D\u5728\u9019\u5F35\u5361\u88E1\uFF08\u5361\u53EF\u80FD\u5DF2\u7D93\u66F4\u65B0\uFF09\uFF0C\u8ACB\u91CD\u65B0\u6253\u958B\u5361\u518D\u9078\u4E00\u6B21", code: "paragraph_not_in_card" }, 422);
         }
         const people = await loadPeople(c.env);
-        const owner = await ownerOf(c.env, people, library, card.source_path, card.machine);
+        const owner = await ownerOf2(c.env, people, library, card.source_path, card.machine);
         const r = await createObjection(c.env, {
           library,
           page_name: pageName,
@@ -45030,7 +46575,7 @@ var init_portal_proofread = __esm({
         if (!canReadLibrary(libraries, library)) return notFound3(c);
         const folder = c.req.query("folder") ?? "";
         const people = await loadPeople(c.env);
-        const owner = await ownerOf(c.env, people, library, folder ? `${folder}/x` : "", c.req.query("machine") ?? "");
+        const owner = await ownerOf2(c.env, people, library, folder ? `${folder}/x` : "", c.req.query("machine") ?? "");
         return c.json({ success: true, library, folder: folder || folderOf(""), owner });
       })
     );
@@ -45114,7 +46659,7 @@ var init_portal_note_images = __esm({
     init_dist();
     init_portal();
     init_release_body();
-    portalNoteImagesRouter = new Hono2();
+    portalNoteImagesRouter = new Hono3();
     NOTE_IMAGE_TEMPLATE = "note_image";
     SLOTS4 = ["name", "mime", "data", "size", "author", "created_at"];
     MAX_IMAGE_BYTES = 8e5;
@@ -45610,8 +47155,8 @@ var init_portal_publish = __esm({
     init_portal_note_images();
     init_public_page();
     init_og_default_png();
-    portalPublishRouter = new Hono2();
-    publicPageRouter = new Hono2();
+    portalPublishRouter = new Hono3();
+    publicPageRouter = new Hono3();
     PUBLIC_PAGE_TEMPLATE = "public_page";
     PAGE_SLOTS = ["kind", "title", "summary", "html", "note", "owner_handle", "owner_name", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at"];
     LIST_SLOTS = ["kind", "title", "note", "owner_handle", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at"];
@@ -46185,11 +47730,38 @@ async function workflowsGate(c) {
   return (await workflowsGateAuth(c)).res;
 }
 async function listingViewer(env, user, metas) {
-  if (!metas.some((m) => m.access === "graph")) return { graphAllowed: false };
-  return { graphAllowed: await hasGraphAccess(env, parseLibraries(user.values.libraries)) };
+  const isAdmin2 = (user.values.role ?? "") === "admin";
+  if (!metas.some((m) => m.access === "graph")) return { graphAllowed: false, isAdmin: isAdmin2 };
+  return { graphAllowed: await hasGraphAccess(env, parseLibraries(user.values.libraries)), isAdmin: isAdmin2 };
 }
-function withBuiltinApps(c, tenant2, apps) {
-  return listAppsWithBuiltins(c.env, tenant2, selfBaseFromRequest(c.env, c.req.url), apps);
+async function withBuiltinApps(c, tenant2, apps) {
+  const base = selfBaseFromRequest(c.env, c.req.url);
+  const list = await listAppsWithBuiltins(c.env, tenant2, base, apps);
+  const added = await ensureHqForTeamInstances(c.env, tenant2, list, { namespace: String(tenant2), cypherBase: base }, () => countLiveAccounts(c.env));
+  return added.length > 0 ? listInstalledApps(c.env, tenant2) : list;
+}
+async function buildCenterFor(c, auth, shared) {
+  const tenant2 = shared?.tenant ?? knowledgeOwner(c.env);
+  const engineCurrent = c.env.ARCRUN_BUNDLE_VERSION ?? "";
+  const [latest2, apps0, daemonReports, siblings, catalog] = await Promise.all([
+    fetchInstallerLatest(c.env),
+    shared ? Promise.resolve(shared.installed) : listInstalledApps(c.env, tenant2),
+    listDaemonReports(c.env),
+    probeSiblingVersions(c.env),
+    shared ? Promise.resolve(shared.catalog) : resolveCatalog(c.env)
+  ]);
+  const allApps = await withBuiltinApps(c, tenant2, apps0);
+  const viewer = await listingViewer(c.env, auth.user, allApps);
+  const apps = allApps.filter((a) => isListed(listingMetaOf(a.id, a), viewer));
+  return buildUpdateCenter({
+    laggingComponents: assessConsistency(engineCurrent, siblings).lagging,
+    engineCurrent,
+    latest: latest2,
+    apps: apps.map((a) => ({ id: a.id, name: a.name, version: a.version, ...updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION) })),
+    daemonReports,
+    marketSources: catalog.sources,
+    rules: pendingFromApps(allApps)
+  });
 }
 async function latestRun(c, tenant2, workflowId) {
   try {
@@ -46334,6 +47906,8 @@ var init_portal_data = __esm({
     init_app_market();
     init_portal();
     init_chat_tool_turn();
+    init_ai_audit();
+    init_ai_audit_turn();
     init_chat_tools();
     init_kbdb_trace();
     init_portal_audit();
@@ -46352,7 +47926,7 @@ var init_portal_data = __esm({
     init_form_surface();
     init_endpoints();
     init_code_fingerprint_io();
-    portalDataRouter = new Hono2();
+    portalDataRouter = new Hono3();
     INTERNAL_TEMPLATES = /* @__PURE__ */ new Set(["value", "workflow", "execution_log", "execution_log_usage"]);
     portalDataRouter.get(
       "/portal/data/search",
@@ -46921,6 +48495,7 @@ var init_portal_data = __esm({
         if (!workflowsVisible(c.env, auth.user.values.role ?? "user")) {
           return c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403);
         }
+        if (!await isFlowCanvasInstalled(c.env, knowledgeOwner(c.env))) return c.json(flowCanvasNotInstalledBody(), 404);
         const recipeScope = await studioScope(c.env, knowledgeOwner(c.env), showSystemOf(c));
         const all = (await listAllRecipes(c.env.RECIPES)).filter((r) => recipeScope.hasRecipe(String(r.canonical_id).trim().toLowerCase()));
         const authCache = /* @__PURE__ */ new Map();
@@ -46995,27 +48570,7 @@ var init_portal_data = __esm({
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        const tenant2 = knowledgeOwner(c.env);
-        const engineCurrent = c.env.ARCRUN_BUNDLE_VERSION ?? "";
-        const [latest2, apps0, daemonReports, siblings, catalog] = await Promise.all([
-          fetchInstallerLatest(c.env),
-          listInstalledApps(c.env, tenant2),
-          listDaemonReports(c.env),
-          probeSiblingVersions(c.env),
-          resolveCatalog(c.env)
-        ]);
-        const allApps = await withBuiltinApps(c, tenant2, apps0);
-        const viewer = await listingViewer(c.env, auth.user, allApps);
-        const apps = allApps.filter((a) => isListed(listingMetaOf(a.id, a), viewer));
-        const center = buildUpdateCenter({
-          laggingComponents: assessConsistency(engineCurrent, siblings).lagging,
-          engineCurrent: c.env.ARCRUN_BUNDLE_VERSION ?? "",
-          latest: latest2,
-          apps: apps.map((a) => ({ id: a.id, name: a.name, version: a.version, ...updateInfo(a.version, a.id, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION) })),
-          daemonReports,
-          marketSources: catalog.sources,
-          rules: pendingFromApps(allApps)
-        });
+        const center = await buildCenterFor(c, auth);
         return c.json({ success: true, ...center });
       })
     );
@@ -47029,9 +48584,11 @@ var init_portal_data = __esm({
         const installed = new Map(installedApps.map((a) => [a.id, a.version]));
         const wanted = /* @__PURE__ */ new Map();
         for (const a of installedApps) for (const w of a.requires?.credentials ?? []) wanted.set(w.name, w);
-        const credCheck = await findMissingCredentials(c.env, tenant2, [...wanted.values()]);
+        const lite = c.req.query("lite") === "1";
+        const credCheck = lite ? { checked: true, missing: [] } : await findMissingCredentials(c.env, tenant2, [...wanted.values()]);
         const missingNames = new Set(credCheck.missing.map((m) => m.name));
         const catalog = await resolveCatalog(c.env);
+        const centerP = buildCenterFor(c, auth, { tenant: String(tenant2), installed: installedApps, catalog });
         const allListing = catalogListing(installed, catalog.entries, c.env.ARCRUN_BUNDLE_VERSION);
         const metas = allListing.map((e) => listingMetaOf(e.id, installedApps.find((a) => a.id === e.id)));
         const viewer = await listingViewer(c.env, auth.user, metas);
@@ -47044,13 +48601,38 @@ var init_portal_data = __esm({
             ...credCheck.checked ? {} : { credentials_check_failed: true }
           };
         });
+        const center = await centerP;
         return c.json({
           apps: listing,
+          center,
           // #432：市集來源這次的狀況。連不上要說連不上，不能讓畫面把它當成「沒有新 App」。
           ...catalog.sources.length ? { market_sources: catalog.sources } : {},
           // 前端拿它決定按鈕長什麼樣：不能裝的人看到的是「要管理員才能裝」，不是一顆按了才失敗的按鈕。
           can_install: (auth.user.values.role ?? "user") === "admin"
         });
+      })
+    );
+    portalDataRouter.get(
+      "/portal/data/apps/catalog/:id/intro",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const id = c.req.param("id");
+        const tenant2 = knowledgeOwner(c.env);
+        const installedApps = await listInstalledApps(c.env, tenant2);
+        const installed = new Map(installedApps.map((a) => [a.id, a.version]));
+        const catalog = await resolveCatalog(c.env);
+        const entry = findCatalogEntry(id, catalog.entries);
+        if (!entry) {
+          const bad = catalog.sources.filter((x) => !x.ok);
+          return c.json(
+            bad.length ? { error: "\u5E02\u96C6\u66AB\u6642\u9023\u4E0D\u4E0A\uFF0C\u6240\u4EE5\u67E5\u4E0D\u5230\u9019\u500B App \u7684\u4ECB\u7D39\uFF08\u4E0D\u4EE3\u8868\u5B83\u4E0D\u5B58\u5728\uFF09", step: "\u8B80\u5E02\u96C6\u76EE\u9304", market_sources: catalog.sources } : { error: `\u5E02\u96C6\u88E1\u6C92\u6709\u300C${id}\u300D\u9019\u500B App`, step: "\u5728\u5E02\u96C6\u88E1\u627E\u9019\u500B App" },
+            bad.length ? 502 : 404
+          );
+        }
+        const [row] = catalogListing(installed, [entry], c.env.ARCRUN_BUNDLE_VERSION);
+        if (!row) return c.json({ error: `\u5E02\u96C6\u88E1\u6C92\u6709\u300C${id}\u300D\u9019\u500B App`, step: "\u5728\u5E02\u96C6\u88E1\u627E\u9019\u500B App" }, 404);
+        return c.json({ app: row, intro: entry.intro ?? null, can_install: (auth.user.values.role ?? "user") === "admin" });
       })
     );
     portalDataRouter.get(
@@ -47935,7 +49517,12 @@ var init_portal_data = __esm({
       (c) => run(c, async () => {
         const t0 = Date.now();
         const traced = await withKbdbTrace(() => handleAsk());
-        const out = traced.value;
+        let bg;
+        try {
+          bg = c.executionCtx;
+        } catch {
+        }
+        const out = await auditAiTurnEnd(c.env, AI_TURN_CHAT, t0, traced.value, bg);
         const rows = kbdbRowsTotal(traced.marks, void 0);
         out.headers.set("Server-Timing", [["ask_total", Date.now() - t0], ["kbdb_rows_total", rows.read], ["kbdb_wrows_total", rows.written]].map(([n, d]) => `${n};dur=${d}`).join(", "));
         return out;
@@ -48039,8 +49626,13 @@ var init_portal_data = __esm({
             cited: cited.has(i + 1)
           }));
           const config = await getConfig();
-          if (!config) return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable", accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
+          if (!config) {
+            markStuck(c.env, "answer_failed");
+            return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable", accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
+          }
           const ans = await answerFromCards(c.env, knowledgeOwner(c.env), config, question, cards, history);
+          if (!ans.ok) markStuck(c.env, "answer_failed");
+          else if (cards.length > 0) clearStuck(c.env);
           if (!ans.ok) {
             return c.json({ error: `AI \u56DE\u7B54\u5931\u6557\uFF1A${ans.error}`, code: ans.code, accounts, cards: publicCards(/* @__PURE__ */ new Set()) }, 502);
           }
@@ -48175,9 +49767,22 @@ var init_portal_data = __esm({
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        const ok = await deleteLink(c.env, auth.user.recordId, c.req.param("id"));
-        if (ok) await recordAudit(c.env, { ...linkActor(auth.user), action: "link_remove", target: c.req.param("id") });
-        return ok ? c.json({ success: true }) : c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7D50" }, 404);
+        const id = c.req.param("id");
+        const stored = (await listStoredLinks(c.env, auth.user.recordId).catch(() => [])).find((l) => l.link_id === id);
+        const peer = stored ? await tellPeerLinkRemoved(c.env, auth.user.recordId, stored) : "pending";
+        const ok = await deleteLink(c.env, auth.user.recordId, id);
+        if (ok) await recordAudit(c.env, { ...linkActor(auth.user), action: "link_remove", target: id, detail: `peer:${peer}` });
+        return ok ? c.json({ success: true, peer }) : c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7D50" }, 404);
+      })
+    );
+    portalDataRouter.delete(
+      "/portal/link/self",
+      (c) => run(c, async () => {
+        const a = await requireLinkKey(c);
+        if (!a.ok) return a.res;
+        const ok = await revokeIssuedKey(c.env, a.issuedBy, a.keyId);
+        if (ok) await recordAudit(c.env, { actorId: a.issuedBy, actor: a.email, action: "link_key_revoke", target: a.keyId, detail: "peer_removed" });
+        return c.json({ success: true, revoked: ok });
       })
     );
     portalDataRouter.get(
@@ -48393,7 +49998,7 @@ var init_portal_data = __esm({
           const config2 = await readExtractAiConfig(c.env).catch(() => void 0);
           if (!config2) return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable" }, 502);
           const pr2 = buildRewritePrompt({ title: sd.page.title, body: sd.page.body }, instruction2);
-          const r2 = await runExtractAi(c.env, tenant2, config2, { system: pr2.system, prompt: pr2.prompt, maxTokens: 1200, temperature: 0.1, jsonObject: false });
+          const r2 = await runExtractAi(c.env, tenant2, config2, { system: pr2.system, prompt: pr2.prompt, maxTokens: 1200, temperature: 0.1, jsonObject: false, source: "rule_rewrite" });
           if (!r2.ok) return c.json({ error: `AI \u6C92\u6709\u6539\u6210\uFF1A${r2.error}`, code: r2.code }, 502);
           const draft2 = parseRewrite(normalizeAiText(r2.out).text, sd.page.title);
           if (!draft2) return c.json({ error: `AI\uFF08${r2.model}\uFF09\u6C92\u6709\u5BEB\u51FA\u53EF\u7528\u7684\u689D\u6587\uFF0C\u8ACB\u63DB\u500B\u8AAA\u6CD5\u518D\u8A66\u4E00\u6B21`, code: "ai_unusable" }, 502);
@@ -48413,7 +50018,7 @@ var init_portal_data = __esm({
         const config = await readExtractAiConfig(c.env).catch(() => void 0);
         if (!config) return c.json({ error: "\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684 AI \u8A2D\u5B9A", code: "ai_config_unreadable" }, 502);
         const pr = buildRewritePrompt({ title: d.page.title, body: d.page.body }, instruction);
-        const r = await runExtractAi(c.env, tenant2, config, { system: pr.system, prompt: pr.prompt, maxTokens: 1200, temperature: 0.1, jsonObject: false });
+        const r = await runExtractAi(c.env, tenant2, config, { system: pr.system, prompt: pr.prompt, maxTokens: 1200, temperature: 0.1, jsonObject: false, source: "rule_rewrite" });
         if (!r.ok) return c.json({ error: `AI \u6C92\u6709\u6539\u6210\uFF1A${r.error}`, code: r.code }, 502);
         const draft = parseRewrite(normalizeAiText(r.out).text, d.page.title);
         if (!draft) return c.json({ error: `AI\uFF08${r.model}\uFF09\u6C92\u6709\u5BEB\u51FA\u53EF\u7528\u7684\u689D\u6587\uFF0C\u8ACB\u63DB\u500B\u8AAA\u6CD5\u518D\u8A66\u4E00\u6B21`, code: "ai_unusable" }, 502);
@@ -48465,77 +50070,59 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// ../Arcrun-615/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// ../../cypher-executor/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
-  const defaults = {
-    origin: "*",
-    allowMethods: ["GET", "HEAD", "PUT", "POST", "DELETE", "PATCH"],
-    allowHeaders: [],
-    exposeHeaders: []
-  };
   const opts = {
-    ...defaults,
+    origin: "*",
+    allowMethods: [
+      "GET",
+      "HEAD",
+      "PUT",
+      "POST",
+      "DELETE",
+      "PATCH",
+      "QUERY"
+    ],
+    allowHeaders: [],
+    exposeHeaders: [],
     ...options
   };
+  const exposeHeadersStr = opts.exposeHeaders?.length ? opts.exposeHeaders.join(",") : void 0;
+  const allowHeadersStr = opts.allowHeaders?.length ? opts.allowHeaders.join(",") : void 0;
   const findAllowOrigin = ((optsOrigin) => {
     if (typeof optsOrigin === "string") {
-      if (optsOrigin === "*") {
-        if (opts.credentials) {
-          return (origin2) => origin2 || null;
-        }
-        return () => optsOrigin;
-      } else {
-        return (origin2) => optsOrigin === origin2 ? origin2 : null;
-      }
-    } else if (typeof optsOrigin === "function") {
-      return optsOrigin;
-    } else {
-      return (origin2) => optsOrigin.includes(origin2) ? origin2 : null;
-    }
+      if (optsOrigin === "*") return () => optsOrigin;
+      else return (origin2) => optsOrigin === origin2 ? origin2 : null;
+    } else if (typeof optsOrigin === "function") return optsOrigin;
+    else return (origin2) => optsOrigin.includes(origin2) ? origin2 : null;
   })(opts.origin);
   const findAllowMethods = ((optsAllowMethods) => {
-    if (typeof optsAllowMethods === "function") {
-      return optsAllowMethods;
-    } else if (Array.isArray(optsAllowMethods)) {
-      return () => optsAllowMethods;
-    } else {
-      return () => [];
-    }
+    if (typeof optsAllowMethods === "function") return async (origin2, c) => (await optsAllowMethods(origin2, c)).join(",");
+    else if (Array.isArray(optsAllowMethods)) {
+      const methodsStr = optsAllowMethods.join(",");
+      return () => methodsStr;
+    } else return () => "";
   })(opts.allowMethods);
   return async function cors2(c, next) {
     function set(key, value) {
       c.res.headers.set(key, value);
     }
     const allowOrigin = await findAllowOrigin(c.req.header("origin") || "", c);
-    if (allowOrigin) {
-      set("Access-Control-Allow-Origin", allowOrigin);
-    }
-    if (opts.credentials) {
-      set("Access-Control-Allow-Credentials", "true");
-    }
-    if (opts.exposeHeaders?.length) {
-      set("Access-Control-Expose-Headers", opts.exposeHeaders.join(","));
-    }
+    if (allowOrigin) set("Access-Control-Allow-Origin", allowOrigin);
+    if (opts.credentials) set("Access-Control-Allow-Credentials", "true");
+    if (exposeHeadersStr) set("Access-Control-Expose-Headers", exposeHeadersStr);
     if (c.req.method === "OPTIONS") {
-      if (opts.origin !== "*" || opts.credentials) {
-        set("Vary", "Origin");
-      }
-      if (opts.maxAge != null) {
-        set("Access-Control-Max-Age", opts.maxAge.toString());
-      }
+      if (opts.origin !== "*") c.res.headers.append("Vary", "Origin");
+      if (opts.maxAge != null) set("Access-Control-Max-Age", opts.maxAge.toString());
       const allowMethods = await findAllowMethods(c.req.header("origin") || "", c);
-      if (allowMethods.length) {
-        set("Access-Control-Allow-Methods", allowMethods.join(","));
-      }
-      let headers = opts.allowHeaders;
-      if (!headers?.length) {
+      if (allowMethods) set("Access-Control-Allow-Methods", allowMethods);
+      let headersStr = allowHeadersStr;
+      if (!headersStr) {
         const requestHeaders = c.req.header("Access-Control-Request-Headers");
-        if (requestHeaders) {
-          headers = requestHeaders.split(/\s*,\s*/);
-        }
+        if (requestHeaders) headersStr = requestHeaders.split(",").map((h) => h.trim()).join(",");
       }
-      if (headers?.length) {
-        set("Access-Control-Allow-Headers", headers.join(","));
+      if (headersStr) {
+        set("Access-Control-Allow-Headers", headersStr);
         c.res.headers.append("Vary", "Access-Control-Request-Headers");
       }
       c.res.headers.delete("Content-Length");
@@ -48547,9 +50134,7 @@ var cors = (options) => {
       });
     }
     await next();
-    if (opts.origin !== "*" || opts.credentials) {
-      c.header("Vary", "Origin", { append: true });
-    }
+    if (opts.origin !== "*") c.header("Vary", "Origin", { append: true });
   };
 };
 
@@ -48558,6 +50143,7 @@ init_cron_match();
 init_cron_index();
 init_webhook_handlers();
 init_execution_logger();
+init_ai_audit();
 init_kbdb_proxy();
 
 // cypher-executor/src/lib/fts-backfill-tick.ts
@@ -48686,12 +50272,13 @@ async function handleScheduled(controller, env, ctx) {
     const graphForVerdict = record.graph;
     const workflowId = graphForVerdict.id ?? name;
     const nodesForVerdict = Array.isArray(graphForVerdict.nodes) ? graphForVerdict.nodes : [];
+    const runEnv = withAiAuditState(env);
     ctx.waitUntil(
-      executeWebhookGraph(env, record.graph, triggerContext, name, apiKey).then(
+      executeWebhookGraph(runEnv, record.graph, triggerContext, name, apiKey).then(
         (r) => {
           console.log("[scheduled] done", name, r.success, r.duration_ms + "ms");
           return writeExecutionVerdict(
-            env,
+            runEnv,
             workflowId,
             nodesForVerdict,
             r.success ? "success" : "failed",
@@ -48871,6 +50458,16 @@ function jsonField(value, ...keys) {
   return "";
 }
 var ANON_WEBHOOK_RE = /^[0-9a-f]{32}$/;
+function gateOfState(state) {
+  if (!state) return {};
+  try {
+    const rec = JSON.parse(state).gate?.record;
+    if (!rec) return {};
+    return { awaiting: "gate_approval", gate: { phase: String(rec.phase ?? ""), section_id: String(rec.section_id ?? ""), title: String(rec.title ?? ""), reason: String(rec.reason ?? "") } };
+  } catch {
+    return {};
+  }
+}
 function pausedRunOwner(apiKey) {
   return `${apiKey || "arcrun"}::runs`;
 }
@@ -49378,7 +50975,8 @@ var KbdbAssetStore = class {
         paused_node_id: r.values.paused_node_id ?? "",
         workflow_name: r.values.workflow_name || void 0,
         expires_at: Number(r.values.expires_at ?? 0),
-        persisted_at: Number(r.values.persisted_at ?? 0)
+        persisted_at: Number(r.values.persisted_at ?? 0),
+        ...gateOfState(r.values.state)
       })).filter((e) => e.task_id && e.expires_at > now2).sort((a, b) => b.persisted_at - a.persisted_at);
       return JSON.stringify(rows);
     }
@@ -49690,7 +51288,7 @@ init_kbdb_proxy();
 init_reset_mail_workflow();
 init_tenant();
 init_bundle_consistency();
-var healthRouter = new Hono2();
+var healthRouter = new Hono3();
 var DATA_LAYER_CACHE_MS = 1e4;
 var dataLayerCache = null;
 async function dataLayerStatus(env) {
@@ -49793,7 +51391,7 @@ init_schemas();
 init_component_loader();
 init_execution_logger();
 init_run_scratch();
-var executeRouter = new Hono2();
+var executeRouter = new Hono3();
 executeRouter.post("/execute", async (c) => {
   const body2 = await c.req.json();
   const parsed = executeSchema.safeParse(body2);
@@ -49875,7 +51473,7 @@ init_dist();
 init_cypher_handlers();
 init_target_search();
 init_intent_report();
-var cypherRouter = new Hono2();
+var cypherRouter = new Hono3();
 var VALID_TARGETS = /* @__PURE__ */ new Set(["component", "recipe", "workflow", "template"]);
 cypherRouter.post("/cypher/search", async (c) => {
   const body2 = await c.req.json();
@@ -49987,7 +51585,7 @@ cypherRouter.post("/cypher/execute", async (c) => {
 init_dist();
 init_schemas();
 init_telemetry();
-var validateRouter = new Hono2();
+var validateRouter = new Hono3();
 validateRouter.post("/validate", async (c) => {
   const start = Date.now();
   const apiKey = c.req.header("X-Arcrun-API-Key");
@@ -50332,7 +51930,7 @@ var OPENAPI_SPEC = {
 };
 
 // cypher-executor/src/routes/docs.ts
-var docsRouter = new Hono2();
+var docsRouter = new Hono3();
 docsRouter.get("/openapi.json", (c) => {
   return c.json(OPENAPI_SPEC);
 });
@@ -50427,7 +52025,7 @@ async function resolveWebhookGraph(body2, description, env) {
 // cypher-executor/src/routes/webhooks.ts
 init_execution_logger();
 init_failure_evidence();
-var webhooksRouter = new Hono2();
+var webhooksRouter = new Hono3();
 webhooksRouter.post("/webhooks", async (c) => {
   const body2 = await c.req.json().catch(() => null);
   if (!body2) return c.json({ error: "invalid json" }, 400);
@@ -50486,7 +52084,7 @@ webhooksRouter.post("/webhooks/:token/trigger", async (c) => {
 // cypher-executor/src/routes/webhooks-crud.ts
 init_dist();
 init_webhook_handlers();
-var webhooksCrudRouter = new Hono2();
+var webhooksCrudRouter = new Hono3();
 webhooksCrudRouter.get("/webhooks/:token", async (c) => {
   const token = c.req.param("token");
   const raw2 = await c.env.WEBHOOKS.get(token, "text");
@@ -50545,7 +52143,7 @@ webhooksCrudRouter.delete("/webhooks/:token", async (c) => {
 // cypher-executor/src/routes/webhooks-list.ts
 init_dist();
 init_webhook_handlers();
-var webhooksListRouter = new Hono2();
+var webhooksListRouter = new Hono3();
 webhooksListRouter.get("/webhooks", async (c) => {
   const authHeader = c.req.header("Authorization");
   if (!authHeader) {
@@ -50693,7 +52291,7 @@ async function updatePlatformUser(env, recordId, patch2) {
 }
 
 // cypher-executor/src/routes/auth.ts
-var authRouter = new Hono2();
+var authRouter = new Hono3();
 var STATE_TEMPLATE = "platform_oauth_state";
 var STATE_TTL_SECONDS = 600;
 var SESSION_TEMPLATE3 = "platform_oauth_session";
@@ -51046,8 +52644,9 @@ init_types();
 init_graph_executor();
 init_component_loader();
 init_paused_runs();
+init_execution_logger();
 init_run_scratch();
-var resumeRouter = new Hono2();
+var resumeRouter = new Hono3();
 resumeRouter.post("/workflows/resume", async (c) => {
   let body2;
   try {
@@ -51128,12 +52727,89 @@ resumeRouter.post("/workflows/resume", async (c) => {
     return c.json({ success: false, error: errMsg, task_id: taskId, run_id: state.run_id }, 500);
   }
 });
+resumeRouter.post("/workflows/approve", async (c) => {
+  let body2;
+  try {
+    body2 = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: "request body \u5FC5\u9808\u70BA JSON" }, 400);
+  }
+  const taskId = typeof body2.task_id === "string" ? body2.task_id : "";
+  const decision = body2.decision;
+  if (!taskId.startsWith(APPROVAL_CODE_PREFIX)) return c.json({ success: false, error: "task_id \u5FC5\u586B\uFF0C\u800C\u4E14\u662F\u7B49\u6838\u51C6\u7684\u78BC\uFF08apv_ \u958B\u982D\uFF09" }, 400);
+  if (decision !== "approve" && decision !== "reject") return c.json({ success: false, error: "decision \u53EA\u80FD\u662F approve \u6216 reject" }, 400);
+  const tenant2 = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+  const peek = await loadPausedRun(c.env.EXEC_CONTEXT, taskId);
+  if (!peek?.gate || !tenant2 || peek.api_key !== tenant2) {
+    return c.json({ success: false, code: "not_found", error: "\u627E\u4E0D\u5230\u9019\u7B46\u5F85\u6838\u51C6\uFF08\u5DF2\u8655\u7406\u904E\u3001\u5DF2\u904E\u671F\uFF0C\u6216\u4E0D\u662F\u4F60\u7684\uFF09", next_actions: ["\u5230\u5F85\u6838\u51C6\u6E05\u55AE\uFF08GET /executions/paused\uFF09\u78BA\u8A8D\u78BC"] }, 404);
+  }
+  const state = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
+  if (!state?.gate) return c.json({ success: true, noop: true, reason: "\u9019\u4E00\u7B46\u5DF2\u88AB\u8655\u7406\u904E" });
+  const rec = state.gate.record;
+  const g = state.graph;
+  const logIt = (verdict, ms, message3, failedStep) => {
+    const p = writeExecutionVerdict(c.env, g.id, g.nodes, verdict, ms, message3, void 0, tenant2, void 0, failedStep);
+    try {
+      c.executionCtx.waitUntil(p);
+    } catch {
+    }
+  };
+  if (decision === "reject") {
+    const msg2 = `\u3010\u898F\u7AE0\u64CB\u4E0B\u3011\u300C${rec.title}\u300D\u8981\u6C42\u6838\u51C6\u7684\u90A3\u4E00\u6B65\u88AB\u7BA1\u7406\u8005\u99C1\u56DE\uFF0C\u9019\u6B21\u57F7\u884C\u6C92\u6709\u505A\u3002`;
+    logIt("failed", 0, msg2, state.paused_node_id);
+    return c.json({ success: true, decision: "reject", task_id: taskId, run_id: state.run_id, message: msg2 });
+  }
+  const executor = new GraphExecutor(createComponentLoader(c.env), createWorkflowLoader(c.env, state.api_key), c.env, state.api_key);
+  const start = Date.now();
+  try {
+    const result = await executor.resumeGated({
+      graph: state.graph,
+      paused_node_id: state.paused_node_id,
+      paused_context: state.paused_context,
+      prior_trace: state.trace_so_far,
+      approved: rec,
+      ai_driven: state.gate.ai_driven,
+      kvNamespace: createRunScratch()
+    });
+    const duration_ms = Date.now() - start;
+    const verdict = deriveExecutionVerdict(state.graph, result.trace);
+    if (!verdict.success) {
+      logIt("failed", duration_ms, verdict.error ?? "", verdict.failedNode);
+      return c.json({ success: false, decision: "approve", resumed: true, error: verdict.error, failed_node: verdict.failedNode ?? null, task_id: taskId, run_id: state.run_id, data: result.data, trace: result.trace, duration_ms }, 500);
+    }
+    logIt("success", duration_ms, "");
+    return c.json({ success: true, decision: "approve", resumed: true, task_id: taskId, run_id: state.run_id, data: result.data, trace: result.trace, duration_ms });
+  } catch (err3) {
+    if (err3 instanceof WorkflowPaused) {
+      return c.json({ success: true, decision: "approve", paused_again: true, task_id: err3.task_id, run_id: err3.run_id, paused_node_id: err3.paused_node_id });
+    }
+    const errMsg = err3 instanceof Error ? err3.message : String(err3);
+    logIt("failed", Date.now() - start, errMsg, state.paused_node_id);
+    return c.json({ success: false, decision: "approve", error: errMsg, task_id: taskId, run_id: state.run_id }, 500);
+  }
+});
 
 // cypher-executor/src/routes/executions.ts
 init_dist();
 init_paused_runs();
 init_kbdb_proxy();
-var executionsRouter = new Hono2();
+init_tenant();
+init_ai_audit_turn();
+var executionsRouter = new Hono3();
+function shapeExecution(r) {
+  return {
+    ...r.id ? { id: r.id } : {},
+    timestamp: String(r.recorded_at),
+    workflow_id: r.workflow_id ?? "",
+    verdict: r.verdict,
+    duration_ms: r.duration_ms,
+    message: r.message ?? "",
+    ...r.target ? { target: r.target } : {},
+    ...r.ai_calls ? { ai_calls: r.ai_calls } : {},
+    ...r.handoff ? { handoff: r.handoff } : {},
+    ...r.handoff_result ? { handoff_result: r.handoff_result } : {}
+  };
+}
 executionsRouter.get("/executions/paused", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
   if (!apiKey) {
@@ -51152,6 +52828,83 @@ executionsRouter.get("/executions/paused", async (c) => {
     data: { count: paused.length, paused },
     hints: paused.length > 0 ? [`${paused.length} \u500B workflow \u7B49 callback resume\u3002call get_execution_trace(task_id) \u770B\u7D30\u7BC0`] : ["\u6C92\u6709\u4EFB\u4F55 paused workflow"]
   });
+});
+executionsRouter.get("/executions/pending-big-model", async (c) => {
+  const apiKey = c.req.header("X-Arcrun-API-Key");
+  if (!apiKey) {
+    return c.json({
+      ok: false,
+      error_code: "auth_missing",
+      human_message: "\u7F3A X-Arcrun-API-Key header",
+      next_actions: ["\u52A0 X-Arcrun-API-Key header"]
+    }, 401);
+  }
+  const limit = Math.min(Math.max(parseInt(c.req.query("limit") || "20", 10) || 20, 1), 100);
+  const state = c.req.query("state") === "resolved" ? "resolved" : "pending";
+  const { base, headers } = kbdbBase(c.env);
+  let owner;
+  try {
+    owner = String(knowledgeOwner(c.env));
+  } catch {
+    owner = apiKey;
+  }
+  const res = await fetch(`${base}/execution-log/handoff?${new URLSearchParams({ owner_id: owner, limit: String(limit), state })}`, { headers });
+  const body2 = await res.json().catch(() => null);
+  if (!res.ok || !body2?.success) {
+    return c.json({
+      ok: false,
+      error_code: "kbdb_unavailable",
+      human_message: `\u8B80\u5F85\u8655\u7406\u6E05\u55AE\u5931\u6557\uFF08HTTP ${res.status}\uFF09`,
+      next_actions: ["\u7A0D\u5F8C\u91CD\u8A66"]
+    }, 502);
+  }
+  const items = (body2.executions ?? []).map(shapeExecution);
+  return c.json({
+    ok: true,
+    data: { count: items.length, executions: items },
+    hints: items.length === 0 ? [state === "resolved" ? "\u9084\u6C92\u6709\u6A19\u904E\u5DF2\u8655\u7406\u7684" : "\u76EE\u524D\u6C92\u6709\u5361\u4F4F\u7684\u4E8B\uFF1A\u5C0F\u6A21\u578B\u90FD\u8655\u7406\u5F97\u4F86"] : state === "resolved" ? ["handoff_result \u662F\u5927\u6A21\u578B\u7576\u6642\u56DE\u586B\u7684\uFF1Awf\uFF1D\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u3001note\uFF1D\u600E\u9EBC\u56DE\u7B54"] : [
+      "\u6BCF\u7B46\u7684 workflow_id \u662F\u54EA\u4E00\u985E\u5361\u4F4F\uFF08portal:chat\uFF1D\u5C0D\u8A71\uFF09\u3001message \u662F\u5361\u5728\u54EA\u3001ai_calls \u662F\u7576\u6642\u5C0F\u6A21\u578B\u7528\u4E86\u54EA\u500B AI\uFF1B\u554F\u984C\u539F\u6587\u4E0D\u7559\uFF0C\u8ACB\u4F7F\u7528\u8005\u91CD\u8FF0",
+      "\u8655\u7406\u5B8C\uFF08\u505A\u6210\u5DE5\u4F5C\u6D41\u6216\u7B54\u8986\u4E86\uFF09\u2192 POST /executions/pending-big-model/<id>/resolve\uFF0C\u5F85\u8655\u7406\u6E05\u55AE\u624D\u6703\u7E2E"
+    ]
+  });
+});
+executionsRouter.post("/executions/pending-big-model/:id/resolve", async (c) => {
+  const apiKey = c.req.header("X-Arcrun-API-Key");
+  if (!apiKey) {
+    return c.json({
+      ok: false,
+      error_code: "auth_missing",
+      human_message: "\u7F3A X-Arcrun-API-Key header",
+      next_actions: ["\u52A0 X-Arcrun-API-Key header"]
+    }, 401);
+  }
+  const body2 = await c.req.json().catch(() => null);
+  const { base, headers } = kbdbBase(c.env);
+  let owner;
+  try {
+    owner = String(knowledgeOwner(c.env));
+  } catch {
+    owner = apiKey;
+  }
+  const res = await fetch(`${base}/execution-log/handoff/resolve`, {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ owner_id: owner, id: c.req.param("id"), wf: body2?.workflow, note: body2?.note })
+  });
+  const out = await res.json().catch(() => null);
+  if (res.ok && out?.success) {
+    return c.json({ ok: true, data: { id: c.req.param("id"), handoff: "resolved" }, hints: ["\u5DF2\u6A19\u6210\u5DF2\u8655\u7406\uFF0C\u5F85\u8655\u7406\u6E05\u55AE\u4E0D\u6703\u518D\u5217\u5B83"] });
+  }
+  const reason = out?.error ?? "";
+  const known = {
+    not_found: [404, "\u627E\u4E0D\u5230\u9019\u7B46\u5F85\u8655\u7406\uFF08id \u4E0D\u5C0D\uFF0C\u6216\u4E0D\u662F\u9019\u53F0\u5BE6\u4F8B\u7684\uFF09", ["\u7528 pending_big_model=true \u91CD\u65B0\u5217\u6E05\u55AE\uFF0C\u7167 id \u56DE\u586B"]],
+    not_pending: [409, "\u9019\u7B46\u5DF2\u7D93\u8655\u7406\u904E\u4E86\uFF08\u6216\u672C\u4F86\u5C31\u4E0D\u662F\u5F85\u8655\u7406\uFF09\uFF0C\u6C92\u6709\u6539\u52D5", ["state=resolved \u53EF\u770B\u7576\u6642\u56DE\u586B\u4E86\u4EC0\u9EBC"]],
+    empty_result: [400, "\u81F3\u5C11\u8981\u7D66 workflow\uFF08\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u540D\uFF09\u6216 note\uFF08\u600E\u9EBC\u56DE\u7B54\uFF09\u5176\u4E2D\u4E00\u500B", ["\u88DC\u4E0A\u518D\u9001\u4E00\u6B21"]],
+    migration_pending: [503, "\u57F7\u884C\u7D00\u9304\u5EAB\u9084\u6C92\u5957\u7528\u300C\u5DF2\u8655\u7406\u300D\u6B04\u4F4D\uFF08migration 0003\uFF09\uFF0C\u66AB\u6642\u4E0D\u80FD\u6A19", ["\u8ACB\u51FA\u8CA8\u7DDA\u628A exec-log \u5EAB 0003 \u5957\u4E0A\u5F8C\u91CD\u8A66"]]
+  };
+  const k = known[reason];
+  if (k) return c.json({ ok: false, error_code: reason, human_message: k[1], next_actions: k[2] }, k[0]);
+  return c.json({ ok: false, error_code: "kbdb_unavailable", human_message: `\u6A19\u5DF2\u8655\u7406\u5931\u6557\uFF08HTTP ${res.status}\uFF09`, next_actions: ["\u7A0D\u5F8C\u91CD\u8A66"] }, 502);
 });
 executionsRouter.get("/executions/:task_id", async (c) => {
   const apiKey = c.req.header("X-Arcrun-API-Key");
@@ -51226,7 +52979,15 @@ executionsRouter.get("/workflows/:name/executions", async (c) => {
   const name = c.req.param("name");
   const limitParam = c.req.query("limit");
   const limit = Math.min(Math.max(parseInt(limitParam || "10", 10), 1), 100);
-  const wfRaw = await c.env.WEBHOOKS.get(`${apiKey}:wf:${name}`, "text");
+  const virtual = name === AI_TURN_CHAT || name === AI_TURN_EXTRACT || name.startsWith("ai:");
+  let ownerId = apiKey;
+  if (virtual) {
+    try {
+      ownerId = String(knowledgeOwner(c.env));
+    } catch {
+    }
+  }
+  const wfRaw = virtual ? "virtual" : await c.env.WEBHOOKS.get(`${apiKey}:wf:${name}`, "text");
   if (!wfRaw) {
     return c.json({
       ok: false,
@@ -51236,17 +52997,10 @@ executionsRouter.get("/workflows/:name/executions", async (c) => {
     }, 404);
   }
   const { base, headers } = kbdbBase(c.env);
-  const params = new URLSearchParams({ workflow_id: name, owner_id: apiKey, limit: String(limit) });
+  const params = new URLSearchParams({ workflow_id: name, owner_id: ownerId, limit: String(limit) });
   const kbdbRes = await fetch(`${base}/execution-log?${params.toString()}`, { headers });
   const kbdbBody = await kbdbRes.json().catch(() => null);
-  const executions = (kbdbRes.ok && kbdbBody?.success ? kbdbBody.executions ?? [] : []).map((r) => ({
-    timestamp: String(r.recorded_at),
-    workflow_id: name,
-    verdict: r.verdict,
-    duration_ms: r.duration_ms,
-    message: r.message ?? "",
-    ...r.target ? { target: r.target } : {}
-  }));
+  const executions = (kbdbRes.ok && kbdbBody?.success ? kbdbBody.executions ?? [] : []).map((r) => shapeExecution({ ...r, workflow_id: name }));
   return c.json({
     ok: true,
     data: {
@@ -52034,6 +53788,7 @@ var AUTH_RECIPE_SEEDS = [
     oauth2: {
       token_endpoint: "https://oauth2.googleapis.com/token",
       authorize_endpoint: "https://accounts.google.com/o/oauth2/v2/auth",
+      authorize_params: "access_type=offline&prompt=consent",
       client_id: "",
       client_secret: "",
       client_secret_key: "youtube_client_secret",
@@ -52073,7 +53828,7 @@ var AUTH_RECIPE_SEEDS = [
 
 // cypher-executor/src/routes/init-seed.ts
 init_portal();
-var initSeedRouter = new Hono2();
+var initSeedRouter = new Hono3();
 function sameContent2(a, b, omit) {
   const strip = (obj) => {
     const rec = obj;
@@ -52187,7 +53942,7 @@ init_kbdb_proxy();
 // cypher-executor/src/routes/artifacts.ts
 init_dist();
 init_git_push();
-var artifactsRouter = new Hono2();
+var artifactsRouter = new Hono3();
 var MAX_RAW_BYTES = 1e6;
 var TOKEN_MAX_TTL = 3600;
 function err2(c, status, code, message3) {
@@ -52660,7 +54415,7 @@ function normalizeTier(v) {
   const mapped = typeof v === "string" ? TIER_ALIASES[v.trim()] : void 0;
   return mapped ? { tier: mapped, unclassified: false } : { tier: "collab", unclassified: true };
 }
-function str(v) {
+function str2(v) {
   return typeof v === "string" ? v.trim() : "";
 }
 function todoToTriageItem(e) {
@@ -52668,12 +54423,12 @@ function todoToTriageItem(e) {
   const { tier, unclassified } = normalizeTier(j?.owner_tier);
   return {
     id: e.id,
-    text: str(j?.text) || (e.content ?? ""),
+    text: str2(j?.text) || (e.content ?? ""),
     tier,
     unclassified,
-    project: str(j?.project),
-    source: str(j?.source),
-    marker: str(j?.marker),
+    project: str2(j?.project),
+    source: str2(j?.source),
+    marker: str2(j?.marker),
     status: normalizeStatus(j?.status),
     origin: "todo",
     at: e.created_at,
@@ -52682,10 +54437,10 @@ function todoToTriageItem(e) {
 }
 function inboxToTriageItem(e) {
   const j = parseJsonContent(e);
-  const from = str(j?.from);
+  const from = str2(j?.from);
   return {
     id: e.id,
-    text: str(j?.text) || (e.content ?? ""),
+    text: str2(j?.text) || (e.content ?? ""),
     tier: "collab",
     unclassified: true,
     project: "",
@@ -52731,7 +54486,7 @@ function buildTriageModel(todoEntries, inboxEntries) {
 
 // cypher-executor/src/routes/console-dashboard.ts
 init_tenant();
-var consoleDashboardRouter = new Hono2();
+var consoleDashboardRouter = new Hono3();
 var STALE_MINUTES = 240;
 var JUDGE_START_HOUR = 9;
 var JUDGE_END_HOUR = 22;
@@ -52832,9 +54587,9 @@ async function cachedGiteaSprint(env, nowMs, waitUntil, fetcher = fetchGiteaSpri
   const cacheKey2 = new Request(
     `https://console-dashboard.arcrun.internal/gitea-waiting?${new URLSearchParams({ base: env.GITEA_BASE_URL, repo, dir }).toString()}`
   );
-  const cache4 = caches.default;
+  const cache5 = caches.default;
   try {
-    const hit = await cache4.match(cacheKey2);
+    const hit = await cache5.match(cacheKey2);
     if (hit) {
       const envelope2 = await hit.json();
       return {
@@ -52850,7 +54605,7 @@ async function cachedGiteaSprint(env, nowMs, waitUntil, fetcher = fetchGiteaSpri
   const envelope = { snapshot: fresh, fetched_at_ms: nowMs };
   try {
     waitUntil(
-      cache4.put(
+      cache5.put(
         cacheKey2,
         new Response(JSON.stringify(envelope), {
           headers: {
@@ -53172,6 +54927,11 @@ function normalizeExtraParams(raw2) {
   }
   return pairs.join("&");
 }
+function mergeAuthorizeParams(defaults, user) {
+  const m = new URLSearchParams(defaults || "");
+  for (const [k, v] of new URLSearchParams(user || "").entries()) m.set(k, v);
+  return m.toString();
+}
 function buildAuthorizeUrl(p) {
   const u = new URL(p.authorizeUrl);
   u.searchParams.set("client_id", p.clientId);
@@ -53236,6 +54996,7 @@ function buildOauthRecipe(p) {
     oauth2: {
       token_endpoint: p.tokenUrl,
       ...p.authorizeUrl ? { authorize_endpoint: p.authorizeUrl } : {},
+      ...p.authorizeParams ? { authorize_params: p.authorizeParams } : {},
       client_id: p.clientId,
       client_secret: "",
       client_secret_key: clientSecretName(p.name),
@@ -53259,7 +55020,7 @@ function portalReturnUrl(uiOrigin, params) {
 // cypher-executor/src/routes/portal-oauth.ts
 init_credential_check();
 init_credential_verify();
-var portalOauthRouter = new Hono2();
+var portalOauthRouter = new Hono3();
 var STATE_SLOTS = ["cred_service", "name", "client_id", "scopes", "token_url", "verify_url", "api_base_url", "ui_origin", "created_at"];
 function randomState() {
   const a = new Uint8Array(24);
@@ -53319,8 +55080,13 @@ portalOauthRouter.post(
     if (!tokenUrl) return c.json({ error: "token \u7DB2\u5740\u5FC5\u586B\uFF0C\u4E14\u8981\u662F https \u958B\u982D" }, 400);
     const scopes = normalizeScopes(body2?.scopes);
     if (!scopes) return c.json({ error: "\u7BC4\u570D\u683C\u5F0F\u4E0D\u5C0D\uFF08\u7A7A\u767D\u5206\u9694\uFF0C\u6BCF\u500B\u4E0D\u542B\u7A7A\u767D\uFF09" }, 400);
-    const extra = normalizeExtraParams(body2?.extra_params);
-    if (extra === null) return c.json({ error: "\u984D\u5916\u53C3\u6578\u683C\u5F0F\u8981\u50CF a=b&c=d\uFF0C\u4E14\u4E0D\u80FD\u84CB\u6389 client_id\uFF0Fredirect_uri\uFF0Fscope\uFF0Fstate \u9019\u4E9B\u5354\u5B9A\u6B04\u4F4D" }, 400);
+    const userExtra = normalizeExtraParams(body2?.extra_params);
+    if (userExtra === null) return c.json({ error: "\u984D\u5916\u53C3\u6578\u683C\u5F0F\u8981\u50CF a=b&c=d\uFF0C\u4E14\u4E0D\u80FD\u84CB\u6389 client_id\uFF0Fredirect_uri\uFF0Fscope\uFF0Fstate \u9019\u4E9B\u5354\u5B9A\u6B04\u4F4D" }, 400);
+    const shapeByName = await credentialShape(c.env, String(body2?.name)).catch(() => null);
+    const shapeSvc = typeof body2?.service === "string" ? body2.service.trim() : "";
+    const shape2 = shapeByName ?? (shapeSvc ? await credentialShape(c.env, shapeSvc).catch(() => null) : null);
+    const defaultsOk = shape2?.extra_params ? normalizeExtraParams(shape2.extra_params) : "";
+    const extra = mergeAuthorizeParams(defaultsOk || "", userExtra || "");
     const verifyRaw = typeof body2?.verify_url === "string" ? body2.verify_url.trim() : "";
     const verifyUrl = verifyRaw ? normalizeHttpsUrl(verifyRaw) : "";
     if (verifyUrl === null) return c.json({ error: "\u9A57\u8B49\u7DB2\u5740\u8981\u662F https \u958B\u982D\uFF08\u6216\u7559\u7A7A\uFF09" }, 400);
@@ -53351,6 +55117,7 @@ portalOauthRouter.post(
         authorizeUrl,
         apiBaseUrl: apiBase || void 0,
         verifyUrl: verifyUrl || void 0,
+        authorizeParams: extra || void 0,
         now: Date.now()
       }));
     } catch (e) {
@@ -53437,6 +55204,8 @@ async function completeConnect(env, origin2, code, stateRaw) {
   const prev = await env.RECIPES.get(`auth_recipe:${name}`, "json").catch(() => null);
   const authorizeUrl = prev?.oauth2?.authorize_endpoint;
   if (authorizeUrl) recipe.oauth2.authorize_endpoint = authorizeUrl;
+  const authorizeParams = prev?.oauth2?.authorize_params;
+  if (authorizeParams) recipe.oauth2.authorize_params = authorizeParams;
   await env_putRecipe(env, name, recipe);
   const verify = ex.accessToken ? await verifyWithRecipe(recipe, { "runtime.access_token": ex.accessToken }) : { status: "skipped", message: st.verify_url ? "\u5B58\u597D\u4E86\uFF0C\u4F46\u5C0D\u65B9\u63DB\u78BC\u6642\u6C92\u7D66 access token\uFF0C\u6C92\u8A66" : NO_VERIFY_MESSAGE };
   if (verify.status === "ok" || verify.status === "failed") {
@@ -53490,7 +55259,7 @@ init_dist();
 init_portal();
 init_portal_audit();
 init_account_link();
-var portalCompanyRouter = new Hono2();
+var portalCompanyRouter = new Hono3();
 function adminWho(user) {
   return { actorId: user.recordId, actor: user.values.email ?? user.values.display_name ?? "" };
 }
@@ -53503,7 +55272,7 @@ function memberLabel(values) {
 portalCompanyRouter.post(
   "/portal/admin/users/:id/company-invite",
   (c) => run(c, async () => {
-    const auth = await requirePortalAdmin(c);
+    const auth = await requirePortalHq(c);
     if (!auth.ok) return auth.res;
     const recordId = c.req.param("id");
     const rec = await assertPortalUserRecord(c.env, recordId);
@@ -53538,7 +55307,7 @@ portalCompanyRouter.post(
 portalCompanyRouter.get(
   "/portal/admin/users/:id/company-invite",
   (c) => run(c, async () => {
-    const auth = await requirePortalAdmin(c);
+    const auth = await requirePortalHq(c);
     if (!auth.ok) return auth.res;
     const recordId = c.req.param("id");
     if (!await assertPortalUserRecord(c.env, recordId)) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
@@ -53549,7 +55318,7 @@ portalCompanyRouter.get(
 portalCompanyRouter.delete(
   "/portal/admin/users/:id/company-invite",
   (c) => run(c, async () => {
-    const auth = await requirePortalAdmin(c);
+    const auth = await requirePortalHq(c);
     if (!auth.ok) return auth.res;
     const recordId = c.req.param("id");
     if (!await assertPortalUserRecord(c.env, recordId)) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
@@ -53568,7 +55337,7 @@ init_portal_publish();
 // cypher-executor/src/routes/portal-actor.ts
 init_dist();
 init_caller_verify();
-var portalActorRouter = new Hono2();
+var portalActorRouter = new Hono3();
 portalActorRouter.post("/portal/actor/verify", async (c) => {
   const tenant2 = c.req.header("X-Arcrun-API-Key");
   if (!tenant2) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
@@ -53604,7 +55373,7 @@ init_endpoints();
 init_app_package();
 init_code_fingerprint_io();
 init_app_userlayer_ops();
-var appsRouter = new Hono2();
+var appsRouter = new Hono3();
 function requireApiKey(c) {
   return c.req.header("X-Arcrun-API-Key") ?? null;
 }
@@ -53772,7 +55541,7 @@ init_portal_auth();
 init_portal_auth_store();
 init_cron_index();
 init_portal();
-var storageRouter = new Hono2();
+var storageRouter = new Hono3();
 var IMPORT_BATCH_MAX = 8;
 var TRANSIENT_NAMESPACES = {
   EXEC_CONTEXT: "\u57F7\u884C\u4E2D\u66AB\u5B58\uFF08\u7BC0\u9EDE output\u300124 \u5C0F\u6642\u5167\u7B49\u5F85\u56DE\u547C\u7684\u66AB\u505C\u57F7\u884C\uFF09\uFF1B\u66F4\u65B0\u5F8C\u91CD\u8DD1\u5373\u53EF",
@@ -53889,7 +55658,7 @@ storageRouter.post("/storage/move-portal-passwords", async (c) => {
 // cypher-executor/src/routes/help.ts
 init_dist();
 init_portal_error_catalog();
-var helpRouter = new Hono2();
+var helpRouter = new Hono3();
 function origin(reqUrl) {
   return new URL(reqUrl).origin;
 }
@@ -53905,7 +55674,7 @@ helpRouter.get(
 // cypher-executor/src/routes/internal-cron.ts
 init_dist();
 init_portal_auth();
-var internalCronRouter = new Hono2();
+var internalCronRouter = new Hono3();
 internalCronRouter.post("/internal/cron/tick", async (c) => {
   const expected = String(c.env.CRON_TRIGGER_TOKEN ?? "").trim();
   if (!expected) {
@@ -53928,7 +55697,7 @@ internalCronRouter.post("/internal/cron/tick", async (c) => {
 init_dist();
 init_bg_dispatch();
 init_component_loader();
-var internalBgRouter = new Hono2();
+var internalBgRouter = new Hono3();
 internalBgRouter.post("/internal/bg-run", async (c) => {
   const text = await c.req.text();
   const v = await verifyBackground(c.env, c.req.raw.headers, text);
@@ -53983,7 +55752,7 @@ function a2uiCatalog() {
 }
 
 // cypher-executor/src/routes/ui-components.ts
-var uiComponentsRouter = new Hono2();
+var uiComponentsRouter = new Hono3();
 uiComponentsRouter.get("/ui/components", (c) => {
   const q = c.req.query("q");
   const components = listUiComponents(q);
@@ -54021,7 +55790,7 @@ uiComponentsRouter.post("/ui/surface/validate", async (c) => {
 init_dist();
 init_component_catalog();
 init_intent_report();
-var componentsRouter = new Hono2();
+var componentsRouter = new Hono3();
 componentsRouter.get("/components", (c) => {
   const components = listComponents({ tag: c.req.query("tag"), category: c.req.query("category") });
   return c.json({
@@ -54080,7 +55849,7 @@ init_endpoints();
 // cypher-executor/src/routes/open-link.ts
 init_dist();
 init_portal();
-var openLinkRouter = new Hono2();
+var openLinkRouter = new Hono3();
 var SLUG = /^[A-Za-z0-9_.-]{1,100}$/;
 function portalLink(ui, kind, owner, repo, key, comment = "") {
   const base = `${ui.replace(/\/+$/, "")}/portal/#/app/`;
@@ -54131,7 +55900,9 @@ async function redeemSecretsGrant(env, apiOrigin, code, fetchImpl = fetch) {
 }
 
 // cypher-executor/src/index.ts
-var app = new Hono2();
+init_ai_audit();
+init_ai_audit_turn();
+var app = new Hono3();
 var STATIC_ORIGINS = ["https://arcrun.dev", "https://www.arcrun.dev"];
 app.use("*", cors({
   origin: (origin2, c) => {
@@ -54179,6 +55950,18 @@ app.use("*", async (c, next) => {
   }
   await next();
 });
+app.use("*", async (c, next) => {
+  const t0 = Date.now();
+  await next();
+  if (c.env?.__aiAudit?.calls.length) {
+    let bg;
+    try {
+      bg = c.executionCtx;
+    } catch {
+    }
+    c.res = await auditLeftoverAi(c.env, t0, c.res, bg);
+  }
+});
 app.use("*", cypherTenantAuth);
 app.route("/", ruleUpstreamHookRouter);
 app.route("/", internalCronRouter);
@@ -54223,6 +56006,7 @@ function handle(req, env, ctx, depth = 0, hops = { n: 0 }) {
 function handleInner(req, env, ctx, depth, hops) {
   {
     const perRequest = withAssetStores(env, newKbdbTally());
+    perRequest.__aiAudit = newAiAudit();
     perRequest.SELF_ORIGIN = new URL(req.url).origin;
     perRequest.SELF_DISPATCH = { depth, hops, fetch: (r) => Promise.resolve(handle(r, env, ctx, depth + 1, hops)) };
     const cfToken = req.headers.get("x-cf-secrets-token");

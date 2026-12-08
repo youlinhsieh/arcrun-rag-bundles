@@ -24844,14 +24844,48 @@ function registerGetExecutionTrace(server, env, partnerToken) {
 function registerListRecentExecutions(server, env, partnerToken) {
   server.tool(
     toolName("list_recent_executions"),
-    "\u5217\u67D0 workflow \u6700\u8FD1 N \u6B21\u57F7\u884C verdict\uFF08\u6210\u529F / \u5931\u6557 / duration\uFF09\u3002\u8CC7\u6599\u4F86\u6E90\u662F D1 \u57F7\u884C\u7D00\u9304\u8868\uFF0C\u7A3D\u6838\u8CC7\u6599\u2014\u2014\u9810\u8A2D\u4FDD\u7559 90 \u5929\uFF083 \u500B\u6708\uFF09\u904E\u671F\u5373\u6E05\uFF0C\u7BA1\u7406\u8005\u53EF\u5728 portal \u6539\u4FDD\u7559\u5929\u6578\u6216\u8A2D\u70BA\u4E0D\u522A\u9664\uFF1B\u7528\u91CF\u904E\u5927\u6642\u7CFB\u7D71\u6703\u81EA\u52D5\u964D\u6210\u53EA\u8A18\u5931\u6557\u3001\u751A\u81F3\u66AB\u505C\u8A18\u9304\u2014\u2014\u5DE5\u4F5C\u6D41\u672C\u8EAB\u57F7\u884C\u4E0D\u53D7\u5F71\u97FF\u3002",
+    "\u5217\u67D0 workflow \u6700\u8FD1 N \u6B21\u57F7\u884C verdict\uFF08\u6210\u529F / \u5931\u6557 / duration\uFF09\u3002\u8CC7\u6599\u4F86\u6E90\u662F D1 \u57F7\u884C\u7D00\u9304\u8868\uFF0C\u7A3D\u6838\u8CC7\u6599\u2014\u2014\u9810\u8A2D\u4FDD\u7559 90 \u5929\uFF083 \u500B\u6708\uFF09\u904E\u671F\u5373\u6E05\uFF0C\u7BA1\u7406\u8005\u53EF\u5728 portal \u6539\u4FDD\u7559\u5929\u6578\u6216\u8A2D\u70BA\u4E0D\u522A\u9664\uFF1B\u7528\u91CF\u904E\u5927\u6642\u7CFB\u7D71\u6703\u81EA\u52D5\u964D\u6210\u53EA\u8A18\u5931\u6557\u3001\u751A\u81F3\u66AB\u505C\u8A18\u9304\u2014\u2014\u5DE5\u4F5C\u6D41\u672C\u8EAB\u57F7\u884C\u4E0D\u53D7\u5F71\u97FF\u3002\u6BCF\u4E00\u5217\u82E5\u6709\u7528\u5230 AI\uFF0C\u6703\u5E36 ai_calls\uFF1D\u7528\u4E86\u54EA\u500B AI\uFF08p \u63D0\u4F9B\u5546\u3001m \u6A21\u578B\u3001s \u4F86\u6E90\u3001x \u5C0D\u5916\u4E3B\u6A5F\u540D\u3001ok \u6210\u529F\u8207\u5426\u3001ms \u8017\u6642\uFF1B\u4E0D\u542B\u63D0\u793A\u8207\u56DE\u8986\uFF09\u3002workflow_name \u4E5F\u53EF\u4EE5\u586B `portal:chat`\uFF08Portal \u5C0D\u8A71\uFF0C\u6BCF\u4E00\u8F2A\u4E00\u5217\uFF09\u3001`portal:extract`\uFF08\u5C0F\u5E6B\u624B\u8403\u53D6\uFF09\u3001`ai:<\u4F86\u6E90>`\uFF08\u5176\u4ED6 AI \u547C\u53EB\uFF09\u3002\u5C0F\u6A21\u578B\u5361\u4F4F\uFF08\u6311\u4E0D\u5230\u5DE5\u4F5C\u6D41\u3001\u6311\u4E86\u4F46\u57F7\u884C\u5931\u6557\u3001\u7B54\u4E0D\u51FA\u4F86\uFF09\u7684\u6703\u6A19 handoff\uFF1Dpending_big_model\uFF1A\u8981\u770B\u5168\u90E8\u5F85\u8655\u7406\u7684\uFF0C\u4E0D\u7D66 workflow_name\u3001\u8A2D pending_big_model=true\uFF08\u5927\u6A21\u578B\u63A5\u624B\u7528\uFF1B\u6BCF\u7B46\u6709 id\uFF09\u3002\u8655\u7406\u5B8C\u4E00\u7B46\uFF08\u505A\u6210\u5DE5\u4F5C\u6D41\u6216\u7B54\u8986\u4E86\uFF09\u2192 \u7D66 resolve_handoff_id\uFF08\u90A3\u7B46\u7684 id\uFF09\u52A0 resolution_workflow\uFF0Fresolution_note\uFF0C\u6A19\u6210\u5DF2\u8655\u7406\uFF0C\u5F85\u8655\u7406\u6E05\u55AE\u624D\u6703\u7E2E\uFF1Bhandoff_state=resolved \u53EF\u56DE\u982D\u770B\u6A19\u904E\u7684\u3002",
     {
-      workflow_name: external_exports.string().describe("workflow \u540D\u7A31\uFF08acr push \u6642\u7684 name \u6B04\uFF09"),
+      workflow_name: external_exports.string().optional().describe("workflow \u540D\u7A31\uFF08acr push \u6642\u7684 name \u6B04\uFF09\uFF1B\u6216 portal:chat\uFF0Fportal:extract\u3002\u770B\u5F85\u8655\u7406\u6E05\u55AE\u6642\u4E0D\u586B"),
+      pending_big_model: external_exports.boolean().optional().describe("true\uFF1D\u5217\u51FA\u5C0F\u6A21\u578B\u5361\u4F4F\u3001\u5F85\u5927\u6A21\u578B\u8655\u7406\u7684\u7D00\u9304\uFF08\u65B0\u5230\u820A\uFF0C\u542B\u5361\u5728\u54EA\u3001\u7576\u6642\u7528\u4E86\u54EA\u500B AI\uFF1B\u6C92\u6709\u4F7F\u7528\u8005\u554F\u984C\u539F\u6587\uFF09\u3002\u8207 workflow_name \u64C7\u4E00"),
+      handoff_state: external_exports.enum(["pending", "resolved"]).optional().describe("\u642D\u914D pending_big_model\uFF1Apending\uFF1D\u9084\u6C92\u8655\u7406\uFF08\u9810\u8A2D\uFF09\u3001resolved\uFF1D\u5927\u6A21\u578B\u5DF2\u8655\u7406\u904E\u7684\uFF08\u542B\u5B83\u56DE\u586B\u7684\u5DE5\u4F5C\u6D41\uFF0F\u56DE\u7B54\uFF09"),
+      resolve_handoff_id: external_exports.string().optional().describe("\u6A19\u6210\u5DF2\u8655\u7406\uFF1A\u5F85\u8655\u7406\u6E05\u55AE\u88E1\u90A3\u4E00\u7B46\u7684 id\u3002\u8981\u540C\u6642\u7D66 resolution_workflow \u6216 resolution_note \u81F3\u5C11\u4E00\u500B\uFF1B\u8207\u5176\u4ED6\u53C3\u6578\u64C7\u4E00"),
+      resolution_workflow: external_exports.string().max(120).optional().describe("\u6A19\u5DF2\u8655\u7406\u6642\uFF1A\u5927\u6A21\u578B\u70BA\u9019\u4EF6\u4E8B\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u540D"),
+      resolution_note: external_exports.string().max(500).optional().describe("\u6A19\u5DF2\u8655\u7406\u6642\uFF1A\u600E\u9EBC\u56DE\u7B54\uFF0F\u8655\u7406\u8AAA\u660E\uFF08\u4E0D\u8981\u653E\u4F7F\u7528\u8005\u539F\u6587\u8207\u91D1\u9470\uFF09"),
       limit: external_exports.number().int().min(1).max(100).optional().describe("\u6700\u591A\u56DE\u5E7E\u7B46\uFF08\u9810\u8A2D 10\uFF0C\u6700\u591A 100\uFF09")
     },
-    async ({ workflow_name, limit }) => {
+    async ({ workflow_name, pending_big_model, handoff_state, resolve_handoff_id, resolution_workflow, resolution_note, limit }) => {
       try {
-        const res = await cypherFetch(
+        if (resolve_handoff_id) {
+          if (!resolution_workflow && !resolution_note) {
+            return errorResponse(
+              "missing_argument",
+              "\u6A19\u5DF2\u8655\u7406\u8981\u9644\u4E0A resolution_workflow\uFF08\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u540D\uFF09\u6216 resolution_note\uFF08\u600E\u9EBC\u56DE\u7B54\uFF09\u5176\u4E2D\u4E00\u500B",
+              ["\u88DC\u4E0A\u5176\u4E2D\u4E00\u500B\u518D\u9001\u4E00\u6B21"]
+            );
+          }
+          const r = await cypherFetch(env, `/executions/pending-big-model/${encodeURIComponent(resolve_handoff_id)}/resolve`, {
+            apiKey: partnerToken,
+            method: "POST",
+            body: { workflow: resolution_workflow, note: resolution_note }
+          });
+          const rb = await r.json().catch(() => null);
+          if (!r.ok || !rb?.ok) {
+            return errorResponse(rb?.error_code ?? "fetch_failed", rb?.human_message ?? `\u6A19\u5DF2\u8655\u7406\u5931\u6557 HTTP ${r.status}`, rb?.next_actions ?? ["\u7A0D\u5F8C\u91CD\u8A66"]);
+          }
+          return successResponse(rb);
+        }
+        if (!workflow_name && !pending_big_model) {
+          return errorResponse(
+            "missing_argument",
+            "\u8981\u7D66 workflow_name\uFF0C\u6216\u8A2D pending_big_model=true \u770B\u5F85\u8655\u7406\u6E05\u55AE",
+            ["call list_workflows \u770B\u4F60\u6709\u4EC0\u9EBC workflow", "\u770B\u5C0F\u6A21\u578B\u5361\u4F4F\u7684\uFF1Apending_big_model=true"]
+          );
+        }
+        const res = pending_big_model ? await cypherFetch(env, "/executions/pending-big-model", {
+          apiKey: partnerToken,
+          query: { ...limit ? { limit } : {}, ...handoff_state === "resolved" ? { state: "resolved" } : {} }
+        }) : await cypherFetch(
           env,
           `/workflows/${encodeURIComponent(workflow_name)}/executions`,
           {
