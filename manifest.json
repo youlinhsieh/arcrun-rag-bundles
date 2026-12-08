@@ -1,20 +1,20 @@
 {
  "schema": 2,
- "release": "1.4.407",
- "fingerprint": "c7af21c7f898d9d12dc522cdec2f4f0d036da39cb83b0444a0fd5a5791170597",
+ "release": "1.4.408",
+ "fingerprint": "fac48ec725b874c42cbbf5603d72537cf565657fa87bc6f49c0c733e7305e203",
  "built": "2026-12-08",
  "source": "Arcrun@bed381d717dd",
  "daemon": {
-  "version": "0.18.138",
-  "built": "20261208-1819",
-  "notes": "舊版升上來的小幫手，打開就在你平常用的那個知識庫、已經登入，不再要你打密碼（細節見說明文件）",
+  "version": "0.18.139",
+  "built": "20261208-2210",
+  "notes": "很早以前連進小幫手、手上沒有連線憑證的帳號（例如 geek6688），打開它的抽屜、切換過去或在聊天裡用它，都不再跳登入框（細節見說明文件）",
   "mac": {
-   "file": "daemon/Arcrun-0.18.138.dmg",
-   "sha256": "e4366fbd653ff19a7728f76ee82a02b5ff1b96ec8d9abdca3a7ac8f54e7644f3"
+   "file": "daemon/Arcrun-0.18.139.dmg",
+   "sha256": "6bef42f5b46501105f5eb14fe7d57c87a5a081b08f2b7a69c55a114a32ad7217"
   },
   "win": {
-   "file": "daemon/Arcrun-win-0.18.138.exe",
-   "sha256": "b218f58cc301b1ab325bc15994027976a4bbaf93c67692e9b3d2e0e8e4a678bd"
+   "file": "daemon/Arcrun-win-0.18.139.exe",
+   "sha256": "1835e666c1d5228ffa3992d305fc583e90714a80f3bca0bc6293777605d735ac"
   }
  },
  "core": [
@@ -2025,6 +2025,6 @@
   "version": "1.0.123"
  },
  "payload_fingerprint": "565f58d013ff476663c83d136938a38f8ca63dc9f620c330a961fe9f9a572c03",
- "fingerprint_daemon": "0.18.138",
+ "fingerprint_daemon": "0.18.139",
  "fingerprint_apps": "ebc40eb51ea36d71ce8248221429023eff0b5d2c8d868d9aa50630774b5651c2"
 }
