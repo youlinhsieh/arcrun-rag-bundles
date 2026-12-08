@@ -1,20 +1,20 @@
 {
  "schema": 2,
- "release": "1.4.406",
- "fingerprint": "89abac530ce91d86f37dcf0a4efe4aca001775be2e5cf73f7117a96e29d45b01",
+ "release": "1.4.407",
+ "fingerprint": "c7af21c7f898d9d12dc522cdec2f4f0d036da39cb83b0444a0fd5a5791170597",
  "built": "2026-12-08",
- "source": "Arcrun@873836a976ae",
+ "source": "Arcrun@bed381d717dd",
  "daemon": {
-  "version": "0.18.137",
-  "built": "20261208-1236",
-  "notes": "Intel 晶片的 Mac 也打得開小幫手，而且隨時能自己檢查更新・地端知識庫版本太舊時，不再叫你按一顆按了也沒用的「重新連線」，改成直接說要請管理員把地端版更新到最新版（細節見說明文件）",
+  "version": "0.18.138",
+  "built": "20261208-1819",
+  "notes": "舊版升上來的小幫手，打開就在你平常用的那個知識庫、已經登入，不再要你打密碼（細節見說明文件）",
   "mac": {
-   "file": "daemon/Arcrun-0.18.137.dmg",
-   "sha256": "d18864e1d68120af8fc4d8306942679f849b4dd8e5a96de8b3a470610bc7ee70"
+   "file": "daemon/Arcrun-0.18.138.dmg",
+   "sha256": "e4366fbd653ff19a7728f76ee82a02b5ff1b96ec8d9abdca3a7ac8f54e7644f3"
   },
   "win": {
-   "file": "daemon/Arcrun-win-0.18.137.exe",
-   "sha256": "4fccb0b85e37673d25771e86741b6f49878cca150d898b3f8444ab1d047a2b35"
+   "file": "daemon/Arcrun-win-0.18.138.exe",
+   "sha256": "b218f58cc301b1ab325bc15994027976a4bbaf93c67692e9b3d2e0e8e4a678bd"
   }
  },
  "core": [
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2707283,
+   "js_bytes": 2711697,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -284,10 +284,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "5daa461d1d0205e3afa87518919c7e66b3c3e64c",
-   "source_content_sha256": "3dd382ac43a10a96db6827bd268b662d45641f839027894c3af2e8a964235f32",
-   "sha256": "3dd382ac43a10a96db6827bd268b662d45641f839027894c3af2e8a964235f32",
-   "bytes": 2707283
+   "source_commit": "bed381d717dd684e296e9d950f72ff7d0eabbb84",
+   "source_content_sha256": "b3607dd240c57c7ff606712cef1f3446e14db36890f9e4ba08eb9b7200b6891c",
+   "sha256": "b3607dd240c57c7ff606712cef1f3446e14db36890f9e4ba08eb9b7200b6891c",
+   "bytes": 2711697
   },
   {
    "name": "arcrun-date-ops",
@@ -625,7 +625,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2072345,
+   "js_bytes": 2080511,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -638,10 +638,10 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "873836a976aedb3c1e3886577f93c330d80cffc4",
-   "source_content_sha256": "353f53a7ec0a9a3499b74c6fd45a36d4a76c04f555e27f364bd9adadd226cf36",
-   "sha256": "353f53a7ec0a9a3499b74c6fd45a36d4a76c04f555e27f364bd9adadd226cf36",
-   "bytes": 2072345
+   "source_commit": "bed381d717dd684e296e9d950f72ff7d0eabbb84",
+   "source_content_sha256": "0427342cf52d0c71a6761cf2cd038039b2706939f619f183b5d05bcee18bbccd",
+   "sha256": "0427342cf52d0c71a6761cf2cd038039b2706939f619f183b5d05bcee18bbccd",
+   "bytes": 2080511
   },
   {
    "name": "arcrun-set",
@@ -1057,7 +1057,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2707283,
+   "js_bytes": 2711697,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1108,8 +1108,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "5daa461d1d0205e3afa87518919c7e66b3c3e64c",
-   "source_content_sha256": "3dd382ac43a10a96db6827bd268b662d45641f839027894c3af2e8a964235f32",
+   "source_commit": "bed381d717dd684e296e9d950f72ff7d0eabbb84",
+   "source_content_sha256": "b3607dd240c57c7ff606712cef1f3446e14db36890f9e4ba08eb9b7200b6891c",
    "first_install": true
   },
   {
@@ -1428,7 +1428,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2072345,
+   "js_bytes": 2080511,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -1441,8 +1441,8 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "873836a976aedb3c1e3886577f93c330d80cffc4",
-   "source_content_sha256": "353f53a7ec0a9a3499b74c6fd45a36d4a76c04f555e27f364bd9adadd226cf36",
+   "source_commit": "bed381d717dd684e296e9d950f72ff7d0eabbb84",
+   "source_content_sha256": "0427342cf52d0c71a6761cf2cd038039b2706939f619f183b5d05bcee18bbccd",
    "first_install": true
   },
   {
@@ -2025,6 +2025,6 @@
   "version": "1.0.123"
  },
  "payload_fingerprint": "565f58d013ff476663c83d136938a38f8ca63dc9f620c330a961fe9f9a572c03",
- "fingerprint_daemon": "0.18.137",
+ "fingerprint_daemon": "0.18.138",
  "fingerprint_apps": "ebc40eb51ea36d71ce8248221429023eff0b5d2c8d868d9aa50630774b5651c2"
 }
