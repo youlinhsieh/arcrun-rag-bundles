@@ -26387,6 +26387,16 @@ var init_portal_seeds = __esm({
         created_by: "system"
       },
       {
+        // inkstone/Arcrun#512：HQ 帳號席位的啟用碼（一台雲端一筆，純量；鏡像 portal_mcp_token_ttl 那條路，零 SQL、不加表）。
+        //   code       ＝ ARC1 啟用碼（shared/license；公鑰可驗的字串，**不是祕密**，私鑰只在原廠的 Cloudflare Secret）
+        //   updated_at／updated_by ＝ 誰在什麼時候貼的（自動發碼＝申請人的 email）
+        // 讀不到／沒有／過期／驗不過 → 席位上限退回免費 3 席（lib/hq-license.ts）。
+        name: "portal_hq_license",
+        description: "HQ \u5E33\u865F\u5E2D\u4F4D\u555F\u7528\u78BC\uFF08Arcrun#512\uFF1B\u4E00\u53F0\u96F2\u7AEF\u4E00\u7B46\uFF0C\u6C92\u6709\u6216\u5931\u6548\uFF1D\u514D\u8CBB 3 \u5E2D\uFF09",
+        slots: ["code", "updated_at", "updated_by"],
+        created_by: "system"
+      },
+      {
         // inkstone/Arcrun#277：這台雲端的萃取 AI 由管理員選（每種 AI 一份 recipe，見 api-recipe-seeds）。
         // 一台雲端一筆設定（純量，鏡像 portal_mcp_token_ttl 那條路）；**每台雲端各一份，不跨租戶共用**。
         //   recipe     ＝ 提供商清單上的 id（extract_ai_workers_ai｜extract_ai_openai｜…｜extract_ai_ollama｜extract_ai_openai_compat；見 extract-ai-providers.ts）
@@ -27652,6 +27662,127 @@ var init_account_link = __esm({
   }
 });
 
+// cypher-executor/src/lib/hq-seats.ts
+function isSeatActive(values) {
+  return (values.status ?? "active") === "active";
+}
+function activeSeats(users) {
+  return users.filter((u) => isSeatActive(u.values)).length;
+}
+function seatsFullBody(used, limit = FREE_SEATS) {
+  return {
+    // 只留一句；「申請更多席位」連結由 Portal 在這句後面接上（直達求救頁、選項已選好）
+    // 有碼放寬過（limit > 3）就不能再說「免費 3 席」：改說「N 席已滿」
+    error: limit > FREE_SEATS ? `${limit} \u5E2D\u5DF2\u6EFF` : `\u514D\u8CBB ${FREE_SEATS} \u5E2D\u5DF2\u6EFF`,
+    code: "seats_full",
+    seats: { used, limit }
+  };
+}
+var FREE_SEATS;
+var init_hq_seats = __esm({
+  "cypher-executor/src/lib/hq-seats.ts"() {
+    "use strict";
+    FREE_SEATS = 3;
+  }
+});
+
+// shared/license/index.mjs
+function b64uDecode(str6) {
+  if (!/^[A-Za-z0-9_-]*$/.test(str6)) throw new Error("\u4E0D\u662F base64url");
+  const p = str6.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - str6.length % 4) % 4);
+  const bin = atob(p);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function cloudInstallId(namespace) {
+  const ns = String(namespace ?? "").trim();
+  if (!ns) throw new Error("\u7F3A namespace");
+  const h = new Uint8Array(await subtle().digest("SHA-256", enc5.encode(`arcrun-cloud-instance:${ns}`)));
+  const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const chars = [...h.slice(0, 20)].map((b) => alphabet[b % 32]);
+  const g = (i) => chars.slice(i * 5, i * 5 + 5).join("");
+  return `ARC-${g(0)}-${g(1)}-${g(2)}-${g(3)}`;
+}
+async function verifyLicense(token, publicKeyB64u) {
+  try {
+    const parts = String(token ?? "").trim().split(".");
+    if (parts.length !== 3 || parts[0] !== LICENSE_PREFIX) return { ok: false, reason: "bad_format" };
+    if (!publicKeyB64u) return { ok: false, reason: "no_public_key" };
+    const key = await subtle().importKey("raw", b64uDecode(publicKeyB64u), { name: "Ed25519" }, false, ["verify"]);
+    const good = await subtle().verify({ name: "Ed25519" }, key, b64uDecode(parts[2]), enc5.encode(`${parts[0]}.${parts[1]}`));
+    if (!good) return { ok: false, reason: "bad_signature" };
+    const payload = JSON.parse(dec2.decode(b64uDecode(parts[1])));
+    if (payload?.v !== 1 || !INSTALL_ID_RE.test(String(payload.iid)) || typeof payload.lid !== "string" || !Number.isInteger(payload.exp) || !Number.isInteger(payload.iat)) {
+      return { ok: false, reason: "bad_payload" };
+    }
+    return { ok: true, payload };
+  } catch {
+    return { ok: false, reason: "bad_format" };
+  }
+}
+async function checkLicense({ token, publicKey, installId, nowSec }) {
+  if (!token) return { state: "none", reason: "no_code" };
+  const v = await verifyLicense(token, publicKey);
+  if (!v.ok) return { state: "invalid", reason: v.reason };
+  const p = v.payload;
+  if (p.iid !== installId) return { state: "invalid", reason: "wrong_install" };
+  if (p.iat > nowSec + 86400) return { state: "invalid", reason: "not_yet_valid" };
+  const left = p.exp - nowSec;
+  return { state: left > 0 ? "active" : "expired", reason: left > 0 ? "ok" : "expired", payload: p, expires_in_sec: left };
+}
+var LICENSE_PREFIX, INSTALL_ID_RE, enc5, dec2, subtle;
+var init_license = __esm({
+  "shared/license/index.mjs"() {
+    LICENSE_PREFIX = "ARC1";
+    INSTALL_ID_RE = /^ARC-[0-9A-HJKMNP-TV-Z]{5}(-[0-9A-HJKMNP-TV-Z]{5}){3}$/;
+    enc5 = new TextEncoder();
+    dec2 = new TextDecoder();
+    subtle = () => globalThis.crypto.subtle;
+  }
+});
+
+// cypher-executor/src/lib/hq-license.ts
+async function evaluateHqLicense(code, namespace, nowSec, publicKey = HQ_LICENSE_PUBLIC_KEY) {
+  if (!code) return { state: "none", reason: "no_code", limit: FREE_SEATS, users: null, expires_at: null };
+  const r = await checkLicense({ token: code, publicKey, installId: await cloudInstallId(namespace), nowSec });
+  const p = r.payload;
+  const expires_at = p ? new Date(p.exp * 1e3).toISOString() : null;
+  if (r.state === "active" && typeof p?.users === "number" && p.users > 0) {
+    return { state: "active", reason: "ok", limit: Math.max(FREE_SEATS, p.users), users: p.users, expires_at };
+  }
+  if (r.state === "active") return { state: "invalid", reason: "not_seat_code", limit: FREE_SEATS, users: null, expires_at };
+  return { state: r.state, reason: r.reason, limit: FREE_SEATS, users: null, expires_at };
+}
+async function requestSeatCode(env, namespace, customer, fetchImpl = fetch) {
+  const base = (env.LICENSE_ISSUER_URL || DEFAULT_LICENSE_ISSUER_URL).replace(/\/+$/, "");
+  let res;
+  try {
+    res = await fetchImpl(`${base}/license/auto`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ install_id: await cloudInstallId(namespace), customer })
+    });
+  } catch {
+    return { ok: false, error: "issuer_unreachable", message: "\u9023\u4E0D\u4E0A\u539F\u5EE0\u767C\u78BC\u7AEF" };
+  }
+  const j = await res.json().catch(() => ({}));
+  if (res.ok && j.success && typeof j.code === "string") {
+    return { ok: true, code: j.code, users: Number(j.users) || 0, expires_at: String(j.expires_at ?? "") };
+  }
+  return { ok: false, error: String(j.error ?? `http_${res.status}`), message: String(j.message ?? "\u539F\u5EE0\u767C\u78BC\u7AEF\u6C92\u6709\u767C\u78BC") };
+}
+var HQ_LICENSE_PUBLIC_KEY, DEFAULT_LICENSE_ISSUER_URL;
+var init_hq_license = __esm({
+  "cypher-executor/src/lib/hq-license.ts"() {
+    "use strict";
+    init_license();
+    init_hq_seats();
+    HQ_LICENSE_PUBLIC_KEY = "HO4k9tMnTfu61GOZsPAKlm66xhb3slfLG0DyAl1ue1g";
+    DEFAULT_LICENSE_ISSUER_URL = "https://arcrun-release-signer.uncle6-me.workers.dev";
+  }
+});
+
 // cypher-executor/src/lib/library-acl.ts
 function parseGroups(raw2) {
   if (!raw2) return [];
@@ -28383,20 +28514,42 @@ var init_catalog = __esm({
           id: "kb",
           name: "\u77E5\u8B58\u5EAB",
           icon: "\u{1F4DA}",
-          summary: "\u4F60\u7684\u77E5\u8B58\u5EAB\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\u3001\u77E5\u8B58\u5361\u8207\u7B46\u8A18\uFF0C\u5728\u9019\u88E1\u8B80\u3001\u5BEB\u3001\u6574\u7406\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u50CF\u5176\u4ED6 App \u4E00\u6A23\u55AE\u7368\u66F4\u65B0\u3002",
+          summary: "\u4F60\u7684\u77E5\u8B58\u90FD\u653E\u9019\u88E1\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\u3001\u77E5\u8B58\u5361\u548C\u96A8\u624B\u5BEB\u7684\u7B46\u8A18\uFF0C\u60F3\u770B\u5C31\u9EDE\u958B\uFF0C\u60F3\u8A18\u5C31\u5BEB\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "declarations/kb.json",
           intro: {
-            body: [
-              "\u77E5\u8B58\u5EAB\u662F\u4F60\u653E\u6771\u897F\u7684\u5730\u65B9\uFF1A\u4E00\u5C64\u5C64\u8CC7\u6599\u593E\uFF0C\u88E1\u9762\u662F\u77E5\u8B58\u5361\u548C\u4F60\u96A8\u624B\u5BEB\u7684\u7B46\u8A18\u3002\u5DE6\u908A\u50CF\u6A94\u6848\u7E3D\u7BA1\u4E00\u6A23\u5C55\u958B\u8CC7\u6599\u593E\uFF0C\u9EDE\u4E00\u5F35\u5361\u5C31\u5728\u53F3\u908A\u8B80\uFF1B\u60F3\u8A18\u9EDE\u4EC0\u9EBC\uFF0C\u6309\u300C\u5BEB\u7B46\u8A18\u300D\u5C31\u597D\u3002",
-              "\u300C\u4F9D\u76EE\u9304\u300D\u770B\u8CC7\u6599\u593E\u600E\u9EBC\u5206\uFF0C\u300C\u4F9D\u65E5\u671F\u300D\u770B\u54EA\u5929\u5BEB\u4E86\u4EC0\u9EBC\u3002\u898F\u7AE0\u4E5F\u5728\u9019\u88E1\u8B80\uFF1A\u6BCF\u4E00\u689D\u689D\u6587\u53EF\u4EE5\u9EDE\u958B\u770B\u539F\u6587\u3002",
-              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E0D\u7528\u53E6\u5916\u88DD\uFF1B\u5B83\u4E5F\u80FD\u50CF\u5176\u4ED6 App \u4E00\u6A23\u55AE\u7368\u66F4\u65B0\u3002"
-            ],
             screenshots: [
               {
                 file: "intro/kb/1.webp",
-                alt: "\u77E5\u8B58\u5EAB\uFF1A\u5DE6\u908A\u662F\u8CC7\u6599\u593E\u8207\u898F\u7AE0\u689D\u6587\uFF0C\u53F3\u908A\u8B80\u9078\u5230\u7684\u5361"
+                alt: "\u77E5\u8B58\u5EAB\uFF1A\u5DE6\u908A\u662F\u8CC7\u6599\u593E\u8207\u898F\u7AE0\u689D\u6587\uFF0C\u53F3\u908A\u8B80\u9078\u5230\u7684\u5361",
+                caption: "\u50CF\u6A94\u6848\u7E3D\u7BA1\u4E00\u6A23\uFF0C\u4E00\u5C64\u5C64\u6253\u958B",
+                bg: "#2B2D31",
+                fg: "#FFFFFF"
               }
+            ],
+            tile: "#3B3E44",
+            icon_path: "M4 5.5A1.5 1.5 0 015.5 4H10l2 2h6.5A1.5 1.5 0 0120 7.5v11a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5zM8 12h8M8 15.5h5",
+            features: [
+              {
+                title: "\u8CC7\u6599\u593E\u4E00\u5C64\u5C64",
+                text: "\u5C55\u958B\u8CC7\u6599\u593E\uFF0C\u9EDE\u4E00\u5F35\u5361\u5C31\u5728\u53F3\u908A\u8B80\u3002",
+                icon_path: "M4 6h6l2 2h8v10H4zM4 11h16"
+              },
+              {
+                title: "\u60F3\u8A18\u5C31\u5BEB",
+                text: "\u6309\u300C\u5BEB\u7B46\u8A18\u300D\u5C31\u597D\uFF1B\u4F9D\u65E5\u671F\u770B\u54EA\u5929\u5BEB\u4E86\u4EC0\u9EBC\u3002",
+                icon_path: "M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4"
+              },
+              {
+                title: "\u898F\u7AE0\u9010\u689D\u8B80",
+                text: "\u6BCF\u4E00\u689D\u689D\u6587\u90FD\u80FD\u9EDE\u958B\u770B\u539F\u6587\u3002",
+                icon_path: "M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4"
+              }
+            ],
+            news: [
+              "\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\u3002",
+              "\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002",
+              "\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002"
             ]
           }
         },
@@ -28404,20 +28557,40 @@ var init_catalog = __esm({
           id: "kb_search",
           name: "\u77E5\u8B58\u5EAB\u641C\u5C0B",
           icon: "\u{1F50E}",
-          summary: "\u5728\u77E5\u8B58\u5EAB\u88E1\u641C\u5C0B\uFF0C\u9644\u51FA\u8655\u8207\u6AA2\u7D22\u904E\u7A0B\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
+          summary: "\u6253\u5E7E\u500B\u5B57\u5C31\u627E\u5230\u76F8\u95DC\u7684\u77E5\u8B58\u5361\uFF0C\u6BCF\u500B\u7B54\u6848\u90FD\u544A\u8A34\u4F60\u51FA\u8655\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "declarations/kb_search.json",
           intro: {
-            body: [
-              "\u5728\u6574\u500B\u77E5\u8B58\u5EAB\u88E1\u627E\u6771\u897F\uFF1A\u6253\u5E7E\u500B\u5B57\u6309\u300C\u641C\u300D\uFF0C\u5217\u51FA\u547D\u4E2D\u7684\u5361\uFF0C\u6BCF\u4E00\u7B46\u90FD\u770B\u5F97\u51FA\u51FA\u8655\u3002",
-              "\u5207\u5230\u300C\u5716\u8B5C\u300D\u53EF\u4EE5\u9806\u8457\u77E5\u8B58\u4E4B\u9593\u7684\u95DC\u806F\u627E\uFF1B\u4E5F\u53EF\u4EE5\u7528\u4E00\u53E5\u8A71\u76F4\u63A5\u554F AI\uFF0C\u5B83\u53EA\u6839\u64DA\u77E5\u8B58\u5EAB\u88E1\u7684\u5361\u56DE\u7B54\uFF0C\u7B54\u6848\u9644\u51FA\u8655\uFF0C\u4F60\u80FD\u56DE\u982D\u9A57\u8B49\u3002",
-              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002"
-            ],
             screenshots: [
               {
                 file: "intro/kb_search/1.webp",
-                alt: "\u77E5\u8B58\u5EAB\u641C\u5C0B\uFF1A\u641C\u5C0B\u6846\u3001\u95DC\u9375\u5B57\u8207\u5716\u8B5C\u5169\u7A2E\u627E\u6CD5\u3001\u554F AI"
+                alt: "\u77E5\u8B58\u5EAB\u641C\u5C0B\uFF1A\u641C\u5C0B\u6846\u3001\u95DC\u9375\u5B57\u8207\u5716\u8B5C\u5169\u7A2E\u627E\u6CD5\u3001\u554F AI",
+                caption: "\u6253\u5E7E\u500B\u5B57\uFF0C\u99AC\u4E0A\u627E\u5230",
+                bg: "#2B2D31",
+                fg: "#FFFFFF"
               }
+            ],
+            tile: "#3B3E44",
+            icon_path: "M10.5 4a6.5 6.5 0 104.1 11.6l4.4 4.4 1.4-1.4-4.4-4.4A6.5 6.5 0 0010.5 4z",
+            features: [
+              {
+                title: "\u6253\u5B57\u5C31\u627E",
+                text: "\u6253\u5E7E\u500B\u5B57\u6309\u300C\u641C\u300D\uFF0C\u547D\u4E2D\u7684\u77E5\u8B58\u5361\u4E00\u5F35\u5F35\u5217\u51FA\u4F86\u3002",
+                icon_path: "M10.5 4a6.5 6.5 0 104.1 11.6l4.4 4.4 1.4-1.4-4.4-4.4A6.5 6.5 0 0010.5 4z"
+              },
+              {
+                title: "\u9806\u8457\u95DC\u806F\u627E",
+                text: "\u5207\u5230\u300C\u5716\u8B5C\u300D\uFF0C\u5F9E\u4E00\u500B\u540D\u5B57\u9806\u8457\u5B83\u7684\u95DC\u4FC2\u4E00\u8DEF\u9EDE\u4E0B\u53BB\u3002",
+                icon_path: "M6 7a2 2 0 100-4 2 2 0 000 4zM18 12a2 2 0 100-4 2 2 0 000 4zM8 21a2 2 0 100-4 2 2 0 000 4zM7.7 6.4l8.6 4M8.6 17.5l8-5"
+              },
+              {
+                title: "\u6BCF\u500B\u7B54\u6848\u6709\u51FA\u8655",
+                text: "\u7528\u4E00\u53E5\u8A71\u554F\uFF0C\u7B54\u6848\u53EA\u6839\u64DA\u4F60\u7684\u77E5\u8B58\u5361\uFF0C\u9644\u4E0A\u4F86\u6E90\u8B93\u4F60\u56DE\u982D\u9A57\u8B49\u3002",
+                icon_path: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"
+              }
+            ],
+            news: [
+              "\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002"
             ]
           }
         },
@@ -28425,20 +28598,41 @@ var init_catalog = __esm({
           id: "kb_map",
           name: "\u77E5\u8B58\u7E3D\u5716",
           icon: "\u{1F578}\uFE0F",
-          summary: "\u5168\u5EAB\u4E09\u5143\u7D44\u95DC\u806F\u5716\uFF0C\u770B\u77E5\u8B58\u4E4B\u9593\u600E\u9EBC\u9023\u8D77\u4F86\uFF1B\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u7E3D\u5716\u7684\u4EBA\u3002\u88DD AR \u5C31\u81EA\u52D5\u88DD\u597D\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002",
+          summary: "\u628A\u4F60\u7684\u77E5\u8B58\u756B\u6210\u4E00\u5F35\u5716\uFF0C\u770B\u51FA\u54EA\u4E9B\u6771\u897F\u5F7C\u6B64\u6709\u95DC\u3001\u54EA\u88E1\u9023\u5F97\u7279\u5225\u5BC6\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "declarations/kb_map.json",
           intro: {
-            body: [
-              "\u628A\u6574\u500B\u77E5\u8B58\u5EAB\u756B\u6210\u4E00\u5F35\u95DC\u806F\u5716\uFF1A\u6BCF\u500B\u5713\u9EDE\u662F\u4E00\u500B\u6771\u897F\uFF08\u4EBA\u3001\u516C\u53F8\u3001\u6982\u5FF5\uFF09\uFF0C\u7DDA\u4EE3\u8868\u5B83\u5011\u4E4B\u9593\u7684\u95DC\u4FC2\u3002\u770B\u4E00\u773C\u5C31\u77E5\u9053\u77E5\u8B58\u600E\u9EBC\u9023\u8D77\u4F86\u3001\u54EA\u88E1\u9023\u5F97\u7279\u5225\u5BC6\u3002",
-              "\u9EDE\u4E00\u500B\u5713\u9EDE\u6703\u5E36\u4F60\u5230\u77E5\u8B58\u5EAB\u641C\u5C0B\uFF0C\u770B\u8207\u5B83\u6709\u95DC\u7684\u5361\u3002\u9019\u5F35\u7E3D\u5716\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u7684\u4EBA\u3002",
-              "\u88DD\u597D Arcrun \u5C31\u5DF2\u7D93\u6709\u5B83\uFF0C\u4E5F\u80FD\u55AE\u7368\u66F4\u65B0\u3002"
-            ],
             screenshots: [
               {
                 file: "intro/kb_map/1.webp",
-                alt: "\u77E5\u8B58\u7E3D\u5716\uFF1A\u5713\u9EDE\u662F\u5BE6\u9AD4\u3001\u7DDA\u662F\u95DC\u806F\uFF0C\u6A19\u984C\u5217\u986F\u793A\u5BE6\u9AD4\u8207\u95DC\u806F\u7684\u6578\u91CF"
+                alt: "\u77E5\u8B58\u7E3D\u5716\uFF1A\u5713\u9EDE\u662F\u4EBA\u3001\u516C\u53F8\u6216\u6982\u5FF5\uFF0C\u7DDA\u662F\u5B83\u5011\u4E4B\u9593\u7684\u95DC\u4FC2\uFF0C\u6A19\u984C\u5217\u986F\u793A\u6578\u91CF",
+                caption: "\u6574\u500B\u77E5\u8B58\u5EAB\u756B\u6210\u4E00\u5F35\u5716",
+                bg: "#2B2D31",
+                fg: "#FFFFFF"
               }
+            ],
+            tile: "#3B3E44",
+            icon_path: "M6 7a2 2 0 100-4 2 2 0 000 4zM18 12a2 2 0 100-4 2 2 0 000 4zM8 21a2 2 0 100-4 2 2 0 000 4zM7.7 6.4l8.6 4M8.6 17.5l8-5",
+            features: [
+              {
+                title: "\u770B\u51FA\u8AB0\u8DDF\u8AB0\u6709\u95DC",
+                text: "\u6BCF\u500B\u5713\u9EDE\u662F\u4E00\u500B\u4EBA\u3001\u4E00\u5BB6\u516C\u53F8\u6216\u4E00\u500B\u6982\u5FF5\uFF0C\u7DDA\u662F\u5B83\u5011\u4E4B\u9593\u7684\u95DC\u4FC2\u3002",
+                icon_path: "M6 7a2 2 0 100-4 2 2 0 000 4zM18 12a2 2 0 100-4 2 2 0 000 4zM8 21a2 2 0 100-4 2 2 0 000 4zM7.7 6.4l8.6 4M8.6 17.5l8-5"
+              },
+              {
+                title: "\u54EA\u88E1\u9023\u5F97\u7279\u5225\u5BC6",
+                text: "\u9023\u7DDA\u591A\u7684\u5730\u65B9\u4E00\u773C\u5C31\u770B\u5F97\u51FA\u4F86\u3002",
+                icon_path: "M4 20V10M10 20V4M16 20v-7M22 20H2"
+              },
+              {
+                title: "\u9EDE\u4E00\u4E0B\u5C31\u6DF1\u5165",
+                text: "\u9EDE\u4E00\u500B\u5713\u9EDE\uFF0C\u76F4\u63A5\u53BB\u770B\u8DDF\u5B83\u6709\u95DC\u7684\u77E5\u8B58\u5361\u3002",
+                icon_path: "M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z"
+              }
+            ],
+            news: [
+              "\u684C\u9762\u53EF\u4EE5\u653E\u4E00\u500B\u300C\u77E5\u8B58\u7E3D\u5716\u300D\u5C0F\u5143\u4EF6\uFF0C\u4E00\u773C\u770B\u5230\u76EE\u524D\u6709\u591A\u5C11\u9805\u76EE\u8207\u95DC\u806F\u3002",
+              "\u9EDE\u5713\u9EDE\u6703\u76F4\u63A5\u5E36\u4F60\u5230\u641C\u5C0B\u770B\u76F8\u95DC\u7684\u5361\u3002"
             ]
           }
         },
@@ -28487,20 +28681,33 @@ var init_catalog = __esm({
           id: "ahub",
           name: "AHub",
           icon: "\u{1F9ED}",
-          summary: "\u628A\u7968\u3001\u7559\u8A00\u3001\u6A19\u7C64\u3001\u76F8\u4F9D\u8207\u91CC\u7A0B\u7891\u5B58\u5728\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB\u88E1\uFF0C\u7528\u548C Gitea \u4E00\u6A23\u7684\u65B9\u5F0F\u8B80\u5BEB\uFF1B\u6253\u958B\u5C31\u80FD\u65B0\u589E\u3001\u4FEE\u6539\u3001\u95DC\u9589\u7968\u8207\u91CC\u7A0B\u7891\uFF0C\u7559\u8A00\u7528 Markdown\uFF0C\u7C3D\u6838\u4EBA\u7531\u4F60\u5728\u300C\u8A2D\u5B9A\u300D\u6307\u5B9A\u3002\u9023\u4E0A Arcrun MCP \u7684 AI \u81EA\u52D5\u62FF\u5230\u7BA1\u7968\u8207\u8ACB\u4F60\u7C3D\u6838\u7684\u5DE5\u5177\u3002\u9078\u88DD\uFF0C\u6C92\u88DD\u7684\u5BE6\u4F8B\u4E0D\u53D7\u5F71\u97FF\u3002",
+          summary: "\u628A\u4F60\u60F3\u5B8C\u6210\u7684\u4E8B\u5BEB\u6210\u300C\u610F\u5716\u300D\uFF0C\u5E95\u4E0B\u7684\u5F85\u8FA6\u3001\u8A0E\u8AD6\u548C\u9032\u5EA6\u5168\u5728\u4E00\u8655\uFF0C\u96A8\u6642\u770B\u5F97\u51FA\u505A\u5230\u54EA\u3001\u9084\u5DEE\u4EC0\u9EBC\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "../workflows/ahub.app.json",
           intro: {
-            body: [
-              "AHub \u662F\u4F60\u81EA\u5DF1\u7684\u7968\u52D9\u4E2D\u5FC3\uFF1A\u7968\u3001\u7559\u8A00\u3001\u6A19\u7C64\u3001\u76F8\u4F9D\u95DC\u4FC2\u90FD\u5B58\u5728\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB\u88E1\uFF0C\u4E0D\u7528\u53E6\u5916\u79DF\u670D\u52D9\u3002",
-              "\u300C\u610F\u5716\u300D\u9801\u628A\u4E00\u4EF6\u60F3\u5B8C\u6210\u7684\u4E8B\u548C\u5E95\u4E0B\u7684\u7968\u9023\u5728\u4E00\u8D77\uFF0C\u770B\u5F97\u51FA\u505A\u5230\u54EA\uFF1B\u300C\u7968\u300D\u9801\u5217\u51FA\u6240\u6709\u7968\uFF0C\u53EF\u4EE5\u4F9D repo\u3001\u610F\u5716\u6216\u6A19\u7C64\u7BE9\u9078\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u95DC\u9589\u7968\u90FD\u5728\u9019\u88E1\uFF0C\u7559\u8A00\u652F\u63F4 Markdown\u3002",
-              "\u9023\u4E0A Arcrun MCP \u7684 AI \u6703\u81EA\u52D5\u62FF\u5230\u7BA1\u7968\u548C\u8ACB\u4F60\u7C3D\u6838\u7684\u5DE5\u5177\uFF0C\u7C3D\u6838\u4EBA\u7531\u4F60\u5728\u8A2D\u5B9A\u88E1\u6307\u5B9A\u3002\u9078\u88DD\uFF0C\u6C92\u88DD\u7684\u5BE6\u4F8B\u4E0D\u53D7\u5F71\u97FF\u3002"
-            ],
-            screenshots: [
+            screenshots: [],
+            tile: "#B04A2F",
+            icon_path: "M12 3a9 9 0 100 18 9 9 0 000-18zM15.5 8.5l-2 5-5 2 2-5z",
+            features: [
               {
-                file: "intro/ahub/1.webp",
-                alt: "AHub \u7968\u9801\uFF1A\u7BE9\u9078\u5217\u3001\u641C\u5C0B\u6846\u8207\u4E00\u5F35\u4E00\u5F35\u7684\u7968"
+                title: "\u4E00\u773C\u770B\u51FA\u505A\u5230\u54EA",
+                text: "\u5148\u5BEB\u4E0B\u60F3\u5B8C\u6210\u7684\u4E8B\uFF0C\u5DE5\u4F5C\u639B\u5728\u5E95\u4E0B\uFF0C\u5B8C\u6210\u591A\u5C11\u81EA\u52D5\u7B97\u7D66\u4F60\u770B\u3002",
+                icon_path: "M4 20V10M10 20V4M16 20v-7M22 20H2"
+              },
+              {
+                title: "\u8A0E\u8AD6\u548C\u5206\u5DE5\u5728\u4E00\u8655",
+                text: "\u6BCF\u9805\u5DE5\u4F5C\u90FD\u80FD\u7559\u8A00\u3001\u8CBC\u6A19\u8A18\u3001\u8A3B\u660E\u8AB0\u505A\u5B8C\u8AB0\u63A5\u624B\u3002",
+                icon_path: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"
+              },
+              {
+                title: "\u8981\u4F60\u9EDE\u982D\u7684\uFF0C\u6392\u5230\u4F60\u9762\u524D",
+                text: "\u4F60\u770B\u904E\u3001\u540C\u610F\u4E86\u624D\u5F80\u4E0B\u8D70\uFF1B\u4F60\u7684 AI \u52A9\u624B\u4E5F\u80FD\u4E00\u8D77\u770B\u3001\u4E00\u8D77\u66F4\u65B0\u3002",
+                icon_path: "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4"
               }
+            ],
+            news: [
+              "\u53EA\u5728\u67D0\u4E00\u5929\u6709\u6548\u7684\u5F85\u8FA6\u8981\u6C42\uFF0C\u904E\u4E86\u90A3\u5929\u6703\u81EA\u5DF1\u4F5C\u5EE2\u3002",
+              "\u5DF2\u7D93\u540C\u610F\u7684\u4E8B\uFF0C\u4E0D\u6703\u518D\u64CB\u8457\u4F60\u628A\u5B83\u7D50\u6848\u3002"
             ]
           }
         },
@@ -28532,19 +28739,40 @@ var init_catalog = __esm({
           id: "company_rules",
           name: "\u898F\u7AE0",
           icon: "\u{1F4D8}",
-          summary: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF1A\u51FA\u5EE0\u7684\u4E00\u672C\u3001\u5404\u500B\u639B\u4E0A\u4F86\u7684 A \u516C\u53F8\u3001\u884C\u92B7\u90E8\u3001\u500B\u4EBA\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u4E0A\u4E00\u7248\u3002",
+          summary: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\u653E\u5728\u9019\u88E1\uFF1A\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5148\u5F8C\uFF1B\u89BA\u5F97\u54EA\u689D\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u80FD\u56DE\u4E0A\u4E00\u7248\u3002",
           author: "Arcrun \u793A\u7BC4",
           declaration: "declarations/company_rules.json",
           intro: {
-            body: [
-              "\u516C\u53F8\u898F\u7AE0\u4E00\u4EFD\u4E00\u4EFD\u5730\u653E\uFF1A\u51FA\u5EE0\u9644\u7684\u4E00\u672C\uFF0C\u52A0\u4E0A\u5404\u500B\u639B\u4E0A\u4F86\u7684\u516C\u53F8\u3001\u90E8\u9580\u3001\u500B\u4EBA\u898F\u7AE0\u3002\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u9806\u5E8F\u3002",
-              "\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u89BA\u5F97\u54EA\u4E00\u689D\u4E0D\u5C0D\uFF0C\u8AAA\u4E00\u53E5\u8A71\u8ACB AI \u6539\uFF0C\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\uFF0C\u96A8\u6642\u53EF\u4EE5\u56DE\u5230\u4E0A\u4E00\u7248\u3002\u4E0A\u5C64\u7684\u5FC5\u5B88\u689D\u6587\uFF0C\u4E0B\u5C64\u6539\u4E0D\u52D5\u3002"
-            ],
             screenshots: [
               {
                 file: "intro/company_rules/1.webp",
-                alt: "\u898F\u7AE0\uFF1A\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\u6E05\u55AE\u8207\u300C\u65B0\u589E\u898F\u7AE0\u300D\u6309\u9215"
+                alt: "\u898F\u7AE0\uFF1A\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\u6E05\u55AE\u8207\u300C\u65B0\u589E\u898F\u7AE0\u300D\u6309\u9215",
+                caption: "\u4E00\u4EFD\u4E00\u4EFD\u7684\u898F\u7AE0\uFF0C\u4E00\u89BD\u7121\u907A",
+                bg: "#B04A2F",
+                fg: "#FFFFFF"
               }
+            ],
+            tile: "#B04A2F",
+            icon_path: "M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4",
+            features: [
+              {
+                title: "\u898F\u7AE0\u4E00\u4EFD\u4E00\u4EFD\u653E",
+                text: "\u51FA\u5EE0\u9644\u4E00\u672C\uFF0C\u516C\u53F8\u3001\u90E8\u9580\u3001\u500B\u4EBA\u4E5F\u53EF\u4EE5\u6709\u81EA\u5DF1\u7684\u3002",
+                icon_path: "M6 3h12v18l-6-4-6 4zM9 8h6M9 11h4"
+              },
+              {
+                title: "\u8AAA\u4E00\u53E5\u8A71\u5C31\u80FD\u6539",
+                text: "\u89BA\u5F97\u54EA\u689D\u4E0D\u5C0D\uFF0C\u8ACB AI \u64EC\u4FEE\u6539\uFF1B\u4E3B\u7BA1\u6838\u51C6\u624D\u751F\u6548\u3002",
+                icon_path: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5"
+              },
+              {
+                title: "\u96A8\u6642\u56DE\u4E0A\u4E00\u7248",
+                text: "\u6539\u932F\u4E86\u53EF\u4EE5\u56DE\u5230\u4E4B\u524D\u7684\u6A23\u5B50\uFF1B\u4E0A\u5C64\u5FC5\u5B88\u7684\u689D\u6587\uFF0C\u4E0B\u5C64\u6539\u4E0D\u52D5\u3002",
+                icon_path: "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4"
+              }
+            ],
+            news: [
+              "\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002"
             ]
           }
         },
@@ -30057,7 +30285,7 @@ var init_company_rules = __esm({
       id: "company_rules",
       name: "\u898F\u7AE0",
       icon: "\u{1F4D8}",
-      version: "0.2.0",
+      version: "0.2.1",
       workflows: [
         {
           name: "refund_guard",
@@ -30162,7 +30390,7 @@ var init_company_rules = __esm({
           }
         ]
       },
-      notes: "\u898F\u7AE0\u662F\u4E00\u500B\u6709\u81EA\u5DF1\u9996\u9801\u5716\u793A\u7684 App\uFF1A\u6253\u958B\u770B\u5230\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u540D\u5B57\u4E00\u5F8B\u53EB\u300C\u898F\u7AE0\u300D\u3002\u5DF2\u88DD\u7684\u5BE6\u4F8B\uFF0C\u689D\u6587\u8207\u639B\u8F09\u7684\u4F86\u6E90\u4E00\u689D\u90FD\u4E0D\u6703\u6389\u3002"
+      notes: "0.2.1\uFF08inkstone/Arcrun#622\uFF09\uFF1A\u4ECB\u7D39\u9801\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u300C\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u300D\uFF0C\u5DF2\u5B89\u88DD\u7684\u4E5F\u6703\u63DB\u6210\u65B0\u7684\u8AAA\u6CD5\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n\u898F\u7AE0\u662F\u4E00\u500B\u6709\u81EA\u5DF1\u9996\u9801\u5716\u793A\u7684 App\uFF1A\u6253\u958B\u770B\u5230\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\uFF0C\u5728\u9019\u88E1\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\uFF1B\u689D\u6587\u5230\u77E5\u8B58\u5EAB\u95B1\u8B80\u3002\u540D\u5B57\u4E00\u5F8B\u53EB\u300C\u898F\u7AE0\u300D\u3002\u5DF2\u88DD\u7684\u5BE6\u4F8B\uFF0C\u689D\u6587\u8207\u639B\u8F09\u7684\u4F86\u6E90\u4E00\u689D\u90FD\u4E0D\u6703\u6389\u3002"
     };
   }
 });
@@ -30175,8 +30403,8 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.2.1",
-      notes: "1.2.1\uFF08inkstone/Arcrun#619\uFF09\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u4E0D\u518D\u81EA\u5DF1\u591A\u52A0\u5DE6\u53F3\u7559\u767D\uFF0C\u8DDF\u5176\u4ED6 App \u4E00\u6A23\u8CBC\u9F4A\u6BBC\u7D71\u4E00\u7684\u908A\uFF08\u684C\u9762 24px\u3001\u624B\u6A5F 16px\uFF09\u3002\n1.2.0\uFF08inkstone/Arcrun#623\uFF09\uFF1A\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\u5F9E Portal \u7684\u300CApp \u958B\u767C\u300D\u9801\u7C64\u642C\u9032\u77E5\u8B58\u5EAB\u2014\u2014\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF08.md\uFF0F.txt\uFF0C\u9032\u540C\u4E00\u689D\u6536\u4EF6\u7BA1\u7DDA\uFF1B\u5BE6\u4F8B\u6C92\u555F\u7528\u4E0A\u50B3\u5C31\u4E0D\u51FA\u73FE\uFF09\u3002\u820A\u66F8\u7C64 #/upload \u5E36\u4F86\u9019\u88E1\u3002\u9700\u8981\u5E73\u53F0 1.4.390 \u4EE5\u4E0A\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u77E5\u8B58\u5EAB\uFF08\u4F9D\u76EE\u9304\u3001\u4F9D\u65E5\u671F\uFF1D\u7B46\u8A18\u3001\u898F\u7AE0\u3001\u7DE8\u8F2F\u3001\u767C\u4F48\u3001\u6821\u5C0D\uFF09\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1A\u7B46\u8A18\u3001\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\uFF1B\u820A\u66F8\u7C64 #/kb\u3001#/kb/r\u3001#/kb/c/\u2026 \u81EA\u52D5\u5E36\u9032 App\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u5165\u53E3\u5F9E Portal \u5BEB\u6B7B\u7684\u78DA\u584A\u8B8A\u6210\u4E00\u822C App\u3002",
+      version: "1.2.3",
+      notes: "1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
       engine_min: "1.4.390",
       portal_reads: [
         {
@@ -33092,8 +33320,8 @@ var init_kb = __esm({
 
 
   // \u2500\u2500 \u4E0A\u50B3 .md\uFF0F.txt\uFF08inkstone/Arcrun#623\uFF1A\u539F\u672C\u662F Portal\u300CApp \u958B\u767C\u300D\u9801\u7C64\u88E1\u7684\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\uFF0C\u642C\u9032\u77E5\u8B58\u5EAB\uFF09\u2500\u2500
-  // \u9010\u6A94 POST /portal/data/upload\uFF08\u5BA3\u544A\u88E1\u7684 upload_add\uFF09\uFF1BGitea \u4F4D\u7F6E\u8207 token \u90FD\u5728\u4F3A\u670D\u5668\uFF0C\u9019\u88E1\u770B\u4E0D\u5230\u3002\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
-  // \u5BE6\u4F8B\u6C92\u555F\u7528\u4E0A\u50B3\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u6309\u9215\u4E0D\u51FA\u73FE\u3002
+  // \u9010\u6A94 POST /portal/data/upload\uFF08\u5BA3\u544A\u88E1\u7684 upload_add\uFF09\uFF1B\u4F3A\u670D\u5668\u628A\u6A94\u6848\u6536\u6210\u4E00\u5F35\u77E5\u8B58\u5361\u3001\u8D70\u5C0F\u5E6B\u624B\u540C\u4E00\u500B\u6536\u5361\u5165\u53E3\u3002\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
+  // \u5E33\u865F\u6C92\u6709\u5EAB\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u6309\u9215\u4E0D\u51FA\u73FE\uFF1B\u80FD\u4E0D\u80FD\u5BEB\u9032\u5EAB\u7531\u4F3A\u670D\u5668\u7684\u5EAB\u5BEB\u5165\u6B0A\u9650\u5224\u3002
   function kbUploadInit() {
     var btn = $('kb-upbtn'), inp = $('kb-upfile'); if (!btn || !inp) return;
     fetch(API_BASE + '/portal/session', { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (s) {
@@ -33126,8 +33354,6 @@ var init_kb = __esm({
   kbUploadInit();
 
   // \u2500\u2500 \u958B\u5834 \u2500\u2500
-  // \u672C\u756B\u9762\u8981\u6574\u500B\u5BEC\u5EA6\uFF08\u4E09\u6B04\uFF09\uFF1A\u8ACB Portal \u628A\u5074\u6B04\u8207\u804A\u5929\u6B04\u8B93\u958B\uFF08Portal \u53EA\u7BA1\u7248\u9762\uFF0C\u4E0D\u77E5\u9053\u9019\u662F\u54EA\u500B App\uFF09
-  try { window.arcrunApp.layout({ full: true }); } catch (e) { /* \u820A\u7684 Portal \u6C92\u6709\u9019\u500B\u53E3\uFF1A\u7167\u5E38\u986F\u793A */ }
   try { if (window.ArcrunTree && window.ArcrunTree.configure) window.ArcrunTree.configure({ store: localStorage }); } catch (e) { /* \u5B58\u4E0D\u4E86\u5C31\u6BCF\u6B21\u56DE\u9810\u8A2D\u756B\u6CD5 */ }
   // \u672C\u756B\u9762\u5167\u7684\u9023\u7D50\uFF08#/app/kb\u2026\uFF09\u81EA\u5DF1\u8655\u7406\uFF1A\u63DB\u7DB2\u5740\u3001\u91CD\u756B\uFF0C\u4E0D\u7D93\u904E Portal \u91CD\u639B\u6574\u500B\u756B\u9762
   document.addEventListener('click', function (ev) {
@@ -33156,9 +33382,9 @@ var init_kb_search = __esm({
       id: "kb_search",
       name: "\u77E5\u8B58\u5EAB\u641C\u5C0B",
       icon: "\u{1F50E}",
-      version: "1.1.0",
+      version: "1.1.1",
       engine_min: "1.4.380",
-      notes: "1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u641C\u5C0B\u8207\u5361\u7247\u8A73\u9801\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u641C\u5C0B\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1A\u95DC\u9375\u5B57\u641C\u5C0B\u3001\u5716\u8B5C\u3001\u9EDE\u5361\u7247\u770B\u5167\u6587\u8207\u4F86\u6E90\u3001\u554F AI\uFF08\u4ECD\u4EA4\u7D66\u5074\u6B04\u804A\u5929\uFF09\u3002",
+      notes: "1.1.1\uFF08inkstone/Arcrun#622\uFF09\uFF1A\u4ECB\u7D39\u9801\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u300C\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u300D\uFF0C\u5DF2\u5B89\u88DD\u7684\u4E5F\u6703\u63DB\u6210\u65B0\u7684\u8AAA\u6CD5\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u641C\u5C0B\u8207\u5361\u7247\u8A73\u9801\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u641C\u5C0B\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1A\u95DC\u9375\u5B57\u641C\u5C0B\u3001\u5716\u8B5C\u3001\u9EDE\u5361\u7247\u770B\u5167\u6587\u8207\u4F86\u6E90\u3001\u554F AI\uFF08\u4ECD\u4EA4\u7D66\u5074\u6B04\u804A\u5929\uFF09\u3002",
       portal_reads: [
         {
           name: "session",
@@ -33559,9 +33785,9 @@ var init_kb_map = __esm({
       id: "kb_map",
       name: "\u77E5\u8B58\u7E3D\u5716",
       icon: "\u{1F578}\uFE0F",
-      version: "1.2.0",
+      version: "1.2.1",
       access: "graph",
-      notes: "1.2.0\uFF08inkstone/Arcrun#620\uFF09\uFF1A\u591A\u4E00\u500B\u684C\u9762\u5C0F\u5143\u4EF6\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF08\u5BE6\u9AD4\u6578\u8207\u95DC\u806F\u6578\uFF09\u2014\u2014\u5F9E\u62BD\u5C5C\u62C9\u5230\u684C\u9762\u5C31\u770B\u5F97\u5230\uFF0C\u9EDE\u5B83\u6253\u958B\u7E3D\u5716\u3002\u9700\u8981\u5E73\u53F0 1.4.386 \u4EE5\u4E0A\u3002\n1.1.2\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u9EDE\u7BC0\u9EDE\u76F4\u63A5\u843D\u5230\u300C\u77E5\u8B58\u5EAB\u641C\u5C0B\u300DApp \u7684\u5716\u8B5C\u6A21\u5F0F\uFF08#/app/kb_search/graph/<\u540D\u7A31>\uFF09\uFF0C\u4E0D\u518D\u7D93\u904E Portal \u7684\u820A\u7DB2\u5740\u3002\n1.1.1\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u756B\u9762\u6A19\u984C\u7531\u300C\u7E3D\u5716\u300D\u6539\u6210\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF0C\u8207 App \u540D\u5B57\u4E00\u81F4\u3002\u53EA\u6539\u9019\u500B App \u7684\u756B\u9762\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u7E3D\u5716\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u7E3D\u5716\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1B\u9EDE\u7BC0\u9EDE\u4ECD\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002",
+      notes: "1.2.1\uFF08inkstone/Arcrun#622\uFF09\uFF1A\u4ECB\u7D39\u9801\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u300C\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u300D\uFF0C\u5DF2\u5B89\u88DD\u7684\u4E5F\u6703\u63DB\u6210\u65B0\u7684\u8AAA\u6CD5\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.0\uFF08inkstone/Arcrun#620\uFF09\uFF1A\u591A\u4E00\u500B\u684C\u9762\u5C0F\u5143\u4EF6\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF08\u5BE6\u9AD4\u6578\u8207\u95DC\u806F\u6578\uFF09\u2014\u2014\u5F9E\u62BD\u5C5C\u62C9\u5230\u684C\u9762\u5C31\u770B\u5F97\u5230\uFF0C\u9EDE\u5B83\u6253\u958B\u7E3D\u5716\u3002\u9700\u8981\u5E73\u53F0 1.4.386 \u4EE5\u4E0A\u3002\n1.1.2\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u9EDE\u7BC0\u9EDE\u76F4\u63A5\u843D\u5230\u300C\u77E5\u8B58\u5EAB\u641C\u5C0B\u300DApp \u7684\u5716\u8B5C\u6A21\u5F0F\uFF08#/app/kb_search/graph/<\u540D\u7A31>\uFF09\uFF0C\u4E0D\u518D\u7D93\u904E Portal \u7684\u820A\u7DB2\u5740\u3002\n1.1.1\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u756B\u9762\u6A19\u984C\u7531\u300C\u7E3D\u5716\u300D\u6539\u6210\u300C\u77E5\u8B58\u7E3D\u5716\u300D\uFF0C\u8207 App \u540D\u5B57\u4E00\u81F4\u3002\u53EA\u6539\u9019\u500B App \u7684\u756B\u9762\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\n1.1.0\uFF08inkstone/Arcrun#615\uFF09\uFF1A\u7E3D\u5716\u7684\u756B\u9762\u5F9E Portal \u4E3B\u6A94\u642C\u9032\u9019\u500B App \u5305\u2014\u2014\u4EE5\u5F8C\u6539\u7E3D\u5716\u7684\u756B\u9762\u53EA\u66F4\u65B0\u9019\u500B App\uFF0CPortal \u8207\u5F15\u64CE\u7248\u865F\u4E0D\u52D5\u3002\u770B\u5230\u7684\u756B\u9762\u8207\u8CC7\u6599\u4E0D\u8B8A\uFF1B\u9EDE\u7BC0\u9EDE\u4ECD\u8DF3\u5230\u8A72\u5BE6\u9AD4\u7684\u5716\u8B5C\u641C\u5C0B\u3002",
       portal_reads: [
         {
           name: "graph_overview",
@@ -33823,7 +34049,7 @@ function catalogListing(installed, entries = APP_CATALOG, engineVersion) {
       source: isMarketEntry(e) ? "market" : "bundled",
       builtin: isBuiltinApp(e.id),
       ...e.notes ? { notes: e.notes } : {},
-      has_intro: !!e.intro && (e.intro.body.length > 0 || e.intro.screenshots.length > 0)
+      has_intro: !!e.intro && ((e.intro.body?.length ?? 0) > 0 || e.intro.screenshots.length > 0 || (e.intro.features?.length ?? 0) > 0 || (e.intro.news?.length ?? 0) > 0)
     };
   });
 }
@@ -34153,8 +34379,10 @@ function buildUpdateCenter(input) {
       action: { type: "daemon_self_update", admin_only: false, downloads }
     });
   } else {
+    const nowSec = input.nowSec ?? Math.floor(Date.now() / 1e3);
     for (const m of machines) {
-      const st = daemonStatus(m.daemon_version, daemonLatest);
+      const stale = !m.received_at || nowSec - m.received_at > DAEMON_STALE_SECS;
+      const st = stale ? "unknown" : daemonStatus(m.daemon_version, daemonLatest);
       const label = m.machine_label || (m.machine ? m.machine.slice(0, 8) : "\u9019\u53F0\u96FB\u8166");
       items.push({
         kind: "daemon",
@@ -34165,8 +34393,8 @@ function buildUpdateCenter(input) {
         latest: daemonLatest,
         status: st,
         reported_at: m.received_at,
-        ledger: ledgerView(m.ledger, { receivedAt: m.received_at, decision: m.consent_decision, library: m.library }),
-        note: st === "update" ? `\u6709\u65B0\u7248\u3002${DAEMON_HOWTO}` : st === "current" ? "\u5DF2\u662F\u6700\u65B0\u7248\u3002" : !m.daemon_version ? `\u9019\u53F0\u7684\u5C0F\u5E6B\u624B\u662F\u820A\u7248\uFF0C\u4E0D\u6703\u56DE\u5831\u81EA\u5DF1\u7684\u7248\u672C\uFF0C\u96F2\u7AEF\u770B\u4E0D\u5230\u5B83\u662F\u4E0D\u662F\u6700\u65B0\u3002${DAEMON_HOWTO}` : !daemonLatest ? "\u66AB\u6642\u67E5\u4E0D\u5230\u6700\u65B0\u7248\uFF0C\u7A0D\u5F8C\u518D\u8A66\u3002" : "\u8B80\u4E0D\u61C2\u9019\u53F0\u56DE\u5831\u7684\u7248\u865F\uFF0C\u7121\u6CD5\u6BD4\u5C0D\u3002",
+        ...stale ? { stale: true } : { ledger: ledgerView(m.ledger, { receivedAt: m.received_at, decision: m.consent_decision, library: m.library }) },
+        note: stale ? "\u5F88\u4E45\u6C92\u6709\u56DE\u5831\uFF0C\u53EF\u80FD\u5DF2\u7D93\u4E0D\u5728\u4E86\u3002" : st === "update" ? `\u6709\u65B0\u7248\u3002${DAEMON_HOWTO}` : st === "current" ? "\u5DF2\u662F\u6700\u65B0\u7248\u3002" : !m.daemon_version ? `\u9019\u53F0\u7684\u5C0F\u5E6B\u624B\u662F\u820A\u7248\uFF0C\u4E0D\u6703\u56DE\u5831\u81EA\u5DF1\u7684\u7248\u672C\uFF0C\u96F2\u7AEF\u770B\u4E0D\u5230\u5B83\u662F\u4E0D\u662F\u6700\u65B0\u3002${DAEMON_HOWTO}` : !daemonLatest ? "\u66AB\u6642\u67E5\u4E0D\u5230\u6700\u65B0\u7248\uFF0C\u7A0D\u5F8C\u518D\u8A66\u3002" : "\u8B80\u4E0D\u61C2\u9019\u53F0\u56DE\u5831\u7684\u7248\u865F\uFF0C\u7121\u6CD5\u6BD4\u5C0D\u3002",
         action: { type: "daemon_self_update", admin_only: false, downloads }
       });
     }
@@ -34212,7 +34440,7 @@ function buildUpdateCenter(input) {
     ...input.marketSources?.length ? { market_sources: input.marketSources } : {}
   };
 }
-var LEDGER_FIX_STATES, LEDGER_USER_ACTION_KINDS, LEDGER_STALE_ACTION_SEC, LEDGER_STALE_REPORTED_SEC, LEDGER_ASK_EXPIRE_SEC, LEDGER_ASK_EXPIRE_NO_PREVIEW_SEC, LEDGER_KINDS, REASON_TEXT, USER_ACTION_TEXT, CONSENT_ACTION, DAEMON_HOWTO;
+var LEDGER_FIX_STATES, LEDGER_USER_ACTION_KINDS, LEDGER_STALE_ACTION_SEC, LEDGER_STALE_REPORTED_SEC, LEDGER_ASK_EXPIRE_SEC, LEDGER_ASK_EXPIRE_NO_PREVIEW_SEC, LEDGER_KINDS, REASON_TEXT, USER_ACTION_TEXT, CONSENT_ACTION, DAEMON_STALE_SECS, DAEMON_HOWTO;
 var init_update_center = __esm({
   "cypher-executor/src/lib/update-center.ts"() {
     "use strict";
@@ -34243,6 +34471,7 @@ var init_update_center = __esm({
       label: "",
       hint: "\u8981\u540C\u610F\uFF1A\u5728\u8DD1\u5C0F\u5E6B\u624B\u7684\u90A3\u53F0\u96FB\u8166\u4E0A\uFF0C\u6253\u958B\u5C0F\u5E6B\u624B\u770B\u8981\u5BC4\u51FA\u7684\u8A3A\u65B7\u5167\u5BB9\uFF0C\u6309\u300C\u540C\u610F\u300D\u3002\u4E0D\u60F3\u540C\u610F\u5C31\u4E0D\u7528\u505A\u4EC0\u9EBC\u3002"
     };
+    DAEMON_STALE_SECS = 3 * 24 * 3600;
     DAEMON_HOWTO = "\u6253\u958B\u96FB\u8166\u4E0A\u7684 Arcrun\uFF08\u5DE5\u5177\u5217\uFF0F\u7CFB\u7D71\u5323\u5716\u793A\uFF09\u2192\u300C\u7248\u672C\u8207\u66F4\u65B0\u300D\u2192\u300C\u6AA2\u67E5\u66F4\u65B0\u300D\uFF0C\u4E0B\u8F09\u597D\u5F8C\u6309\u300C\u91CD\u65B0\u555F\u52D5\u4EE5\u5B8C\u6210\u66F4\u65B0\u300D\u30020.18.118 \u8D77\uFF0C\u958B\u8457\u7684\u5C0F\u5E6B\u624B\u6BCF\u5929\u4E5F\u6703\u81EA\u5DF1\u6AA2\u67E5\u4E26\u4E0B\u8F09\u65B0\u7248\uFF0C\u770B\u5230\u9078\u55AE\u4E0A\u7684\u300C\u91CD\u65B0\u555F\u52D5\u4EE5\u5B8C\u6210\u66F4\u65B0\u300D\u6309\u4E00\u4E0B\u5C31\u597D\u3002";
   }
 });
@@ -34873,6 +35102,33 @@ async function requirePortalHq(c) {
   }
   return auth;
 }
+async function readHqSeatLicense(env) {
+  const rows = await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE);
+  const row = rows.find((r) => (r.values.code ?? "").trim());
+  const ev = await evaluateHqLicense(row?.values.code ?? null, knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
+  return { ...ev, record_id: row?.record_id ?? null };
+}
+async function hqSeatLimit(env) {
+  return (await readHqSeatLicense(env)).limit;
+}
+async function applyHqSeatLicense(env, code, actor) {
+  const ev = await evaluateHqLicense(code.trim(), knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
+  if (ev.state !== "active") return { ok: false, reason: ev.state === "none" ? "no_code" : ev.reason, license: ev };
+  const seeded = await ensurePortalTemplates(env);
+  if (seeded.errors.length > 0) throw new KbdbError(`portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}`);
+  const values = { code: code.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString(), updated_by: actor };
+  const existing = (await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE))[0];
+  if (existing) {
+    await patchRecordValues(env, existing.record_id, values);
+  } else {
+    const res = await kbdbFetch2(env, "/records", {
+      method: "POST",
+      body: JSON.stringify({ template: HQ_LICENSE_TEMPLATE, owner_id: portalNamespace(env), values })
+    });
+    if (!res.ok) throw new KbdbError(`POST /records\uFF08${HQ_LICENSE_TEMPLATE}\uFF09\u2192 ${res.status}`);
+  }
+  return { ok: true, license: ev };
+}
 async function graphSourceLibraries(env) {
   const libs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
   const marked = libs.filter((l) => (l.values.graph_source ?? "") === "true" && (l.values.status ?? "active") !== "disabled").map((l) => l.values.name ?? "").filter(Boolean);
@@ -34889,9 +35145,6 @@ function workflowsVisible(env, role) {
   if (setting === "off") return false;
   if (setting === "all") return true;
   return role === "admin";
-}
-function uploadEnabled(env) {
-  return Boolean(env.PORTAL_UPLOAD_REPO && env.PORTAL_UPLOAD_GITEA && env.PORTAL_UPLOAD_TOKEN);
 }
 async function assertPortalUserRecord(env, recordId) {
   const rec = await getRecordById(env, recordId);
@@ -35425,7 +35678,7 @@ async function movePortalPasswordsToAuthStore(env, tokenOverride) {
   }
   return { moved, already, cleared };
 }
-var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
+var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, HQ_LICENSE_TEMPLATE, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
 var init_portal = __esm({
   "cypher-executor/src/routes/portal.ts"() {
     "use strict";
@@ -35464,6 +35717,8 @@ var init_portal = __esm({
     init_kbdb_caller();
     init_portal_audit();
     init_account_link();
+    init_hq_seats();
+    init_hq_license();
     init_library_acl();
     init_ai_response();
     init_prompt_table();
@@ -35477,6 +35732,7 @@ var init_portal = __esm({
     LOCK_LIMIT = 5;
     LOCK_TTL_SECONDS = 15 * 60;
     DEFAULT_SESSION_TTL = 604800;
+    HQ_LICENSE_TEMPLATE = "portal_hq_license";
     USER_TEMPLATE = "portal_user";
     USER_HEAD_TEMPLATE = "portal_user_head";
     LIBRARY_TEMPLATE = "portal_library";
@@ -35498,6 +35754,31 @@ var init_portal = __esm({
     ];
     aclListCache = null;
     callerMemo = /* @__PURE__ */ new WeakMap();
+    portalRouter.get(
+      "/portal/admin/hq-license",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const { record_id: _r, ...lic } = await readHqSeatLicense(c.env);
+        return c.json({ success: true, ...lic, free_seats: FREE_SEATS });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/hq-license",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const code = typeof body2?.code === "string" ? body2.code.trim() : "";
+        if (!code) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u555F\u7528\u78BC" }, 400);
+        const r = await applyHqSeatLicense(c.env, code, auth.user.values.email ?? "");
+        if (!r.ok) {
+          const msg2 = r.license.state === "expired" ? "\u9019\u5F35\u78BC\u5DF2\u904E\u671F" : r.reason === "wrong_install" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u9019\u53F0\u7684" : r.reason === "not_seat_code" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u5E33\u865F\u5E2D\u4F4D\u78BC" : "\u9019\u5F35\u78BC\u4E0D\u80FD\u7528";
+          return c.json({ error: msg2, code: "bad_license", reason: r.reason }, 400);
+        }
+        return c.json({ success: true, ...r.license });
+      })
+    );
     LOCKED_MESSAGE = "\u767B\u5165\u5931\u6557\u6B21\u6578\u904E\u591A\uFF0C\u5DF2\u66AB\u6642\u9396\u5B9A\u3002\u8981\u99AC\u4E0A\u9032\u4F86\uFF1A\u6309\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\uFF0C\u5F9E\u4F60\u7684\u4FE1\u7BB1\u9EDE\u9023\u7D50\u6539\u4E00\u6B21\u5BC6\u78BC\uFF0C\u6539\u5B8C\u7ACB\u523B\u89E3\u9396\uFF1B\u4E0D\u60F3\u6539\u5C31\u7B49 15 \u5206\u9418\uFF0C\u6703\u81EA\u52D5\u89E3\u958B\u3002";
     SESSION_LIST_MAX = 30;
     portalRouter.post(
@@ -35656,8 +35937,8 @@ var init_portal = __esm({
           flow_canvas: workflowsVisible(c.env, role) && await isFlowCanvasInstalled(c.env, knowledgeOwner(c.env)),
           // inkstone/Arcrun#512：HQ（企業版）App 裝了、而且是管理員，前端才露出 HQ 頁。同樣只是顯示提示——真閘在 requirePortalHq。
           hq: role === "admin" && await isHqInstalled(c.env, knowledgeOwner(c.env)),
-          // portal-demo-suite：上傳頁能力（bindings 齊全才 true；同上，只是顯示提示，真閘在路由層）
-          upload_enabled: uploadEnabled(c.env)
+          // inkstone/Arcrun#623：知識庫 App 的上傳鈕。帳號有庫才顯示；同上只是顯示提示，真閘在 /portal/data/upload（庫的寫入權限）。
+          upload_enabled: libraries.length > 0
         });
       })
     );
@@ -35854,6 +36135,13 @@ var init_portal = __esm({
           return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
         }
         if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
+        {
+          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
+          if (used >= FREE_SEATS) {
+            const limit = await hqSeatLimit(c.env);
+            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
+          }
+        }
         let password = body2?.password !== void 0 ? String(body2.password) : "";
         let generated;
         if (password) {
@@ -35925,6 +36213,13 @@ var init_portal = __esm({
           patch2.groups = JSON.stringify(body2.groups);
         }
         if (Object.keys(patch2).length === 0) return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08status/role/libraries/groups\uFF09" }, 400);
+        if (patch2.status === "active" && !isSeatActive(rec.values)) {
+          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
+          if (used >= FREE_SEATS) {
+            const limit = await hqSeatLimit(c.env);
+            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
+          }
+        }
         const isActiveAdmin = (rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active";
         const wouldLoseAdmin = patch2.status === "disabled" || patch2.role === "user";
         if (isActiveAdmin && wouldLoseAdmin) {
@@ -44023,9 +44318,34 @@ function parseIntro(raw2) {
   for (const s of (Array.isArray(r.screenshots) ? r.screenshots : []).slice(0, INTRO_MAX_SHOTS)) {
     const o = s && typeof s === "object" ? s : {};
     if (typeof o.src !== "string" || o.src.length > INTRO_MAX_SRC_CHARS || !DATA_IMAGE_RE.test(o.src)) continue;
-    screenshots.push({ alt: str3(o.alt, 200) ?? "", src: o.src });
+    const caption = str3(o.caption, 30);
+    screenshots.push({
+      alt: str3(o.alt, 200) ?? "",
+      src: o.src,
+      ...caption ? { caption } : {},
+      ...typeof o.bg === "string" && HEX_RE.test(o.bg) ? { bg: o.bg } : {},
+      ...typeof o.fg === "string" && HEX_RE.test(o.fg) ? { fg: o.fg } : {},
+      ...o.fit === "contain" ? { fit: "contain" } : {}
+    });
   }
-  return body2.length || screenshots.length ? { body: body2, screenshots } : void 0;
+  const features = [];
+  for (const f of (Array.isArray(r.features) ? r.features : []).slice(0, 3)) {
+    const o = f && typeof f === "object" ? f : {};
+    const title = str3(o.title, 20);
+    if (!title) continue;
+    const text = str3(o.text, 60);
+    features.push({ title, ...text ? { text } : {}, ...typeof o.icon_path === "string" && SVG_PATH_RE.test(o.icon_path) ? { icon_path: o.icon_path } : {} });
+  }
+  const news = (Array.isArray(r.news) ? r.news : []).filter((n) => typeof n === "string" && n.trim().length > 0 && n.length <= 80).slice(0, 6).map((n) => n.trim());
+  const out = {
+    ...body2.length ? { body: body2 } : {},
+    ...typeof r.tile === "string" && HEX_RE.test(r.tile) ? { tile: r.tile } : {},
+    ...typeof r.icon_path === "string" && SVG_PATH_RE.test(r.icon_path) ? { icon_path: r.icon_path } : {},
+    screenshots,
+    ...features.length ? { features } : {},
+    ...news.length ? { news } : {}
+  };
+  return body2.length || screenshots.length || features.length || news.length ? out : void 0;
 }
 function parseMarketIndex(raw2, sourceUrl) {
   const rejected = [];
@@ -44201,7 +44521,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   }
   return { ok: true, declaration: decl };
 }
-var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str3, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, feedCache;
+var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str3, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, HEX_RE, SVG_PATH_RE, feedCache;
 var init_app_market = __esm({
   "cypher-executor/src/lib/app-market.ts"() {
     "use strict";
@@ -44222,6 +44542,8 @@ var init_app_market = __esm({
     INTRO_MAX_SHOTS = 3;
     INTRO_MAX_SRC_CHARS = 12e4;
     DATA_IMAGE_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
+    HEX_RE = /^#[0-9A-Fa-f]{6}$/;
+    SVG_PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]{1,400}$/;
     feedCache = /* @__PURE__ */ new Map();
   }
 });
@@ -47891,6 +48213,20 @@ async function fetchNeighborsFromKbdb(env, tenant2, node, depth, libraries, dire
   const body2 = await res.json().catch(() => null);
   return { ok: res.ok, status: res.status, body: body2 };
 }
+function tagFeedbackText(text, kind) {
+  return text && kind === "seat_request" ? `${SEAT_REQUEST_TAG} ${text}` : text;
+}
+async function autoSeatLicense(env, email) {
+  try {
+    const got = await requestSeatCode(env, knowledgeOwner(env), email || "hq-admin");
+    if (!got.ok) return { granted: false, error: got.error };
+    const saved = await applyHqSeatLicense(env, got.code, email);
+    if (!saved.ok) return { granted: false, error: `\u78BC\u9A57\u4E0D\u904E\uFF08${saved.reason}\uFF09` };
+    return { granted: true, users: saved.license.users ?? void 0, expires_at: saved.license.expires_at ?? void 0 };
+  } catch (e) {
+    return { granted: false, error: `\u5B58\u78BC\u5931\u6557\uFF08${e instanceof Error ? e.message : String(e)}\uFF09` };
+  }
+}
 function portalReporterEnv(userAgent, pageRaw) {
   const clean2 = (x, cap) => typeof x === "string" ? x.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, cap) : "";
   const ua = clean2(userAgent, 200);
@@ -47906,6 +48242,30 @@ function sanitizeUploadFilename(raw2) {
   if (!/\.md$/i.test(name)) name = `${name}.md`;
   if (name.length > 100) return null;
   return name;
+}
+function uploadToCard(filenameRaw, contentB64) {
+  const raw2 = typeof filenameRaw === "string" ? (filenameRaw.split(/[/\\]/).pop() ?? "").trim() : "";
+  if (!raw2) return { error: "\u6A94\u540D\u662F\u7A7A\u7684\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
+  if (!/\.(md|txt)$/i.test(raw2)) return { error: "\u9019\u500B\u6A94\u6848\u6536\u4E0D\u4E86\uFF1A\u53EA\u6536 .md \u6216 .txt \u6587\u5B57\u6A94", status: 400 };
+  const filename = sanitizeUploadFilename(raw2);
+  if (!filename) return { error: "\u6A94\u540D\u4E0D\u80FD\u7528\uFF08\u4E0D\u53EF\u4EE5\u9EDE\u958B\u982D\u3001\u9577\u5EA6\u9650 100 \u5B57\uFF09\uFF0C\u8ACB\u6539\u500B\u6A94\u540D\u518D\u50B3", status: 400 };
+  if (typeof contentB64 !== "string" || !contentB64) return { error: "\u6A94\u6848\u662F\u7A7A\u7684", status: 400 };
+  if (contentB64.length > MAX_UPLOAD_B64_CHARS) return { error: "\u6A94\u6848\u592A\u5927\u4E86\uFF08\u4E0A\u9650\u7D04 2 MB\uFF09\uFF0C\u8ACB\u62C6\u6210\u5E7E\u4EFD\u518D\u50B3", status: 413 };
+  let text;
+  try {
+    const bin = atob(contentB64);
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { error: "\u9019\u500B\u6A94\u6848\u8B80\u4E0D\u51FA\u6587\u5B57\uFF08\u8981\u662F UTF-8 \u7684 .md \u6216 .txt\uFF09\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
+  }
+  text = text.replace(/^\uFEFF/, "").trim();
+  if (!text) return { error: "\u6A94\u6848\u662F\u7A7A\u7684", status: 400 };
+  const pageName = filename.replace(/\.md$/i, "");
+  const card = /^#{1,6}\s/m.test(text) ? text : `# ${pageName}
+
+${text}`;
+  return { page_name: pageName, card_content: card, path: `portal-upload/${filename}` };
 }
 function notYours(c) {
   return c.json({ error: "\u9019\u500B\u662F\u7CFB\u7D71\u7684 App\uFF0C\u8981\u6253\u958B\u300C\u986F\u793A\u7CFB\u7D71\u300D\u624D\u770B\u5F97\u5230", code: "system_hidden" }, 404);
@@ -48072,7 +48432,7 @@ function ruleActor(auth) {
 function ruleIsAdmin(auth) {
   return (auth.user.values.role ?? "user") === "admin";
 }
-var portalDataRouter, INTERNAL_TEMPLATES, FEEDBACK_MAX_CHARS, MAX_UPLOAD_B64_CHARS, FLOWS_PAGE, RULE_ADMIN_ONLY, VALID_EXPORT_TARGETS, SRC_ADMIN_ONLY, srcFail;
+var portalDataRouter, INTERNAL_TEMPLATES, FEEDBACK_MAX_CHARS, SEAT_REQUEST_TAG, MAX_UPLOAD_BYTES, MAX_UPLOAD_B64_CHARS, FLOWS_PAGE, RULE_ADMIN_ONLY, VALID_EXPORT_TARGETS, SRC_ADMIN_ONLY, srcFail;
 var init_portal_data = __esm({
   "cypher-executor/src/routes/portal-data.ts"() {
     "use strict";
@@ -48102,6 +48462,7 @@ var init_portal_data = __esm({
     init_app_catalog();
     init_app_market();
     init_portal();
+    init_hq_license();
     init_chat_tool_turn();
     init_ai_audit();
     init_ai_audit_turn();
@@ -48407,19 +48768,28 @@ var init_portal_data = __esm({
       })
     );
     FEEDBACK_MAX_CHARS = 5e3;
+    SEAT_REQUEST_TAG = "\u3010\u7533\u8ACB\u66F4\u591A\u5E2D\u4F4D\u3011";
     portalDataRouter.post(
       "/portal/data/feedback",
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
         const body2 = await c.req.json().catch(() => null);
-        const text = typeof body2?.text === "string" ? body2.text.trim() : "";
+        const rawText = typeof body2?.text === "string" ? body2.text.trim() : "";
+        let text = tagFeedbackText(rawText, body2?.kind);
+        let license;
+        if (rawText && body2?.kind === "seat_request" && auth.user.values.role === "admin" && await isHqInstalled(c.env, knowledgeOwner(c.env))) {
+          license = await autoSeatLicense(c.env, auth.user.values.email ?? "");
+          text = `${text}
+
+${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} \u5E2D\uFF0C\u5230 ${String(license.expires_at).slice(0, 10)}` : `\u3010\u81EA\u52D5\u767C\u78BC\u672A\u904E\uFF0C\u8ACB\u4EBA\u5DE5\u8655\u7406\u3011${license.error}`}`;
+        }
         if (!text) return c.json({ error: "\u8ACB\u5148\u5BEB\u4E0B\u4F60\u9047\u5230\u7684\u72C0\u6CC1\u518D\u9001\u51FA" }, 400);
         if (text.length > FEEDBACK_MAX_CHARS) {
           return c.json({ error: `\u56DE\u5831\u5167\u5BB9\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${FEEDBACK_MAX_CHARS} \u5B57\uFF09\uFF0C\u8ACB\u7559\u4E0B\u6700\u95DC\u9375\u7684\u90A3\u5E7E\u53E5` }, 400);
         }
         const wfGraph = await getTenantWorkflowGraph(c.env, "feedback_report");
-        if (!wfGraph) return c.json({ error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u5B89\u88DD\u300C\u56DE\u5831\u300D\u5DE5\u4F5C\u6D41\uFF0C\u66AB\u6642\u9001\u4E0D\u51FA\u53BB" }, 404);
+        if (!wfGraph) return c.json({ error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u5B89\u88DD\u300C\u56DE\u5831\u300D\u5DE5\u4F5C\u6D41\uFF0C\u66AB\u6642\u9001\u4E0D\u51FA\u53BB", ...license ? { license } : {} }, 404);
         const tenant2 = knowledgeOwner(c.env);
         const v = auth.user.values;
         let diagnostics;
@@ -48461,49 +48831,42 @@ var init_portal_data = __esm({
           number,
           url: typeof inner.url === "string" ? inner.url : "",
           // Telegram 那步失敗不影響票已經開成（票上紅線②），只如實回報給前端當附註。
-          notify_ok: inner.notify_ok === true
+          notify_ok: inner.notify_ok === true,
+          ...license ? { license } : {}
         });
       })
     );
-    MAX_UPLOAD_B64_CHARS = 3 * 1024 * 1024;
+    MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
+    MAX_UPLOAD_B64_CHARS = Math.ceil(MAX_UPLOAD_BYTES * 4 / 3) + 8;
     portalDataRouter.post(
       "/portal/data/upload",
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        if (!uploadEnabled(c.env)) return c.json({ error: "\u6B64\u5BE6\u4F8B\u672A\u555F\u7528\u4E0A\u50B3" }, 404);
+        const libraries = parseLibraries(auth.user.values.libraries);
+        if (libraries.length === 0) return c.json({ error: "\u9019\u500B\u5E33\u865F\u9084\u6C92\u6709\u53EF\u4EE5\u653E\u8CC7\u6599\u7684\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 403);
         const body2 = await c.req.json().catch(() => null);
-        const filename = sanitizeUploadFilename(body2?.filename);
-        if (!filename) return c.json({ error: "filename \u7121\u6548\uFF08\u4E0D\u53EF\u542B\u8DEF\u5F91\u3001\u4E0D\u53EF\u7A7A\u3001\u9577\u5EA6\u9650 100\uFF09" }, 400);
-        const contentB64 = body2?.content_b64;
-        if (typeof contentB64 !== "string" || !contentB64) return c.json({ error: "content_b64 \u5FC5\u586B" }, 400);
-        if (contentB64.length > MAX_UPLOAD_B64_CHARS) return c.json({ error: "\u6A94\u6848\u904E\u5927\uFF08\u4E0A\u9650\u7D04 2 MB\uFF09" }, 413);
-        const base = (c.env.PORTAL_UPLOAD_GITEA ?? "").replace(/\/$/, "");
-        const repo = c.env.PORTAL_UPLOAD_REPO ?? "";
-        let res;
-        try {
-          res = await fetch(`${base}/api/v1/repos/${repo}/contents/docs/${encodeURIComponent(filename)}`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `token ${c.env.PORTAL_UPLOAD_TOKEN}`
-            },
-            body: JSON.stringify({
-              content: contentB64,
-              // commit 訊息帶上傳者（display_name 非機密），收件溯源用；不進任何內容
-              message: `portal \u4E0A\u50B3\uFF1Adocs/${filename}\uFF08${auth.user.values.display_name ?? "portal user"}\uFF09`
-            })
-          });
-        } catch (e) {
-          return c.json({ error: `\u77E5\u8B58\u5EAB\u6536\u4EF6\u670D\u52D9\u4E0D\u53EF\u9054\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
-        }
-        if (res.status === 409 || res.status === 422) {
-          return c.json({ error: "\u540C\u540D\u6587\u4EF6\u5DF2\u5B58\u5728\uFF0C\u8ACB\u6539\u6A94\u540D\u5F8C\u91CD\u50B3" }, 409);
-        }
-        if (!res.ok) {
-          return c.json({ error: `\u77E5\u8B58\u5EAB\u6536\u4EF6\u5931\u6557\uFF08HTTP ${res.status}\uFF09` }, 502);
-        }
-        return c.json({ success: true, filename, path: `docs/${filename}` });
+        const card = uploadToCard(body2?.filename, body2?.content_b64);
+        if ("error" in card) return c.json({ error: card.error }, card.status);
+        const asked = typeof body2?.library === "string" ? body2.library.trim() : "";
+        if (asked && !/^[A-Za-z0-9_-]{1,64}$/.test(asked)) return c.json({ error: "\u5EAB\u540D\u4E0D\u80FD\u7528" }, 400);
+        const library = asked || libraries.find((l) => l !== "*") || "general";
+        if (!canReadLibrary(libraries, library)) return c.json({ error: `\u4F60\u6C92\u6709\u300C${library}\u300D\u9019\u500B\u5EAB\u7684\u6B0A\u9650\uFF0C\u4E0D\u80FD\u653E\u8CC7\u6599\u9032\u53BB` }, 403);
+        const denied = await checkLibraryWrite(c.env, auth.user, library);
+        if (denied) return c.json(denied.body, denied.status);
+        const graph = await getTenantWorkflowGraph(c.env, "rag_ingest_card");
+        if (!graph) return c.json({ error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u88DD\u597D\u6536\u8CC7\u6599\u7684\u6D41\u7A0B\uFF0C\u66AB\u6642\u6536\u4E0D\u4E86\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 404);
+        const tenant2 = knowledgeOwner(c.env);
+        const result = await executeWebhookGraph(
+          c.env,
+          graph,
+          { ...card, library, machine: "portal", machine_label: `Portal \u4E0A\u50B3\uFF08${auth.user.values.display_name ?? "\u5E33\u865F"}\uFF09` },
+          "rag_ingest_card",
+          tenant2,
+          c.executionCtx
+        );
+        if (!result.success) return c.json({ error: `\u6C92\u6536\u9032\u53BB\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\uFF08${result.error ?? "\u6536\u5361\u6D41\u7A0B\u5931\u6557"}\uFF09` }, 502);
+        return c.json({ success: true, filename: card.path.split("/").pop(), page_name: card.page_name, library });
       })
     );
     portalDataRouter.get(
