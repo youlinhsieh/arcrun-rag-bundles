@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.419",
- "fingerprint": "87b735e35de99d870d87585d7a4de248d81a9d49a24f460b1a4e6b0d9041aced",
+ "release": "1.4.420",
+ "fingerprint": "586ba7a511a67bf0cbf8ba4ef66676ab255e725ac8f9605f65e9c1fbc10eddda",
  "built": "2026-12-11",
- "source": "Arcrun@2aa4694c73cf",
+ "source": "Arcrun@d31ec4682376",
  "daemon": {
   "version": "0.18.139",
   "built": "20261208-2210",
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2755312,
+   "js_bytes": 2755764,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -284,10 +284,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "8f1800a21a757a0567ffee43fb3050d31c2e5fe3",
-   "source_content_sha256": "e1b5382c2e0f1cda557f7a5de9cf088486c4cd2b8644dcf4f0bdbc04a4b4042f",
-   "sha256": "e1b5382c2e0f1cda557f7a5de9cf088486c4cd2b8644dcf4f0bdbc04a4b4042f",
-   "bytes": 2755312
+   "source_commit": "576c888e57f3ef9f5a2711d3cfb07751253b4268",
+   "source_content_sha256": "748ed90b1ee40bc4d0b6ecf84d36015a924daa6bc3321d322bd83eb4798d3860",
+   "sha256": "748ed90b1ee40bc4d0b6ecf84d36015a924daa6bc3321d322bd83eb4798d3860",
+   "bytes": 2755764
   },
   {
    "name": "arcrun-date-ops",
@@ -1057,7 +1057,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 2755312,
+   "js_bytes": 2755764,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1108,8 +1108,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "8f1800a21a757a0567ffee43fb3050d31c2e5fe3",
-   "source_content_sha256": "e1b5382c2e0f1cda557f7a5de9cf088486c4cd2b8644dcf4f0bdbc04a4b4042f",
+   "source_commit": "576c888e57f3ef9f5a2711d3cfb07751253b4268",
+   "source_content_sha256": "748ed90b1ee40bc4d0b6ecf84d36015a924daa6bc3321d322bd83eb4798d3860",
    "first_install": true
   },
   {
@@ -2022,9 +2022,9 @@
   }
  ],
  "installer": {
-  "version": "1.0.127"
+  "version": "1.0.130"
  },
  "payload_fingerprint": "565f58d013ff476663c83d136938a38f8ca63dc9f620c330a961fe9f9a572c03",
  "fingerprint_daemon": "0.18.139",
- "fingerprint_apps": "b9465e57582b3c2d04efb211bd17afbb7817adb55d3f1f72fb0b571b6852594e"
+ "fingerprint_apps": "8bc8d705c09e538cb10763df9da852b5bfdeb23c5fedd8c11e678063d8fa1de0"
 }

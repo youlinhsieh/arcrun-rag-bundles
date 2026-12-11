@@ -4257,7 +4257,7 @@ var init_code_node_baseline = __esm({
           code_nodes: 37
         },
         kanban: {
-          version: "0.9.29",
+          version: "0.9.30",
           code_nodes: 17
         },
         notes: {
@@ -4482,6 +4482,7 @@ var init_kbdb_write_retry = __esm({
 });
 
 // cypher-executor/src/routes/kbdb-proxy.ts
+import { AsyncLocalStorage } from "node:async_hooks";
 function kbdbBase(env) {
   const base = kbdbBaseUrl(env);
   let headers = { "Content-Type": "application/json" };
@@ -4497,7 +4498,8 @@ function isKbdbBusy(res) {
 }
 async function timedFetch(url, init) {
   const t0 = Date.now();
-  const res = await kbdbFetchRaw(url, { ...init, headers: { ...bookmarkHeader(), ...init?.headers } });
+  const prio = priorityAls.getStore();
+  const res = await kbdbFetchRaw(url, { ...init, headers: { ...bookmarkHeader(), ...init?.headers, ...prio ? { "X-Arcrun-Priority": prio } : {} } });
   rememberBookmark(res);
   upstreamMeta.set(res, { ms: Date.now() - t0, attempts: 1 });
   return res;
@@ -4626,7 +4628,7 @@ function treePost(path) {
     return relay(res);
   };
 }
-var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, BATCH_WRITE_MAX, idPath;
+var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, priorityAls, BATCH_WRITE_MAX, idPath;
 var init_kbdb_proxy = __esm({
   "cypher-executor/src/routes/kbdb-proxy.ts"() {
     "use strict";
@@ -4640,6 +4642,12 @@ var init_kbdb_proxy = __esm({
     NEED_KEY = { error: "\u7F3A\u5C11 X-Arcrun-API-Key header" };
     READ_RETRY_MS = 300;
     upstreamMeta = /* @__PURE__ */ new WeakMap();
+    priorityAls = new AsyncLocalStorage();
+    kbdbProxyRouter.use("*", async (c, next) => {
+      const p = c.req.header("X-Arcrun-Priority")?.trim().toLowerCase();
+      if (p === "background") return priorityAls.run("background", () => next());
+      return next();
+    });
     kbdbProxyRouter.post("/kbdb/templates", async (c) => {
       const owner = tenant(c);
       if (!owner) return c.json(NEED_KEY, 401);
@@ -21836,7 +21844,7 @@ var init_portal_actor = __esm({
 });
 
 // cypher-executor/src/lib/kbdb-trace.ts
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 function withKbdbTrace(fn) {
   const marks = [];
   return als.run(marks, async () => ({ value: await fn(), marks }));
@@ -21909,7 +21917,7 @@ var als, isolateFirstSeen;
 var init_kbdb_trace = __esm({
   "cypher-executor/src/lib/kbdb-trace.ts"() {
     "use strict";
-    als = new AsyncLocalStorage();
+    als = new AsyncLocalStorage2();
     isolateFirstSeen = 0;
   }
 });
@@ -24688,7 +24696,7 @@ var init_self_dispatch = __esm({
 });
 
 // cypher-executor/src/lib/bg-dispatch.ts
-import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
 function hex4(buf) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -24781,7 +24789,7 @@ var init_bg_dispatch = __esm({
     BG_SIG_TTL_SEC = 60;
     DOMAIN2 = "arcrun-bg-run-v1";
     enc4 = new TextEncoder();
-    chainStore = new AsyncLocalStorage2();
+    chainStore = new AsyncLocalStorage3();
   }
 });
 
@@ -25237,7 +25245,7 @@ var init_endpoints = __esm({
 });
 
 // cypher-executor/src/lib/kbdb-transport.ts
-import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
+import { AsyncLocalStorage as AsyncLocalStorage4 } from "node:async_hooks";
 function off(v) {
   return /^(http|0|off|false|no)$/i.test(String(v ?? "").trim());
 }
@@ -25277,7 +25285,7 @@ var init_kbdb_transport = __esm({
   "cypher-executor/src/lib/kbdb-transport.ts"() {
     "use strict";
     init_endpoints();
-    als2 = new AsyncLocalStorage3();
+    als2 = new AsyncLocalStorage4();
     BINDING_HOST = "https://kbdb";
     viaBinding = /* @__PURE__ */ new WeakSet();
   }
