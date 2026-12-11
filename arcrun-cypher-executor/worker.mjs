@@ -2628,6 +2628,48 @@ var init_credential_verify = __esm({
   }
 });
 
+// cypher-executor/src/lib/kbdb-busy.ts
+function isKbdbBusyStatus(status) {
+  return status === void 0 || status === 429 || status >= 500;
+}
+function isOverloadText(text) {
+  return OVERLOAD_RE.test(text);
+}
+function kbdbBusyResponse() {
+  return new Response(
+    JSON.stringify({ success: false, error: "kbdb_busy", retryable: true, message: KBDB_BUSY_MESSAGE }),
+    { status: 503, headers: { "Content-Type": "application/json", "Retry-After": KBDB_BUSY_RETRY_AFTER } }
+  );
+}
+function kbdbBusyJson(c) {
+  c.header("Retry-After", KBDB_BUSY_RETRY_AFTER);
+  return c.json({ success: false, error: "kbdb_busy", retryable: true, message: KBDB_BUSY_MESSAGE }, 503);
+}
+async function relayKbdbFailure(res) {
+  if (isKbdbBusyStatus(res.status)) {
+    await res.body?.cancel().catch(() => void 0);
+    return kbdbBusyResponse();
+  }
+  if (res.status === 400) {
+    const text = await res.text().catch(() => "");
+    if (isOverloadText(text)) return kbdbBusyResponse();
+    return new Response(text, { status: 400, headers: { "Content-Type": "application/json" } });
+  }
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
+}
+function isKbdbBusyFailureText(text) {
+  return /kbdb_busy|d1_overloaded|D1 DB is overloaded|知識庫(的資料庫)?(過載|這一刻太忙|忙)/i.test(text);
+}
+var KBDB_BUSY_RETRY_AFTER, KBDB_BUSY_MESSAGE, OVERLOAD_RE;
+var init_kbdb_busy = __esm({
+  "cypher-executor/src/lib/kbdb-busy.ts"() {
+    "use strict";
+    KBDB_BUSY_RETRY_AFTER = "10";
+    KBDB_BUSY_MESSAGE = "\u77E5\u8B58\u5EAB\u5FD9\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66\u3002\u4F60\u7684\u8CC7\u6599\u6C92\u6709\u907A\u5931\uFF0C\u4E5F\u4E0D\u7528\u91CD\u65B0\u767B\u5165\u3002";
+    OVERLOAD_RE = /overloaded|too many resources|resource(s)? consumed|network connection lost|storage operation exceeded|internal error while starting up/i;
+  }
+});
+
 // cypher-executor/src/lib/builtin-credentials.ts
 var ENGINE_BUILTIN_CREDENTIALS, isEngineBuiltinCredential;
 var init_builtin_credentials = __esm({
@@ -4377,45 +4419,6 @@ var init_kbdb_caller = __esm({
       codeFingerprint: "cypher-code-fingerprint"
     };
     KBDB_ESSENTIAL_HEADER = "X-Arcrun-Essential";
-  }
-});
-
-// cypher-executor/src/lib/kbdb-busy.ts
-function isKbdbBusyStatus(status) {
-  return status === void 0 || status === 429 || status >= 500;
-}
-function isOverloadText(text) {
-  return OVERLOAD_RE.test(text);
-}
-function kbdbBusyResponse() {
-  return new Response(
-    JSON.stringify({ success: false, error: "kbdb_busy", retryable: true, message: KBDB_BUSY_MESSAGE }),
-    { status: 503, headers: { "Content-Type": "application/json", "Retry-After": KBDB_BUSY_RETRY_AFTER } }
-  );
-}
-function kbdbBusyJson(c) {
-  c.header("Retry-After", KBDB_BUSY_RETRY_AFTER);
-  return c.json({ success: false, error: "kbdb_busy", retryable: true, message: KBDB_BUSY_MESSAGE }, 503);
-}
-async function relayKbdbFailure(res) {
-  if (isKbdbBusyStatus(res.status)) {
-    await res.body?.cancel().catch(() => void 0);
-    return kbdbBusyResponse();
-  }
-  if (res.status === 400) {
-    const text = await res.text().catch(() => "");
-    if (isOverloadText(text)) return kbdbBusyResponse();
-    return new Response(text, { status: 400, headers: { "Content-Type": "application/json" } });
-  }
-  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } });
-}
-var KBDB_BUSY_RETRY_AFTER, KBDB_BUSY_MESSAGE, OVERLOAD_RE;
-var init_kbdb_busy = __esm({
-  "cypher-executor/src/lib/kbdb-busy.ts"() {
-    "use strict";
-    KBDB_BUSY_RETRY_AFTER = "10";
-    KBDB_BUSY_MESSAGE = "\u77E5\u8B58\u5EAB\u5FD9\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66\u3002\u4F60\u7684\u8CC7\u6599\u6C92\u6709\u907A\u5931\uFF0C\u4E5F\u4E0D\u7528\u91CD\u65B0\u767B\u5165\u3002";
-    OVERLOAD_RE = /overloaded|too many resources|resource(s)? consumed|network connection lost|storage operation exceeded|internal error while starting up/i;
   }
 });
 
@@ -16855,9 +16858,9 @@ function edgeLabel(type, edge) {
       return type;
   }
 }
-function buildFlowSteps(nodes, edges, lastRun) {
+function buildFlowSteps(nodes, edges, lastRun2) {
   const order = topoOrder(nodes, edges);
-  const failed = lastRun?.verdict === "failed" ? lastRun.failed_step ?? null : null;
+  const failed = lastRun2?.verdict === "failed" ? lastRun2.failed_step ?? null : null;
   const downstream = failed ? reachableFrom(failed, edges) : /* @__PURE__ */ new Set();
   const onFailTargets = new Set(edges.filter((e) => e.type === "ON_FAIL" && e.from === failed).map((e) => e.to));
   return order.map((n) => {
@@ -23139,20 +23142,20 @@ ${securityText(scan)}`],
   const requestStart = subrequestCount();
   const spent = () => subrequestCount() - requestStart;
   if (existing && existing.content_hash === contentHash2 && existing.status === "active") {
-    const ensured5 = await ensureAppRecipes(env, wantedRecipes, ulCtx);
-    if (!ensured5.ok) {
+    const ensured6 = await ensureAppRecipes(env, wantedRecipes, ulCtx);
+    if (!ensured6.ok) {
       return {
         ok: false,
         step: "\u5099\u9F4A\u9700\u8981\u7684 recipe",
-        errors: [ensured5.error],
+        errors: [ensured6.error],
         hint: "\u9019\u500B App \u9700\u8981\u7684 recipe \u5BEB\u4E0D\u9032\u9019\u53F0\u5BE6\u4F8B\u3002\u7A0D\u7B49\u4E00\u5206\u9418\u518D\u6309\u4E00\u6B21\uFF1B\u4E00\u76F4\u5931\u6557\u5C31\u628A\u9019\u53E5\u8A71\u56DE\u5831\u7D66\u7BA1\u7406\u8005\u3002"
       };
     }
     const credCheck2 = await findMissingCredentials(env, tenant2, wantedCreds);
     await flushUl();
     const needs2 = {
-      recipes_installed: ensured5.installed,
-      ...ensured5.kept.length ? { kept_user_changes: ensured5.kept } : {},
+      recipes_installed: ensured6.installed,
+      ...ensured6.kept.length ? { kept_user_changes: ensured6.kept } : {},
       missing_credentials: credCheck2.missing,
       ...credCheck2.checked ? {} : { credentials_check_failed: true }
     };
@@ -23180,10 +23183,10 @@ ${securityText(scan)}`],
       label: String(r.canonical_id ?? ""),
       cost: 3,
       run: async () => {
-        const ensured5 = await ensureAppRecipes(env, [r], ulCtx);
-        if (!ensured5.ok) throw new Error(ensured5.error);
-        recipesInstalled = recipesInstalled.concat(ensured5.installed);
-        keptUserChanges.push(...ensured5.kept);
+        const ensured6 = await ensureAppRecipes(env, [r], ulCtx);
+        if (!ensured6.ok) throw new Error(ensured6.error);
+        recipesInstalled = recipesInstalled.concat(ensured6.installed);
+        keptUserChanges.push(...ensured6.kept);
         await flushUl();
       }
     });
@@ -23515,6 +23518,9 @@ async function runAppAction(env, tenant2, appId, action, payload, ctx, prefetch)
   else await verdict;
   if (!result.success) {
     const gate = checkEngineMin(app2.declared?.engine_min, env.ARCRUN_BUNDLE_VERSION);
+    if (isKbdbBusyFailureText(String(result.error ?? ""))) {
+      return { ok: false, status: 503, error: KBDB_BUSY_MESSAGE, busy: true, timing };
+    }
     return {
       ok: false,
       status: 502,
@@ -23598,6 +23604,7 @@ var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
+    init_kbdb_busy();
     init_builtin_credentials();
     init_app_portal_reads();
     init_builtin_ids();
@@ -34476,3671 +34483,712 @@ var init_update_center = __esm({
   }
 });
 
-// cypher-executor/src/routes/portal.ts
-function portalTenant(env) {
-  return accountTenant(env);
-}
-function portalNamespace(env) {
-  return `${accountTenant(env)}::portal`;
-}
-function sessionTtl(env) {
-  const n = Number.parseInt(env.PORTAL_SESSION_TTL ?? "", 10);
-  return Number.isFinite(n) && n >= 60 ? n : DEFAULT_SESSION_TTL;
-}
-async function mintPortalSession(env, recordId) {
-  const token = randomHex3(32);
-  const ttl = sessionTtl(env);
-  await ephemeralPut(env, {
-    template: SESSION_TEMPLATE2,
-    slots: ["record_id"],
-    hashField: "token_hash",
-    rawKey: token,
-    values: { record_id: recordId },
-    ttlSeconds: ttl,
-    fresh: true
-  });
-  return { token, expires_in: ttl };
-}
-function bearerToken(c) {
-  const auth = c.req.header("authorization") ?? "";
-  return auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? null;
-}
-async function kbdbFetch2(env, path, init, opts) {
-  const { base, headers } = kbdbBase(env);
-  const baseHeaders = opts?.essential ? withEssential(headers) : headers;
-  let res;
-  const tTrace = Date.now();
-  try {
-    res = await kbdbFetchRaw(`${base}${path}`, { ...init, headers: { ...bookmarkHeader(), ...baseHeaders, ...init?.headers } });
-  } catch (e) {
-    throw new KbdbError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
-  }
-  noteKbdbCall(init?.method ?? "GET", path, tTrace, res);
-  rememberBookmark(res);
-  return res;
-}
-async function aiPercentNow(env) {
-  const now2 = Date.now();
-  return aiPercentToday(await getCfMonth(env, now2), now2) ?? void 0;
-}
-async function run(c, fn) {
-  try {
-    return await fn();
-  } catch (e) {
-    if (e instanceof AuthStorePropagatingError) {
-      return c.json({ error: e.message, code: "auth_store_propagating" }, 503);
-    }
-    const origin2 = new URL(c.req.url).origin;
-    if (e instanceof AuthStoreWriteError) {
-      const { body: body2, status } = portalErrorBody(origin2, "auth_store_not_writable", { advanced: e.message });
-      return c.json(body2, status);
-    }
-    if (e instanceof TenantUnresolvedError) {
-      const { body: body2, status } = portalErrorBody(origin2, e.code, { advanced: e.message });
-      return c.json(body2, status);
-    }
-    if (e instanceof KbdbError) {
-      if (e.status !== 0 && isKbdbBusyStatus(e.status)) {
-        console.warn("[portal] kbdb busy:", e.message);
-        return kbdbBusyJson(c);
-      }
-      return c.json({ error: `KBDB \u4E0D\u53EF\u9054\u6216\u56DE\u932F\uFF1A${e.message}` }, 502);
-    }
-    throw e;
-  }
-}
-function honestStop(c, code, advanced) {
-  const { body: body2, status } = portalErrorBody(new URL(c.req.url).origin, code, advanced ? { advanced } : void 0);
-  return c.json(body2, status);
-}
-async function ensurePortalTemplates(env) {
-  const created = [];
-  const existing = [];
-  const errors = [];
-  for (const seed of PORTAL_TEMPLATE_SEEDS) {
-    try {
-      const got = await kbdbFetch2(env, `/templates/${encodeURIComponent(seed.name)}`, void 0, { essential: true });
-      if (got.ok) {
-        const body2 = await got.json().catch(() => null);
-        const tpl = body2?.template;
-        if (tpl?.id && tpl.slots_json) {
-          let currentSlots = [];
-          try {
-            const parsed = JSON.parse(tpl.slots_json);
-            if (Array.isArray(parsed)) currentSlots = parsed.filter((s) => typeof s === "string");
-          } catch {
-          }
-          const missing = seed.slots.filter((s) => !currentSlots.includes(s));
-          if (missing.length > 0) {
-            const patched = await kbdbFetch2(env, `/templates/${encodeURIComponent(tpl.id)}`, {
-              method: "PATCH",
-              body: JSON.stringify({ slots: [...currentSlots, ...missing] })
-            }, { essential: true });
-            if (!patched.ok) throw new KbdbError(`PATCH /templates/${seed.name} \u88DC slots \u2192 ${patched.status}`);
-          }
-        }
-        existing.push(seed.name);
-        continue;
-      }
-      if (got.status !== 404) throw new KbdbError(`GET /templates/${seed.name} \u2192 ${got.status}`);
-      const res = await kbdbFetch2(env, "/templates", {
-        method: "POST",
-        body: JSON.stringify({
-          name: seed.name,
-          slots: seed.slots,
-          description: seed.description,
-          created_by: seed.created_by
-        })
-      }, { essential: true });
-      if (!res.ok) throw new KbdbError(`POST /templates ${seed.name} \u2192 ${res.status}`);
-      created.push(seed.name);
-    } catch (e) {
-      errors.push(`${seed.name}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  return { created, existing, errors };
-}
-function authUserToRecord(u) {
-  return {
-    record_id: u.id,
-    template_id: USER_TEMPLATE,
-    values: {
-      email: u.email,
-      display_name: u.display_name,
-      status: u.status,
-      role: u.role,
-      password_hash: u.password_hash,
-      libraries: JSON.stringify(u.libraries ?? []),
-      created_at: u.created_at,
-      updated_at: u.updated_at
-    }
-  };
-}
-function recordValuesToAuthUser(id, v) {
-  return {
-    id,
-    email: (v.email ?? "").toLowerCase(),
-    display_name: v.display_name ?? "",
-    status: v.status ?? "active",
-    role: v.role ?? "user",
-    libraries: parseLibraries(v.libraries),
-    password_hash: v.password_hash ?? "",
-    created_at: v.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
-    updated_at: v.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-async function promoteToKbdb(env, rec) {
-  try {
-    const email = (rec.values.email ?? "").toLowerCase();
-    if (!email) return null;
-    const already = await findKbdbUserRecordId(env, email);
-    if (already) return already;
-    const recordId = await createKbdbUserRecord(env, email, {
-      display_name: rec.values.display_name ?? "",
-      status: rec.values.status ?? "active",
-      role: rec.values.role ?? "user",
-      libraries: rec.values.libraries ?? "[]",
-      created_at: rec.values.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
-      updated_at: rec.values.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
-    });
-    if (rec.values.password_hash) await setPortalPasswordHash(env, recordId, rec.values.password_hash);
-    return recordId;
-  } catch {
-    return null;
-  }
-}
-async function findUserRecordId(env, email) {
-  const inKbdb = await findKbdbUserRecordId(env, email);
-  if (inKbdb) return inKbdb;
-  return findAuthUserByEmail(env, email)?.id ?? null;
-}
-async function findKbdbHeadEntry(env, email) {
-  const ns = portalNamespace(env);
-  const params = new URLSearchParams({
-    page_name: email,
-    template: USER_HEAD_TEMPLATE,
-    owner_id: ns,
-    limit: "1"
-  });
-  const res = await kbdbFetch2(env, `/entries?${params.toString()}`, void 0, { essential: true });
-  if (!res.ok) throw new KbdbError(`head entry \u67E5\u627E \u2192 ${res.status}`);
-  const body2 = await res.json();
-  const head = body2.entries?.[0];
-  if (!head) return null;
-  return { id: head.id ?? null, content: head.content ?? null };
-}
-async function findKbdbUserRecordId(env, email) {
-  return (await findKbdbHeadEntry(env, email))?.content ?? null;
-}
-async function findLiveUserRecordId(env, email) {
-  const head = await findKbdbHeadEntry(env, email);
-  if (head?.content) {
-    const rec = await getRecordById(env, head.content);
-    if (rec) return head.content;
-    await dropKbdbHeadEntry(env, head);
-  }
-  return findAuthUserByEmail(env, email)?.id ?? null;
-}
-async function dropKbdbHeadEntry(env, head) {
-  if (!head.id) return;
-  try {
-    const r = await kbdbFetch2(env, `/entries/${encodeURIComponent(head.id)}`, { method: "DELETE" }, { essential: true });
-    releaseBody(r);
-  } catch {
-  }
-}
-async function getRecordById(env, recordId) {
-  if (isAuthStoreId(recordId)) {
-    const u = findAuthUserById(env, recordId);
-    return u ? authUserToRecord(u) : null;
-  }
-  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, void 0, { essential: true });
-  if (res.status === 404) {
-    releaseBody(res);
-    return null;
-  }
-  if (!res.ok) {
-    releaseBody(res);
-    throw new KbdbError(`GET /records/${recordId} \u2192 ${res.status}`);
-  }
-  const body2 = await res.json();
-  return body2.record ?? null;
-}
-async function patchRecordValues(env, recordId, values) {
-  authCacheClear();
-  try {
-    return await patchRecordValuesRaw(env, recordId, values);
-  } finally {
-    authCacheClear();
-  }
-}
-async function patchRecordValuesRaw(env, recordId, values) {
-  if (isAuthStoreId(recordId)) {
-    let updated = null;
-    await mutateAuthStore(env, (data) => {
-      const idx = data.users.findIndex((u) => u.id === recordId);
-      if (idx < 0) throw new KbdbError(`\u8A8D\u8B49\u5132\u5B58\u627E\u4E0D\u5230\u5E33\u865F ${recordId}`);
-      const merged = { ...authUserToRecord(data.users[idx]).values, ...values };
-      updated = recordValuesToAuthUser(recordId, merged);
-      data.users[idx] = updated;
-    });
-    if (!updated) throw new KbdbError(`\u8A8D\u8B49\u5132\u5B58\u66F4\u65B0\u5931\u6557 ${recordId}`);
-    return authUserToRecord(updated);
-  }
-  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, {
-    method: "PATCH",
-    body: JSON.stringify({ values })
-  }, { essential: true });
-  if (!res.ok) throw new KbdbError(`PATCH /records/${recordId} \u2192 ${res.status}`);
-  const body2 = await res.json();
-  if (!body2.record) throw new KbdbError(`PATCH /records/${recordId} \u56DE\u61C9\u7F3A record`);
-  return body2.record;
-}
-async function deleteKbdbRecord(env, recordId) {
-  authCacheClear();
-  try {
-    return await deleteKbdbRecordRaw(env, recordId);
-  } finally {
-    authCacheClear();
-  }
-}
-async function deleteKbdbRecordRaw(env, recordId) {
-  if (isAuthStoreId(recordId)) {
-    let found = false;
-    await mutateAuthStore(env, (data) => {
-      const idx = data.users.findIndex((u) => u.id === recordId);
-      if (idx >= 0) {
-        data.users.splice(idx, 1);
-        found = true;
-      }
-    });
-    return found;
-  }
-  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, { method: "DELETE" }, { essential: true });
-  if (res.status === 404) return false;
-  if (!res.ok) throw new KbdbError(`DELETE /records/${recordId} \u2192 ${res.status}`);
-  return true;
-}
-function daemonActiveKey(env) {
-  return `${portalTenant(env)}:portal:daemon_active_libs`;
-}
-async function markDaemonLibraryActive(env, library) {
-  try {
-    const names = /* @__PURE__ */ new Set();
-    const raw2 = await env.WEBHOOKS.get(daemonActiveKey(env), "text");
-    if (raw2) {
-      for (const n of JSON.parse(raw2)) {
-        const s = String(n ?? "").trim();
-        if (s) names.add(s);
-      }
-    }
-    names.add(library);
-    await env.WEBHOOKS.put(daemonActiveKey(env), JSON.stringify([...names]), { expirationTtl: 172800 });
-  } catch {
-  }
-}
-async function listRecordsByTemplate(env, template) {
-  if (template === USER_TEMPLATE) {
-    let fromKbdb = [];
-    try {
-      fromKbdb = await listKbdbRecordsByTemplate(env, template);
-    } catch {
-      fromKbdb = [];
-    }
-    const seen = new Set(fromKbdb.map((r) => (r.values.email ?? "").toLowerCase()));
-    const fromLegacy = readAuthStore(env).users.map(authUserToRecord).filter((r) => !seen.has((r.values.email ?? "").toLowerCase()));
-    return [...fromKbdb, ...fromLegacy];
-  }
-  return listKbdbRecordsByTemplate(env, template);
-}
-async function listKbdbRecordsByTemplate(env, template) {
-  const ns = portalNamespace(env);
-  const res = await kbdbFetch2(env, `/records/by-template/${encodeURIComponent(template)}?owner_id=${encodeURIComponent(ns)}`);
-  if (!res.ok) {
-    releaseBody(res);
-    throw new KbdbError(`GET /records/by-template/${template} \u2192 ${res.status}`);
-  }
-  const body2 = await res.json();
-  return body2.records ?? [];
-}
-async function createKbdbUserRecord(env, email, values) {
-  const ns = portalNamespace(env);
-  const res = await kbdbFetch2(env, "/records", {
-    method: "POST",
-    body: JSON.stringify({ template: USER_TEMPLATE, owner_id: ns, values: { ...values, email } })
-  }, { essential: true });
-  if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_user\uFF09\u2192 ${res.status}`);
-  const body2 = await res.json();
-  const recordId = body2.record?.record_id;
-  if (!recordId) throw new KbdbError("POST /records \u56DE\u61C9\u7F3A record_id");
-  const head = await kbdbFetch2(env, "/entries", {
-    method: "POST",
-    body: JSON.stringify({ template: USER_HEAD_TEMPLATE, page_name: email, content: recordId, owner_id: ns })
-  }, { essential: true });
-  if (!head.ok) throw new KbdbError(`head entry \u5EFA\u7ACB\u5931\u6557\uFF08record ${recordId} \u5DF2\u5EFA\uFF0C\u9700\u4EBA\u5DE5\u6536\u62FE\uFF09\u2192 ${head.status}`);
-  return recordId;
-}
-async function createPortalUser(env, input, tokenOverride) {
-  if (!authStoreWritable(env, tokenOverride)) {
-    throw new AuthStoreWriteError(
-      "\u9019\u53F0\u5BE6\u4F8B\u76EE\u524D\u5BEB\u4E0D\u9032\u8A8D\u8B49\u5132\u5B58\uFF08\u7F3A\u53EF\u7528\u7684 Cloudflare \u5BEB\u5165\u6191\u8B49\uFF09\u3002\u5B89\u88DD\u7CBE\u9748\u5EFA\u7ACB\u5E33\u865F\u6642\u6703\u81EA\u52D5\u5E36\u4E0A\uFF1B\u5B89\u88DD\u5B8C\u4E4B\u5F8C\u8981\u65B0\u589E\u5E33\u865F\uFF0C\u9700\u8981\u5BE6\u4F8B\u8A2D\u5B9A CF_SECRETS_API_TOKEN\uFF08\u8ACB\u56DE\u5831\u652F\u63F4\uFF09\u3002"
-    );
-  }
-  const now2 = (/* @__PURE__ */ new Date()).toISOString();
-  const recordId = await createKbdbUserRecord(env, input.email.toLowerCase(), {
-    display_name: input.display_name,
-    status: "active",
-    role: input.role,
-    libraries: JSON.stringify(input.libraries),
-    created_at: now2,
-    updated_at: now2
-  });
-  try {
-    await setPortalPasswordHash(env, recordId, input.password_hash, tokenOverride);
-  } catch (e) {
-    await deleteKbdbRecord(env, recordId).catch(() => {
-    });
-    try {
-      const head = await findKbdbHeadEntry(env, input.email.toLowerCase());
-      if (head && head.content === recordId) await dropKbdbHeadEntry(env, head);
-    } catch {
-    }
-    throw e;
-  }
-  return recordId;
-}
-function parseLibraries(raw2) {
-  if (!raw2) return [];
-  try {
-    const arr = JSON.parse(raw2);
-    if (Array.isArray(arr) && arr.every((x) => typeof x === "string")) return arr;
-  } catch {
-  }
-  return [];
-}
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
-}
-function isValidLibraryName(name) {
-  return /^(\*|[A-Za-z0-9_-]{1,64})$/.test(name);
-}
-function validLibrariesInput(libs) {
-  return Array.isArray(libs) && libs.length > 0 && libs.every((x) => typeof x === "string" && isValidLibraryName(x));
-}
-async function countLiveAccounts(env) {
-  const users = await listRecordsByTemplate(env, USER_TEMPLATE);
-  return users.filter((u) => (u.values.status ?? "") !== "removed").length;
-}
-function toPublicUser(rec) {
-  const v = rec.values;
-  return {
-    record_id: rec.record_id,
-    email: v.email ?? "",
-    display_name: v.display_name ?? "",
-    status: v.status ?? "",
-    role: v.role ?? "",
-    libraries: parseLibraries(v.libraries),
-    groups: parseGroups(v.groups),
-    created_at: v.created_at ?? "",
-    updated_at: v.updated_at ?? ""
-  };
-}
-function inactiveMessage(status) {
-  return status === "removed" ? "\u5E33\u865F\u5DF2\u88AB\u79FB\u51FA\u9019\u53F0\u77E5\u8B58\u5EAB\uFF0C\u4E0D\u80FD\u518D\u767B\u5165\u2014\u2014\u5982\u6709\u7591\u554F\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" : "\u5E33\u865F\u5DF2\u505C\u7528";
-}
-function auditWho(user) {
-  return { actorId: user.recordId, actor: (user.values.email ?? "") || (user.values.display_name ?? "") };
-}
-async function requirePortalUser(c, onSessionFound) {
-  const token = bearerToken(c);
-  if (!token) return { ok: false, res: c.json({ error: "\u672A\u767B\u5165" }, 401) };
-  if (token.startsWith(DAEMON_USER_KEY_PREFIX)) return requireByDaemonKey(c, token);
-  const cacheMs = authCacheWindow(c.env);
-  const hit = authCacheGet(token, cacheMs);
-  if (hit) {
-    onSessionFound?.();
-    return { ok: true, user: { token, recordId: hit.recordId, values: hit.values } };
-  }
-  const startedGen = authCacheGeneration();
-  const sessFollow = await ephemeralGetFollow(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token, follow: "record_id" });
-  const sess = sessFollow?.values ?? null;
-  if (!sess) return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
-  onSessionFound?.();
-  const recordId = sess.record_id;
-  if (!recordId) {
-    await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
-    return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
-  }
-  const joined = sessFollow?.followed;
-  let rec = joined && joined.record_id === recordId && !isAuthStoreId(recordId) ? joined : await getRecordById(c.env, recordId);
-  if (!rec && await hydrateFromAccelerator(c.env)) {
-    rec = await getRecordById(c.env, recordId);
-  }
-  if (!rec) {
-    if (await authStoreRecentlyWritten(c.env)) {
-      return {
-        ok: false,
-        res: c.json(
-          {
-            error: "\u8A8D\u8B49\u8CC7\u6599\u6B63\u5728\u66F4\u65B0\u4E2D\uFF08Cloudflare \u6B63\u5728\u92EA\u958B\u65B0\u7248\u672C\uFF09\uFF0C\u8ACB\u7A0D\u5019\u5E7E\u79D2\u518D\u8A66\u2014\u2014\u4F60\u4E26\u6C92\u6709\u88AB\u767B\u51FA\u3002",
-            code: "auth_store_propagating"
-          },
-          503
-        )
-      };
-    }
-    return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
-  }
-  if ((rec.values.status ?? "") !== "active") {
-    await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
-    return { ok: false, res: c.json({ error: inactiveMessage(rec.values.status) }, 403) };
-  }
-  const sessExp = Number(sess.exp);
-  const values = await withEffectiveLibraries(c.env, rec.values);
-  authCacheSet(token, { sessExp: Number.isFinite(sessExp) ? sessExp : Infinity, recordId, values }, startedGen, cacheMs);
-  return { ok: true, user: { token, recordId, values } };
-}
-function daemonKeyMayUse(method, pathname) {
-  if (!DAEMON_KEY_PORTAL_PATHS.test(pathname)) return "not_for_this_route";
-  const m = method.toUpperCase();
-  if (DAEMON_KEY_BLOCKED.some((b) => b.method === m && b.path.test(pathname))) return "browser_login_required";
-  return "ok";
-}
-async function requireByDaemonKey(c, token) {
-  const reconnect = (reason, status = 401) => ({
-    ok: false,
-    res: c.json(
-      { error: "\u540C\u6B65\u6191\u8B49\u5DF2\u5931\u6548\u6216\u5E33\u865F\u5DF2\u4E0D\u80FD\u4F7F\u7528\uFF0C\u8ACB\u5728\u5C0F\u5E6B\u624B\u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\u3002", code: "reconnect_required", reason },
-      status
-    )
-  });
-  const scope = daemonKeyMayUse(c.req.method, new URL(c.req.url).pathname);
-  if (scope === "not_for_this_route") return reconnect("key_not_for_this_route", 403);
-  const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, String(knowledgeOwner(c.env)), token);
-  if (!v) return reconnect("key_invalid");
-  const user = await activeUserByEmail(c.env, v.email);
-  if (!user) {
-    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
-    return reconnect("account_inactive");
-  }
-  if (scope === "browser_login_required") {
-    return { ok: false, res: c.json({ error: "\u9019\u500B\u52D5\u4F5C\u8981\u5728\u700F\u89BD\u5668\u767B\u5165 Portal \u624D\u80FD\u505A\uFF08\u5C0F\u5E6B\u624B\u7684\u540C\u6B65\u6191\u8B49\u4E0D\u958B\u653E\u5B89\u88DD\uFF0F\u532F\u5165\uFF0F\u79FB\u9664 App\uFF09\u3002", code: "browser_login_required" }, 403) };
-  }
-  return { ok: true, user };
-}
-function libraryAclCacheClear() {
-  aclListCache = null;
-}
-async function loadLibraryAcls(env) {
-  const now2 = Date.now();
-  const windowMs = authCacheWindow(env);
-  if (windowMs > 0 && aclListCache && now2 - aclListCache.at < windowMs) return aclListCache.list;
-  const recs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
-  const list = recs.filter((r) => (r.values.status ?? "active") !== "disabled").map((r) => aclOf(r.values));
-  aclListCache = { at: now2, list };
-  return list;
-}
-function aclUserOf(values) {
-  return {
-    email: (values.email ?? "").toLowerCase(),
-    role: values.role ?? "user",
-    libraries: parseLibraries(values.libraries_explicit ?? values.libraries),
-    groups: parseGroups(values.groups)
-  };
-}
-async function withEffectiveLibraries(env, values) {
-  const u = aclUserOf({ ...values, libraries_explicit: void 0 });
-  if (u.role === "admin" || u.libraries.includes("*")) return values;
-  try {
-    const eff = effectiveLibraries(u, await loadLibraryAcls(env));
-    return { ...values, libraries: JSON.stringify(eff), libraries_explicit: values.libraries ?? "[]" };
-  } catch {
-    return values;
-  }
-}
-async function effectiveLibrariesOf(env, values) {
-  return parseLibraries((await withEffectiveLibraries(env, values)).libraries);
-}
-async function activeUserByEmail(env, email) {
-  const id = await findUserRecordId(env, email.toLowerCase());
-  if (!id) return null;
-  const rec = await getRecordById(env, id);
-  if (!rec || (rec.values.status ?? "") !== "active") return null;
-  return { token: "", recordId: id, values: await withEffectiveLibraries(env, rec.values) };
-}
-function rememberDaemonCaller(req, user) {
-  callerMemo.set(req, user);
-}
-async function daemonCallerUser(c) {
-  const memo = callerMemo.get(c.req.raw);
-  if (memo) return isUnrestricted(memo.values) ? null : memo;
-  const auth = c.req.header("Authorization") ?? "";
-  const bearer = auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-  if (!bearer) return null;
-  if (bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
-    const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, String(knowledgeOwner(c.env)), bearer);
-    if (!v) return null;
-    const u = await activeUserByEmail(c.env, v.email);
-    return u && !isUnrestricted(u.values) ? u : null;
-  }
-  const pu = await requirePortalUser(c);
-  if (pu.ok && !isUnrestricted(pu.user.values)) return pu.user;
-  return null;
-}
-function isMemberRec(values) {
-  return !isUnrestricted(values);
-}
-function isUnrestricted(values) {
-  const u = aclUserOf(values);
-  return u.role === "admin" || u.libraries.includes("*");
-}
-async function checkLibraryWrite(env, user, library, meta = {}) {
-  const acls = await loadLibraryAcls(env);
-  const acl = acls.find((a) => a.name === library) ?? null;
-  const decision = writeDecision(aclUserOf(user.values), acl);
-  if (decision === "allow") return null;
-  if (decision === "deny") {
-    return {
-      status: 403,
-      body: {
-        error: `\u5EAB\u300C${library}\u300D\u4E0D\u662F\u4F60\u7684\u2014\u2014\u5B83${acl?.owner ? `\u662F ${acl.owner} \u9001\u9032\u4F86\u7684` : "\u7531\u7BA1\u7406\u54E1\u5EFA\u7ACB"}\uFF0C\u4F60\u6C92\u6709\u5BEB\u5165\u6B0A\u9650\u3002\u8981\u9001\u81EA\u5DF1\u7684\u8CC7\u6599\u593E\uFF0C\u8ACB\u63DB\u4E00\u500B\u8CC7\u6599\u593E\u540D\u7A31\uFF0C\u6216\u8ACB\u7BA1\u7406\u54E1\u5354\u52A9\u3002`,
-        code: "library_not_yours"
+// shared/dataflow-graph/code-fingerprint-known.mjs
+var KNOWN_COMPONENT_FINGERPRINTS;
+var init_code_fingerprint_known = __esm({
+  "shared/dataflow-graph/code-fingerprint-known.mjs"() {
+    KNOWN_COMPONENT_FINGERPRINTS = {
+      // AHub 的 sha256hex（workflows/ahub/lib/prelude.js）→ 引擎零件 hash
+      "9179aa9f040d9013": {
+        component: "hash",
+        label: "\u624B\u5BEB\u7684 SHA-256 \u96DC\u6E4A",
+        how: "\u7528 hash \u96F6\u4EF6\uFF0Calgorithm \u586B sha256\u3001\u8F38\u51FA hex"
       }
     };
   }
-  await ensurePortalTemplates(env);
-  const email = (user.values.email ?? "").toLowerCase();
-  const existing = (await listRecordsByTemplate(env, LIBRARY_TEMPLATE)).find((l) => (l.values.name ?? "") === library);
-  if (existing) {
-    libraryAclCacheClear();
-    return checkLibraryWrite(env, user, library, meta);
-  }
-  const res = await kbdbFetch2(env, "/records", {
-    method: "POST",
-    body: JSON.stringify({
-      template: LIBRARY_TEMPLATE,
-      owner_id: portalNamespace(env),
-      values: {
-        name: library,
-        display_name: meta.display_name || library,
-        description: "",
-        status: "active",
-        root: meta.root ?? "",
-        mode: meta.mode ?? "",
-        reason: meta.reason ?? "",
-        owner: email,
-        owner_name: user.values.display_name ?? "",
-        scope: "private",
-        share_groups: "[]"
+});
+
+// shared/dataflow-graph/code-fingerprint.mjs
+function skipString(src, i) {
+  const q = src[i];
+  let j = i + 1;
+  if (q === "`") {
+    while (j < src.length) {
+      const ch = src[j];
+      if (ch === "\\") {
+        j += 2;
+        continue;
       }
-    })
-  });
-  if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0C\u8A8D\u9818\u5EAB\uFF09\u2192 ${res.status}`);
-  libraryAclCacheClear();
-  authCacheClear();
-  await recordAudit(env, {
-    ...auditWho(user),
-    action: "library_claim",
-    target: library,
-    detail: `\u9001\u9032\u516C\u53F8\u7684\u8CC7\u6599\u593E${meta.root ? `\uFF1A${meta.root}` : ""}`
-  });
-  return null;
-}
-async function requirePortalAdmin(c) {
-  const auth = await requirePortalUser(c);
-  if (!auth.ok) return auth;
-  if ((auth.user.values.role ?? "") !== "admin") {
-    return { ok: false, res: c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403) };
+      if (ch === "`") return j + 1;
+      if (ch === "$" && src[j + 1] === "{") {
+        let depth = 1;
+        j += 2;
+        while (j < src.length && depth > 0) {
+          const c2 = src[j];
+          if (c2 === '"' || c2 === "'" || c2 === "`") {
+            j = skipString(src, j);
+            continue;
+          }
+          if (c2 === "{") depth++;
+          else if (c2 === "}") depth--;
+          j++;
+        }
+        continue;
+      }
+      j++;
+    }
+    return j;
   }
-  return auth;
-}
-async function requirePortalHq(c) {
-  const auth = await requirePortalAdmin(c);
-  if (!auth.ok) return auth;
-  if (!await isHqInstalled(c.env, knowledgeOwner(c.env))) {
-    return { ok: false, res: c.json(hqNotInstalledBody(), 404) };
+  while (j < src.length) {
+    const ch = src[j];
+    if (ch === "\\") {
+      j += 2;
+      continue;
+    }
+    if (ch === q) return j + 1;
+    if (ch === "\n") return j;
+    j++;
   }
-  return auth;
+  return j;
 }
-async function readHqSeatLicense(env) {
-  const rows = await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE);
-  const row = rows.find((r) => (r.values.code ?? "").trim());
-  const ev = await evaluateHqLicense(row?.values.code ?? null, knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
-  return { ...ev, record_id: row?.record_id ?? null };
-}
-async function hqSeatLimit(env) {
-  return (await readHqSeatLicense(env)).limit;
-}
-async function applyHqSeatLicense(env, code, actor) {
-  const ev = await evaluateHqLicense(code.trim(), knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
-  if (ev.state !== "active") return { ok: false, reason: ev.state === "none" ? "no_code" : ev.reason, license: ev };
-  const seeded = await ensurePortalTemplates(env);
-  if (seeded.errors.length > 0) throw new KbdbError(`portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}`);
-  const values = { code: code.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString(), updated_by: actor };
-  const existing = (await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE))[0];
-  if (existing) {
-    await patchRecordValues(env, existing.record_id, values);
-  } else {
-    const res = await kbdbFetch2(env, "/records", {
-      method: "POST",
-      body: JSON.stringify({ template: HQ_LICENSE_TEMPLATE, owner_id: portalNamespace(env), values })
-    });
-    if (!res.ok) throw new KbdbError(`POST /records\uFF08${HQ_LICENSE_TEMPLATE}\uFF09\u2192 ${res.status}`);
+function skipRegex(src, i) {
+  let j = i + 1, inClass = false;
+  while (j < src.length) {
+    const ch = src[j];
+    if (ch === "\\") {
+      j += 2;
+      continue;
+    }
+    if (ch === "\n") return j;
+    if (inClass) {
+      if (ch === "]") inClass = false;
+    } else if (ch === "[") inClass = true;
+    else if (ch === "/") {
+      j++;
+      while (isWord(src[j])) j++;
+      return j;
+    }
+    j++;
   }
-  return { ok: true, license: ev };
+  return j;
 }
-async function graphSourceLibraries(env) {
-  const libs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
-  const marked = libs.filter((l) => (l.values.graph_source ?? "") === "true" && (l.values.status ?? "active") !== "disabled").map((l) => l.values.name ?? "").filter(Boolean);
-  return marked.length > 0 ? marked : ["general"];
-}
-async function hasGraphAccess(env, userLibraries) {
-  if (userLibraries.includes("*")) return true;
-  if (userLibraries.length === 0) return false;
-  const sources = await graphSourceLibraries(env);
-  return sources.some((s) => userLibraries.includes(s));
-}
-function workflowsVisible(env, role) {
-  const setting = (env.PORTAL_SHOW_WORKFLOWS ?? "admin").toLowerCase();
-  if (setting === "off") return false;
-  if (setting === "all") return true;
-  return role === "admin";
-}
-async function assertPortalUserRecord(env, recordId) {
-  const rec = await getRecordById(env, recordId);
-  if (!rec) return null;
-  const email = rec.values.email;
-  if (!email) return null;
-  const headRecordId = await findUserRecordId(env, email);
-  if (headRecordId !== recordId) return null;
-  return rec;
-}
-async function isLocked(env, email) {
-  return (await lockState(env, email)).locked;
-}
-async function lockState(env, email) {
-  const rec = await ephemeralGet(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
-  if (!rec) return { locked: false, hasFailures: false };
-  return { locked: (Number(rec.count) || 0) >= LOCK_LIMIT, hasFailures: true };
-}
-async function recordLoginFail(env, email) {
-  const rec = await ephemeralGet(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
-  const count2 = rec ? Number(rec.count) || 0 : 0;
-  await ephemeralPut(env, {
-    template: LOCKFAIL_TEMPLATE,
-    slots: ["count"],
-    hashField: "email_hash",
-    rawKey: email,
-    values: { count: String(count2 + 1) },
-    ttlSeconds: LOCK_TTL_SECONDS
-  });
-}
-async function clearLoginFail(env, email) {
-  await ephemeralDelete(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
-}
-function lockedResponse(c) {
-  return c.json({ error: LOCKED_MESSAGE, code: "login_locked", retry_after_seconds: LOCK_TTL_SECONDS }, 429);
-}
-async function listSessionsFor(env, recordId, currentTokenHash) {
-  const rows = await ephemeralListBy(env, SESSION_TEMPLATE2, "record_id", recordId, SESSION_LIST_MAX);
-  const now2 = Date.now();
+function lex(src) {
   const out = [];
-  for (const r of rows) {
-    const exp = Number(r.values.exp);
-    const finite = Number.isFinite(exp);
-    if (finite && exp < now2) continue;
-    out.push({ id: r.record_id, exp: finite ? exp : null, current: r.values.token_hash === currentTokenHash });
+  let i = 0, buf = "";
+  const pushCode = () => {
+    if (buf) {
+      out.push({ kind: "code", text: buf });
+      buf = "";
+    }
+  };
+  let prevSig = "", prevWord = "";
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "/" && src[i + 1] === "/") {
+      pushCode();
+      let j = i;
+      while (j < src.length && src[j] !== "\n") j++;
+      out.push({ kind: "comment", text: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+    if (ch === "/" && src[i + 1] === "*") {
+      pushCode();
+      const e = src.indexOf("*/", i + 2);
+      const j = e < 0 ? src.length : e + 2;
+      out.push({ kind: "comment", text: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      pushCode();
+      const j = skipString(src, i);
+      out.push({ kind: "str", text: src.slice(i, j) });
+      i = j;
+      prevSig = "x";
+      prevWord = "";
+      continue;
+    }
+    if (ch === "/" && (REGEX_PREV.has(prevSig) || isWord(prevSig) && REGEX_WORD_PREV.has(prevWord))) {
+      pushCode();
+      const j = skipRegex(src, i);
+      out.push({ kind: "str", text: src.slice(i, j) });
+      i = j;
+      prevSig = "x";
+      prevWord = "";
+      continue;
+    }
+    buf += ch;
+    if (!/\s/.test(ch)) {
+      prevSig = ch;
+      prevWord = isWord(ch) ? isWord(src[i - 1]) ? prevWord + ch : ch : "";
+    }
+    i++;
+  }
+  pushCode();
+  return out;
+}
+function normalizeSource(src) {
+  let res = "", buf = "";
+  const flush = () => {
+    res += buf.replace(/\s+/g, " ").replace(/ ?([^\w$ ]) ?/g, "$1");
+    buf = "";
+  };
+  for (const p of lex(String(src ?? ""))) {
+    if (p.kind === "comment") buf += " ";
+    else if (p.kind === "code") buf += p.text;
+    else {
+      flush();
+      res += p.text;
+    }
+  }
+  flush();
+  return res.trim();
+}
+function extractFunctions(src) {
+  let flat = "";
+  const code = [];
+  for (const p of lex(String(src ?? ""))) {
+    if (p.kind === "comment") {
+      flat += " ";
+      code.push(false);
+      continue;
+    }
+    for (let k = 0; k < p.text.length; k++) {
+      flat += p.text[k];
+      code.push(p.kind === "code");
+    }
+  }
+  const fns = [];
+  let depth = 0, i = 0;
+  while (i < flat.length) {
+    if (!code[i]) {
+      i++;
+      continue;
+    }
+    const ch = flat[i];
+    if (ch === "{") {
+      depth++;
+      i++;
+      continue;
+    }
+    if (ch === "}") {
+      depth--;
+      i++;
+      continue;
+    }
+    if (depth === 0 && flat.startsWith("function", i) && !isWord(flat[i - 1]) && flat[i - 1] !== "." && !isWord(flat[i + 8])) {
+      const m = /^function\s+([\w$]+)\s*\(/.exec(flat.slice(i, i + 200));
+      if (m) {
+        let j = i + m[0].length, pd = 1;
+        while (j < flat.length && pd > 0) {
+          if (code[j]) {
+            if (flat[j] === "(") pd++;
+            else if (flat[j] === ")") pd--;
+          }
+          j++;
+        }
+        while (j < flat.length && !(code[j] && flat[j] === "{")) j++;
+        let bd = 0, k = j;
+        for (; k < flat.length; k++) {
+          if (!code[k]) continue;
+          if (flat[k] === "{") bd++;
+          else if (flat[k] === "}") {
+            bd--;
+            if (bd === 0) {
+              k++;
+              break;
+            }
+          }
+        }
+        if (bd === 0 && j < flat.length) {
+          fns.push({ name: m[1], text: flat.slice(i, k) });
+          i = k;
+          continue;
+        }
+      }
+    }
+    i++;
+  }
+  return fns;
+}
+async function sha256Hex6(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function fingerprintFunction(fn) {
+  const norm2 = normalizeSource(fn.text);
+  const afterName = norm2.replace(/^function [\w$]+/, "function");
+  return { fp: (await sha256Hex6(afterName)).slice(0, 16), len: norm2.length };
+}
+async function fingerprintWorkflow(wf) {
+  const w = normalizeWorkflow(wf);
+  const found = /* @__PURE__ */ new Map();
+  let codeNodes = 0;
+  for (const node of w.nodes) {
+    const src = node?.data?.code;
+    if (typeof src !== "string") continue;
+    codeNodes++;
+    const seen = /* @__PURE__ */ new Set();
+    for (const fn of extractFunctions(src)) {
+      const { fp, len } = await fingerprintFunction(fn);
+      if (len < MIN_FN_LEN || seen.has(fp)) continue;
+      seen.add(fp);
+      const cur = found.get(fp);
+      if (cur) {
+        cur.n++;
+        cur.nodes.push(node.id);
+        continue;
+      }
+      found.set(fp, { n: 1, len, name: fn.name, sample: fn.text.trim().slice(0, 800), nodes: [node.id] });
+    }
+  }
+  const ranked = [...found.entries()].sort((a, b) => b[1].len - a[1].len || (a[0] < b[0] ? -1 : 1));
+  const kept = ranked.slice(0, MAX_FPS_PER_WORKFLOW);
+  return { workflow: w.name, code_nodes: codeNodes, functions: new Map(kept), truncated: ranked.length - kept.length };
+}
+function replaceableHints(fpResult) {
+  const out = [];
+  for (const [fp, info2] of fpResult.functions) {
+    const known = KNOWN_COMPONENT_FINGERPRINTS[fp];
+    if (!known) continue;
+    for (const node of info2.nodes) {
+      out.push({
+        workflow: fpResult.workflow,
+        node,
+        fn: info2.name,
+        component: known.component,
+        label: known.label,
+        message: `\u300C${fpResult.workflow}\uFF0F${node}\u300D\u88E1\u7684 ${info2.name}() \u662F${known.label}\u2014\u2014\u9019\u6BB5\u53EF\u63DB\u6210\u5F15\u64CE\u96F6\u4EF6 ${known.component}\uFF08${known.how}\uFF09\u3002`
+      });
+    }
   }
   return out;
 }
-async function revokeSessionsFor(env, recordId, exceptTokenHash) {
-  authCacheClear();
-  const rows = await ephemeralListBy(env, SESSION_TEMPLATE2, "record_id", recordId, SESSION_LIST_MAX);
-  let n = 0;
-  for (const r of rows) {
-    if (exceptTokenHash && r.values.token_hash === exceptTokenHash) continue;
-    await ephemeralDeleteById(env, r.record_id);
-    n += 1;
+function diffCounts(prev, next) {
+  const out = [];
+  const keys = /* @__PURE__ */ new Set([...Object.keys(prev ?? {}), ...Object.keys(next ?? {})]);
+  for (const fp of keys) {
+    const a = Number(prev?.[fp] ?? 0), b = Number(next?.[fp] ?? 0);
+    if (a === b) continue;
+    out.push({ fp, dn: b - a, dw: (a === 0 ? 1 : 0) - (b === 0 ? 1 : 0) });
   }
-  authCacheClear();
-  return n;
+  return out;
 }
-async function instanceHasNoAuthData(env) {
-  if (readAuthStore(env).users.length > 0) return false;
-  try {
-    return (await listKbdbRecordsByTemplate(env, USER_TEMPLATE)).length === 0;
-  } catch {
-    return true;
+function ticketTitle(info2) {
+  return `\u8EAB\u70BA\u5E73\u53F0\uFF0C\u6211\u8981\u628A ${info2.name}() \u9019\u6BB5\u88AB\u8907\u88FD\u4E86 ${info2.wfs} \u689D\u5DE5\u4F5C\u6D41\u7684 code \u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF0C\u6211\u624D\u8B93 code \u7BC0\u9EDE\u53EA\u662F\u8349\u7A3F\u3001\u4E0D\u662F\u6C38\u4E45\u7684\u6F0F\u6D1E`;
+}
+function ticketBody({ fp, name, len, wfs, total, sample }) {
+  return [
+    "## \u73FE\u8C61",
+    `\u540C\u4E00\u6BB5\u51FD\u5F0F\uFF08\u6307\u7D0B \`${fp}\`\uFF0C\u539F\u672C\u53EB \`${name}\`\uFF0C\u6B63\u898F\u5316\u5F8C ${len} \u5B57\uFF09\u51FA\u73FE\u5728 **${wfs} \u689D\u5DE5\u4F5C\u6D41\u3001\u5171 ${total} \u500B code \u7BC0\u9EDE**\u3002`,
+    "",
+    "## \u8981\u505A\u4EC0\u9EBC",
+    "\u628A\u5B83\u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF08WASM\uFF09\u6216 recipe\uFF0C\u8B93\u7528\u6236\u7684 code \u7BC0\u9EDE\u4E0D\u5FC5\u518D\u5404\u81EA\u8907\u88FD\u4E00\u4EFD\u3002\u505A\u597D\u4E4B\u5F8C\u628A\u5B83\u767B\u8A18\u9032 `shared/dataflow-graph/code-fingerprint-known.mjs`\uFF0C\u63A8\u9001\u6642\u5C31\u6703\u56DE\u300C\u9019\u6BB5\u53EF\u63DB\u6210 X\u300D\uFF0C\u4E5F\u4E0D\u518D\u70BA\u5B83\u958B\u7968\u3002",
+    "",
+    "## \u6A23\u672C\uFF08\u524D 800 \u5B57\uFF09",
+    "```js",
+    String(sample ?? ""),
+    "```",
+    "",
+    "_\u9019\u5F35\u7968\u7531\u5F15\u64CE\u5728\u63A8\u9001\u6642\u81EA\u52D5\u958B\uFF08inkstone/Arcrun#565\uFF09\uFF1A\u53EA\u6293\u5F97\u5230\u300C\u540C\u4E00\u6BB5\u88AB\u8907\u88FD\u300D\uFF0C\u6293\u4E0D\u5230\u63DB\u5BEB\u6CD5\u91CD\u5BEB\u7684\u3002\u540C\u4E00\u6307\u7D0B\u53EA\u958B\u9019\u4E00\u5F35\uFF0C\u4E4B\u5F8C\u6B21\u6578\u8B8A\u591A\u6703\u4F75\u9032\u7559\u8A00\u3002_"
+  ].join("\n");
+}
+function ticketComment({ fp, wfs, total }) {
+  return `\u6307\u7D0B \`${fp}\` \u66F4\u65B0\uFF1A\u73FE\u5728\u51FA\u73FE\u5728 ${wfs} \u689D\u5DE5\u4F5C\u6D41\u3001\u5171 ${total} \u500B code \u7BC0\u9EDE\u3002`;
+}
+var MIN_FN_LEN, MAX_FPS_PER_WORKFLOW, isWord, REGEX_PREV, REGEX_WORD_PREV, knownComponentOf;
+var init_code_fingerprint = __esm({
+  "shared/dataflow-graph/code-fingerprint.mjs"() {
+    init_extract();
+    init_code_fingerprint_known();
+    MIN_FN_LEN = 200;
+    MAX_FPS_PER_WORKFLOW = 25;
+    isWord = (ch) => /[\w$]/.test(ch ?? "");
+    REGEX_PREV = /* @__PURE__ */ new Set(["", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%", "<", ">", "~", "^"]);
+    REGEX_WORD_PREV = /* @__PURE__ */ new Set(["return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else"]);
+    knownComponentOf = (fp) => KNOWN_COMPONENT_FINGERPRINTS[fp] ?? null;
   }
+});
+
+// cypher-executor/src/lib/code-fingerprint-store.ts
+async function sha256Hex7(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function findAndVerifyUser(env, email, password) {
-  const attempt = async () => {
-    const recordId = await findUserRecordId(env, email);
-    const rec = recordId ? await getRecordById(env, recordId) : null;
-    const hash = recordId ? findPortalPasswordHash(env, recordId) ?? rec?.values.password_hash ?? "" : "";
-    const ok = rec ? await verifyPassword(password, hash) : false;
-    return { recordId, rec, ok };
-  };
-  const first = await attempt();
-  if (first.ok) return first;
-  if (await hydrateFromAccelerator(env)) {
-    const second = await attempt();
-    if (second.ok || second.rec) return second;
+async function ensureTemplate3(io, name) {
+  if (ensured.has(name)) return;
+  const got = await io.kbdb(`/templates/${encodeURIComponent(name)}`);
+  await got.arrayBuffer().catch(() => void 0);
+  if (!got.ok) {
+    const r = await io.kbdb("/templates", { method: "POST", body: JSON.stringify({ name, slots: SLOTS[name] }) });
+    await r.arrayBuffer().catch(() => void 0);
   }
-  return first;
+  ensured.add(name);
 }
-async function loginForLink(c, email, password) {
-  if (await isLocked(c.env, email)) {
-    return { ok: false, res: lockedResponse(c) };
-  }
-  const { recordId, rec, ok } = await findAndVerifyUser(c.env, email, password);
-  if (!recordId || !rec) {
-    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
-    await recordLoginFail(c.env, email);
-    return { ok: false, res: c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401) };
-  }
-  if ((rec.values.status ?? "") !== "active") return { ok: false, res: c.json({ error: inactiveMessage(rec.values.status) }, 403) };
-  if (!ok) {
-    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
-    await recordLoginFail(c.env, email);
-    return { ok: false, res: c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401) };
-  }
-  await clearLoginFail(c.env, email);
-  return { ok: true, recordId, values: rec.values };
-}
-function propagatingLogin(c) {
-  return c.json(
-    {
-      error: "\u5E33\u865F\u8CC7\u6599\u525B\u525B\u66F4\u65B0\u904E\uFF0C\u9019\u53F0\u4F3A\u670D\u5668\u9084\u5728\u540C\u6B65\u4E2D\u2014\u2014\u8ACB\u7B49 10\uFF5E30 \u79D2\u518D\u767B\u5165\u4E00\u6B21\uFF08\u9019\u6B21\u4E0D\u7B97\u5931\u6557\uFF09\u3002",
-      code: "auth_store_propagating"
-    },
-    503
-  );
-}
-async function sessionLifeFor(c, body2) {
-  if (body2?.purpose !== "mcp") return sessionTtl(c.env);
-  const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
-  const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-  if (!expected || !got || !constantTimeEqual(got, expected)) return sessionTtl(c.env);
-  const ttl = await readMcpTokenTtl(c.env).catch(() => null);
-  if (!ttl || ttl.seconds === NEVER_EXPIRES_SECONDS) return null;
-  return ttl.seconds;
-}
-function portalUiOrigin(env) {
-  const declared = String(env.UI_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (declared.length > 0) return declared[0];
-  if (isPrivateCloud(env)) return null;
-  const sub = String(env.WORKER_SUBDOMAIN ?? "").trim();
-  return sub ? `https://arcrun-rag-ui.${sub}.workers.dev` : null;
-}
-async function issueResetToken(env, recordId, email) {
-  const token = randomHex3(32);
-  await ephemeralPut(env, {
-    template: PWRESET_TEMPLATE,
-    slots: ["record_id", "email", "created_at"],
-    hashField: "token_hash",
-    rawKey: token,
-    values: { record_id: recordId, email, created_at: (/* @__PURE__ */ new Date()).toISOString() },
-    ttlSeconds: PWRESET_TTL_SECONDS
-  });
-  return token;
-}
-async function peekResetToken(env, token) {
-  if (!token || !/^[0-9a-f]{16,128}$/i.test(token)) return null;
-  const rec = await ephemeralGet(env, { template: PWRESET_TEMPLATE, hashField: "token_hash", rawKey: token });
-  if (!rec) return null;
-  return { record_id: rec.record_id ?? "", email: rec.email ?? "", created_at: rec.created_at ?? "" };
-}
-async function restoreResetToken(env, token, payload) {
-  const age = Math.floor((Date.now() - new Date(payload.created_at).getTime()) / 1e3);
-  const remaining = PWRESET_TTL_SECONDS - (Number.isFinite(age) && age > 0 ? age : 0);
-  if (remaining <= 0) return;
-  try {
-    await ephemeralPut(env, {
-      template: PWRESET_TEMPLATE,
-      slots: ["record_id", "email", "created_at"],
-      hashField: "token_hash",
-      rawKey: token,
-      values: { record_id: payload.record_id, email: payload.email, created_at: payload.created_at },
-      ttlSeconds: remaining
-    });
-  } catch {
-  }
-}
-async function consumeResetToken(env, token) {
-  if (!token || !/^[0-9a-f]{16,128}$/i.test(token)) return null;
-  const rec = await ephemeralGet(env, { template: PWRESET_TEMPLATE, hashField: "token_hash", rawKey: token, consume: true });
-  if (!rec) return null;
-  return { record_id: rec.record_id ?? "", email: rec.email ?? "", created_at: rec.created_at ?? "" };
-}
-async function writeNewPassword(env, recordId, newPassword, keepTokenHash) {
-  const newHash = await hashPassword2(newPassword);
-  await setPortalPasswordHash(env, recordId, newHash);
-  await patchRecordValues(env, recordId, {
-    updated_at: (/* @__PURE__ */ new Date()).toISOString()
-  });
-  return revokeSessionsFor(env, recordId, keepTokenHash).catch(() => 0);
-}
-async function relayResetLink(env, apiOrigin, email, ticket) {
-  const base = String(env.PORTAL_MAIL_RELAY_BASE ?? "").trim().replace(/\/$/, "");
-  if (!base) return "not_configured";
-  const headers = { "Content-Type": "application/json" };
-  if (env.PORTAL_MAIL_RELAY_KEY) headers["X-Arcrun-Relay-Key"] = env.PORTAL_MAIL_RELAY_KEY;
-  try {
-    const res = await fetch(`${base}/api/send-password-reset`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ email, api_origin: apiOrigin, ticket })
-    });
-    return res.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
-  }
-}
-async function handlePasswordChange(c) {
-  const body2 = await c.req.json().catch(() => null);
-  const next = String(body2?.new ?? "");
-  const resetToken = String(body2?.reset_token ?? "").trim();
-  if (!next) return c.json({ error: "new\uFF08\u65B0\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
-  if (next.length < 8) return c.json({ error: "\u65B0\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
-  if (resetToken) {
-    const payload = await consumeResetToken(c.env, resetToken);
-    if (!payload) {
-      return c.json(
-        { error: "\u9019\u689D\u9023\u7D50\u5DF2\u7D93\u5931\u6548\u4E86\uFF08\u53EA\u80FD\u7528\u4E00\u6B21\u300130 \u5206\u9418\u5167\u6709\u6548\uFF09\u3002\u8ACB\u56DE\u767B\u5165\u9801\u91CD\u65B0\u6309\u4E00\u6B21\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u3002", code: "reset_token_invalid" },
-        400
-      );
+async function batchGet(io, ids, counter) {
+  const out = /* @__PURE__ */ new Map();
+  for (let i = 0; i < ids.length; i += 200) {
+    counter.reads++;
+    const res = await io.kbdb("/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
+    if (!res.ok) {
+      await res.arrayBuffer().catch(() => void 0);
+      throw new Error(`batch-get \u2192 ${res.status}`);
     }
-    let revoked2 = 0;
-    try {
-      revoked2 = await writeNewPassword(c.env, payload.record_id, next);
-    } catch (e) {
-      if (e instanceof AuthStoreWriteError) await restoreResetToken(c.env, resetToken, payload);
-      throw e;
+    const b = await res.json().catch(() => null);
+    for (const r of b?.records ?? []) out.set(r.record_id, r);
+  }
+  return out;
+}
+async function writeRec(io, template, id, values, exists, counter) {
+  counter.writes++;
+  const res = exists ? await io.kbdb(`/records/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await io.kbdb("/records", { method: "POST", body: JSON.stringify({ template, record_id: id, values, derived_cell_ids: true }) });
+  await res.arrayBuffer().catch(() => void 0);
+  if (!res.ok) throw new Error(`${exists ? "PATCH" : "POST"} ${template} \u2192 ${res.status}`);
+}
+async function pool(items, size, fn) {
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
+    while (i < items.length) {
+      const x = items[i++];
+      await fn(x);
     }
-    await clearLoginFail(c.env, payload.email.trim().toLowerCase()).catch(() => void 0);
-    return c.json({ success: true, email: payload.email, via: "reset_link", sessions_revoked: revoked2, lock_cleared: true });
-  }
-  const auth = await requirePortalUser(c);
-  if (!auth.ok) return auth.res;
-  const current = String(body2?.current ?? "");
-  if (!current) return c.json({ error: "current\uFF08\u73FE\u6709\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
-  const currentHash = findPortalPasswordHash(c.env, auth.user.recordId) ?? auth.user.values.password_hash ?? "";
-  const ok = await verifyPassword(current, currentHash);
-  if (!ok) return c.json({ error: "\u820A\u5BC6\u78BC\u4E0D\u6B63\u78BA" }, 401);
-  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex5(auth.user.token));
-  return c.json({ success: true, via: "current_password", sessions_revoked: revoked });
-}
-function toPublicLibrary(rec) {
-  const v = rec.values;
-  return {
-    record_id: rec.record_id,
-    name: v.name ?? "",
-    display_name: v.display_name ?? "",
-    description: v.description ?? "",
-    status: v.status ?? "",
-    // D-4：此庫是否為知識圖譜萃取來源（graph 粗閘按這個判定；全都沒標 → 預設 general）
-    graph_source: (v.graph_source ?? "") === "true",
-    // InkStoneCo#44：一個庫＝地端的一個資料夾。這三個是「資料夾」這個物件本身的屬性
-    // （小幫手回報時登記，見 POST /portal/daemon/folder-tree），空字串＝這台小幫手還沒報過。
-    root: v.root ?? "",
-    mode: v.mode ?? "",
-    reason: v.reason ?? "",
-    // inkstone/arcrun-rag#390：誰送的、開放給誰
-    owner: v.owner ?? "",
-    owner_name: v.owner_name ?? "",
-    scope: parseScope(v.scope),
-    share_groups: parseGroups(v.share_groups)
-  };
-}
-function folderTreeKey(env, library) {
-  return `${portalTenant(env)}:portal:folder_tree:${library}`;
-}
-async function notifyLedgerStuck(env, t) {
-  const url = env.NOTIFY_LEO_WEBHOOK_URL;
-  if (!url || !t.ledger) return;
-  try {
-    const who = t.machine_label || t.machine || "\u4E00\u53F0\u96FB\u8166";
-    await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: `[\u9001\u4EF6\u5E33] ${who}\uFF08\u5EAB ${t.library}\uFF09${ledgerText(t.ledger)}` })
-    });
-  } catch {
-  }
-}
-function normalizeFolderNode(raw2) {
-  if (!raw2 || typeof raw2 !== "object") return null;
-  const r = raw2;
-  const path = typeof r.path === "string" ? r.path : "";
-  const num4 = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
-  };
-  const node = {
-    path,
-    name: typeof r.name === "string" && r.name ? r.name : path.split("/").pop() || "",
-    parent: typeof r.parent === "string" ? r.parent : "-",
-    depth: num4(r.depth),
-    total_files: num4(r.total_files),
-    synced_files: num4(r.synced_files),
-    pending_files: num4(r.pending_files),
-    error_files: num4(r.error_files),
-    unsupported_files: num4(r.unsupported_files),
-    excluded_files: num4(r.excluded_files)
-  };
-  if (r.skipped === true) {
-    node.skipped = true;
-    node.skip_reason = typeof r.skip_reason === "string" ? r.skip_reason : "";
-  }
-  return node;
-}
-async function readFolderTree(env, library) {
-  let raw2 = null;
-  try {
-    raw2 = await env.WEBHOOKS.get(folderTreeKey(env, library), "text");
-  } catch {
-    return null;
-  }
-  if (!raw2) return null;
-  try {
-    return JSON.parse(raw2);
-  } catch {
-    return null;
-  }
-}
-async function listDaemonReports(env) {
-  let libs = [];
-  try {
-    libs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
-  } catch {
-    return [];
-  }
-  const names = libs.map((l) => (l.values.name ?? "").trim()).filter(Boolean).slice(0, 25);
-  const trees = await Promise.all(names.map((n) => readFolderTree(env, n)));
-  return trees.filter((t) => t !== null).map((t) => ({
-    machine: t.machine ?? "",
-    machine_label: t.machine_label ?? "",
-    daemon_version: t.daemon_version ?? "",
-    received_at: t.received_at ?? 0,
-    library: t.library ?? "",
-    ...t.consent_decision ? { consent_decision: t.consent_decision } : {},
-    ...t.ledger ? { ledger: t.ledger } : {}
   }));
 }
-function summarizeFolderTree(tree) {
-  let total = 0;
-  let synced = 0;
-  let pending = 0;
-  let errors = 0;
-  let unsupported = 0;
-  let excluded = 0;
-  let skippedDirs = 0;
-  for (const n of tree.nodes ?? []) {
-    if (n.skipped) skippedDirs++;
-    total += n.total_files;
-    synced += n.synced_files;
-    pending += n.pending_files;
-    errors += n.error_files ?? 0;
-    unsupported += n.unsupported_files;
-    excluded += n.excluded_files;
-  }
-  return {
-    root: tree.root,
-    mode: tree.mode,
-    reason: tree.reason,
-    // inkstone/Arcrun#180：庫目錄那張列表就是靠這兩格把庫掛到正確的機器底下。
-    // 摘要吐它們（而不是只放在整棵樹裡）的理由：分組要在**畫第一層之前**就成立，
-    // 而整棵樹是使用者展開那一列才去抓的 ⇒ 只放樹裡的話第一眼永遠是「未知來源」。
-    machine: tree.machine ?? "",
-    machine_label: tree.machine_label ?? "",
-    node_count: (tree.nodes ?? []).length,
-    total_nodes: tree.total_nodes,
-    truncated: !!tree.truncated,
-    total_files: total,
-    synced_files: synced,
-    pending_files: pending,
-    // inkstone/arcrun-rag#246 c18738：用戶看的數字與小幫手同一套——
-    // 分母 handled_files＝可讀檔＝已上傳＋待上傳（待上傳已含出錯）；error_files 是其中出錯的。
-    // 不在知識範圍的（格式讀不了、程式碼）不進分母，total_files 保留給需要「資料夾裡共幾個檔」的人。
-    handled_files: synced + pending,
-    error_files: errors,
-    unsupported_files: unsupported,
-    excluded_files: excluded,
-    skipped_dirs: skippedDirs,
-    generated_at: tree.generated_at,
-    received_at: tree.received_at
-  };
-}
-function auditedDaemonAi(c, fn) {
-  const t0 = Date.now();
-  return fn().then((res) => {
-    let bg;
-    try {
-      bg = c.executionCtx;
-    } catch {
-    }
-    return auditAiTurnEnd(c.env, AI_TURN_EXTRACT, t0, res, bg);
-  });
-}
-async function readExtractAiRow(env) {
-  const ns = portalNamespace(env);
-  const res = await kbdbFetch2(env, `/records/by-template/${encodeURIComponent(EXTRACT_AI_TEMPLATE)}?owner_id=${encodeURIComponent(ns)}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new KbdbError(`GET /records/by-template/${EXTRACT_AI_TEMPLATE} \u2192 ${res.status}`);
-  const body2 = await res.json();
-  for (const r of body2.records ?? []) {
-    const v = validateExtractAiConfig({ recipe: r.values.recipe, base_url: r.values.base_url, model: r.values.model });
-    if (v.ok) {
-      return { record_id: r.record_id, config: v.config, updated_at: r.values.updated_at ?? "", updated_by: r.values.updated_by ?? "" };
-    }
-  }
-  return null;
-}
-async function readExtractAiConfig(env) {
-  return (await readExtractAiRow(env))?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
-}
-function extractPromptName(c) {
-  const name = (c.req.param("name") ?? "extract_wiki").trim();
-  return Object.prototype.hasOwnProperty.call(BUILTIN_PROMPT_TABLES, name) ? name : null;
-}
-function daemonKeyDenied(c) {
-  const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-  if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-  let ns = "";
+async function recordCodeFingerprints(io, results, opts = {}) {
+  const sum2 = { workflows: results.length, skipped_unchanged: 0, reads: 0, writes: 0, tickets_opened: [], tickets_commented: [], ticket_notes: [], ticket_failed: [], errors: [] };
+  const counter = { reads: 0, writes: 0 };
+  const now2 = (opts.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()))();
+  const th = await short(io.tenant);
+  const wfId = async (wf) => `cfw~${th}~${await short(wf, 16)}`;
+  const fpId = (fp) => `cfp~${th}~${fp}`;
   try {
-    ns = knowledgeOwner(c.env);
-  } catch {
-    ns = "";
-  }
-  if (!ns || !constantTimeEqual(apiKey, ns)) return c.json({ error: "X-Arcrun-API-Key \u4E0D\u5C6C\u65BC\u9019\u53F0\u5BE6\u4F8B" }, 401);
-  return null;
-}
-async function listMcpRedirectHosts(env) {
-  const rows = await listRecordsByTemplate(env, MCP_REDIRECT_HOST_TEMPLATE);
-  return rows.filter((r) => (r.values.host ?? "").trim() !== "").sort((a, b) => (a.values.host ?? "").localeCompare(b.values.host ?? ""));
-}
-async function readMcpTokenTtl(env) {
-  const rows = await listRecordsByTemplate(env, MCP_TOKEN_TTL_TEMPLATE);
-  for (const r of rows) {
-    const n = Number.parseInt(r.values.ttl_seconds ?? "", 10);
-    if (Number.isFinite(n) && n >= 0) {
-      return {
-        record_id: r.record_id,
-        seconds: n,
-        updated_at: r.values.updated_at ?? "",
-        updated_by: r.values.updated_by ?? ""
-      };
-    }
-  }
-  return null;
-}
-function credFail(c, label, e, fallbackStatus = 502) {
-  if (isSecretsNotReady(e)) return c.json({ error: "\u9700 Cloudflare \u6388\u6B0A", code: SECRETS_NOT_READY_CODE }, 502);
-  const msg2 = e instanceof Error ? e.message : String(e);
-  return c.json({ error: `${label}\uFF1A${msg2}` }, fallbackStatus);
-}
-async function buildDiagnostics(env, tenant2) {
-  const notes = [];
-  let embedding = { checked: false };
-  try {
-    const [statusRes, selftestRes] = await Promise.all([
-      kbdbFetch2(env, `/embed/backfill/status?${ownerQuery(tenant2)}`),
-      kbdbFetch2(env, `/embed/selftest?${ownerQuery(tenant2)}`)
-    ]);
-    const statusBody = await statusRes.json().catch(() => null);
-    const selftestBody = await selftestRes.json().catch(() => null);
-    embedding = {
-      checked: true,
-      module_enabled: statusBody?.enabled ?? false,
-      // Vectorize+AI binding 都在，才有「index」這回事
-      cards_embedded: statusBody?.embedded ?? 0,
-      cards_pending: statusBody?.pending ?? 0,
-      self_test: {
-        ran: selftestBody?.tested ?? false,
-        // 三態：true=能搜到自己 ／ false=搜不到自己（index 收錄有缺）／ null=還沒東西可測或模組未開
-        found_itself: selftestBody?.tested ? selftestBody?.passed ?? null : null,
-        note: selftestBody?.note ?? ""
+    await ensureTemplate3(io, T_WF);
+    await ensureTemplate3(io, T_FP);
+    const wfIds = await Promise.all(results.map((r) => wfId(r.workflow)));
+    const allFps = /* @__PURE__ */ new Set();
+    for (const r of results) for (const fp of r.functions.keys()) allFps.add(fp);
+    counter.reads = 0;
+    const wfRecs = await batchGet(io, wfIds, counter);
+    const prevMaps = results.map((r, i) => parseMap(wfRecs.get(wfIds[i])?.values.fps));
+    for (const m of prevMaps) for (const fp of Object.keys(m)) allFps.add(fp);
+    const aggRecs = await batchGet(io, [...allFps].map(fpId), counter);
+    const budget = opts.writeBudget ?? DEFAULT_WRITE_BUDGET;
+    const delta = /* @__PURE__ */ new Map();
+    const plan = [];
+    let cost = 0;
+    for (let i = 0; i < results.length; i++) {
+      const r = results[i];
+      const next = {};
+      for (const [fp, info2] of r.functions) next[fp] = info2.n;
+      const prev = prevMaps[i];
+      const exists = wfRecs.has(wfIds[i]);
+      if (JSON.stringify(sortKeys(prev)) === JSON.stringify(sortKeys(next)) && (exists || Object.keys(next).length === 0)) {
+        sum2.skipped_unchanged++;
+        continue;
       }
-    };
-  } catch (e) {
-    notes.push(`embed \u5065\u5EB7\u72C0\u614B\u67E5\u8A62\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
-  }
-  let library_count = 0;
-  let triplet_count = 0;
-  const ownerParam = ownerQuery(tenant2);
-  try {
-    const [registeredLibs, autoRes, tripletRes] = await Promise.all([
-      listRecordsByTemplate(env, LIBRARY_TEMPLATE).catch(() => []),
-      kbdbFetch2(env, `/entries/libraries?${ownerParam}`),
-      kbdbFetch2(env, `/records/triplet-stats?${ownerParam}`)
-    ]);
-    const knownLibs = new Set(
-      registeredLibs.map((r) => (r.values.name ?? "").trim()).filter((n) => !!n)
-    );
-    const autoBody = await autoRes.json().catch(() => null);
-    for (const name of autoBody?.libraries ?? []) {
-      const n = String(name ?? "").trim();
-      if (n && n !== "general") knownLibs.add(n);
+      const diffs = diffCounts(prev, next);
+      const newAggs = diffs.filter((d) => !delta.has(d.fp)).length;
+      if (plan.length > 0 && cost + 1 + newAggs > budget) {
+        sum2.deferred = (sum2.deferred ?? 0) + 1;
+        continue;
+      }
+      cost += 1 + newAggs;
+      plan.push({ r, i, next, exists });
+      for (const d of diffs) {
+        const cur = delta.get(d.fp) ?? { dn: 0, dw: 0 };
+        cur.dn += d.dn;
+        cur.dw += d.dw;
+        const info2 = r.functions.get(d.fp);
+        if (info2 && !cur.info) cur.info = info2;
+        delta.set(d.fp, cur);
+      }
     }
-    library_count = knownLibs.size;
-    const tripletBody = await tripletRes.json().catch(() => null);
-    triplet_count = (tripletBody?.stats ?? []).reduce((sum2, s) => sum2 + (Number(s.triplet_count) || 0), 0);
-  } catch (e) {
-    notes.push(`\u77E5\u8B58\u5EAB\u898F\u6A21\u67E5\u8A62\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
-  }
-  let library_scope_check = { ran: false };
-  if (library_count === 0 && triplet_count === 0) {
-    try {
-      const probeRes = await kbdbFetch2(env, `/entries?${new URLSearchParams({ owner_id: ownerField(tenant2), limit: "1" }).toString()}`);
-      const probeBody = await probeRes.json().catch(() => null);
-      const total = probeBody?.total ?? 0;
-      library_scope_check = {
-        ran: true,
-        any_entries_found: total > 0,
-        note: total > 0 ? `\u9019\u500B\u79DF\u6236\u5E95\u4E0B\u67E5\u5F97\u5230\u5176\u4ED6\u8CC7\u6599\uFF08entries \u5171 ${total} \u7B46\uFF09\uFF0C\u4F46\u5EAB\uFF0F\u4E09\u5143\u7D44\u7D71\u8A08\u4ECD\u56DE 0\u2014\u2014\u50CF\u662F\u67E5\u8A62\u65B9\u5F0F\u6216\u79DF\u6236\u5C0D\u4E0D\u4E0A\uFF0C\u4E0D\u50CF\u771F\u7684\u6C92\u8CC7\u6599\uFF0C\u9700\u8981\u4EBA\u518D\u67E5\u4E00\u6B21` : "\u9019\u500B\u79DF\u6236\u5E95\u4E0B\u5B8C\u5168\u67E5\u4E0D\u5230\u4EFB\u4F55\u8CC7\u6599\u2014\u2014\u6BD4\u8F03\u50CF\u662F\u771F\u7684\u9084\u6C92\u6709\u8CC7\u6599\uFF0C\u4E0D\u662F\u67E5\u8A62\u65B9\u5F0F\u932F\u4E86"
+    const wcount = { writes: 0 };
+    const touched = [];
+    await pool([...delta.entries()], 8, async ([fp, d]) => {
+      const id = fpId(fp), old = aggRecs.get(id);
+      const wfs = Math.max(0, Number(old?.values.wfs ?? 0) + d.dw);
+      const total = Math.max(0, Number(old?.values.total ?? 0) + d.dn);
+      const vals = {
+        ...old?.values ?? {},
+        fp,
+        name: old?.values.name ?? d.info?.name ?? "",
+        len: old?.values.len ?? String(d.info?.len ?? 0),
+        sample: old?.values.sample ?? d.info?.sample ?? "",
+        wfs: String(wfs),
+        total: String(total),
+        updated_at: now2
       };
-    } catch (e) {
-      library_scope_check = {
-        ran: true,
-        any_entries_found: null,
-        note: `\u81EA\u6211\u63A2\u6E2C\u67E5\u8A62\u672C\u8EAB\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`
-      };
+      try {
+        await writeRec(io, T_FP, id, vals, Boolean(old), wcount);
+        touched.push({ fp, id, vals });
+      } catch (e) {
+        sum2.errors.push(`code_fp ${fp}: ${msg(e)}`);
+      }
+    });
+    await pool(plan, 8, async ({ r, i, next, exists }) => {
+      try {
+        await writeRec(io, T_WF, wfIds[i], { wf: r.workflow, fps: JSON.stringify(next), updated_at: now2 }, exists, wcount);
+      } catch (e) {
+        sum2.errors.push(`${r.workflow}: ${msg(e)}`);
+      }
+    });
+    sum2.writes = wcount.writes;
+    sum2.reads = counter.reads;
+    const min = opts.minWorkflows ?? DEFAULT_MIN_WORKFLOWS;
+    const touchedIds = new Set(touched.map((t) => t.id));
+    const carried = [];
+    for (const fp of allFps) {
+      const id = fpId(fp), vals = aggRecs.get(id)?.values;
+      if (vals && !touchedIds.has(id) && !vals.ticket) carried.push({ fp, id, vals });
     }
-  }
-  return { library_count, triplet_count, library_scope_check, embedding, notes };
-}
-async function movePortalPasswordsToAuthStore(env, tokenOverride) {
-  const users = (await listRecordsByTemplate(env, USER_TEMPLATE)).filter(
-    (r) => !isAuthStoreId(r.record_id) && (r.values.password_hash ?? "") !== ""
-  );
-  if (users.length === 0) return { moved: 0, already: 0, cleared: 0 };
-  let moved = 0;
-  let already = 0;
-  await mutateAuthStore(
-    env,
-    (data) => {
-      for (const u of users) {
-        if (data.passwords[u.record_id]) {
-          already++;
+    const ready = [...touched, ...carried].filter((t) => !knownComponentOf(t.fp) && Number(t.vals.wfs) >= min).sort((a, b) => Number(b.vals.wfs) * Number(b.vals.len) - Number(a.vals.wfs) * Number(a.vals.len));
+    let opened = 0, commented = 0, failed = 0;
+    const repo = opts.ticketRepo ?? "inkstone/Arcrun";
+    const errId = (fp) => `cfe~${th}~${fp}`;
+    let errRecs = /* @__PURE__ */ new Map();
+    const pending = ready.filter((t) => !t.vals.ticket).slice(0, 200);
+    if (pending.length) {
+      await ensureTemplate3(io, T_ERR);
+      errRecs = await batchGet(io, pending.map((t) => errId(t.fp)), counter).catch(() => /* @__PURE__ */ new Map());
+    }
+    let parent = opts.ticketParent || void 0;
+    let parentWhy = parent ? "" : "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u8A2D\u5B9A\u958B\u7968\u8981\u639B\u7684\u7238\u7238\u7968";
+    if (ready.some((t) => !t.vals.ticket)) {
+      const cfg = await readConfiguredParent(io);
+      if (cfg) {
+        parent = cfg;
+        parentWhy = "";
+      }
+    }
+    for (const t of ready) {
+      const v = t.vals;
+      const wfs = Number(v.wfs), total = Number(v.total);
+      if (!v.ticket) {
+        if (opened + failed >= MAX_TICKETS_PER_CALL) continue;
+        const r = await openTicket(io, repo, parent, parentWhy, {
+          fp: t.fp,
+          name: v.name,
+          len: Number(v.len),
+          wfs,
+          total,
+          sample: v.sample
+        });
+        if (!r.ref) {
+          const why = r.skipped ? `step=issue_create\uFF1A${r.skipped}` : `step=issue_create\uFF1A${r.error}`;
+          const text = `${why}\uFF5Cticket_parent=${parent ?? "\u672A\u8A2D\u5B9A"}`;
+          failed++;
+          sum2.ticket_failed.push({ fp: t.fp, error: text });
+          await writeErr(io, th, t.fp, text, now2, errRecs.has(errId(t.fp))).catch((e) => sum2.errors.push(msg(e)));
+          if (r.skipped) {
+            sum2.ticket_skipped = r.skipped;
+            break;
+          }
           continue;
         }
-        data.passwords[u.record_id] = u.values.password_hash;
-        moved++;
-      }
-    },
-    tokenOverride
-  );
-  let cleared = 0;
-  for (const u of users) {
-    await patchRecordValues(env, u.record_id, { password_hash: "" });
-    cleared++;
-  }
-  return { moved, already, cleared };
-}
-var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, HQ_LICENSE_TEMPLATE, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
-var init_portal = __esm({
-  "cypher-executor/src/routes/portal.ts"() {
-    "use strict";
-    init_kbdb_bookmark();
-    init_kbdb_busy();
-    init_battery();
-    init_ai_brake();
-    init_ai_audit_turn();
-    init_cf_live();
-    init_cf_usage();
-    init_dist();
-    init_kbdb_trace();
-    init_kbdb_transport();
-    init_kbdb_proxy();
-    init_console_auth();
-    init_portal_auth();
-    init_portal_auth();
-    init_mcp_redirect_hosts();
-    init_endpoints();
-    init_app_system();
-    init_mcp_token_ttl();
-    init_portal_seeds();
-    init_extract_ai();
-    init_extract_ai_providers();
-    init_auth_dispatcher();
-    init_embed_ai();
-    init_reset_mail_workflow();
-    init_tenant();
-    init_credentials();
-    init_portal_auth_store();
-    init_release_body();
-    init_credential_check();
-    init_credential_service();
-    init_ephemeral_store();
-    init_portal_session_cache();
-    init_kbdb_caller();
-    init_portal_audit();
-    init_account_link();
-    init_hq_seats();
-    init_hq_license();
-    init_library_acl();
-    init_ai_response();
-    init_prompt_table();
-    init_portal_error_catalog();
-    init_instance_update();
-    init_update_center();
-    init_kbdb_proxy_key();
-    portalRouter = new Hono2();
-    SESSION_TEMPLATE2 = "portal_session";
-    LOCKFAIL_TEMPLATE = "portal_lockfail";
-    LOCK_LIMIT = 5;
-    LOCK_TTL_SECONDS = 15 * 60;
-    DEFAULT_SESSION_TTL = 604800;
-    HQ_LICENSE_TEMPLATE = "portal_hq_license";
-    USER_TEMPLATE = "portal_user";
-    USER_HEAD_TEMPLATE = "portal_user_head";
-    LIBRARY_TEMPLATE = "portal_library";
-    KbdbError = class extends Error {
-      /** 訊息尾端「→ 503」這種 KBDB 狀態碼；抓不到（連線失敗等）＝undefined，一律當「忙」。 */
-      status;
-      constructor(message3) {
-        super(message3);
-        const m = message3.match(/→\s*(\d{3})\b/);
-        this.status = m ? Number(m[1]) : /失敗|不可達|沒有收到回應/.test(message3) ? void 0 : 0;
-      }
-    };
-    DAEMON_KEY_PORTAL_PATHS = /^\/portal\//;
-    DAEMON_KEY_BLOCKED = [
-      { method: "POST", path: /^\/portal\/data\/apps\/catalog\/[^/]+\/install$/ },
-      { method: "POST", path: /^\/portal\/data\/apps\/(import|pack)$/ },
-      { method: "POST", path: /^\/portal\/data\/apps\/[^/]+\/workflows$/ },
-      { method: "DELETE", path: /^\/portal\/data\/(apps|workflows)\/[^/]+$/ }
-    ];
-    aclListCache = null;
-    callerMemo = /* @__PURE__ */ new WeakMap();
-    portalRouter.get(
-      "/portal/admin/hq-license",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const { record_id: _r, ...lic } = await readHqSeatLicense(c.env);
-        return c.json({ success: true, ...lic, free_seats: FREE_SEATS });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/hq-license",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const code = typeof body2?.code === "string" ? body2.code.trim() : "";
-        if (!code) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u555F\u7528\u78BC" }, 400);
-        const r = await applyHqSeatLicense(c.env, code, auth.user.values.email ?? "");
-        if (!r.ok) {
-          const msg2 = r.license.state === "expired" ? "\u9019\u5F35\u78BC\u5DF2\u904E\u671F" : r.reason === "wrong_install" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u9019\u53F0\u7684" : r.reason === "not_seat_code" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u5E33\u865F\u5E2D\u4F4D\u78BC" : "\u9019\u5F35\u78BC\u4E0D\u80FD\u7528";
-          return c.json({ error: msg2, code: "bad_license", reason: r.reason }, 400);
-        }
-        return c.json({ success: true, ...r.license });
-      })
-    );
-    LOCKED_MESSAGE = "\u767B\u5165\u5931\u6557\u6B21\u6578\u904E\u591A\uFF0C\u5DF2\u66AB\u6642\u9396\u5B9A\u3002\u8981\u99AC\u4E0A\u9032\u4F86\uFF1A\u6309\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\uFF0C\u5F9E\u4F60\u7684\u4FE1\u7BB1\u9EDE\u9023\u7D50\u6539\u4E00\u6B21\u5BC6\u78BC\uFF0C\u6539\u5B8C\u7ACB\u523B\u89E3\u9396\uFF1B\u4E0D\u60F3\u6539\u5C31\u7B49 15 \u5206\u9418\uFF0C\u6703\u81EA\u52D5\u89E3\u958B\u3002";
-    SESSION_LIST_MAX = 30;
-    portalRouter.post(
-      "/portal/login",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const password = String(body2?.password ?? "");
-        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
-        const lock = await lockState(c.env, email);
-        if (lock.locked) return lockedResponse(c);
-        const t0 = Date.now();
-        const { recordId, rec, ok } = await findAndVerifyUser(c.env, email, password);
-        const tVerify = Date.now() - t0;
-        if (!recordId || !rec) {
-          if (await instanceHasNoAuthData(c.env)) {
-            return c.json(
-              {
-                error: "\u9019\u53F0\u5BE6\u4F8B\u8B80\u4E0D\u5230\u4EFB\u4F55\u767B\u5165\u8CC7\u6599\u2014\u2014\u4E0D\u662F\u5BC6\u78BC\u932F\u3002\u8A8D\u8B49\u5132\u5B58\u662F\u7A7A\u7684\uFF0C\u8ACB\u91CD\u65B0\u57F7\u884C\u5B89\u88DD\uFF0F\u66F4\u65B0\u4EE5\u91CD\u65B0\u5EFA\u7ACB\u7BA1\u7406\u54E1\u5E33\u865F\u3002",
-                code: "auth_store_empty",
-                auth_store: { home: "kbdb", writable: true, users: 0 }
-              },
-              503
-            );
-          }
-          if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        if ((rec.values.status ?? "") !== "active") {
-          return c.json({ error: inactiveMessage(rec.values.status) }, 403);
-        }
+        opened++;
+        sum2.tickets_opened.push({ fp: t.fp, ref: r.ref });
+        if (r.parent_note) sum2.ticket_notes.push(`${r.ref}\uFF1A${r.parent_note}`);
+        await writeRec(io, T_FP, t.id, { ...v, ticket: r.ref, reported_total: String(total) }, true, counter).catch((e) => sum2.errors.push(msg(e)));
+        if (errRecs.get(errId(t.fp))?.values.error) await writeErr(io, th, t.fp, "", now2, true).catch((e) => sum2.errors.push(msg(e)));
+      } else if (total >= Math.ceil(Number(v.reported_total || 0) * COMMENT_GROWTH) && total !== Number(v.reported_total || 0)) {
+        if (commented >= MAX_COMMENTS_PER_CALL) continue;
+        const ok = await commentTicket(io, v.ticket, ticketComment({ fp: t.fp, wfs, total }));
         if (!ok) {
-          if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        let sessionRecordId = recordId;
-        if (isAuthStoreId(recordId)) {
-          const migrated = await promoteToKbdb(c.env, rec);
-          if (migrated) sessionRecordId = migrated;
-        }
-        const t1 = Date.now();
-        const token = randomHex3(32);
-        const sessionLife = await sessionLifeFor(c, body2);
-        await Promise.all([
-          lock.hasFailures ? clearLoginFail(c.env, email) : Promise.resolve(),
-          ephemeralPut(c.env, {
-            template: SESSION_TEMPLATE2,
-            slots: ["record_id"],
-            hashField: "token_hash",
-            rawKey: token,
-            values: { record_id: sessionRecordId },
-            ttlSeconds: sessionLife,
-            fresh: true
-          })
-        ]);
-        c.header("Server-Timing", `verify;dur=${tVerify}, session;dur=${Date.now() - t1}`);
-        await recordAuditLater(c, {
-          action: "login",
-          actorId: sessionRecordId,
-          actor: rec.values.email ?? "",
-          detail: body2?.purpose === "mcp" ? "MCP \u6388\u6B0A\u767B\u5165" : ""
-        });
-        return c.json({
-          success: true,
-          session_token: token,
-          display_name: rec.values.display_name ?? "",
-          role: rec.values.role ?? "user",
-          libraries: await effectiveLibrariesOf(c.env, rec.values),
-          // session 還能活多久（秒）。**非機密**（是這台實例的 TTL 設定，不是任何人的憑據），
-          // 但呼叫端需要它才能把自己發的憑證對齊這個上限——arcrun-mcp 用它把 OAuth
-          // access_token 的 TTL 夾到 min(自己的 TTL, 這個值)：否則 MCP token 活 30 天、
-          // 底下的 portal session 7 天就死，使用者會在第 8 天遇到「連著卻查不到」的鬼打牆。
-          // null＝不過期（僅 MCP 授權、且效期設定為不過期時）。
-          session_expires_in: sessionLife
-          // 絕不回租戶字串（design §3.3：portal_user 拿到租戶字串就能繞過庫 filter 直打 /kbdb/*）
-        });
-      })
-    );
-    portalRouter.post("/portal/logout", async (c) => {
-      const token = bearerToken(c);
-      authCacheClear();
-      if (token) await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
-      authCacheClear();
-      return c.json({ success: true });
-    });
-    portalRouter.get(
-      "/portal/me/sessions",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
-        const life = sessionTtl(c.env) * 1e3;
-        const now2 = Date.now();
-        return c.json({
-          sessions: rows.map((r) => ({
-            id: r.id,
-            current: r.current,
-            expires_at: r.exp === null ? null : new Date(r.exp).toISOString(),
-            long_lived: r.exp === null || r.exp - now2 > life + 6e4
-          })),
-          max_listed: SESSION_LIST_MAX
-        });
-      })
-    );
-    portalRouter.delete(
-      "/portal/me/sessions/:id",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const id = c.req.param("id");
-        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
-        const hit = rows.find((r) => r.id === id);
-        if (!hit) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7DDA\uFF08\u53EF\u80FD\u5DF2\u7D93\u767B\u51FA\u6216\u904E\u671F\u4E86\uFF09" }, 404);
-        authCacheClear();
-        await ephemeralDeleteById(c.env, hit.id);
-        authCacheClear();
-        return c.json({ success: true, revoked: 1, was_current: hit.current });
-      })
-    );
-    portalRouter.post(
-      "/portal/me/sessions/revoke",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const includeCurrent = body2?.include_current === true;
-        const revoked = await revokeSessionsFor(
-          c.env,
-          auth.user.recordId,
-          includeCurrent ? void 0 : await sha256Hex5(auth.user.token)
-        );
-        return c.json({ success: true, revoked, include_current: includeCurrent });
-      })
-    );
-    portalRouter.get(
-      "/portal/session",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const v = auth.user.values;
-        const role = v.role ?? "user";
-        const libraries = parseLibraries(v.libraries);
-        return c.json({
-          valid: true,
-          display_name: v.display_name ?? "",
-          email: v.email ?? "",
-          // t53：完成安裝清單在站內生 daemon config.json 要用（身分顯示欄）
-          role,
-          libraries,
-          graph_allowed: await hasGraphAccess(c.env, libraries),
-          workflows_visible: workflowsVisible(c.env, role),
-          // inkstone/Arcrun#429：工作流畫布是可裝可卸的開發者 App。角色看得到工作流、而且這台裝了它，前端才露出畫布入口；
-          // 一般成員（或沒裝）不查 KV、直接 false。同樣只是顯示提示——真閘在 /portal/data/* 路由。
-          flow_canvas: workflowsVisible(c.env, role) && await isFlowCanvasInstalled(c.env, knowledgeOwner(c.env)),
-          // inkstone/Arcrun#512：HQ（企業版）App 裝了、而且是管理員，前端才露出 HQ 頁。同樣只是顯示提示——真閘在 requirePortalHq。
-          hq: role === "admin" && await isHqInstalled(c.env, knowledgeOwner(c.env)),
-          // inkstone/Arcrun#623：知識庫 App 的上傳鈕。帳號有庫才顯示；同上只是顯示提示，真閘在 /portal/data/upload（庫的寫入權限）。
-          upload_enabled: libraries.length > 0
-        });
-      })
-    );
-    PWRESET_TEMPLATE = "portal_pwreset";
-    PWRESET_TTL_SECONDS = 30 * 60;
-    PWRESET_THROTTLE_TEMPLATE = "portal_pwreset_throttle";
-    PWRESET_THROTTLE_SECONDS = 120;
-    RELAY_TICKET_TEMPLATE = "portal_relay_ticket";
-    RELAY_TICKET_TTL_SECONDS = 120;
-    portalRouter.post(
-      "/portal/password/relay-verify",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const ticket = String(body2?.ticket ?? "").trim();
-        if (!ticket || !/^[0-9a-f]{8,64}$/i.test(ticket)) return c.json({ ok: false }, 400);
-        const rec = await ephemeralGet(c.env, { template: RELAY_TICKET_TEMPLATE, hashField: "ticket_hash", rawKey: ticket, consume: true });
-        if (!rec) return c.json({ ok: false }, 404);
-        if (!rec.record_id || !rec.api_origin) return c.json({ ok: false }, 404);
-        const token = await issueResetToken(c.env, rec.record_id, rec.email ?? "");
-        const link = `${rec.api_origin}/portal/password/reset-link?token=${encodeURIComponent(token)}`;
-        return c.json({ ok: true, email_sha256: await sha256Hex5(rec.email ?? ""), link });
-      })
-    );
-    portalRouter.get("/portal/password/reset-link", (c) => {
-      const token = c.req.query("token") ?? "";
-      const ui = portalUiOrigin(c.env);
-      if (!ui) return c.text("\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A portal \u524D\u7AEF\u7DB2\u5740\uFF0C\u7121\u6CD5\u5C0E\u5411\u4FEE\u6539\u5BC6\u78BC\u756B\u9762\u3002", 500);
-      return c.redirect(`${ui}/portal/#/reset?token=${encodeURIComponent(token)}`, 302);
-    });
-    portalRouter.post(
-      "/portal/password/forgot",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        if (!email || !isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
-        if (!String(c.env.PORTAL_MAIL_RELAY_BASE ?? "").trim()) {
-          return c.json(
-            {
-              error: "\u5BC4\u4FE1\u529F\u80FD\u9084\u6C92\u63A5\u4E0A\uFF0C\u6240\u4EE5\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u7684\u4FE1\u5BC4\u4E0D\u51FA\u53BB\u3002\u8ACB\u7167\u7576\u521D\u6536\u5230\u7684\u5B89\u88DD\u7DB2\u5740\uFF0C\u91CD\u65B0\u57F7\u884C\u4E00\u6B21\u5B89\u88DD\uFF08\u9078\u540C\u4E00\u500B Cloudflare \u5E33\u865F\uFF09\u2014\u2014\u5B8C\u6210\u5F8C\u9019\u500B\u529F\u80FD\u5C31\u6703\u81EA\u52D5\u63A5\u4E0A\uFF0C\u4E0D\u9700\u8981\u81EA\u5DF1\u8A2D\u5B9A\u4EFB\u4F55\u6771\u897F\uFF0C\u4E5F\u4E0D\u7528\u627E\u4EFB\u4F55\u4EBA\u5E6B\u5FD9\u3002",
-              code: "mail_relay_not_configured"
-            },
-            503
-          );
-        }
-        const generic = {
-          success: true,
-          message: "\u5982\u679C\u9019\u500B email \u6709\u5E33\u865F\uFF0C\u6211\u5011\u5DF2\u7D93\u628A\u300C\u4FEE\u6539\u5BC6\u78BC\u300D\u7684\u9023\u7D50\u5BC4\u904E\u53BB\u4E86\uFF08\u9023\u7D50 30 \u5206\u9418\u5167\u6709\u6548\u3001\u53EA\u80FD\u7528\u4E00\u6B21\uFF09\u3002"
-        };
-        const throttled = await ephemeralGet(c.env, { template: PWRESET_THROTTLE_TEMPLATE, hashField: "email_hash", rawKey: email });
-        if (throttled) return c.json(generic);
-        await ephemeralPut(c.env, {
-          template: PWRESET_THROTTLE_TEMPLATE,
-          slots: ["marker"],
-          hashField: "email_hash",
-          rawKey: email,
-          values: { marker: "1" },
-          ttlSeconds: PWRESET_THROTTLE_SECONDS
-        });
-        const recordId = await findUserRecordId(c.env, email).catch(() => null);
-        if (!recordId) return c.json(generic);
-        const apiOrigin = new URL(c.req.url).origin;
-        const ticket = randomHex3(16);
-        await ephemeralPut(c.env, {
-          template: RELAY_TICKET_TEMPLATE,
-          slots: ["email", "record_id", "api_origin"],
-          hashField: "ticket_hash",
-          rawKey: ticket,
-          values: { email, record_id: recordId, api_origin: apiOrigin },
-          ttlSeconds: RELAY_TICKET_TTL_SECONDS
-        });
-        const relayBase = String(c.env.PORTAL_MAIL_RELAY_BASE ?? "").trim().replace(/\/$/, "");
-        const viaWorkflow = await runResetMailWorkflow(c.env, String(knowledgeOwner(c.env)), c.executionCtx, {
-          email,
-          api_origin: apiOrigin,
-          ticket,
-          relay_base: relayBase
-        });
-        if (viaWorkflow === "not_installed") {
-          console.warn("[deprecated] portal_password_reset_mail \u5DE5\u4F5C\u6D41\u672A\u5B89\u88DD\uFF0C\u5FD8\u8A18\u5BC6\u78BC\u6539\u8D70 relayResetLink \u9000\u8DEF\uFF08inkstone/arcrun-rag#75\uFF09");
-          await relayResetLink(c.env, apiOrigin, email, ticket);
-        }
-        return c.json(generic);
-      })
-    );
-    portalRouter.get(
-      "/portal/password/reset",
-      (c) => run(c, async () => {
-        const payload = await peekResetToken(c.env, c.req.query("token") ?? "");
-        if (!payload) {
-          return c.json(
-            { valid: false, error: "\u9019\u689D\u9023\u7D50\u5DF2\u7D93\u5931\u6548\u4E86\uFF08\u53EA\u80FD\u7528\u4E00\u6B21\u300130 \u5206\u9418\u5167\u6709\u6548\uFF09\u3002\u8ACB\u56DE\u767B\u5165\u9801\u91CD\u65B0\u6309\u4E00\u6B21\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u3002" },
-            400
-          );
-        }
-        return c.json({ valid: true, email: payload.email });
-      })
-    );
-    portalRouter.post("/portal/password/change", (c) => run(c, () => handlePasswordChange(c)));
-    portalRouter.post("/portal/me/password", (c) => run(c, () => handlePasswordChange(c)));
-    portalRouter.post(
-      "/portal/admin/bootstrap",
-      (c) => run(c, async () => {
-        const consoleOk = await validateConsoleSession(c.env, c.req.header("authorization"));
-        if (!consoleOk) return c.json({ error: "\u9700\u8981 console owner session\uFF08\u5148\u767B\u5165 /console\uFF09" }, 401);
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const users = await listRecordsByTemplate(c.env, USER_TEMPLATE);
-        if (users.some((u) => (u.values.role ?? "") === "admin")) {
-          return c.json({ error: "\u5DF2\u6709 admin\uFF0Cbootstrap \u53EA\u80FD\u57F7\u884C\u4E00\u6B21\uFF1B\u5F8C\u7E8C\u5E33\u865F\u8ACB\u7528 /portal/admin/users" }, 409);
-        }
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const password = String(body2?.password ?? "");
-        const displayName = String(body2?.display_name ?? "").trim() || email;
-        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
-        if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
-        if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
-        const recordId = await createPortalUser(c.env, {
-          email,
-          display_name: displayName,
-          role: "admin",
-          libraries: ["*"],
-          // bootstrap admin 預設全庫（design §3.3：["*"]＝不注 library filter）
-          password_hash: await hashPassword2(password)
-        }, c.req.header("x-cf-secrets-token") || void 0);
-        return c.json({ success: true, record_id: recordId, email, role: "admin" });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/recover-password",
-      (c) => run(c, async () => {
-        const consoleOk = await validateConsoleSession(c.env, c.req.header("authorization"));
-        if (!consoleOk) return c.json({ error: "\u9700\u8981 console owner session\uFF08\u5148\u767B\u5165 /console\uFF09" }, 401);
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
-        const recordId = await findUserRecordId(c.env, email);
-        const rec = recordId ? await getRecordById(c.env, recordId) : null;
-        if (!recordId || !rec) return c.json({ error: `\u627E\u4E0D\u5230 email\uFF1D${email} \u7684 portal \u5E33\u865F` }, 404);
-        const password = generatePassword();
-        await writeNewPassword(c.env, recordId, password);
-        return c.json({ success: true, email, password });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/account-orphans",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const params = new URLSearchParams({ owner_id: portalNamespace(c.env) });
-        const limit = c.req.query("limit");
-        if (limit) params.set("limit", limit);
-        const res = await kbdbFetch2(c.env, `/maintenance/kind-orphans?${params.toString()}`);
-        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/account-orphans/purge",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        if (!body2 || !Array.isArray(body2.ids) || body2.ids.length === 0) return c.json({ error: "ids \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
-        const res = await kbdbFetch2(c.env, "/maintenance/kind-orphans/purge", {
-          method: "POST",
-          body: JSON.stringify({ ids: body2.ids, owner_id: portalNamespace(c.env), confirm: body2.confirm === true })
-        });
-        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/users",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const users = await listRecordsByTemplate(c.env, USER_TEMPLATE);
-        return c.json({ success: true, users: users.map(toPublicUser), count: users.length });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/users",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const displayName = String(body2?.display_name ?? "").trim() || email;
-        const role = body2?.role === "admin" ? "admin" : "user";
-        const libraries = validLibrariesInput(body2?.libraries) ? body2.libraries : ["general"];
-        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
-        if (body2?.libraries !== void 0 && !validLibrariesInput(body2?.libraries)) {
-          return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
-        }
-        if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
-        {
-          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
-          if (used >= FREE_SEATS) {
-            const limit = await hqSeatLimit(c.env);
-            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
-          }
-        }
-        let password = body2?.password !== void 0 ? String(body2.password) : "";
-        let generated;
-        if (password) {
-          if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
-        } else {
-          generated = generatePassword();
-          password = generated;
-        }
-        const recordId = await createPortalUser(c.env, {
-          email,
-          display_name: displayName,
-          role,
-          libraries,
-          password_hash: await hashPassword2(password)
-        });
-        let groups = [];
-        if (body2?.groups !== void 0) {
-          if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
-          groups = body2.groups;
-        }
-        if (groups.length > 0) {
-          await ensurePortalTemplates(c.env);
-          await patchRecordValues(c.env, recordId, { groups: JSON.stringify(groups) });
-        }
-        const rec = await getRecordById(c.env, recordId);
-        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_create", target: email, detail: `role=${role}${groups.length ? `\uFF1Bgroups=${groups.join(",")}` : ""}` });
-        return c.json({
-          success: true,
-          user: rec ? toPublicUser(rec) : { record_id: recordId, email },
-          // 一次性回傳（不儲存明碼）；admin 口頭轉交同仁後即失效於 server 側
-          ...generated ? { generated_password: generated } : {}
-        });
-      })
-    );
-    portalRouter.patch(
-      "/portal/admin/users/:id",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const rec = await assertPortalUserRecord(c.env, recordId);
-        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const body2 = await c.req.json().catch(() => null);
-        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
-        const wasRemoved = (rec.values.status ?? "") === "removed";
-        if (wasRemoved && !(body2.status === "active" && body2.role === void 0 && body2.libraries === void 0 && body2.groups === void 0)) {
-          return c.json({ error: "\u9019\u4F4D\u540C\u4EC1\u5DF2\u88AB\u79FB\u51FA\u3002\u8981\u8ACB\u4ED6\u56DE\u4F86\uFF0C\u53EA\u80FD\u628A\u72C0\u614B\u6539\u56DE active\uFF08\u6062\u5FA9\uFF09\uFF0C\u5176\u4ED6\u8A2D\u5B9A\u6062\u5FA9\u5F8C\u518D\u6539\u3002" }, 409);
-        }
-        const patch2 = {};
-        if (body2.status !== void 0) {
-          if (body2.status !== "active" && body2.status !== "disabled") {
-            return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
-          }
-          patch2.status = body2.status;
-        }
-        if (body2.role !== void 0) {
-          if (body2.role !== "user" && body2.role !== "admin") return c.json({ error: "role \u53EA\u80FD\u662F user / admin" }, 400);
-          patch2.role = body2.role;
-        }
-        if (body2.libraries !== void 0) {
-          if (!validLibrariesInput(body2.libraries)) {
-            return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
-          }
-          patch2.libraries = JSON.stringify(body2.libraries);
-        }
-        if (body2.groups !== void 0) {
-          if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
-          await ensurePortalTemplates(c.env);
-          patch2.groups = JSON.stringify(body2.groups);
-        }
-        if (Object.keys(patch2).length === 0) return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08status/role/libraries/groups\uFF09" }, 400);
-        if (patch2.status === "active" && !isSeatActive(rec.values)) {
-          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
-          if (used >= FREE_SEATS) {
-            const limit = await hqSeatLimit(c.env);
-            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
-          }
-        }
-        const isActiveAdmin = (rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active";
-        const wouldLoseAdmin = patch2.status === "disabled" || patch2.role === "user";
-        if (isActiveAdmin && wouldLoseAdmin) {
-          const all = await listRecordsByTemplate(c.env, USER_TEMPLATE);
-          const otherActiveAdmins = all.filter(
-            (u) => u.record_id !== recordId && (u.values.role ?? "") === "admin" && (u.values.status ?? "") === "active"
-          );
-          if (otherActiveAdmins.length === 0) {
-            return c.json({ error: "\u4E0D\u53EF\u505C\u7528\u6216\u964D\u7D1A\u6700\u5F8C\u4E00\u500B\u7BA1\u7406\u54E1\u2014\u2014\u7CFB\u7D71\u81F3\u5C11\u8981\u4FDD\u7559\u4E00\u500B active admin" }, 409);
-          }
-        }
-        patch2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-        const updated = await patchRecordValues(c.env, recordId, patch2);
-        const changes = [];
-        for (const k of ["status", "role", "libraries", "groups"]) {
-          if (patch2[k] !== void 0 && patch2[k] !== (rec.values[k] ?? "")) {
-            const show = (raw2) => k === "libraries" ? parseLibraries(raw2).join(",") : k === "groups" ? parseGroups(raw2).join(",") : raw2 ?? "";
-            changes.push(`${k}: ${show(rec.values[k])} \u2192 ${show(patch2[k])}`);
-          }
-        }
-        authCacheClear();
-        await recordAudit(c.env, {
-          ...auditWho(auth.user),
-          action: wasRemoved ? "user_restore" : "user_update",
-          target: rec.values.email ?? recordId,
-          detail: changes.join("\uFF1B")
-        });
-        return c.json({ success: true, user: toPublicUser(updated) });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/users/:id/reset-password",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const rec = await assertPortalUserRecord(c.env, recordId);
-        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const password = generatePassword();
-        const revoked = await writeNewPassword(c.env, recordId, password);
-        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_reset_password", target: rec.values.email ?? recordId });
-        return c.json({ success: true, password, sessions_revoked: revoked });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/users/:id/unlock",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const rec = await assertPortalUserRecord(c.env, c.req.param("id"));
-        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const email = String(rec.values.email ?? "").trim().toLowerCase();
-        const lock = await lockState(c.env, email);
-        await clearLoginFail(c.env, email);
-        return c.json({ success: true, was_locked: lock.locked });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/users/:id/revoke-sessions",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const rec = await assertPortalUserRecord(c.env, recordId);
-        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const keep = recordId === auth.user.recordId ? await sha256Hex5(auth.user.token) : void 0;
-        const revoked = await revokeSessionsFor(c.env, recordId, keep);
-        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_revoke_sessions", target: rec.values.email ?? recordId, detail: `${revoked} \u689D\u9023\u7DDA` });
-        return c.json({ success: true, revoked });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/users/:id/remove",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const rec = await assertPortalUserRecord(c.env, recordId);
-        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
-        const body2 = await c.req.json().catch(() => null);
-        if (body2?.confirm !== true) return c.json({ error: "\u79FB\u51FA\u662F\u91CD\u52D5\u4F5C\uFF0C\u8ACB\u5E36 confirm:true \u78BA\u8A8D" }, 400);
-        if (recordId === auth.user.recordId) return c.json({ error: "\u4E0D\u80FD\u628A\u81EA\u5DF1\u79FB\u51FA\u2014\u2014\u8ACB\u53E6\u4E00\u4F4D\u7BA1\u7406\u54E1\u4F86\u505A" }, 400);
-        const alreadyRemoved = (rec.values.status ?? "") === "removed";
-        if ((rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active") {
-          const all = await listRecordsByTemplate(c.env, USER_TEMPLATE);
-          const otherActiveAdmins = all.filter(
-            (u) => u.record_id !== recordId && (u.values.role ?? "") === "admin" && (u.values.status ?? "") === "active"
-          );
-          if (otherActiveAdmins.length === 0) {
-            return c.json({ error: "\u4E0D\u53EF\u505C\u7528\u6216\u964D\u7D1A\u6700\u5F8C\u4E00\u500B\u7BA1\u7406\u54E1\u2014\u2014\u7CFB\u7D71\u81F3\u5C11\u8981\u4FDD\u7559\u4E00\u500B active admin" }, 409);
-          }
-        }
-        const now2 = (/* @__PURE__ */ new Date()).toISOString();
-        let user = toPublicUser(rec);
-        if (!alreadyRemoved) {
-          user = toPublicUser(
-            await patchRecordValues(c.env, recordId, {
-              status: "removed",
-              // 誰、何時移出＝稽核紀錄（portal_user 的欄位不增）
-              updated_at: now2
-            })
-          );
-        }
-        const sessions_revoked = await revokeSessionsFor(c.env, recordId);
-        const purged = await purgeLinksOf(c.env, recordId);
-        const who = auditWho(auth.user);
-        const target = rec.values.email ?? recordId;
-        await recordAudit(c.env, {
-          ...who,
-          action: "user_remove",
-          target,
-          detail: `\u8E22\u6389 ${sessions_revoked} \u689D\u9023\u7DDA\u3001\u64A4\u92B7 ${purged.issued.length} \u628A\u9023\u7D50\u91D1\u9470\u3001\u79FB\u9664 ${purged.linked} \u500B\u9023\u9032\u4F86\u7684\u5E33\u865F${alreadyRemoved ? "\uFF08\u5DF2\u662F\u79FB\u51FA\u72C0\u614B\uFF0C\u88DC\u6E05\uFF09" : ""}`
-        });
-        for (const k of purged.issued) {
-          await recordAudit(c.env, { ...who, action: "link_key_purge", target: `${target}\uFF0F${k.key_id}`, detail: k.label });
-        }
-        return c.json({
-          success: true,
-          user,
-          already_removed: alreadyRemoved,
-          sessions_revoked,
-          link_keys_revoked: purged.issued.length,
-          links_removed: purged.linked
-        });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/audit",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const action = c.req.query("action") ?? "";
-        if (action && !AUDIT_ACTIONS.includes(action)) {
-          return c.json({ error: `action \u4E0D\u8A8D\u5F97\uFF1A${action}`, actions: AUDIT_ACTIONS }, 400);
-        }
-        const days = Number(c.req.query("days") ?? "7");
-        const r = await listAudit(c.env, { days: Number.isFinite(days) ? days : 7, who: c.req.query("who") ?? "", action });
-        return c.json({ success: true, ...r, count: r.events.length, actions: AUDIT_ACTIONS });
-      })
-    );
-    portalRouter.post(
-      "/portal/daemon/folder-tree",
-      (c) => run(c, async () => {
-        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-        const body2 = await c.req.json().catch(() => null);
-        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
-        const library = String(body2.library ?? "").trim();
-        if (!isValidLibraryName(library) || library === "*") {
-          return c.json({ error: "library \u9808\u70BA\u5408\u6CD5\u5EAB\u540D\uFF08A-Za-z0-9_-\uFF0C1-64 \u5B57\uFF09" }, 400);
-        }
-        const rawNodes = Array.isArray(body2.nodes) ? body2.nodes : [];
-        const nodes = rawNodes.map(normalizeFolderNode).filter((n) => n !== null);
-        const displayName = String(body2.display_name ?? "").trim() || library;
-        const root = String(body2.root ?? "").trim();
-        const mode = String(body2.mode ?? "").trim();
-        const reason = String(body2.reason ?? "").trim();
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const caller = await daemonCallerUser(c);
-        if (caller) {
-          const denied = await checkLibraryWrite(c.env, caller, library, { display_name: displayName, root, mode, reason });
-          if (denied) return c.json(denied.body, denied.status);
-        }
-        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        const mine = existing.find((l) => (l.values.name ?? "") === library);
-        let registered = false;
-        if (!mine) {
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({
-              template: LIBRARY_TEMPLATE,
-              owner_id: portalNamespace(c.env),
-              values: { name: library, display_name: displayName, description: "", status: "active", root, mode, reason }
-            })
-          });
-          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0C\u8CC7\u6599\u593E\u6A39\u767B\u8A18\uFF09\u2192 ${res.status}`);
-          registered = true;
-        } else {
-          const patch2 = {};
-          if ((mine.values.root ?? "") !== root) patch2.root = root;
-          if ((mine.values.mode ?? "") !== mode) patch2.mode = mode;
-          if ((mine.values.reason ?? "") !== reason) patch2.reason = reason;
-          if (Object.keys(patch2).length > 0) await patchRecordValues(c.env, mine.record_id, patch2);
-        }
-        const stored = {
-          library,
-          display_name: displayName,
-          root,
-          mode,
-          reason,
-          // 🔴 缺 → 空字串，**不猜也不 backfill**（同卡片那條路：D97）。
-          //    舊版小幫手不送這兩格，而「不知道是哪一台」本身就是要顯示出來的事實。
-          machine: String(body2.machine ?? "").trim(),
-          machine_label: String(body2.machine_label ?? "").trim(),
-          // arcrun-rag#122：版號只收短字串（防有人塞一大包進 KV）；不合理就當沒送。
-          daemon_version: ((v) => v.length <= 40 ? v : "")(String(body2.daemon_version ?? "").trim()),
-          truncated: body2.truncated === true,
-          total_nodes: Number.isFinite(Number(body2.total_nodes)) ? Number(body2.total_nodes) : nodes.length,
-          sync_token: String(body2.sync_token ?? ""),
-          generated_at: Number.isFinite(Number(body2.generated_at)) ? Number(body2.generated_at) : 0,
-          received_at: Math.floor(Date.now() / 1e3),
-          nodes
-        };
-        const ledgerIn = normalizeLedgerSummary(body2.ledger_summary);
-        if (ledgerIn) {
-          const prevTree = await readFolderTree(c.env, library);
-          stored.ledger = trackLedger(prevTree?.ledger, ledgerIn);
-          const d = prevTree?.consent_decision;
-          const ask = ledgerIn.consent;
-          if (d && ask && d.fingerprint === ask.fingerprint && d.sha === ask.sha) stored.consent_decision = d;
-        }
-        await c.env.WEBHOOKS.put(folderTreeKey(c.env, library), JSON.stringify(stored));
-        if (stored.ledger && stored.ledger.no_progress_rounds === 2 && !stored.ledger.report?.ticket) {
-          await notifyLedgerStuck(c.env, stored);
-        }
-        await markDaemonLibraryActive(c.env, library);
-        const consent = stored.consent_decision ? { fingerprint: stored.consent_decision.fingerprint, sha: stored.consent_decision.sha, decision: stored.consent_decision.decision } : void 0;
-        return c.json({ success: true, library, registered, nodes: nodes.length, truncated: stored.truncated, ...consent ? { consent } : {} });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/ledger-consent",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const library = typeof body2?.library === "string" ? body2.library : "";
-        const fingerprint = typeof body2?.fingerprint === "string" ? body2.fingerprint : "";
-        const sha2 = typeof body2?.sha === "string" ? body2.sha : "";
-        const decision = body2?.decision;
-        if (!isValidLibraryName(library) || library === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
-        if (!fingerprint || !sha2 || decision !== "agree" && decision !== "dismiss") {
-          return c.json({ error: "\u8981\u5E36 library\u3001fingerprint\u3001sha\uFF0Cdecision \u53EA\u80FD\u662F agree \u6216 dismiss" }, 400);
-        }
-        const tree = await readFolderTree(c.env, library);
-        const ask = tree?.ledger?.consent;
-        if (!tree || tree.ledger?.fix_state !== "asked" || !ask || ask.fingerprint !== fingerprint || ask.sha !== sha2) {
-          return c.json({ error: "\u9019\u4EFD\u63D0\u554F\u5DF2\u7D93\u8B8A\u4E86\u6216\u5DF2\u7D93\u6C92\u6709\u4E86\uFF0C\u8ACB\u91CD\u65B0\u6574\u7406\u518D\u770B", code: "ask_changed" }, 409);
-        }
-        tree.consent_decision = { fingerprint, sha: sha2, decision, at: Math.floor(Date.now() / 1e3) };
-        await c.env.WEBHOOKS.put(folderTreeKey(c.env, library), JSON.stringify(tree));
-        await recordAudit(c.env, {
-          ...auditWho(auth.user),
-          action: "ledger_consent",
-          target: library,
-          detail: `${decision === "agree" ? "\u540C\u610F\u901A\u5831" : "\u4E0D\u7528\u4E86"}\uFF08${fingerprint.slice(0, 40)}\uFF09`
-        });
-        return c.json({ success: true, decision });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/libraries/:name/share",
-      (c) => run(c, async () => {
-        const auth = await requirePortalHq(c);
-        if (!auth.ok) return auth.res;
-        const name = c.req.param("name");
-        if (!isValidLibraryName(name) || name === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
-        const body2 = await c.req.json().catch(() => null);
-        const scope = body2?.scope;
-        if (scope !== "private" && scope !== "groups" && scope !== "company") {
-          return c.json({ error: "scope \u53EA\u80FD\u662F private\uFF08\u53EA\u6709\u9001\u7684\u4EBA\uFF09\uFF0Fgroups\uFF08\u6307\u5B9A\u7FA4\u7D44\uFF09\uFF0Fcompany\uFF08\u5168\u516C\u53F8\uFF09" }, 400);
-        }
-        let groups = [];
-        if (scope === "groups") {
-          if (!validGroupsInput(body2?.groups) || body2.groups.length === 0) {
-            return c.json({ error: 'scope=groups \u6642 groups \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u4F8B ["\u696D\u52D9"]\uFF09' }, 400);
-          }
-          groups = body2.groups;
-        }
-        await ensurePortalTemplates(c.env);
-        const lib = (await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE)).find((l) => (l.values.name ?? "") === name);
-        if (!lib) return c.json({ error: `\u627E\u4E0D\u5230\u5EAB\u300C${name}\u300D` }, 404);
-        const before = `${parseScope(lib.values.scope)}${parseGroups(lib.values.share_groups).length ? `(${parseGroups(lib.values.share_groups).join(",")})` : ""}`;
-        const updated = await patchRecordValues(c.env, lib.record_id, { scope, share_groups: JSON.stringify(groups) });
-        libraryAclCacheClear();
-        authCacheClear();
-        await recordAudit(c.env, {
-          ...auditWho(auth.user),
-          action: "library_share",
-          target: name,
-          detail: `${before} \u2192 ${scope}${groups.length ? `(${groups.join(",")})` : ""}`
-        });
-        return c.json({ success: true, library: toPublicLibrary(updated) });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/folder-tree",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const library = (c.req.query("library") ?? "").trim();
-        if (!isValidLibraryName(library) || library === "*") {
-          return c.json({ error: "library \u53C3\u6578\u5FC5\u586B\u4E14\u9808\u70BA\u5408\u6CD5\u5EAB\u540D" }, 400);
-        }
-        const tree = await readFolderTree(c.env, library);
-        if (!tree) {
-          return c.json({
-            success: true,
-            library,
-            tree: null,
-            note: "\u540C\u6B65\u5C0F\u5E6B\u624B\u9084\u6C92\u56DE\u5831\u904E\u9019\u500B\u8CC7\u6599\u593E\u7684\u7D50\u69CB\uFF08\u820A\u7248\u5C0F\u5E6B\u624B\u4E0D\u6703\u56DE\u5831\uFF0C\u66F4\u65B0\u5F8C\u624D\u6703\u51FA\u73FE\uFF09\u3002"
-          });
-        }
-        return c.json({ success: true, library, tree });
-      })
-    );
-    portalRouter.post(
-      "/portal/daemon/extract",
-      (c) => run(c, () => auditedDaemonAi(c, async () => {
-        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-        const body2 = await c.req.json().catch(() => null);
-        const pageName = String(body2?.page_name ?? "").trim();
-        const srcText = String(body2?.text ?? "");
-        const daemonPrompt = String(body2?.prompt ?? "").trim();
-        const tableName = daemonPrompt ? "" : String(body2?.prompt_table ?? "").trim();
-        let tableMode = null;
-        if (tableName) {
-          if (!pageName || !srcText.trim()) return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
-          const loaded = await loadPromptTable(c.env.RECIPES, tableName);
-          if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
-          const assembled = assemblePromptTable(loaded.table, sanitizeTableInput(body2?.kinds, body2?.hints), { pageName, text: srcText });
-          tableMode = {
-            ...assembled.system ? { system: assembled.system } : {},
-            user: assembled.user,
-            expect: loaded.table.expect,
-            meta: {
-              name: loaded.table.name,
-              source: loaded.source,
-              inject: loaded.table.inject,
-              blocks: assembled.used,
-              ...assembled.unknownKinds.length ? { unknown_kinds: assembled.unknownKinds } : {},
-              ...loaded.note ? { note: loaded.note } : {}
-            }
-          };
-        }
-        const expectShape = tableMode && !body2?.expect ? tableMode.expect : parseExpectShape(body2?.expect, Boolean(daemonPrompt));
-        if (!daemonPrompt && (!pageName || !srcText.trim()))
-          return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
-        let aiConfig = DEFAULT_EXTRACT_AI_CONFIG;
-        let configReadError;
-        try {
-          aiConfig = await readExtractAiConfig(c.env);
-        } catch (e) {
-          configReadError = `\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684\u8403\u53D6 AI \u8A2D\u5B9A\uFF0C\u5DF2\u9000\u56DE\u9810\u8A2D\uFF1A${e instanceof Error ? e.message : String(e)}`;
-        }
-        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe && !c.env.AI) {
-          return honestStop(c, "ai_binding_missing", configReadError);
-        }
-        const REL = ">".repeat(2);
-        const prompt = tableMode ? tableMode.user : daemonPrompt || `\u628A\u4EE5\u4E0B\u539F\u7A3F\u91CD\u5BEB\u6210\u5B9A\u7A3F\u77E5\u8B58\u5361\uFF08\u6B63\u9AD4\u4E2D\u6587\uFF09\u3002\u76F4\u63A5\u8F38\u51FA\u5361\u7247\u672C\u8EAB\uFF1A\u7B2C\u4E00\u884C\u5FC5\u9808\u662F\u300C# ${pageName}\u300D\uFF0C\u4E0D\u8981\u4EFB\u4F55\u524D\u8A00\u3001\u601D\u8003\u904E\u7A0B\u3001\u82F1\u6587\u8349\u7A3F\u6216\u8AAA\u660E\u3002\u683C\u5F0F\uFF1A
-# ${pageName}
-## \u4E00\u53E5\u8A71\u5B9A\u7FA9
-\uFF08\u4E00\u884C\uFF09
-## \u8981\u9EDE
-- \uFF083-12 \u689D\uFF0C\u5177\u9AD4\u3001\u542B\u6578\u5B57\u689D\u4EF6\uFF09
-## \u95DC\u9375\u5BE6\u9AD4
-- **\u5BE6\u9AD4\u540D** \u2014 \u4E00\u53E5\u8AAA\u660E
-## \u95DC\u806F
-- \u5BE6\u9AD4A ${REL} \u95DC\u4FC2 ${REL} \u5BE6\u9AD4B\uFF083-8 \u884C\uFF0C\u7528\u4E0A\u9762\u5BE6\u9AD4\u540D\uFF09
-
-\u539F\u7A3F\uFF1A
-${srcText}`;
-        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe) {
-          const verdict = await aiBrakeVerdict(c.env, (path, init) => kbdbFetch2(c.env, path, init));
-          if (verdict.blocked) {
-            return c.json(
-              { error: verdict.message, code: "usage_brake", brake: verdict.brake, used: verdict.used, limit: verdict.limit, unit: "neurons" },
-              429
-            );
-          }
-        }
-        try {
-          const ran = await runExtractAi(c.env, credentialOwner(c.env), aiConfig, {
-            prompt,
-            ...tableMode?.system ? { system: tableMode.system } : {},
-            maxTokens: daemonPrompt || tableMode ? 8192 : 2048,
-            temperature: 0.2,
-            // 🔴 Arcrun#134（2026-08-27）：呼叫端說它要一個 JSON 物件 ⇒ **就用模型保證得了的方式去要**
-            //	（`response_format: json_object` 走受限解碼，語法由平台保證 ⇒ 骰子拿掉）。
-            //	實測（youlin 真檔打 6 次）3 次壞在模型把字串收尾引號打成全形 `”`。
-            //	只在呼叫端宣告要 JSON 時才要：legacy（要 markdown 卡）那條路一個字都沒動。
-            //	#277：組請求的是 recipe（body_template），這裡只宣告「要不要 JSON」。
-            jsonObject: expectShape === "json_object"
-          });
-          if (!ran.ok) {
-            if (ran.code === "ai_binding_missing") return honestStop(c, "ai_binding_missing");
-            return c.json({ error: `\u96F2\u7AEF\u8403\u53D6\uFF1A${ran.error}`, code: ran.code }, 502);
-          }
-          const out = ran.out;
-          const norm2 = normalizeAiText(out);
-          if (norm2.kind === "unrenderable") {
-            return c.json({ error: `\u96F2\u7AEF\u8403\u53D6\uFF1A${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} \u7684\u56DE\u61C9\u9084\u539F\u4E0D\u56DE\u6587\u5B57\uFF08${norm2.reason ?? "\u672A\u77E5\u539F\u56E0"}\uFF09` }, 502);
-          }
-          const raw2 = norm2.text;
-          if (!raw2) return c.json({ error: `${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} \u6C92\u6709\u56DE\u50B3\u5167\u5BB9` }, 502);
-          if (daemonPrompt || tableMode) {
-            if (expectShape === "json_object") {
-              const check = hasJsonObject(raw2);
-              if (!check.ok) {
-                return c.json(
-                  {
-                    error: `\u96F2\u7AEF\u8403\u53D6\uFF1A\u6A21\u578B\u6C92\u6709\u7167\u5951\u7D04\u56DE JSON \u7269\u4EF6\uFF08${check.reason}\uFF09\u3002\u9019\u4E00\u6BB5\u662F\u5728\u4F60\u7684\u77E5\u8B58\u5EAB\u96F2\u7AEF\u8DD1\u7684\uFF08${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} ${ran.model}\uFF09\uFF0C\u4E0D\u662F\u5728\u4F60\u7684\u96FB\u8166\u4E0A\u3002\u6A21\u578B\u5BE6\u969B\u56DE\u7684\u524D 120 \u5B57\uFF1A${snippetForError(raw2)}`,
-                    code: "ai_output_not_json_object",
-                    output_kind: norm2.kind
-                  },
-                  502
-                );
-              }
-            }
-            return c.json({ success: true, output: raw2, output_kind: norm2.kind, model: ran.model, ...tableMode ? { prompt: tableMode.meta } : {} });
-          }
-          const marker = `# ${pageName}`;
-          const idx = raw2.lastIndexOf(marker);
-          return c.json({ success: true, card: (idx >= 0 ? raw2.slice(idx) : raw2).trim() + "\n", model: ran.model });
-        } catch (e) {
-          return c.json({ error: `Workers AI \u57F7\u884C\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
-        }
-      }))
-    );
-    READ_IMAGE_MAX_BASE64 = 6 * 1024 * 1024;
-    READ_IMAGE_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
-    portalRouter.post(
-      "/portal/daemon/read-image",
-      (c) => run(c, () => auditedDaemonAi(c, async () => {
-        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-        const body2 = await c.req.json().catch(() => null);
-        const pageName = String(body2?.page_name ?? "").trim();
-        const page = Number(body2?.page ?? 0);
-        const pass = String(body2?.pass ?? "primary").trim();
-        const mime = String(body2?.mime ?? "image/png").trim().toLowerCase();
-        const b642 = String(body2?.image_base64 ?? "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-        const caption = String(body2?.caption ?? "").trim().slice(0, 300);
-        if (!pageName) return c.json({ error: "page_name \u5FC5\u586B" }, 400);
-        if (!Number.isInteger(page) || page < 1 || page > 1e4) return c.json({ error: "page \u5FC5\u9808\u662F 1 \u4EE5\u4E0A\u7684\u6574\u6578\u9801\u78BC" }, 400);
-        if (pass !== "primary" && pass !== "check") return c.json({ error: "pass \u53EA\u80FD\u662F 'primary' \u6216 'check'" }, 400);
-        if (!READ_IMAGE_MIMES.has(mime)) return c.json({ error: `mime \u53EA\u6536 ${[...READ_IMAGE_MIMES].join("\u3001")}` }, 400);
-        if (!b642) return c.json({ error: "image_base64 \u5FC5\u586B" }, 400);
-        if (b642.length > READ_IMAGE_MAX_BASE64) return c.json({ error: `\u5716\u592A\u5927\uFF08base64 \u8D85\u904E ${READ_IMAGE_MAX_BASE64} \u5B57\u5143\uFF09`, code: "image_too_large" }, 413);
-        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b642)) return c.json({ error: "image_base64 \u4E0D\u662F\u5408\u6CD5\u7684 base64" }, 400);
-        const tableName = String(body2?.prompt_table ?? "read_image").trim();
-        const loaded = await loadPromptTable(c.env.RECIPES, tableName);
-        if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
-        const assembled = assemblePromptTable(
-          loaded.table,
-          { kinds: pass === "check" ? ["check"] : [], hints: caption ? { caption: [caption] } : {} },
-          { pageName: `${pageName} \u7B2C ${page} \u9801`, text: "\uFF08\u898B\u5716\u7247\uFF09" }
-        );
-        let aiConfig = DEFAULT_EXTRACT_AI_CONFIG;
-        try {
-          aiConfig = await readExtractAiConfig(c.env);
-        } catch {
-        }
-        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe && !c.env.AI) return honestStop(c, "ai_binding_missing");
-        const tableModel = loaded.table.models?.[pass];
-        const ran = await runExtractAi(c.env, credentialOwner(c.env), aiConfig, {
-          prompt: assembled.user,
-          ...assembled.system ? { system: assembled.system } : {},
-          images: [`data:${mime};base64,${b642}`],
-          ...tableModel ? { model: tableModel } : {},
-          maxTokens: loaded.table.max_tokens ?? 3072,
-          temperature: 0.1,
-          // 抑制「同一頁重複亂轉」（實測 mistral 讀勾選框多的表單會轉到吃滿 token）
-          extra: { frequency_penalty: 0.4 },
-          jsonObject: false,
-          source: "extract_image"
-          // #625 稽核
-        });
-        if (!ran.ok) {
-          if (ran.code === "ai_binding_missing") return honestStop(c, "ai_binding_missing");
-          return c.json({ error: `\u96F2\u7AEF\u8B80\u5716\uFF1A${ran.error}`, code: ran.code }, 502);
-        }
-        const norm2 = normalizeAiText(ran.out);
-        if (norm2.kind === "unrenderable") return c.json({ error: `\u96F2\u7AEF\u8B80\u5716\uFF1A\u56DE\u61C9\u9084\u539F\u4E0D\u56DE\u6587\u5B57\uFF08${norm2.reason ?? "\u672A\u77E5\u539F\u56E0"}\uFF09`, code: "ai_output_unrenderable" }, 502);
-        if (!norm2.text.trim()) return c.json({ error: "\u96F2\u7AEF\u8B80\u5716\uFF1A\u6A21\u578B\u6C92\u6709\u56DE\u50B3\u5167\u5BB9", code: "ai_output_empty" }, 502);
-        const usage = ran.out?.usage;
-        return c.json({
-          success: true,
-          output: norm2.text.trim(),
-          model: ran.model,
-          ...usage && typeof usage === "object" ? { usage } : {},
-          pass,
-          page,
-          prompt: { name: loaded.table.name, source: loaded.source, blocks: assembled.used, ...loaded.note ? { note: loaded.note } : {} }
-        });
-      }))
-    );
-    portalRouter.post(
-      "/portal/daemon/libraries",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const password = String(body2?.password ?? "");
-        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
-        if (await isLocked(c.env, email)) return lockedResponse(c);
-        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
-        if (!rec || (rec.values.status ?? "") !== "active" || !ok) {
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        await clearLoginFail(c.env, email);
-        const wanted = Array.isArray(body2?.libraries) ? body2.libraries : [];
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        const have = new Set(existing.map((l) => String(l.values.name ?? "")));
-        const ns = portalNamespace(c.env);
-        const created = [];
-        for (const item2 of wanted) {
-          const name = String(item2?.name ?? "").trim();
-          if (!isValidLibraryName(name) || name === "*" || have.has(name)) continue;
-          if (isMemberRec(rec.values)) {
-            const denied = await checkLibraryWrite(c.env, { token: "", recordId: rec.record_id, values: rec.values }, name, {
-              display_name: String(item2?.display_name ?? "").trim() || name
-            });
-            if (!denied) {
-              have.add(name);
-              created.push(name);
-            }
-            continue;
-          }
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({
-              template: LIBRARY_TEMPLATE,
-              owner_id: ns,
-              values: {
-                name,
-                display_name: String(item2?.display_name ?? "").trim() || name,
-                description: "\u540C\u6B65\u5C0F\u5E6B\u624B\u770B\u5B88\u7684\u8CC7\u6599\u593E",
-                status: "active"
-              }
-            })
-          });
-          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF09\u2192 ${res.status}`);
-          have.add(name);
-          created.push(name);
-        }
-        const after = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        const activeNames = wanted.map((item2) => String(item2?.name ?? "").trim()).filter(Boolean);
-        if (activeNames.length > 0) {
-          await c.env.WEBHOOKS.put(daemonActiveKey(c.env), JSON.stringify(activeNames), { expirationTtl: 172800 });
-        }
-        return c.json({ success: true, created, libraries: after.map(toPublicLibrary) });
-      })
-    );
-    portalRouter.post(
-      "/portal/daemon/config",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const password = String(body2?.password ?? "");
-        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
-        if (await isLocked(c.env, email)) {
-          return lockedResponse(c);
-        }
-        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
-        if (!rec) {
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        if ((rec.values.status ?? "") !== "active") return c.json({ error: inactiveMessage(rec.values.status) }, 403);
-        if (!ok) {
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        await clearLoginFail(c.env, email);
-        const daemonCfg = {
-          cypher_url: new URL(c.req.url).origin,
-          namespace: knowledgeOwner(c.env),
-          library: "kb",
-          email,
-          instance_name: String(rec.values.display_name ?? "")
-        };
-        const kbdbKey = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, daemonCfg.namespace, email);
-        if (kbdbKey) daemonCfg.kbdb_key = kbdbKey;
-        return c.json({ success: true, config: daemonCfg });
-      })
-    );
-    portalRouter.get(
-      "/portal/daemon/key",
-      (c) => run(c, async () => {
-        const bearer = (c.req.header("Authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-        const ns0 = String(knowledgeOwner(c.env));
-        if (bearer && c.req.query("email") !== void 0 && !bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
-          const swapFail = (reason, status) => c.json({ error: "\u540C\u6B65\u6191\u8B49\u5DF2\u5931\u6548\u6216\u5E33\u865F\u5DF2\u4E0D\u80FD\u4F7F\u7528\uFF0C\u8ACB\u5728\u5C0F\u5E6B\u624B\u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\u3002", code: "reconnect_required", reason }, status);
-          if (!await isTenantKey(c.env.KBDB_INTERNAL_TOKEN, ns0, bearer)) return swapFail("key_invalid", 401);
-          const em = String(c.req.query("email") ?? "").trim().toLowerCase();
-          if (!em) return c.json({ error: "email \u5FC5\u586B" }, 400);
-          const u = await activeUserByEmail(c.env, em);
-          if (!u) {
-            if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
-            return swapFail("account_inactive", 401);
-          }
-          const dk = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, ns0, em);
-          if (!dk) return c.json({ error: "\u9019\u53F0\u6C92\u6709\u8A2D\u5B9A\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u767C\u6191\u8B49" }, 503);
-          await recordAudit(c.env, { actorId: u.recordId, actor: em, action: "daemon_key_swap", target: em, detail: "\u79DF\u6236\u91D1\u9470\u63DB\u7D81\u4EBA\u7684\u540C\u6B65\u6191\u8B49" });
-          return c.json({ success: true, kbdb_key: dk, scope: "member" });
-        }
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const ns = String(knowledgeOwner(c.env));
-        const email = (auth.user.values.email ?? "").toLowerCase();
-        const kbdbKey = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, ns, email);
-        if (!kbdbKey) return c.json({ error: "\u9019\u53F0\u6C92\u6709\u8A2D\u5B9A\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u767C\u6191\u8B49" }, 503);
-        return c.json({ success: true, kbdb_key: kbdbKey, scope: kbdbKey.startsWith("dk1.") ? "member" : "tenant" });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/chat-key",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const key = String(body2?.key ?? "").trim();
-        if (!key) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u4F60\u7684 Google AI \u91D1\u9470" }, 400);
-        const tenant2 = knowledgeOwner(c.env);
-        const kvKey2 = `${tenant2}:wf:rag_chat`;
-        const raw2 = await c.env.WEBHOOKS.get(kvKey2, "text");
-        if (!raw2) return honestStop(c, "ai_workflow_missing");
-        let record;
-        try {
-          record = JSON.parse(raw2);
-        } catch {
-          return honestStop(c, "ai_workflow_corrupt");
-        }
-        let replaced = 0;
-        const visit = (o) => {
-          if (Array.isArray(o)) {
-            o.forEach(visit);
-            return;
-          }
-          if (o && typeof o === "object") {
-            const rec = o;
-            for (const k of Object.keys(rec)) {
-              if (k.toLowerCase() === "x-goog-api-key") {
-                rec[k] = key;
-                replaced += 1;
-              } else visit(rec[k]);
-            }
-          }
-        };
-        visit(record["graph"]);
-        visit(record["config"]);
-        if (replaced === 0) return honestStop(c, "ai_workflow_no_key_field");
-        await c.env.WEBHOOKS.put(kvKey2, JSON.stringify(record));
-        return c.json({ success: true, replaced });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/libraries",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        let daemonActive = null;
-        try {
-          const raw2 = await c.env.WEBHOOKS.get(daemonActiveKey(c.env), "text");
-          if (raw2) daemonActive = new Set(JSON.parse(raw2).map((n) => String(n).trim()));
-        } catch {
-        }
-        const out = libs.map((rec) => {
-          const lib = toPublicLibrary(rec);
-          const watching = daemonActive === null ? void 0 : daemonActive.has(lib.name);
-          return { ...lib, ...watching !== void 0 ? { daemon_watching: watching } : {} };
-        });
-        const known = new Set(out.map((l) => l.name));
-        if (c.req.query("lite") === "1") {
-          if (daemonActive) {
-            for (const n of daemonActive) {
-              if (!n || n === "general" || known.has(n)) continue;
-              known.add(n);
-              out.push({ record_id: "", name: n, display_name: n, description: "", status: "active", graph_source: false, auto: true, daemon_watching: true });
-            }
-          }
-          return c.json({ success: true, libraries: out, count: out.length, lite: true });
-        }
-        try {
-          const tenant2 = knowledgeOwner(c.env);
-          const ownerParam = ownerQuery(tenant2);
-          const [cardRes, tripletRes] = await Promise.all([
-            kbdbFetch2(c.env, `/entries/library-stats?${ownerParam}`).catch(() => null),
-            kbdbFetch2(c.env, `/records/triplet-stats?${ownerParam}`).catch(() => null)
-          ]);
-          for (const r of [cardRes, tripletRes]) if (r && !r.ok) releaseBody(r);
-          const cardMap = /* @__PURE__ */ new Map();
-          if (cardRes?.ok) {
-            const body2 = await cardRes.json();
-            for (const s of body2.stats ?? []) cardMap.set(s.library, s.card_count);
-          }
-          const tripletMap = /* @__PURE__ */ new Map();
-          if (tripletRes?.ok) {
-            const body2 = await tripletRes.json();
-            for (const s of body2.stats ?? []) tripletMap.set(s.library, s.triplet_count);
-          }
-          for (const lib of out) {
-            lib.card_count = cardMap.get(lib.name) ?? 0;
-            lib.triplet_count = tripletMap.get(lib.name) ?? 0;
-          }
-          {
-            for (const name of cardMap.keys()) {
-              const n = String(name ?? "").trim();
-              if (!n || n === "general" || known.has(n)) continue;
-              known.add(n);
-              const watching = daemonActive === null ? void 0 : daemonActive.has(n);
-              out.push({
-                record_id: "",
-                name: n,
-                display_name: n,
-                description: "\u8CC7\u6599\u540C\u6B65\u6642\u81EA\u52D5\u51FA\u73FE\uFF08\u53EF\u5728\u6B64\u88DC\u986F\u793A\u540D\uFF09",
-                status: "active",
-                graph_source: false,
-                auto: true,
-                card_count: cardMap.get(n) ?? 0,
-                triplet_count: tripletMap.get(n) ?? 0,
-                ...watching !== void 0 ? { daemon_watching: watching } : {}
-              });
-            }
-          }
-        } catch {
-        }
-        await Promise.all(out.map(async (lib) => {
-          const name = String(lib.name ?? "");
-          if (!name) return;
-          const tree = await readFolderTree(c.env, name);
-          if (tree) lib.folder_tree = summarizeFolderTree(tree);
-        }));
-        return c.json({ success: true, libraries: out, count: out.length });
-      })
-    );
-    portalRouter.post(
-      "/portal/daemon/libraries",
-      (c) => run(c, async () => {
-        const body2 = await c.req.json().catch(() => null);
-        const email = String(body2?.email ?? "").trim().toLowerCase();
-        const password = String(body2?.password ?? "");
-        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
-        const items = Array.isArray(body2?.libraries) ? body2.libraries : [];
-        if (items.length === 0) return c.json({ success: true, registered: [], skipped: [] });
-        if (await isLocked(c.env, email)) return lockedResponse(c);
-        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
-        if (!rec || (rec.values.status ?? "") !== "active" || !ok) {
-          await recordLoginFail(c.env, email);
-          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
-        }
-        await clearLoginFail(c.env, email);
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        const have = new Set(existing.map((l) => l.values.name ?? ""));
-        const ns = portalNamespace(c.env);
-        const registered = [];
-        const skipped2 = [];
-        for (const it of items) {
-          const name = String(it?.name ?? "").trim();
-          const displayName = String(it?.display_name ?? "").trim() || name;
-          if (!isValidLibraryName(name) || name === "*") {
-            skipped2.push(name || "(\u7A7A)");
-            continue;
-          }
-          if (have.has(name)) {
-            skipped2.push(name);
-            continue;
-          }
-          if (isMemberRec(rec.values)) {
-            const denied = await checkLibraryWrite(c.env, { token: "", recordId: rec.record_id, values: rec.values }, name, { display_name: displayName });
-            if (denied) skipped2.push(name);
-            else {
-              have.add(name);
-              registered.push(name);
-            }
-            continue;
-          }
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({
-              template: LIBRARY_TEMPLATE,
-              owner_id: ns,
-              values: { name, display_name: displayName, description: "", status: "active" }
-            })
-          });
-          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0Cdaemon \u767B\u8A18\uFF09\u2192 ${res.status}`);
-          have.add(name);
-          registered.push(name);
-        }
-        return c.json({ success: true, registered, skipped: skipped2 });
-      })
-    );
-    portalRouter.patch(
-      "/portal/admin/libraries/:id",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        if (!libs.some((l) => l.record_id === recordId)) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
-        const body2 = await c.req.json().catch(() => null);
-        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
-        const patch2 = {};
-        if (body2.display_name !== void 0) patch2.display_name = String(body2.display_name).trim();
-        if (body2.description !== void 0) patch2.description = String(body2.description).trim();
-        if (body2.status !== void 0) {
-          if (body2.status !== "active" && body2.status !== "disabled") {
-            return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
-          }
-          patch2.status = body2.status;
-        }
-        if (body2.graph_source !== void 0) {
-          if (typeof body2.graph_source !== "boolean") {
-            return c.json({ error: "graph_source \u53EA\u80FD\u662F true / false" }, 400);
-          }
-          patch2.graph_source = body2.graph_source ? "true" : "false";
-        }
-        if (Object.keys(patch2).length === 0) {
-          return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08display_name/description/status/graph_source\uFF09" }, 400);
-        }
-        const updated = await patchRecordValues(c.env, recordId, patch2);
-        return c.json({ success: true, library: toPublicLibrary(updated) });
-      })
-    );
-    portalRouter.get(
-      "/portal/extract-ai/current",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const row = await readExtractAiRow(c.env);
-        const config = row?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
-        const p = findProvider(config.recipe);
-        return c.json({
-          success: true,
-          recipe: config.recipe,
-          provider_label: p?.label ?? config.recipe,
-          model: config.model ?? null,
-          is_default: !row
-        });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/extract-ai",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const row = await readExtractAiRow(c.env);
-        let have = /* @__PURE__ */ new Set();
-        try {
-          have = new Set((await listCredentialRows(c.env, credentialOwner(c.env))).map((r) => r.name));
-        } catch {
-          have = /* @__PURE__ */ new Set();
-        }
-        const providers = EXTRACT_AI_PROVIDERS.map((p) => ({
-          id: p.id,
-          label: p.label,
-          group: p.group,
-          key: p.key,
-          credential: p.credential ?? null,
-          has_key: !!p.credential && have.has(p.credential),
-          needs_base_url: !!p.needs_base_url,
-          live_models: !!p.models_url || !!p.needs_base_url || !!p.live_binding,
-          default_base_url: p.default_base_url ?? null,
-          models: p.models,
-          description: p.description
-        }));
-        const config = row?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
-        const current = providers.find((p) => p.id === config.recipe);
-        return c.json({
-          success: true,
-          recipe: config.recipe,
-          provider_label: current?.label ?? config.recipe,
-          base_url: config.base_url ?? null,
-          model: config.model ?? null,
-          has_key: current?.has_key ?? false,
-          is_default: !row,
-          providers,
-          available_recipes: providers.map((p) => p.id),
-          updated_at: row?.updated_at || null,
-          updated_by: row?.updated_by || null
-        });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/extract-ai/models",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const recipe = (c.req.query("recipe") ?? "").trim();
-        if (!findProvider(recipe)) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u63D0\u4F9B\u5546" }, 400);
-        const list = await listProviderModels(c.env, credentialOwner(c.env), recipe, c.req.query("base_url") ?? void 0);
-        const quota = findProvider(recipe)?.live_binding ? { free_neurons_per_day: WORKERS_AI_FREE_NEURONS_PER_DAY } : {};
-        return c.json({ success: true, recipe, ...list, ...quota });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/extract-ai/models",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const recipe = typeof body2?.recipe === "string" ? body2.recipe.trim() : "";
-        if (!findProvider(recipe)) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u63D0\u4F9B\u5546" }, 400);
-        const list = await listProviderModels(
-          c.env,
-          credentialOwner(c.env),
-          recipe,
-          typeof body2?.base_url === "string" ? body2.base_url : void 0,
-          typeof body2?.api_key === "string" ? body2.api_key : void 0
-        );
-        const quota = findProvider(recipe)?.live_binding ? { free_neurons_per_day: WORKERS_AI_FREE_NEURONS_PER_DAY } : {};
-        return c.json({ success: true, recipe, ...list, ...quota });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/extract-ai",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const v = validateExtractAiConfig(body2);
-        if (!v.ok) return c.json({ error: v.error }, 400);
-        const provider = findProvider(v.config.recipe);
-        const apiKey = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
-        if (provider.key === "required" && !apiKey) {
-          let have = false;
-          try {
-            have = await hasCredential(c.env, credentialOwner(c.env), provider.credential);
-          } catch {
-            have = false;
-          }
-          if (!have) {
-            return c.json({ error: `${provider.label} \u9700\u8981\u91D1\u9470\uFF1A\u8ACB\u5148\u586B\u5165\u91D1\u9470\uFF08\u6703\u5B58\u9032\u6191\u8B49\u4E2D\u5FC3\uFF0C\u540D\u7A31 ${provider.credential}\uFF09` }, 400);
-          }
-        }
-        if (apiKey && provider.credential) {
-          try {
-            await storeCredential(c.env, credentialOwner(c.env), provider.credential, apiKey, "extract_ai");
-          } catch (e) {
-            return c.json({ error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
-          }
-        }
-        let warning;
-        if (v.config.recipe === LEMONADE_ID && v.config.base_url) {
-          let key = apiKey;
-          if (!key && provider.credential) {
-            try {
-              key = (await resolveSecretsFromNewHome(c.env, credentialOwner(c.env), [provider.credential]))[provider.credential] ?? "";
-            } catch {
-              key = "";
-            }
-          }
-          const pr = await probeLemonade(v.config.base_url, key ? { Authorization: `Bearer ${key}` } : {});
-          if (pr.ok) v.config.base_url = pr.base;
-          else warning = pr.error;
-        }
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const values = {
-          recipe: v.config.recipe,
-          base_url: v.config.base_url ?? "",
-          model: v.config.model ?? "",
-          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
-          updated_by: auth.user.values.email ?? ""
-        };
-        const existing = await readExtractAiRow(c.env);
-        if (existing) {
-          await patchRecordValues(c.env, existing.record_id, values);
-        } else {
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({ template: EXTRACT_AI_TEMPLATE, owner_id: portalNamespace(c.env), values })
-          });
-          if (!res.ok) throw new KbdbError(`POST /records\uFF08${EXTRACT_AI_TEMPLATE}\uFF09\u2192 ${res.status}`);
-        }
-        return c.json({ success: true, recipe: v.config.recipe, base_url: v.config.base_url ?? null, model: v.config.model ?? null, ...warning ? { warning } : {} });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/extract-ai",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const existing = await readExtractAiRow(c.env);
-        if (!existing) return c.json({ success: true, already: true });
-        const found = await deleteKbdbRecord(c.env, existing.record_id);
-        return c.json({ success: true, removed: found });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/embed-ai/auth",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        let has_key = false;
-        try {
-          has_key = await hasCredential(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL);
-        } catch {
-          has_key = false;
-        }
-        return c.json({ success: true, email: auth.user.values.email ?? "", credential: EMBED_LEMONADE_CREDENTIAL, has_key });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/embed-ai/key",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const key = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
-        if (!key) return c.json({ error: "api_key \u4E0D\u80FD\u662F\u7A7A\u7684\uFF08\u8981\u6E05\u6389\u91D1\u9470\u8ACB\u7528 DELETE\uFF09" }, 400);
-        try {
-          await storeCredential(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL, key, "embed_ai");
-        } catch (e) {
-          return c.json({ error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
-        }
-        return c.json({ success: true, credential: EMBED_LEMONADE_CREDENTIAL });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/embed-ai/key",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const r = await deleteCredentialByName(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL);
-        if (!r.ok && r.status !== 404) return c.json({ error: r.error }, r.status);
-        return c.json({ success: true, removed: r.ok });
-      })
-    );
-    portalRouter.get(
-      "/portal/internal/embed-credential",
-      (c) => run(c, async () => {
-        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
-        if (!expected) return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
-        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
-        const got2 = await resolveSecretsFromNewHome(c.env, credentialOwner(c.env), [EMBED_LEMONADE_CREDENTIAL]);
-        return c.json({ success: true, api_key: got2[EMBED_LEMONADE_CREDENTIAL] ?? null });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/extract-prompt/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = extractPromptName(c);
-        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
-        const loaded = await loadPromptTable(c.env.RECIPES, name);
-        if (!loaded) return c.json({ error: "\u8B80\u4E0D\u5230\u6307\u793A\u8868" }, 502);
-        return c.json({
-          success: true,
-          source: loaded.source,
-          ...loaded.note ? { note: loaded.note } : {},
-          blocks: loaded.table.blocks.map((b) => `${b.key}@${b.v}`),
-          table: loaded.table,
-          builtin: BUILTIN_PROMPT_TABLES[name]
-        });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/extract-prompt/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = extractPromptName(c);
-        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
-        const body2 = await c.req.json().catch(() => null);
-        const v = validatePromptTable(body2);
-        if (!v.ok) return c.json({ error: `\u8868\u4E0D\u5408\u683C\uFF1A${v.error}` }, 400);
-        if (v.table.name !== name) return c.json({ error: `\u8868\u7684 name\uFF08${v.table.name}\uFF09\u8207\u8DEF\u5F91\uFF08${name}\uFF09\u4E0D\u4E00\u81F4` }, 400);
-        await c.env.RECIPES.put(promptTableKey(name), JSON.stringify(v.table));
-        return c.json({ success: true, source: "installed", blocks: v.table.blocks.map((b) => `${b.key}@${b.v}`) });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/extract-prompt/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = extractPromptName(c);
-        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
-        await c.env.RECIPES.delete(promptTableKey(name));
-        return c.json({ success: true, source: "builtin" });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/ai",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const tenantSlug = credentialOwner(c.env);
-        let hasKey = false;
-        try {
-          hasKey = await hasCredential(c.env, tenantSlug, "gemini_api_key");
-        } catch {
-          hasKey = false;
-        }
-        return c.json({ success: true, has_key: hasKey });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/execution-log-retention",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const ownerId = knowledgeOwner(c.env);
-        const res = await kbdbFetch2(c.env, `/execution-log/retention?${ownerQuery(ownerId)}`);
-        if (!res.ok) throw new KbdbError(`GET /execution-log/retention \u2192 ${res.status}`);
-        const data = await res.json();
-        return c.json({ success: true, retention_days: data.retention_days ?? null, default_days: data.default_days ?? 90 });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/execution-log-retention",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const days = body2?.retention_days;
-        if (days !== null && days !== void 0 && (typeof days !== "number" || !Number.isFinite(days) || days <= 0)) {
-          return c.json({ error: "retention_days \u5FC5\u9808\u662F\u6B63\u6574\u6578\uFF0C\u6216 null\uFF08\u4EE3\u8868\u4E0D\u522A\u9664\uFF09" }, 400);
-        }
-        const ownerId = knowledgeOwner(c.env);
-        const res = await kbdbFetch2(c.env, "/execution-log/retention", {
-          method: "PUT",
-          body: JSON.stringify({ owner_id: ownerField(ownerId), retention_days: days === void 0 ? null : days })
-        });
-        if (!res.ok) throw new KbdbError(`PUT /execution-log/retention \u2192 ${res.status}`);
-        const data = await res.json();
-        return c.json({ success: true, retention_days: data.retention_days ?? null });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/usage-brakes",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const [settingsRes, brakesRes, usageRes] = await Promise.all([
-          kbdbFetch2(c.env, "/usage-brakes/settings"),
-          kbdbFetch2(c.env, "/usage-brakes?limit=20"),
-          kbdbFetch2(c.env, "/usage-brakes/usage")
-        ]);
-        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
-        if (!brakesRes.ok) throw new KbdbError(`GET /usage-brakes \u2192 ${brakesRes.status}`);
-        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
-        const settings = await settingsRes.json();
-        const brakesBody = await brakesRes.json();
-        const usage = await usageRes.json();
-        const active = (brakesBody.brakes ?? []).filter((b) => b.active === true);
-        return c.json({
-          success: true,
-          brake_enabled: settings.brake_enabled !== false,
-          updated_at: settings.updated_at ?? null,
-          updated_by: settings.updated_by ?? null,
-          active_brakes: active,
-          // 電池模型（#293 c18013）：判準只在 lib/battery.ts，前端只畫。
-          battery: computeBattery({
-            brake_enabled: settings.brake_enabled !== false,
-            percent_written: usage.percent_written,
-            percent_read: usage.percent_read,
-            reset_at: usage.reset_at,
-            month: usage.month,
-            kbdb_plan: usage.plan === "paid" ? "paid" : usage.plan === "free" ? "free" : null,
-            percent_ai: await aiPercentNow(c.env)
-          }),
-          usage: {
-            plan: usage.plan,
-            limit_period: usage.limit_period,
-            basis: usage.basis,
-            rows_written: usage.rows_written,
-            rows_read: usage.rows_read,
-            limit_rows_written: usage.limit_rows_written,
-            limit_rows_read: usage.limit_rows_read,
-            percent_written: usage.percent_written,
-            percent_read: usage.percent_read,
-            reset_at: usage.reset_at,
-            month: usage.month
-          }
-        });
-      })
-    );
-    portalRouter.get(
-      "/portal/daemon/battery",
-      (c) => run(c, async () => {
-        const denied = daemonKeyDenied(c);
-        if (denied) return denied;
-        const [settingsRes, usageRes] = await Promise.all([
-          kbdbFetch2(c.env, "/usage-brakes/settings"),
-          kbdbFetch2(c.env, "/usage-brakes/usage")
-        ]);
-        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
-        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
-        const settings = await settingsRes.json();
-        const usage = await usageRes.json();
-        return c.json({
-          success: true,
-          battery: computeBattery({
-            brake_enabled: settings.brake_enabled !== false,
-            percent_written: usage.percent_written,
-            percent_read: usage.percent_read,
-            reset_at: usage.reset_at,
-            month: usage.month,
-            percent_ai: await aiPercentNow(c.env)
-          })
-        });
-      })
-    );
-    USAGE_TTL_MS = 6e4;
-    usageCache = null;
-    BRAKE_COVERS_D1 = ["d1_write", "d1_read"];
-    BRAKE_COVERS_WITH_AI = [...BRAKE_COVERS_D1, "ai"];
-    portalRouter.get(
-      "/portal/daemon/usage",
-      (c) => run(c, async () => {
-        const denied = daemonKeyDenied(c);
-        if (denied) return denied;
-        const now2 = Date.now();
-        const accountId = c.env.CF_ACCOUNT_ID || "";
-        const priv = isPrivateCloud(c.env);
-        const cacheKey2 = `${accountId}|${priv}`;
-        if (usageCache && usageCache.key === cacheKey2 && now2 - usageCache.at < USAGE_TTL_MS) {
-          return c.json({ success: true, usage: usageCache.snap });
-        }
-        const [settingsRes, usageRes] = await Promise.all([
-          kbdbFetch2(c.env, "/usage-brakes/settings"),
-          kbdbFetch2(c.env, "/usage-brakes/usage")
-        ]);
-        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
-        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
-        const settings = await settingsRes.json();
-        const kusage = await usageRes.json();
-        const cfMonth = priv ? null : await getCfMonth(c.env, now2);
-        const brake = { on: settings.brake_enabled !== false, covers: cfMonth ? BRAKE_COVERS_WITH_AI : BRAKE_COVERS_D1 };
-        const selfSnap = () => buildSelfUsage({
-          now: now2,
-          brake,
-          d1: {
-            day_written: Number(kusage.rows_written ?? 0),
-            day_read: Number(kusage.rows_read ?? 0),
-            month_written: Number(kusage.month?.rows_written ?? 0),
-            month_read: Number(kusage.month?.rows_read ?? 0),
-            exceeded_free_daily: kusage.month?.exceeded_free_daily === true
-          }
-        });
-        let snap;
-        if (priv) {
-          const s = selfSnap();
-          snap = {
-            ...s,
-            plan: "local",
-            base_usd: void 0,
-            brake: { on: false, covers: [] },
-            items: s.items.map(({ cost_usd: _c, unit_usd: _u, ...rest }) => ({ ...rest, limit: null }))
-          };
-        } else if (cfMonth) {
-          snap = buildUsage({ now: now2, brake, data: cfMonth });
-        } else {
-          snap = selfSnap();
-        }
-        usageCache = { at: now2, key: cacheKey2, snap };
-        return c.json({ success: true, usage: snap });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/usage-brakes/settings",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        if (typeof body2?.brake_enabled !== "boolean") {
-          return c.json({ error: "brake_enabled \u5FC5\u9808\u662F boolean" }, 400);
-        }
-        const res = await kbdbFetch2(c.env, "/usage-brakes/settings", {
-          method: "POST",
-          body: JSON.stringify({ brake_enabled: body2.brake_enabled, by: auth.user.values.email ?? "portal" })
-        });
-        if (!res.ok) throw new KbdbError(`POST /usage-brakes/settings \u2192 ${res.status}`);
-        const data = await res.json();
-        return c.json({ success: true, brake_enabled: data.brake_enabled !== false });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/usage-brakes/:id/release",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const id = c.req.param("id");
-        const res = await kbdbFetch2(c.env, `/usage-brakes/${encodeURIComponent(id)}/release`, {
-          method: "POST",
-          body: JSON.stringify({ by: auth.user.values.email ?? "portal" })
-        });
-        if (res.status === 404) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u7B46\u524E\u8ECA\u7D00\u9304\uFF08\u53EF\u80FD\u5DF2\u7D93\u653E\u884C\u904E\u4E86\uFF09" }, 404);
-        if (!res.ok) throw new KbdbError(`POST /usage-brakes/:id/release \u2192 ${res.status}`);
-        const data = await res.json();
-        return c.json({ success: true, brake: data.brake ?? null });
-      })
-    );
-    portalRouter.get(
-      "/portal/mcp-settings",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const isAdmin2 = (auth.user.values.role ?? "") === "admin";
-        const sub = String(c.env.WORKER_SUBDOMAIN ?? "").trim();
-        const mcpBase = mcpBaseUrl(c.env);
-        const mcpUrl = mcpBase ? `${mcpBase}/mcp` : mcpUrlFor(sub);
-        const payload = {
-          success: true,
-          mcp_url: mcpUrl,
-          // 誠實講「為什麼沒有」：這台實例的部署設定裡沒有 WORKER_SUBDOMAIN ⇒ 多半是安裝
-          // 中途失敗（畫面卻說裝好了）。不要讓使用者以為是自己沒找到。
-          mcp_url_reason: mcpUrl ? "" : "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u8A18\u9304\u81EA\u5DF1\u7684\u90E8\u7F72\u4F4D\u7F6E\uFF08\u5B89\u88DD\u53EF\u80FD\u6C92\u6709\u5B8C\u6210\uFF09\uFF0C\u6240\u4EE5\u7B97\u4E0D\u51FA MCP \u7DB2\u5740",
-          builtin_hosts: [...MCP_BUILTIN_REDIRECT_HOSTS],
-          can_edit: isAdmin2
-        };
-        const ttl = await readMcpTokenTtl(c.env).catch(() => null);
-        payload.token_ttl_seconds = ttl?.seconds ?? null;
-        payload.token_ttl_default_seconds = DEFAULT_TOKEN_TTL_SECONDS;
-        if (isAdmin2 && ttl) {
-          payload.token_ttl_updated_at = ttl.updated_at;
-          payload.token_ttl_updated_by = ttl.updated_by;
-        }
-        if (isAdmin2) {
-          payload.hosts = (await listMcpRedirectHosts(c.env)).map((r) => ({
-            record_id: r.record_id,
-            host: r.values.host ?? "",
-            label: r.values.label ?? "",
-            created_at: r.values.created_at ?? "",
-            created_by: r.values.created_by ?? ""
-          }));
-        }
-        return c.json(payload);
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/mcp-redirect-hosts",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const norm2 = normalizeRedirectHost(body2?.host);
-        if (!norm2.ok) return c.json({ error: norm2.error }, 400);
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const existing = await listMcpRedirectHosts(c.env);
-        const dup = existing.find((r) => (r.values.host ?? "") === norm2.host);
-        if (dup) {
-          return c.json({ success: true, already: true, host: norm2.host, record_id: dup.record_id });
-        }
-        const ns = portalNamespace(c.env);
-        const res = await kbdbFetch2(c.env, "/records", {
-          method: "POST",
-          body: JSON.stringify({
-            template: MCP_REDIRECT_HOST_TEMPLATE,
-            owner_id: ns,
-            values: {
-              host: norm2.host,
-              label: String(body2?.label ?? "").trim().slice(0, 80),
-              created_at: (/* @__PURE__ */ new Date()).toISOString(),
-              created_by: auth.user.values.email ?? ""
-            }
-          })
-        });
-        if (!res.ok) throw new KbdbError(`POST /records\uFF08${MCP_REDIRECT_HOST_TEMPLATE}\uFF09\u2192 ${res.status}`);
-        const created = await res.json().catch(() => null);
-        return c.json({
-          success: true,
-          host: norm2.host,
-          record_id: created?.record_id ?? created?.record?.record_id ?? ""
-        });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/mcp-redirect-hosts/:id",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const rows = await listMcpRedirectHosts(c.env);
-        const target = rows.find((r) => r.record_id === recordId);
-        if (!target) return c.json({ error: "\u9019\u500B\u7DB2\u57DF\u4E0D\u5728\u540D\u55AE\u4E0A\uFF08\u53EF\u80FD\u5DF2\u7D93\u88AB\u79FB\u9664\u4E86\uFF09" }, 404);
-        const found = await deleteKbdbRecord(c.env, recordId);
-        if (!found) return c.json({ error: "\u9019\u500B\u7DB2\u57DF\u4E0D\u5728\u540D\u55AE\u4E0A\uFF08\u53EF\u80FD\u5DF2\u7D93\u88AB\u79FB\u9664\u4E86\uFF09" }, 404);
-        return c.json({ success: true, host: target.values.host ?? "" });
-      })
-    );
-    portalRouter.get(
-      "/portal/internal/mcp-redirect-hosts",
-      (c) => run(c, async () => {
-        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
-        if (!expected) {
-          return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
-        }
-        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
-        const rows = await listMcpRedirectHosts(c.env);
-        return c.json({ success: true, hosts: rows.map((r) => (r.values.host ?? "").trim()).filter(Boolean) });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/mcp-token-ttl",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const raw2 = body2?.ttl_seconds !== void 0 ? body2.ttl_seconds : body2?.ttl_days !== void 0 && body2.ttl_days !== null ? Number(body2.ttl_days) * 86400 : void 0;
-        const norm2 = normalizeTokenTtl(raw2);
-        if (!norm2.ok) return c.json({ error: norm2.error }, 400);
-        const seeded = await ensurePortalTemplates(c.env);
-        if (seeded.errors.length > 0) {
-          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
-        }
-        const values = {
-          ttl_seconds: String(norm2.seconds),
-          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
-          updated_by: auth.user.values.email ?? ""
-        };
-        const existing = await readMcpTokenTtl(c.env);
-        if (existing) {
-          await patchRecordValues(c.env, existing.record_id, values);
-        } else {
-          const ns = portalNamespace(c.env);
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({ template: MCP_TOKEN_TTL_TEMPLATE, owner_id: ns, values })
-          });
-          if (!res.ok) throw new KbdbError(`POST /records\uFF08${MCP_TOKEN_TTL_TEMPLATE}\uFF09\u2192 ${res.status}`);
-        }
-        return c.json({ success: true, ttl_seconds: norm2.seconds, clamped: norm2.clamped });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/mcp-token-ttl",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const existing = await readMcpTokenTtl(c.env);
-        if (!existing) return c.json({ success: true, already: true });
-        const found = await deleteKbdbRecord(c.env, existing.record_id);
-        return c.json({ success: true, removed: found });
-      })
-    );
-    portalRouter.get(
-      "/portal/internal/mcp-token-ttl",
-      (c) => run(c, async () => {
-        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
-        if (!expected) {
-          return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
-        }
-        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
-        const ttl = await readMcpTokenTtl(c.env);
-        return c.json({ success: true, ttl_seconds: ttl?.seconds ?? null });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/libraries/by-name/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = decodeURIComponent(c.req.param("name"));
-        const body2 = await c.req.json().catch(() => null);
-        const confirm = String(body2?.confirm ?? "").trim();
-        if (!confirm) return c.json({ error: 'body \u9808\u5E36 { confirm: "<\u5EAB\u540D>" } \u624D\u57F7\u884C\uFF08\u79FB\u9664\u6703\u5F71\u97FF\u8CC7\u6599\u53EF\u641C\u6027\uFF09' }, 400);
-        if (confirm !== name) return c.json({ error: `confirm \u503C\u300C${confirm}\u300D\u8207\u5EAB\u540D\u300C${name}\u300D\u4E0D\u7B26` }, 400);
-        const ownerId = knowledgeOwner(c.env);
-        const res = await kbdbFetch2(c.env, "/entries/deprecate-by-library", {
-          method: "PATCH",
-          body: JSON.stringify({ owner_id: ownerField(ownerId), library: name })
-        });
-        if (!res.ok) throw new KbdbError(`PATCH /entries/deprecate-by-library \u2192 ${res.status}`);
-        const data = await res.json();
-        return c.json({
-          success: true,
-          deprecated_count: data.deprecated_count ?? 0,
-          message: `\u5DF2\u5F9E\u81EA\u52D5\u6E05\u55AE\u79FB\u9664\u300C${name}\u300D\uFF08\u5171\u6A19\u8A18 ${data.deprecated_count ?? 0} \u7B46\u8CC7\u6599\u4E0D\u53EF\u641C\uFF09\u3002\u8CC7\u6599\u4FDD\u7559\u53EF\u9084\u539F\u2014\u2014\u91CD\u65B0\u540C\u6B65\u6642\u6703\u518D\u51FA\u73FE\u3002`
-        });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/ai",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const rawKey = typeof body2?.gemini_api_key === "string" ? body2.gemini_api_key.trim() : "";
-        if (!rawKey) {
-          return c.json({ error: "\u6C92\u6709\u8981\u8B8A\u66F4\u7684\u9805\u76EE\uFF08\u91D1\u9470\u7559\u7A7A\uFF09" }, 400);
-        }
-        const tenantSlug = credentialOwner(c.env);
-        try {
-          await storeCredential(c.env, tenantSlug, "gemini_api_key", rawKey, "gemini");
-        } catch (e) {
-          return c.json(
-            { error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` },
-            502
-          );
-        }
-        return c.json({ success: true, has_key: true });
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/credentials",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const tenantSlug = credentialOwner(c.env);
-        try {
-          const ov = await credentialOverview(c.env, tenantSlug);
-          return c.json({ success: true, credentials: ov.credentials, total: ov.credentials.length, services: ov.services, merge_hints: ov.merge_hints, known_services: ov.known_services });
-        } catch (e) {
-          return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 502);
-        }
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/credentials/test",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const name = typeof body2?.name === "string" && body2.name.trim() ? body2.name.trim() : void 0;
-        const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
-        if (!name && !service) return c.json({ error: "\u8981\u7D66\u91D1\u9470\u540D\u5B57\uFF08name\uFF09\u6216\u670D\u52D9\u540D\uFF08service\uFF09" }, 400);
-        try {
-          const r = await testCredentialGroup(c.env, credentialOwner(c.env), { name, service });
-          return c.json({ success: true, ...r });
-        } catch (e) {
-          if (e instanceof TestTargetNotFound) return c.json({ success: false, error: e.message }, 404);
-          return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 502);
-        }
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/credential-services/:service",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const hasDesc = typeof body2?.description === "string", hasName = typeof body2?.display_name === "string";
-        if (!hasDesc && !hasName) return c.json({ error: "description \u6216 display_name \u81F3\u5C11\u8981\u7D66\u4E00\u500B\uFF08\u5B57\u4E32\uFF1B\u7A7A\u5B57\u4E32\uFF1D\u6E05\u6389\uFF09" }, 400);
-        const aliases = aliasesFromRecipes(await loadAllAuthRecipes(c.env).catch(() => []));
-        const key = canonicalServiceKey(decodeURIComponent(c.req.param("service")), aliases);
-        if (!key) return c.json({ error: "\u670D\u52D9\u540D\u4E0D\u80FD\u662F\u7A7A\u7684" }, 400);
-        try {
-          await setServiceMeta(c.env, credentialOwner(c.env), key, {
-            ...hasDesc ? { description: body2.description } : {},
-            ...hasName ? { display_name: body2.display_name } : {}
-          });
-          return c.json({
-            success: true,
-            service_key: key,
-            ...hasDesc ? { description: body2.description.trim() } : {},
-            ...hasName ? { display_name: body2.display_name.trim() } : {}
-          });
-        } catch (e) {
-          const msg2 = e instanceof Error ? e.message : String(e);
-          return c.json({ success: false, error: msg2 }, msg2.includes("\u6700\u591A") ? 400 : 502);
-        }
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/credential-shape",
-      (c) => run(c, async () => {
-        const auth = await requirePortalUser(c);
-        if (!auth.ok) return auth.res;
-        const service = (c.req.query("service") ?? "").trim();
-        if (!/^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(service)) return c.json({ success: true, found: false, fields: [], scopes: [] });
-        const shape2 = await credentialShape(c.env, service);
-        return c.json({ success: true, found: !!shape2, fields: shape2?.fields ?? [], scopes: shape2?.scopes ?? [], token_url: shape2?.token_url ?? "", authorize_url: shape2?.authorize_url ?? "", verify_url: shape2?.verify_url ?? "", extra_params: shape2?.extra_params ?? "" });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/credentials",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
-        const sensitivity = typeof body2?.sensitivity === "string" ? body2.sensitivity : void 0;
-        const tenantSlug = credentialOwner(c.env);
-        if (Array.isArray(body2?.fields)) {
-          const raw2 = body2.fields;
-          if (raw2.length < 1 || raw2.length > 20) return c.json({ error: "\u4E00\u7D44\u8981\u6709 1 \u5230 20 \u6B04" }, 400);
-          const fields = [];
-          for (const f of raw2) {
-            if (!validateName(f?.name)) return c.json({ error: "\u6B04\u4F4D\u540D\u7A31\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
-            if (typeof f.value !== "string" || !f.value) return c.json({ error: `\u300C${String(f.name)}\u300D\u7684\u503C\u5FC5\u586B` }, 400);
-            if (fields.some((x) => x.name === f.name)) return c.json({ error: `\u6B04\u4F4D\u300C${String(f.name)}\u300D\u91CD\u8907\u4E86` }, 400);
-            fields.push({ name: f.name, value: f.value });
-          }
-          const saved = [];
-          for (const f of fields) {
-            try {
-              await writeCredential(c.env, tenantSlug, f.name, f.value, service, sensitivity);
-              saved.push(f.name);
-            } catch (e) {
-              const msg2 = e instanceof Error ? e.message : String(e);
-              const res = credFail(c, `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF08\u300C${f.name}\u300D${saved.length ? `\uFF1B\u524D\u9762\u5DF2\u5B58 ${saved.join("\u3001")}` : ""}\uFF09`, e, msg2.includes("\u4F54\u7528") ? 409 : 502);
-              return res;
-            }
-          }
-          const verify2 = await verifyCredentialsNow(c.env, tenantSlug, Object.fromEntries(fields.map((f) => [f.name, f.value])), service);
-          await recordCredentialTest(c.env, tenantSlug, saved, verify2, "save").catch(() => []);
-          return c.json({ success: true, names: saved, service: service ?? null, verify: verify2 });
-        }
-        if (!validateName(body2?.name)) {
-          return c.json({ error: "name \u5FC5\u586B\uFF0C\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
-        }
-        if (!body2?.value || typeof body2.value !== "string") {
-          return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
-        }
-        try {
-          await writeCredential(c.env, tenantSlug, body2.name, body2.value, service, sensitivity);
-        } catch (e) {
-          const msg2 = e instanceof Error ? e.message : String(e);
-          return credFail(c, "\u91D1\u9470\u5132\u5B58\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
-        }
-        const verify = await verifyCredentialNow(c.env, tenantSlug, body2.name, body2.value, service);
-        await recordCredentialTest(c.env, tenantSlug, [body2.name], verify, "save").catch(() => []);
-        return c.json({ success: true, name: body2.name, service: service ?? null, verify });
-      })
-    );
-    portalRouter.put(
-      "/portal/admin/credentials/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = c.req.param("name");
-        if (!validateName(name)) {
-          return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
-        }
-        const body2 = await c.req.json().catch(() => null);
-        if (!body2?.value || typeof body2.value !== "string") {
-          return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
-        }
-        const service = typeof body2.service === "string" ? body2.service : void 0;
-        const sensitivity = typeof body2.sensitivity === "string" ? body2.sensitivity : void 0;
-        const tenantSlug = credentialOwner(c.env);
-        try {
-          await writeCredential(c.env, tenantSlug, name, body2.value, service, sensitivity);
-        } catch (e) {
-          const msg2 = e instanceof Error ? e.message : String(e);
-          return credFail(c, "\u91D1\u9470\u8986\u5BEB\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
-        }
-        const verify = await verifyCredentialNow(c.env, tenantSlug, name, body2.value, service);
-        await recordCredentialTest(c.env, tenantSlug, [name], verify, "save").catch(() => []);
-        return c.json({ success: true, name, service: service ?? null, verify });
-      })
-    );
-    portalRouter.patch(
-      "/portal/admin/credentials/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = c.req.param("name");
-        if (!validateName(name)) {
-          return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
-        }
-        const body2 = await c.req.json().catch(() => null);
-        const newName = typeof body2?.new_name === "string" ? body2.new_name : void 0;
-        const service = typeof body2?.service === "string" ? body2.service : void 0;
-        const value = typeof body2?.value === "string" ? body2.value : void 0;
-        const tenantSlug = credentialOwner(c.env);
-        try {
-          const result = await editCredential(c.env, tenantSlug, name, { newName, service, value });
-          const verify = value ? await verifyCredentialNow(c.env, tenantSlug, newName ?? name, value, service) : { status: "skipped", message: "\u6C92\u63DB\u503C\uFF0C\u6C92\u8A66" };
-          if (value) await recordCredentialTest(c.env, tenantSlug, [result.name], verify, "save").catch(() => []);
-          return c.json({ success: true, ...result, verify });
-        } catch (e) {
-          const msg2 = e instanceof Error ? e.message : String(e);
-          const status = msg2.includes("\u627E\u4E0D\u5230") ? 404 : msg2.includes("\u5DF2\u88AB\u4F7F\u7528") ? 409 : 502;
-          return credFail(c, "\u91D1\u9470\u4FEE\u6539\u5931\u6557", e, status);
-        }
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/credentials/:name",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const name = c.req.param("name");
-        const tenantSlug = credentialOwner(c.env);
-        const result = await deleteCredentialByName(c.env, tenantSlug, name);
-        if (!result.ok) {
-          if (isSecretsNotReady(result.error)) return c.json({ error: "\u9700 Cloudflare \u6388\u6B0A", code: SECRETS_NOT_READY_CODE }, 502);
-          return c.json({ error: result.error }, result.status);
-        }
-        return c.json({ success: true, name });
-      })
-    );
-    portalRouter.delete(
-      "/portal/admin/libraries/:id",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const recordId = c.req.param("id");
-        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
-        const target = libs.find((l) => l.record_id === recordId);
-        if (!target) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
-        const found = await deleteKbdbRecord(c.env, recordId);
-        if (!found) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
-        try {
-          await c.env.WEBHOOKS.delete(folderTreeKey(c.env, target.values.name ?? ""));
-        } catch {
-        }
-        return c.json({
-          success: true,
-          name: target.values.name ?? "",
-          message: `\u5DF2\u5F9E\u76EE\u9304\u79FB\u9664\u300C${target.values.display_name ?? target.values.name ?? ""}\u300D\u3002\u8CC7\u6599\u4ECD\u5728\uFF0C\u91CD\u65B0\u540C\u6B65\u6703\u518D\u51FA\u73FE\u3002`
-        });
-      })
-    );
-    portalRouter.get(
-      "/portal/daemon/diagnostics",
-      (c) => run(c, async () => {
-        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-        const core = await buildDiagnostics(c.env, tenantFromApiKey(apiKey));
-        return c.json({
-          generated_at: (/* @__PURE__ */ new Date()).toISOString(),
-          instance_url: new URL(c.req.url).origin,
-          bundle_version: c.env.ARCRUN_BUNDLE_VERSION ?? null,
-          ...core
-        });
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/update",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const r = await requestInstanceUpdate(c.env);
-        return c.json(r.body, r.status);
-      })
-    );
-    portalRouter.get(
-      "/portal/admin/update-status",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        return c.json(await requestInstanceUpdateStatus(c.env));
-      })
-    );
-    portalRouter.post(
-      "/portal/admin/accelerator-indexes",
-      (c) => run(c, async () => {
-        const auth = await requirePortalAdmin(c);
-        if (!auth.ok) return auth.res;
-        const body2 = await c.req.json().catch(() => null);
-        const res = await kbdbFetch2(c.env, "/maintenance/accelerator-indexes", {
-          method: "POST",
-          body: JSON.stringify({ confirm: body2?.confirm === true })
-        });
-        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
-      })
-    );
-  }
-});
-
-// cypher-executor/src/lib/kbdb-proxy-auth.ts
-function constantTimeEqual2(a, b) {
-  const ab = new TextEncoder().encode(a);
-  const bb = new TextEncoder().encode(b);
-  let diff = ab.length ^ bb.length;
-  const len = Math.max(ab.length, bb.length);
-  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
-  return diff === 0;
-}
-function compatWindowOpen(env, now2 = /* @__PURE__ */ new Date()) {
-  const v = String(env.CYPHER_AUTH_COMPAT_UNTIL ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  return now2.getTime() < Date.parse(`${v}T00:00:00Z`) ? v : null;
-}
-async function cypherTenantAuth(c, next) {
-  if (c.req.method === "OPTIONS") return next();
-  const path = new URL(c.req.url).pathname;
-  const gate = gateInfo(path);
-  if (!gate.gated) return next();
-  const headerTenant = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
-  const claimed = gate.pathTenant ? gate.pathTenant.trim() : headerTenant;
-  const mismatch = !!gate.pathTenant && !!headerTenant && headerTenant !== gate.pathTenant.trim();
-  if (!claimed) return path.startsWith("/artifacts/repos/") ? c.json(UNAUTHORIZED, 401) : next();
-  const auth = c.req.header("Authorization") ?? "";
-  const bearer = auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-  if (claimed && !mismatch && bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
-    if (claimed === String(knowledgeOwner(c.env))) {
-      const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, claimed, bearer);
-      const user = v ? await activeUserByEmail(c.env, v.email) : null;
-      if (user) {
-        rememberDaemonCaller(c.req.raw, user);
-        const blocked = await memberCallerGate(c, path, user);
-        if (blocked) return blocked;
-        return next();
+          sum2.errors.push(`\u7559\u8A00 ${v.ticket} \u5931\u6557`);
+          continue;
+        }
+        commented++;
+        sum2.tickets_commented.push({ fp: t.fp, ref: v.ticket });
+        await writeRec(io, T_FP, t.id, { ...v, reported_total: String(total) }, true, counter).catch((e) => sum2.errors.push(msg(e)));
       }
     }
-    return c.json(UNAUTHORIZED, 401);
+    sum2.writes = wcount.writes + counter.writes;
+  } catch (e) {
+    sum2.errors.push(msg(e));
   }
-  if (claimed && !mismatch && bearer) {
-    const want = await deriveKbdbProxyKey(c.env.KBDB_INTERNAL_TOKEN, claimed);
-    if (want && constantTimeEqual2(bearer, want)) return next();
-    if (claimed === String(knowledgeOwner(c.env)) && await validateConsoleSession(c.env, auth)) return next();
-    if (claimed === String(knowledgeOwner(c.env))) {
-      const pu = await requirePortalUser(c);
-      if (pu.ok) {
-        rememberDaemonCaller(c.req.raw, pu.user);
-        const blocked = await memberCallerGate(c, path, pu.user);
-        if (blocked) return blocked;
-        return next();
-      }
-    }
-  }
-  const until = claimed && !mismatch && !path.startsWith("/artifacts/repos/") ? compatWindowOpen(c.env) : null;
-  if (until) {
-    console.warn(`[cypher-auth] compat: plaintext tenant accepted until ${until} ${c.req.method} ${path}`);
-    markAnonymousCompat(c.req.raw);
-    await next();
-    c.res.headers.set("X-Arcrun-Auth-Deprecated", `plaintext tenant is accepted until ${until}; send Authorization: Bearer <key>`);
-    return;
-  }
-  return c.json(UNAUTHORIZED, 401);
+  return sum2;
 }
-async function memberCallerGate(c, path, user) {
-  const values = user.values;
-  const role = values.role ?? "user";
-  const libs = parseLibs(values.libraries);
-  if (role === "admin" || libs.includes("*")) return null;
-  if (path.startsWith("/portal/daemon/")) return null;
-  const method = c.req.method;
-  const trigger = path.match(/^\/webhooks\/named\/[^/]+\/([^/]+)\/trigger\/?$/);
-  if (method === "POST" && trigger) {
-    if (MEMBER_OPEN_WORKFLOWS.has(decodeURIComponent(trigger[1]))) return null;
-    let library = "";
-    try {
-      const body2 = await c.req.raw.clone().json();
-      library = typeof body2?.library === "string" ? body2.library.trim() : "";
-    } catch {
-      library = "";
-    }
-    if (!library) {
-      return c.json({ error: "\u4E00\u822C\u540C\u4EC1\u53EA\u80FD\u9001\u9032\u81EA\u5DF1\u7684\u5EAB\uFF1A\u8ACB\u6C42\u8981\u6307\u660E library\u3002\u8981\u8DD1\u5176\u4ED6\u5DE5\u4F5C\u6D41\u8ACB\u627E\u7BA1\u7406\u54E1\u3002", code: "library_required" }, 403);
-    }
-    const denied = await checkLibraryWrite(c.env, user, library);
-    return denied ? c.json(denied.body, denied.status) : null;
-  }
-  if (method === "GET" && /^\/kbdb\/entries\/?$/.test(path)) {
-    const library = (new URL(c.req.url).searchParams.get("library") ?? "").trim();
-    if (!library || !libs.includes(library)) {
-      return c.json({ error: "\u4E00\u822C\u540C\u4EC1\u53EA\u80FD\u67E5\u81EA\u5DF1\u6709\u6B0A\u9650\u7684\u5EAB\uFF1A\u8ACB\u6C42\u8981\u6307\u660E library\uFF0C\u4E14\u8981\u662F\u4F60\u67E5\u5F97\u5230\u7684\u5EAB\u3002", code: "library_not_yours" }, 403);
-    }
+async function writeErr(io, th, fp, error, at, exists = false) {
+  await ensureTemplate3(io, T_ERR);
+  await writeRec(io, T_ERR, `cfe~${th}~${fp}`, { fp, error, at }, exists, { writes: 0 });
+}
+async function cfgRecordId(tenant2) {
+  return `cfc~${await short(tenant2)}`;
+}
+async function fpIdPrefix(tenant2) {
+  return `cfp~${await short(tenant2)}~`;
+}
+async function readConfiguredParent(io) {
+  try {
+    await ensureTemplate3(io, T_CFG);
+    const id = await cfgRecordId(io.tenant);
+    const got = await batchGet(io, [id], { reads: 0 });
+    return (got.get(id)?.values.parent ?? "").trim();
+  } catch {
     return null;
   }
-  return c.json({ error: "\u9019\u500B\u52D5\u4F5C\u53EA\u6709\u7BA1\u7406\u54E1\u80FD\u505A\u3002", code: "admin_only" }, 403);
 }
-function parseLibs(raw2) {
-  try {
-    const v = JSON.parse(raw2 ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
-  } catch {
-    return [];
+async function writeConfiguredParent(io, parent, by, now2 = (/* @__PURE__ */ new Date()).toISOString()) {
+  await ensureTemplate3(io, T_CFG);
+  const id = await cfgRecordId(io.tenant);
+  const exists = (await batchGet(io, [id], { reads: 0 })).has(id);
+  await writeRec(io, T_CFG, id, { parent, updated_by: by, updated_at: now2 }, exists, { writes: 0 });
+}
+async function platformToken(tenant2) {
+  const tok = "ahubapp_" + await sha256Hex7(`${TICKET_LOGIN}:${tenant2}`);
+  return { tok, hash: await sha256Hex7(tok) };
+}
+async function callAhub(io, wf, envelope) {
+  const res = await io.ahub(wf, envelope);
+  const j = await res.json().catch(() => null);
+  if (res.status === 404 && !j) return { status: 404, body: {} };
+  const o = j && typeof j.data === "object" && j.data && "status" in j.data ? j.data : j;
+  const status = typeof o?.status === "number" ? o.status : res.status;
+  return { status, body: o?.body && typeof o.body === "object" ? o.body : {} };
+}
+async function withToken(io, wf, build) {
+  const { tok, hash } = await platformToken(io.tenant);
+  let r = await callAhub(io, wf, build(tok));
+  if (r.status === 401) {
+    const reg = await callAhub(io, "token_register", { method: "POST", path: "/ahub/tokens", params: {}, query: {}, body: { login: TICKET_LOGIN, kind: "agent", token_sha256: hash, name: "code-fingerprint" }, token: "" });
+    if (reg.status >= 200 && reg.status < 300) r = await callAhub(io, wf, build(tok));
   }
+  return r;
 }
-var UNAUTHORIZED, MEMBER_OPEN_WORKFLOWS;
-var init_kbdb_proxy_auth = __esm({
-  "cypher-executor/src/lib/kbdb-proxy-auth.ts"() {
+async function openTicket(io, repo, parent, parentWhy, info2) {
+  const [owner, name] = repo.split("/");
+  const mk = (withParent, note2) => ({
+    title: ticketTitle({ name: info2.name, wfs: info2.wfs }),
+    body: ticketBody(info2) + (note2 ? `
+
+> \u26A0 \u9019\u5F35\u7968\u6C92\u6709\u639B\u7238\u7238\uFF08\u610F\u5716\uFF09\uFF1A${note2}\u3002\u8981\u8B93\u4E4B\u5F8C\u65B0\u958B\u7684\u7968\u639B\u4E0A\uFF1APUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF1B\u9019\u4E00\u5F35\u8ACB\u5230 AHub \u624B\u52D5\u6307\u5B9A\u7238\u7238\u3002` : ""),
+    event_key: `code-fp:${info2.fp}`,
+    proposer: TICKET_LOGIN,
+    ...withParent ? { parent: withParent } : {}
+  });
+  const send0 = (body2) => withToken(io, "issue_create", (token) => ({ method: "POST", path: `/repos/${repo}/issues`, params: { owner, repo: name }, query: {}, body: body2, token }));
+  const send = async (body2) => {
+    const first = await send0(body2);
+    const cands = first.status === 409 ? first.body.candidates : void 0;
+    if (!Array.isArray(cands) || cands.length === 0) return first;
+    const compared = cands.map((c) => String(c.ref ?? "").trim()).filter(Boolean).map((ref) => ({ ref, reason: `\u9019\u662F\u7A0B\u5F0F\u78BC\u6307\u7D0B ${info2.fp}\uFF08\u51FD\u5F0F ${info2.name}\uFF09\u7684\u81EA\u52D5\u958B\u7968\uFF1B${ref} \u8655\u7406\u7684\u662F\u53E6\u4E00\u6BB5\u4E0D\u540C\u7684 code\uFF0C\u4E0D\u662F\u540C\u4E00\u500B\u6307\u7D0B` }));
+    return compared.length ? send0({ ...body2, compared }) : first;
+  };
+  let note = parentWhy;
+  let r = await send(mk(parent, note));
+  let parentMissing = "";
+  if (r.status === 422 && parent) {
+    note = `\u7238\u7238\u7968 ${parent} \u5728\u9019\u53F0\u5BE6\u4F8B\u7684 AHub \u627E\u4E0D\u5230\uFF08${String(r.body.message ?? "").slice(0, 80)}\uFF09`;
+    parentMissing = note;
+    r = await send(mk(void 0, note));
+  }
+  if (r.status === 404) return { skipped: "AHub \u6C92\u88DD\u6216\u6C92\u6709 " + repo };
+  if (r.status >= 200 && r.status < 300) {
+    const n = Number(r.body.number);
+    const ref = Number.isFinite(n) && n > 0 ? `${repo}#${n}` : String(r.body.ref ?? "");
+    return ref ? { ref, ...note ? { parent_note: note } : {} } : { error: "\u958B\u7968\u56DE\u61C9\u6C92\u6709\u7968\u865F" };
+  }
+  const msg2 = String(r.body.message ?? "").slice(0, 120);
+  if (parentMissing) return { error: `${parentMissing}\uFF1B\u4E0D\u639B\u7238\u7238\u91CD\u958B\u4E5F\u5931\u6557\uFF08AHub \u539F\u8A71\uFF1AHTTP ${r.status} ${msg2}\uFF09` };
+  if (r.status === 422 && !parent) {
+    return { error: `\u9019\u53F0 AHub \u8981\u6C42\u6BCF\u5F35\u7968\u639B\u4E00\u500B\u610F\u5716\uFF08\u7238\u7238\u7968\uFF09\uFF0C\u800C\u9019\u88E1\u9084\u6C92\u8A2D\u5B9A\u3002\u5148 PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF08AHub \u539F\u8A71\uFF1A${msg2}\uFF09` };
+  }
+  return { error: `HTTP ${r.status} ${msg2}` };
+}
+async function commentTicket(io, ref, text) {
+  const m = /^([^/]+)\/([^#]+)#(\d+)$/.exec(ref);
+  if (!m) return false;
+  const r = await withToken(io, "comment_create", (token) => ({ method: "POST", path: `/repos/${m[1]}/${m[2]}/issues/${m[3]}/comments`, params: { owner: m[1], repo: m[2], index: m[3] }, query: {}, body: { body: text }, token }));
+  return r.status >= 200 && r.status < 300;
+}
+var T_WF, T_FP, T_CFG, T_ERR, SLOTS, DEFAULT_MIN_WORKFLOWS, DEFAULT_WRITE_BUDGET, MAX_TICKETS_PER_CALL, MAX_COMMENTS_PER_CALL, COMMENT_GROWTH, TICKET_LOGIN, short, ensured, parseMap, PARENT_RE, msg, sortKeys;
+var init_code_fingerprint_store = __esm({
+  "cypher-executor/src/lib/code-fingerprint-store.ts"() {
     "use strict";
-    init_console_auth();
-    init_portal();
-    init_tenant();
-    init_anonymous_trigger();
-    init_kbdb_proxy_key();
-    UNAUTHORIZED = {
-      error: "unauthorized",
-      message: "\u9700\u8981\u8EAB\u5206\u8B49\u660E\uFF1A\u9664\u4E86 X-Arcrun-API-Key\uFF08\u79DF\u6236\u540D\uFF09\uFF0C\u9084\u8981\u5E36 Authorization: Bearer <\u6191\u8B49>\u3002\u53EA\u77E5\u9053\u7DB2\u5740\u8207\u79DF\u6236\u540D\u4E0D\u5920\u3002\u6191\u8B49\u5F9E\u5DF2\u767B\u5165\u7684 console \u53D6\uFF08GET /console/kbdb-key\uFF09\u3001\u5C0F\u5E6B\u624B\u9023\u7DDA\u8A2D\u5B9A\uFF08POST /portal/daemon/config\uFF09\u53D6\u5F97\uFF0C\u6216\u7531\u5F15\u64CE\u66FF\u5DF2\u5B58\u5DE5\u4F5C\u6D41\u81EA\u52D5\u88DC\u4E0A\u3002"
+    init_code_fingerprint();
+    T_WF = "code_fp_wf";
+    T_FP = "code_fp";
+    T_CFG = "code_fp_cfg";
+    T_ERR = "code_fp_err";
+    SLOTS = {
+      [T_CFG]: ["parent", "updated_by", "updated_at"],
+      [T_ERR]: ["fp", "error", "at"],
+      [T_WF]: ["wf", "fps", "updated_at"],
+      [T_FP]: ["fp", "name", "len", "wfs", "total", "sample", "ticket", "reported_total", "updated_at"]
     };
-    MEMBER_OPEN_WORKFLOWS = /* @__PURE__ */ new Set(["feedback_report"]);
+    DEFAULT_MIN_WORKFLOWS = 10;
+    DEFAULT_WRITE_BUDGET = 150;
+    MAX_TICKETS_PER_CALL = 3;
+    MAX_COMMENTS_PER_CALL = 5;
+    COMMENT_GROWTH = 1.2;
+    TICKET_LOGIN = "arcrun-platform";
+    short = async (s, n = 12) => (await sha256Hex7(s)).slice(0, n);
+    ensured = /* @__PURE__ */ new Set();
+    parseMap = (s) => {
+      try {
+        const o = JSON.parse(s ?? "{}");
+        return o && typeof o === "object" ? o : {};
+      } catch {
+        return {};
+      }
+    };
+    PARENT_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
+    msg = (e) => e instanceof Error ? e.message : String(e);
+    sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
   }
 });
 
-// cypher-executor/src/lib/rule-upstream-hook.ts
-async function ruleWebhookToken(env, tenant2, sourceId) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(env.RULE_WEBHOOK_SECRET ?? "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig2 = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`rule-source:${tenant2}:${sourceId}`)));
-  return [...sig2.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+// cypher-executor/src/lib/http-response-spec.ts
+function extractHttpSpec(data) {
+  const direct = extractFrom(data);
+  if (direct) return direct;
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const o = data;
+    const extra = Object.keys(o).filter((k) => k !== "success" && k !== "data");
+    if (extra.length === 0 && o.data && typeof o.data === "object" && !Array.isArray(o.data)) return extractFrom(o.data);
+  }
+  return null;
 }
-function isRulePullSlot(now2) {
-  return now2.getUTCMinutes() === 20 && now2.getUTCHours() % 6 === 0;
+function extractFrom(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const obj = data;
+  const raw2 = obj._http;
+  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return null;
+  const spec = raw2;
+  const status = spec.status;
+  if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) return null;
+  const headers = {};
+  if (spec.headers && typeof spec.headers === "object" && !Array.isArray(spec.headers)) {
+    for (const [k, v] of Object.entries(spec.headers)) {
+      if (typeof v !== "string" && typeof v !== "number") continue;
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(k)) continue;
+      if (DENY.has(k.toLowerCase())) continue;
+      const val = String(v);
+      if (/[\r\n]/.test(val)) continue;
+      headers[k] = val;
+    }
+  }
+  let body2;
+  if ("body" in spec) {
+    body2 = spec.body;
+  } else {
+    const { _http: _drop, ...rest } = obj;
+    body2 = rest;
+  }
+  return { status, headers, body: body2 };
 }
-async function runRuleUpstreamTick(env, now2) {
-  if (!isRulePullSlot(now2)) return [];
-  return pullAllSources(env, knowledgeOwner(env), { minIntervalMs: RULE_PULL_MIN_INTERVAL_MS, now: now2 });
+function statusForbidsBody(status) {
+  return status === 204 || status === 205 || status === 304;
 }
-var RULE_PULL_MIN_INTERVAL_MS, ruleWebhookConfigured, ruleUpstreamHookRouter;
-var init_rule_upstream_hook = __esm({
-  "cypher-executor/src/lib/rule-upstream-hook.ts"() {
+var DENY;
+var init_http_response_spec = __esm({
+  "cypher-executor/src/lib/http-response-spec.ts"() {
     "use strict";
-    init_dist();
-    init_portal_auth();
-    init_tenant();
-    init_rule_sources_ops();
-    RULE_PULL_MIN_INTERVAL_MS = 30 * 6e4;
-    ruleWebhookConfigured = (env) => !!String(env.RULE_WEBHOOK_SECRET ?? "").trim();
-    ruleUpstreamHookRouter = new Hono2();
-    ruleUpstreamHookRouter.post("/hooks/rule-source/:tenant/:id/:token", async (c) => {
-      if (!ruleWebhookConfigured(c.env)) return c.json({ error: "webhook_disabled", message: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u958B\u898F\u7AE0\u4E0A\u6E38 webhook\u3002" }, 503);
-      const tenant2 = knowledgeOwner(c.env), id = c.req.param("id");
-      const want = await ruleWebhookToken(c.env, tenant2, id);
-      if (c.req.param("tenant") !== tenant2 || !constantTimeEqual(c.req.param("token"), want)) return c.json({ error: "unauthorized" }, 401);
-      if (c.req.header("x-github-event") === "ping") return c.json({ ok: true, pulled: false });
-      const r = await refreshSource(c.env, tenant2, id, { auto: true, minIntervalMs: RULE_PULL_MIN_INTERVAL_MS });
-      if (!r.ok) return c.json({ error: r.code }, r.status);
-      return c.json({ ok: true, pulled: r.state !== "skipped", state: r.state }, 202);
-    });
+    DENY = /* @__PURE__ */ new Set([
+      "content-length",
+      "content-encoding",
+      "transfer-encoding",
+      "connection",
+      "host",
+      "set-cookie",
+      "set-cookie2",
+      "upgrade",
+      "keep-alive",
+      "te",
+      "trailer"
+    ]);
   }
 });
 
@@ -41608,6 +38656,230 @@ var init_workflow_search = __esm({
   }
 });
 
+// cypher-executor/src/lib/trace-summary.ts
+function isFailedOutput(output) {
+  if (!output || typeof output !== "object") return false;
+  const r = output;
+  return r["success"] === false || "error" in r;
+}
+function preview(output) {
+  if (output === void 0) return void 0;
+  let s;
+  try {
+    s = typeof output === "string" ? output : JSON.stringify(output);
+  } catch {
+    return void 0;
+  }
+  if (typeof s !== "string") return void 0;
+  return s.length > FAILED_OUTPUT_PREVIEW_CHARS ? `${s.slice(0, FAILED_OUTPUT_PREVIEW_CHARS)}\u2026(\u622A\u65B7\uFF0C\u5171 ${s.length} \u5B57\u5143)` : s;
+}
+function summarizeTrace(trace) {
+  if (!Array.isArray(trace)) return trace;
+  return trace.map((raw2) => {
+    if (!raw2 || typeof raw2 !== "object") return raw2;
+    const s = raw2;
+    const id = s.nodeId ?? s.node ?? "";
+    if (s.status && !("output" in s) && !("input" in s)) {
+      return { ...raw2, node: id, nodeId: id };
+    }
+    const failed = Boolean(s.error) || isFailedOutput(s.output);
+    const step = {
+      node: id,
+      nodeId: id,
+      ...s.type !== void 0 ? { type: s.type } : {},
+      status: failed ? "failed" : "success",
+      ...s.duration_ms !== void 0 ? { duration_ms: s.duration_ms } : {},
+      ...s.error ? { error: s.error } : {}
+    };
+    if (failed) {
+      const p = preview(s.output);
+      if (p !== void 0) step.output_preview = p;
+    }
+    return step;
+  });
+}
+function wantsFullTrace(query) {
+  return query("trace") === "full";
+}
+function shapeTraceForResponse(result, full) {
+  if (full || result.trace === void 0) return result;
+  return { ...result, trace: summarizeTrace(result.trace), trace_mode: "summary" };
+}
+var FAILED_OUTPUT_PREVIEW_CHARS;
+var init_trace_summary = __esm({
+  "cypher-executor/src/lib/trace-summary.ts"() {
+    "use strict";
+    FAILED_OUTPUT_PREVIEW_CHARS = 2048;
+  }
+});
+
+// cypher-executor/src/lib/inflight-coalesce.ts
+function stableStringify(v) {
+  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
+  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
+  const o = v;
+  return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + stableStringify(o[k])).join(",") + "}";
+}
+function isCoalescable(name, ctx) {
+  return name.startsWith("ahub__") && String(ctx.method ?? "").toUpperCase() === "GET";
+}
+function isAhubWrite(name, ctx) {
+  const m = String(ctx.method ?? "").toUpperCase();
+  return name.startsWith("ahub__") && !!m && m !== "GET" && m !== "HEAD";
+}
+function sealScope(scope) {
+  for (const [k, e] of inflight) if (e.scope === scope) inflight.delete(k);
+}
+async function coalesce(scope, key, run2, now2 = Date.now()) {
+  const fullKey = scope + "\0" + key;
+  const hit = inflight.get(fullKey);
+  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) return { shared: await hit.promise, joined: true };
+  if (inflight.size >= MAX_ENTRIES) return { shared: await run2(), joined: false };
+  const entry = { startedAt: now2, scope, promise: void 0 };
+  entry.promise = run2();
+  inflight.set(fullKey, entry);
+  const forget = () => {
+    if (inflight.get(fullKey) === entry) inflight.delete(fullKey);
+  };
+  entry.promise.then(forget, forget);
+  return { shared: await entry.promise, joined: false };
+}
+var inflight, JOIN_WINDOW_MS, MAX_ENTRIES;
+var init_inflight_coalesce = __esm({
+  "cypher-executor/src/lib/inflight-coalesce.ts"() {
+    "use strict";
+    inflight = /* @__PURE__ */ new Map();
+    JOIN_WINDOW_MS = 3e3;
+    MAX_ENTRIES = 256;
+  }
+});
+
+// cypher-executor/src/lib/code-fingerprint-io.ts
+function fpEnabled(env) {
+  return !/^(0|off|false|no)$/i.test(String(env.CODE_FP_MODE ?? "").trim());
+}
+async function fingerprintSubjects(subjects) {
+  const out = [];
+  for (const s of subjects) {
+    try {
+      out.push(await fingerprintWorkflow({ name: s.name, graph: s.graph, config: s.config }));
+    } catch {
+    }
+  }
+  return out;
+}
+function hintsOf(results) {
+  return results.flatMap((r) => replaceableHints(r));
+}
+function makeFpIO(env, tenant2, origin2) {
+  return {
+    tenant: tenant2,
+    kbdb: (path, init) => {
+      const { base, headers } = kbdbBase(env);
+      return kbdbFetchRaw(`${base}${path}`, { ...init, headers: { ...withCaller(headers, KBDB_CALLERS.codeFingerprint), ...init?.headers } });
+    },
+    ahub: (wf, envelope) => {
+      const url = `${origin2.replace(/\/+$/, "")}/webhooks/named/${encodeURIComponent(tenant2)}/ahub__${wf}/query`;
+      const init = { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(envelope) };
+      return trySelfFetch(env, url, init) ?? fetch(url, init);
+    }
+  };
+}
+async function noteCodeFingerprints(env, tenant2, origin2, results) {
+  if (!fpEnabled(env) || results.length === 0) return null;
+  try {
+    return await recordCodeFingerprints(makeFpIO(env, tenant2, origin2), results, {
+      minWorkflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
+      ticketRepo: env.CODE_FP_TICKET_REPO || void 0,
+      // 沒有內建預設：爸爸票是每個實例自己的設定（見 store 檔頭），這裡只是環境變數的後備
+      ticketParent: env.CODE_FP_TICKET_PARENT || void 0,
+      ...Number(env.CODE_FP_WRITE_BUDGET) > 0 ? { writeBudget: Number(env.CODE_FP_WRITE_BUDGET) } : {}
+    });
+  } catch (e) {
+    console.error("[code-fingerprint] failed", e instanceof Error ? e.message : String(e));
+    return null;
+  }
+}
+function noticesOf(sum2) {
+  if (!sum2) return [];
+  const out = [];
+  for (const t of sum2.tickets_opened) out.push(`\u9019\u6BB5 code \u5728\u591A\u689D\u5DE5\u4F5C\u6D41\u91CD\u8907\u51FA\u73FE\uFF0C\u5DF2\u958B\u7968 ${t.ref} \u8981\u6C42\u505A\u6210\u96F6\u4EF6`);
+  for (const n of sum2.ticket_notes) out.push(`\u6C92\u6709\u639B\u4E0A\u7238\u7238\uFF1A${n}`);
+  for (const f of sum2.ticket_failed) out.push(`\u7F3A\u53E3\u5DF2\u8A18\u5E33\uFF0C\u4F46\u6C92\u958B\u51FA\u7968\uFF08\u6307\u7D0B ${f.fp}\uFF09\uFF1A${f.error}\u3002\u8A2D\u597D\u7238\u7238\u7968\uFF08PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF09\u6216\u6392\u9664\u539F\u56E0\u5F8C\uFF0C\u4E0B\u4E00\u6B21\u63A8\u9001\u6703\u81EA\u52D5\u88DC\u958B\uFF1B\u539F\u56E0\u4E5F\u5728 GET /workflows/code-fingerprints \u8A72\u5217\u7684 last_error`);
+  return out;
+}
+function hasCandidates(results) {
+  return results.some((r) => [...r.functions.keys()].some((fp) => !knownComponentOf(fp)));
+}
+async function readFingerprintReport(env, tenant2, origin2) {
+  const io = makeFpIO(env, tenant2, origin2);
+  const prefix = await fpIdPrefix(tenant2);
+  const fps = [];
+  let workflows = 0;
+  for (let offset = 0; offset < 2e3; offset += 500) {
+    const res = await io.kbdb(`/records/by-template/${T_FP}?limit=500&offset=${offset}`);
+    if (!res.ok) {
+      await res.arrayBuffer().catch(() => void 0);
+      if (res.status === 404) break;
+      throw new Error(`by-template ${T_FP} \u2192 ${res.status}`);
+    }
+    const b = await res.json().catch(() => null);
+    const recs = b?.records ?? [];
+    for (const r of recs) if (r.record_id.startsWith(prefix)) {
+      const v = r.values ?? {};
+      fps.push({ fp: v.fp, name: v.name, len: Number(v.len), workflows: Number(v.wfs), nodes: Number(v.total), ticket: v.ticket || null, reported_total: Number(v.reported_total || 0), known_component: knownComponentOf(String(v.fp)) ?? null, updated_at: v.updated_at });
+    }
+    if (recs.length < 500) break;
+  }
+  const errs = /* @__PURE__ */ new Map();
+  const er = await io.kbdb(`/records/by-template/${T_ERR}?limit=500`);
+  if (er.ok) {
+    const b = await er.json().catch(() => null);
+    const epre = `cfe~${prefix.slice(4, -1)}~`;
+    for (const r of b?.records ?? []) if (r.record_id.startsWith(epre) && r.values?.error) errs.set(String(r.values.fp), r.values.error);
+  } else await er.arrayBuffer().catch(() => void 0);
+  for (const f of fps) f.last_error = f.ticket ? null : errs.get(String(f.fp)) ?? null;
+  const wp = `/records/by-template/${T_WF}?limit=500`;
+  const wr = await io.kbdb(wp);
+  if (wr.ok) {
+    const b = await wr.json().catch(() => null);
+    const wpre = `cfw~${prefix.slice(4, -1)}~`;
+    workflows = (b?.records ?? []).filter((r) => r.record_id.startsWith(wpre)).length;
+  } else await wr.arrayBuffer().catch(() => void 0);
+  fps.sort((a, b) => Number(b.workflows) - Number(a.workflows));
+  const configured = await readConfiguredParent(io);
+  const parent = configured || env.CODE_FP_TICKET_PARENT || "";
+  return {
+    tenant_scope: "record_id \u524D\u7DB4\uFF08\u79DF\u6236\u540D\u7684\u96DC\u6E4A\uFF09\uFF1B\u9019\u4E9B record \u6C92\u6709 owner_id\uFF08\u7CFB\u7D71\u8A18\u5E33\uFF09\uFF0C\u6240\u4EE5 /kbdb/records/by-template/code_fp \u6C38\u9060\u662F 0 \u7B46",
+    ticket_parent: parent || null,
+    ticket_parent_source: configured ? "instance_setting" : env.CODE_FP_TICKET_PARENT ? "env" : "unset",
+    min_workflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
+    workflows_tracked: workflows,
+    fingerprints: fps
+  };
+}
+async function setTicketParent(env, tenant2, origin2, parent, by) {
+  await writeConfiguredParent(makeFpIO(env, tenant2, origin2), parent, by);
+}
+async function noteAppInstallFingerprints(env, tenant2, origin2, decl) {
+  if (!fpEnabled(env)) return null;
+  const d = decl;
+  if (!d || typeof d.id !== "string" || !Array.isArray(d.workflows)) return null;
+  const subjects = d.workflows.map((w) => ({ name: `${d.id}__${String(w.name)}`, graph: w.graph }));
+  return noteCodeFingerprints(env, tenant2, origin2, await fingerprintSubjects(subjects));
+}
+var init_code_fingerprint_io = __esm({
+  "cypher-executor/src/lib/code-fingerprint-io.ts"() {
+    "use strict";
+    init_code_fingerprint();
+    init_kbdb_proxy();
+    init_kbdb_caller();
+    init_kbdb_transport();
+    init_self_dispatch();
+    init_code_fingerprint_store();
+  }
+});
+
 // cypher-executor/src/actions/target-search.ts
 async function searchByTarget(target, query, env, apiKey) {
   if (target === "component") {
@@ -41675,6 +38947,39 @@ var init_target_search = __esm({
     init_workflow_search();
     init_endpoints();
     init_search_nodes();
+  }
+});
+
+// cypher-executor/src/lib/needs-match.ts
+function nameOf(r) {
+  return String(r.name ?? r.page_name ?? r.workflow_name ?? r.canonical_id ?? "?");
+}
+async function matchNeeds(env, apiKey, needs, excludePrefix = "") {
+  const q = needs.trim().slice(0, 300);
+  const [wf, tp] = await Promise.all([searchByTarget("workflow", q, env, apiKey), searchByTarget("template", q, env, apiKey)]);
+  const errors = [];
+  const pick = (r, label) => {
+    if (!r.ok) {
+      errors.push(`${label}\u641C\u5C0B\u5931\u6557\uFF1A${r.error}`);
+      return [];
+    }
+    const list = r.body.results ?? r.body.entries;
+    return Array.isArray(list) ? list.map((e) => "page_name" in e ? { name: e.page_name, description: e.content } : e) : [];
+  };
+  const workflows = pick(wf, "\u5DE5\u4F5C\u6D41").filter((r) => !(excludePrefix && nameOf(r).startsWith(excludePrefix))).slice(0, TOP);
+  const templates = pick(tp, "\u8CC7\u6599\u683C").slice(0, TOP);
+  const parts = [];
+  if (workflows.length) parts.push(`\u73FE\u6709\u5DE5\u4F5C\u6D41\uFF1A${workflows.map(nameOf).join("\u3001")}`);
+  if (templates.length) parts.push(`\u73FE\u6709\u8CC7\u6599\u683C\uFF1A${templates.map(nameOf).join("\u3001")}`);
+  const summary = parts.length ? `\u9019\u8DDF\u73FE\u6709\u7684\u6771\u897F\u53EF\u80FD\u662F\u540C\u4E00\u7A2E\uFF08${parts.join("\uFF1B")}\uFF09\u3002\u5148\u770B\u904E\u518D\u6C7A\u5B9A\u8981\u4E0D\u8981\u53E6\u505A\u4E00\u5957\u3002` : errors.length ? `\u6BD4\u5C0D\u6C92\u505A\u5B8C\uFF08${errors.join("\uFF1B")}\uFF09\u3002` : "\u73FE\u6709\u5DE5\u4F5C\u6D41\u8207\u8CC7\u6599\u683C\u88E1\u6C92\u627E\u5230\u76F8\u8FD1\u7684\uFF08\u5B57\u9762\u6BD4\u5C0D\uFF0C\u63DB\u500B\u8AAA\u6CD5\u53EF\u80FD\u627E\u5F97\u5230\uFF09\u3002";
+  return { needs: q, workflows, templates, errors, queries: { kbdb: 2 }, summary };
+}
+var TOP;
+var init_needs_match = __esm({
+  "cypher-executor/src/lib/needs-match.ts"() {
+    "use strict";
+    init_target_search();
+    TOP = 5;
   }
 });
 
@@ -41892,972 +39197,6 @@ var init_intent_report = __esm({
     init_branch_hints();
     STRUCT_LABEL = /^(ON_SUCCESS|ON_FAIL|ON_TRUE|ON_FALSE|ON_BRANCH.*|對每個.*|FOREACH.*|成功後|失敗時|成立時|否則|分支.*|PIPE)$/i;
     MAX_WF_SEARCH = 8;
-  }
-});
-
-// shared/dataflow-graph/code-fingerprint-known.mjs
-var KNOWN_COMPONENT_FINGERPRINTS;
-var init_code_fingerprint_known = __esm({
-  "shared/dataflow-graph/code-fingerprint-known.mjs"() {
-    KNOWN_COMPONENT_FINGERPRINTS = {
-      // AHub 的 sha256hex（workflows/ahub/lib/prelude.js）→ 引擎零件 hash
-      "9179aa9f040d9013": {
-        component: "hash",
-        label: "\u624B\u5BEB\u7684 SHA-256 \u96DC\u6E4A",
-        how: "\u7528 hash \u96F6\u4EF6\uFF0Calgorithm \u586B sha256\u3001\u8F38\u51FA hex"
-      }
-    };
-  }
-});
-
-// shared/dataflow-graph/code-fingerprint.mjs
-function skipString(src, i) {
-  const q = src[i];
-  let j = i + 1;
-  if (q === "`") {
-    while (j < src.length) {
-      const ch = src[j];
-      if (ch === "\\") {
-        j += 2;
-        continue;
-      }
-      if (ch === "`") return j + 1;
-      if (ch === "$" && src[j + 1] === "{") {
-        let depth = 1;
-        j += 2;
-        while (j < src.length && depth > 0) {
-          const c2 = src[j];
-          if (c2 === '"' || c2 === "'" || c2 === "`") {
-            j = skipString(src, j);
-            continue;
-          }
-          if (c2 === "{") depth++;
-          else if (c2 === "}") depth--;
-          j++;
-        }
-        continue;
-      }
-      j++;
-    }
-    return j;
-  }
-  while (j < src.length) {
-    const ch = src[j];
-    if (ch === "\\") {
-      j += 2;
-      continue;
-    }
-    if (ch === q) return j + 1;
-    if (ch === "\n") return j;
-    j++;
-  }
-  return j;
-}
-function skipRegex(src, i) {
-  let j = i + 1, inClass = false;
-  while (j < src.length) {
-    const ch = src[j];
-    if (ch === "\\") {
-      j += 2;
-      continue;
-    }
-    if (ch === "\n") return j;
-    if (inClass) {
-      if (ch === "]") inClass = false;
-    } else if (ch === "[") inClass = true;
-    else if (ch === "/") {
-      j++;
-      while (isWord(src[j])) j++;
-      return j;
-    }
-    j++;
-  }
-  return j;
-}
-function lex(src) {
-  const out = [];
-  let i = 0, buf = "";
-  const pushCode = () => {
-    if (buf) {
-      out.push({ kind: "code", text: buf });
-      buf = "";
-    }
-  };
-  let prevSig = "", prevWord = "";
-  while (i < src.length) {
-    const ch = src[i];
-    if (ch === "/" && src[i + 1] === "/") {
-      pushCode();
-      let j = i;
-      while (j < src.length && src[j] !== "\n") j++;
-      out.push({ kind: "comment", text: src.slice(i, j) });
-      i = j;
-      continue;
-    }
-    if (ch === "/" && src[i + 1] === "*") {
-      pushCode();
-      const e = src.indexOf("*/", i + 2);
-      const j = e < 0 ? src.length : e + 2;
-      out.push({ kind: "comment", text: src.slice(i, j) });
-      i = j;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      pushCode();
-      const j = skipString(src, i);
-      out.push({ kind: "str", text: src.slice(i, j) });
-      i = j;
-      prevSig = "x";
-      prevWord = "";
-      continue;
-    }
-    if (ch === "/" && (REGEX_PREV.has(prevSig) || isWord(prevSig) && REGEX_WORD_PREV.has(prevWord))) {
-      pushCode();
-      const j = skipRegex(src, i);
-      out.push({ kind: "str", text: src.slice(i, j) });
-      i = j;
-      prevSig = "x";
-      prevWord = "";
-      continue;
-    }
-    buf += ch;
-    if (!/\s/.test(ch)) {
-      prevSig = ch;
-      prevWord = isWord(ch) ? isWord(src[i - 1]) ? prevWord + ch : ch : "";
-    }
-    i++;
-  }
-  pushCode();
-  return out;
-}
-function normalizeSource(src) {
-  let res = "", buf = "";
-  const flush = () => {
-    res += buf.replace(/\s+/g, " ").replace(/ ?([^\w$ ]) ?/g, "$1");
-    buf = "";
-  };
-  for (const p of lex(String(src ?? ""))) {
-    if (p.kind === "comment") buf += " ";
-    else if (p.kind === "code") buf += p.text;
-    else {
-      flush();
-      res += p.text;
-    }
-  }
-  flush();
-  return res.trim();
-}
-function extractFunctions(src) {
-  let flat = "";
-  const code = [];
-  for (const p of lex(String(src ?? ""))) {
-    if (p.kind === "comment") {
-      flat += " ";
-      code.push(false);
-      continue;
-    }
-    for (let k = 0; k < p.text.length; k++) {
-      flat += p.text[k];
-      code.push(p.kind === "code");
-    }
-  }
-  const fns = [];
-  let depth = 0, i = 0;
-  while (i < flat.length) {
-    if (!code[i]) {
-      i++;
-      continue;
-    }
-    const ch = flat[i];
-    if (ch === "{") {
-      depth++;
-      i++;
-      continue;
-    }
-    if (ch === "}") {
-      depth--;
-      i++;
-      continue;
-    }
-    if (depth === 0 && flat.startsWith("function", i) && !isWord(flat[i - 1]) && flat[i - 1] !== "." && !isWord(flat[i + 8])) {
-      const m = /^function\s+([\w$]+)\s*\(/.exec(flat.slice(i, i + 200));
-      if (m) {
-        let j = i + m[0].length, pd = 1;
-        while (j < flat.length && pd > 0) {
-          if (code[j]) {
-            if (flat[j] === "(") pd++;
-            else if (flat[j] === ")") pd--;
-          }
-          j++;
-        }
-        while (j < flat.length && !(code[j] && flat[j] === "{")) j++;
-        let bd = 0, k = j;
-        for (; k < flat.length; k++) {
-          if (!code[k]) continue;
-          if (flat[k] === "{") bd++;
-          else if (flat[k] === "}") {
-            bd--;
-            if (bd === 0) {
-              k++;
-              break;
-            }
-          }
-        }
-        if (bd === 0 && j < flat.length) {
-          fns.push({ name: m[1], text: flat.slice(i, k) });
-          i = k;
-          continue;
-        }
-      }
-    }
-    i++;
-  }
-  return fns;
-}
-async function sha256Hex7(s) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function fingerprintFunction(fn) {
-  const norm2 = normalizeSource(fn.text);
-  const afterName = norm2.replace(/^function [\w$]+/, "function");
-  return { fp: (await sha256Hex7(afterName)).slice(0, 16), len: norm2.length };
-}
-async function fingerprintWorkflow(wf) {
-  const w = normalizeWorkflow(wf);
-  const found = /* @__PURE__ */ new Map();
-  let codeNodes = 0;
-  for (const node of w.nodes) {
-    const src = node?.data?.code;
-    if (typeof src !== "string") continue;
-    codeNodes++;
-    const seen = /* @__PURE__ */ new Set();
-    for (const fn of extractFunctions(src)) {
-      const { fp, len } = await fingerprintFunction(fn);
-      if (len < MIN_FN_LEN || seen.has(fp)) continue;
-      seen.add(fp);
-      const cur = found.get(fp);
-      if (cur) {
-        cur.n++;
-        cur.nodes.push(node.id);
-        continue;
-      }
-      found.set(fp, { n: 1, len, name: fn.name, sample: fn.text.trim().slice(0, 800), nodes: [node.id] });
-    }
-  }
-  const ranked = [...found.entries()].sort((a, b) => b[1].len - a[1].len || (a[0] < b[0] ? -1 : 1));
-  const kept = ranked.slice(0, MAX_FPS_PER_WORKFLOW);
-  return { workflow: w.name, code_nodes: codeNodes, functions: new Map(kept), truncated: ranked.length - kept.length };
-}
-function replaceableHints(fpResult) {
-  const out = [];
-  for (const [fp, info2] of fpResult.functions) {
-    const known = KNOWN_COMPONENT_FINGERPRINTS[fp];
-    if (!known) continue;
-    for (const node of info2.nodes) {
-      out.push({
-        workflow: fpResult.workflow,
-        node,
-        fn: info2.name,
-        component: known.component,
-        label: known.label,
-        message: `\u300C${fpResult.workflow}\uFF0F${node}\u300D\u88E1\u7684 ${info2.name}() \u662F${known.label}\u2014\u2014\u9019\u6BB5\u53EF\u63DB\u6210\u5F15\u64CE\u96F6\u4EF6 ${known.component}\uFF08${known.how}\uFF09\u3002`
-      });
-    }
-  }
-  return out;
-}
-function diffCounts(prev, next) {
-  const out = [];
-  const keys = /* @__PURE__ */ new Set([...Object.keys(prev ?? {}), ...Object.keys(next ?? {})]);
-  for (const fp of keys) {
-    const a = Number(prev?.[fp] ?? 0), b = Number(next?.[fp] ?? 0);
-    if (a === b) continue;
-    out.push({ fp, dn: b - a, dw: (a === 0 ? 1 : 0) - (b === 0 ? 1 : 0) });
-  }
-  return out;
-}
-function ticketTitle(info2) {
-  return `\u8EAB\u70BA\u5E73\u53F0\uFF0C\u6211\u8981\u628A ${info2.name}() \u9019\u6BB5\u88AB\u8907\u88FD\u4E86 ${info2.wfs} \u689D\u5DE5\u4F5C\u6D41\u7684 code \u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF0C\u6211\u624D\u8B93 code \u7BC0\u9EDE\u53EA\u662F\u8349\u7A3F\u3001\u4E0D\u662F\u6C38\u4E45\u7684\u6F0F\u6D1E`;
-}
-function ticketBody({ fp, name, len, wfs, total, sample }) {
-  return [
-    "## \u73FE\u8C61",
-    `\u540C\u4E00\u6BB5\u51FD\u5F0F\uFF08\u6307\u7D0B \`${fp}\`\uFF0C\u539F\u672C\u53EB \`${name}\`\uFF0C\u6B63\u898F\u5316\u5F8C ${len} \u5B57\uFF09\u51FA\u73FE\u5728 **${wfs} \u689D\u5DE5\u4F5C\u6D41\u3001\u5171 ${total} \u500B code \u7BC0\u9EDE**\u3002`,
-    "",
-    "## \u8981\u505A\u4EC0\u9EBC",
-    "\u628A\u5B83\u505A\u6210\u5F15\u64CE\u96F6\u4EF6\uFF08WASM\uFF09\u6216 recipe\uFF0C\u8B93\u7528\u6236\u7684 code \u7BC0\u9EDE\u4E0D\u5FC5\u518D\u5404\u81EA\u8907\u88FD\u4E00\u4EFD\u3002\u505A\u597D\u4E4B\u5F8C\u628A\u5B83\u767B\u8A18\u9032 `shared/dataflow-graph/code-fingerprint-known.mjs`\uFF0C\u63A8\u9001\u6642\u5C31\u6703\u56DE\u300C\u9019\u6BB5\u53EF\u63DB\u6210 X\u300D\uFF0C\u4E5F\u4E0D\u518D\u70BA\u5B83\u958B\u7968\u3002",
-    "",
-    "## \u6A23\u672C\uFF08\u524D 800 \u5B57\uFF09",
-    "```js",
-    String(sample ?? ""),
-    "```",
-    "",
-    "_\u9019\u5F35\u7968\u7531\u5F15\u64CE\u5728\u63A8\u9001\u6642\u81EA\u52D5\u958B\uFF08inkstone/Arcrun#565\uFF09\uFF1A\u53EA\u6293\u5F97\u5230\u300C\u540C\u4E00\u6BB5\u88AB\u8907\u88FD\u300D\uFF0C\u6293\u4E0D\u5230\u63DB\u5BEB\u6CD5\u91CD\u5BEB\u7684\u3002\u540C\u4E00\u6307\u7D0B\u53EA\u958B\u9019\u4E00\u5F35\uFF0C\u4E4B\u5F8C\u6B21\u6578\u8B8A\u591A\u6703\u4F75\u9032\u7559\u8A00\u3002_"
-  ].join("\n");
-}
-function ticketComment({ fp, wfs, total }) {
-  return `\u6307\u7D0B \`${fp}\` \u66F4\u65B0\uFF1A\u73FE\u5728\u51FA\u73FE\u5728 ${wfs} \u689D\u5DE5\u4F5C\u6D41\u3001\u5171 ${total} \u500B code \u7BC0\u9EDE\u3002`;
-}
-var MIN_FN_LEN, MAX_FPS_PER_WORKFLOW, isWord, REGEX_PREV, REGEX_WORD_PREV, knownComponentOf;
-var init_code_fingerprint = __esm({
-  "shared/dataflow-graph/code-fingerprint.mjs"() {
-    init_extract();
-    init_code_fingerprint_known();
-    MIN_FN_LEN = 200;
-    MAX_FPS_PER_WORKFLOW = 25;
-    isWord = (ch) => /[\w$]/.test(ch ?? "");
-    REGEX_PREV = /* @__PURE__ */ new Set(["", "(", ",", "=", ":", "[", "!", "&", "|", "?", "{", "}", ";", "+", "-", "*", "%", "<", ">", "~", "^"]);
-    REGEX_WORD_PREV = /* @__PURE__ */ new Set(["return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else"]);
-    knownComponentOf = (fp) => KNOWN_COMPONENT_FINGERPRINTS[fp] ?? null;
-  }
-});
-
-// cypher-executor/src/lib/code-fingerprint-store.ts
-async function sha256Hex8(s) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function ensureTemplate4(io, name) {
-  if (ensured.has(name)) return;
-  const got = await io.kbdb(`/templates/${encodeURIComponent(name)}`);
-  await got.arrayBuffer().catch(() => void 0);
-  if (!got.ok) {
-    const r = await io.kbdb("/templates", { method: "POST", body: JSON.stringify({ name, slots: SLOTS[name] }) });
-    await r.arrayBuffer().catch(() => void 0);
-  }
-  ensured.add(name);
-}
-async function batchGet(io, ids, counter) {
-  const out = /* @__PURE__ */ new Map();
-  for (let i = 0; i < ids.length; i += 200) {
-    counter.reads++;
-    const res = await io.kbdb("/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
-    if (!res.ok) {
-      await res.arrayBuffer().catch(() => void 0);
-      throw new Error(`batch-get \u2192 ${res.status}`);
-    }
-    const b = await res.json().catch(() => null);
-    for (const r of b?.records ?? []) out.set(r.record_id, r);
-  }
-  return out;
-}
-async function writeRec(io, template, id, values, exists, counter) {
-  counter.writes++;
-  const res = exists ? await io.kbdb(`/records/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await io.kbdb("/records", { method: "POST", body: JSON.stringify({ template, record_id: id, values, derived_cell_ids: true }) });
-  await res.arrayBuffer().catch(() => void 0);
-  if (!res.ok) throw new Error(`${exists ? "PATCH" : "POST"} ${template} \u2192 ${res.status}`);
-}
-async function pool(items, size, fn) {
-  let i = 0;
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
-    while (i < items.length) {
-      const x = items[i++];
-      await fn(x);
-    }
-  }));
-}
-async function recordCodeFingerprints(io, results, opts = {}) {
-  const sum2 = { workflows: results.length, skipped_unchanged: 0, reads: 0, writes: 0, tickets_opened: [], tickets_commented: [], ticket_notes: [], ticket_failed: [], errors: [] };
-  const counter = { reads: 0, writes: 0 };
-  const now2 = (opts.now ?? (() => (/* @__PURE__ */ new Date()).toISOString()))();
-  const th = await short(io.tenant);
-  const wfId = async (wf) => `cfw~${th}~${await short(wf, 16)}`;
-  const fpId = (fp) => `cfp~${th}~${fp}`;
-  try {
-    await ensureTemplate4(io, T_WF);
-    await ensureTemplate4(io, T_FP);
-    const wfIds = await Promise.all(results.map((r) => wfId(r.workflow)));
-    const allFps = /* @__PURE__ */ new Set();
-    for (const r of results) for (const fp of r.functions.keys()) allFps.add(fp);
-    counter.reads = 0;
-    const wfRecs = await batchGet(io, wfIds, counter);
-    const prevMaps = results.map((r, i) => parseMap(wfRecs.get(wfIds[i])?.values.fps));
-    for (const m of prevMaps) for (const fp of Object.keys(m)) allFps.add(fp);
-    const aggRecs = await batchGet(io, [...allFps].map(fpId), counter);
-    const budget = opts.writeBudget ?? DEFAULT_WRITE_BUDGET;
-    const delta = /* @__PURE__ */ new Map();
-    const plan = [];
-    let cost = 0;
-    for (let i = 0; i < results.length; i++) {
-      const r = results[i];
-      const next = {};
-      for (const [fp, info2] of r.functions) next[fp] = info2.n;
-      const prev = prevMaps[i];
-      const exists = wfRecs.has(wfIds[i]);
-      if (JSON.stringify(sortKeys(prev)) === JSON.stringify(sortKeys(next)) && (exists || Object.keys(next).length === 0)) {
-        sum2.skipped_unchanged++;
-        continue;
-      }
-      const diffs = diffCounts(prev, next);
-      const newAggs = diffs.filter((d) => !delta.has(d.fp)).length;
-      if (plan.length > 0 && cost + 1 + newAggs > budget) {
-        sum2.deferred = (sum2.deferred ?? 0) + 1;
-        continue;
-      }
-      cost += 1 + newAggs;
-      plan.push({ r, i, next, exists });
-      for (const d of diffs) {
-        const cur = delta.get(d.fp) ?? { dn: 0, dw: 0 };
-        cur.dn += d.dn;
-        cur.dw += d.dw;
-        const info2 = r.functions.get(d.fp);
-        if (info2 && !cur.info) cur.info = info2;
-        delta.set(d.fp, cur);
-      }
-    }
-    const wcount = { writes: 0 };
-    const touched = [];
-    await pool([...delta.entries()], 8, async ([fp, d]) => {
-      const id = fpId(fp), old = aggRecs.get(id);
-      const wfs = Math.max(0, Number(old?.values.wfs ?? 0) + d.dw);
-      const total = Math.max(0, Number(old?.values.total ?? 0) + d.dn);
-      const vals = {
-        ...old?.values ?? {},
-        fp,
-        name: old?.values.name ?? d.info?.name ?? "",
-        len: old?.values.len ?? String(d.info?.len ?? 0),
-        sample: old?.values.sample ?? d.info?.sample ?? "",
-        wfs: String(wfs),
-        total: String(total),
-        updated_at: now2
-      };
-      try {
-        await writeRec(io, T_FP, id, vals, Boolean(old), wcount);
-        touched.push({ fp, id, vals });
-      } catch (e) {
-        sum2.errors.push(`code_fp ${fp}: ${msg(e)}`);
-      }
-    });
-    await pool(plan, 8, async ({ r, i, next, exists }) => {
-      try {
-        await writeRec(io, T_WF, wfIds[i], { wf: r.workflow, fps: JSON.stringify(next), updated_at: now2 }, exists, wcount);
-      } catch (e) {
-        sum2.errors.push(`${r.workflow}: ${msg(e)}`);
-      }
-    });
-    sum2.writes = wcount.writes;
-    sum2.reads = counter.reads;
-    const min = opts.minWorkflows ?? DEFAULT_MIN_WORKFLOWS;
-    const touchedIds = new Set(touched.map((t) => t.id));
-    const carried = [];
-    for (const fp of allFps) {
-      const id = fpId(fp), vals = aggRecs.get(id)?.values;
-      if (vals && !touchedIds.has(id) && !vals.ticket) carried.push({ fp, id, vals });
-    }
-    const ready = [...touched, ...carried].filter((t) => !knownComponentOf(t.fp) && Number(t.vals.wfs) >= min).sort((a, b) => Number(b.vals.wfs) * Number(b.vals.len) - Number(a.vals.wfs) * Number(a.vals.len));
-    let opened = 0, commented = 0, failed = 0;
-    const repo = opts.ticketRepo ?? "inkstone/Arcrun";
-    const errId = (fp) => `cfe~${th}~${fp}`;
-    let errRecs = /* @__PURE__ */ new Map();
-    const pending = ready.filter((t) => !t.vals.ticket).slice(0, 200);
-    if (pending.length) {
-      await ensureTemplate4(io, T_ERR);
-      errRecs = await batchGet(io, pending.map((t) => errId(t.fp)), counter).catch(() => /* @__PURE__ */ new Map());
-    }
-    let parent = opts.ticketParent || void 0;
-    let parentWhy = parent ? "" : "\u9019\u53F0\u5BE6\u4F8B\u9084\u6C92\u8A2D\u5B9A\u958B\u7968\u8981\u639B\u7684\u7238\u7238\u7968";
-    if (ready.some((t) => !t.vals.ticket)) {
-      const cfg = await readConfiguredParent(io);
-      if (cfg) {
-        parent = cfg;
-        parentWhy = "";
-      }
-    }
-    for (const t of ready) {
-      const v = t.vals;
-      const wfs = Number(v.wfs), total = Number(v.total);
-      if (!v.ticket) {
-        if (opened + failed >= MAX_TICKETS_PER_CALL) continue;
-        const r = await openTicket(io, repo, parent, parentWhy, {
-          fp: t.fp,
-          name: v.name,
-          len: Number(v.len),
-          wfs,
-          total,
-          sample: v.sample
-        });
-        if (!r.ref) {
-          const why = r.skipped ? `step=issue_create\uFF1A${r.skipped}` : `step=issue_create\uFF1A${r.error}`;
-          const text = `${why}\uFF5Cticket_parent=${parent ?? "\u672A\u8A2D\u5B9A"}`;
-          failed++;
-          sum2.ticket_failed.push({ fp: t.fp, error: text });
-          await writeErr(io, th, t.fp, text, now2, errRecs.has(errId(t.fp))).catch((e) => sum2.errors.push(msg(e)));
-          if (r.skipped) {
-            sum2.ticket_skipped = r.skipped;
-            break;
-          }
-          continue;
-        }
-        opened++;
-        sum2.tickets_opened.push({ fp: t.fp, ref: r.ref });
-        if (r.parent_note) sum2.ticket_notes.push(`${r.ref}\uFF1A${r.parent_note}`);
-        await writeRec(io, T_FP, t.id, { ...v, ticket: r.ref, reported_total: String(total) }, true, counter).catch((e) => sum2.errors.push(msg(e)));
-        if (errRecs.get(errId(t.fp))?.values.error) await writeErr(io, th, t.fp, "", now2, true).catch((e) => sum2.errors.push(msg(e)));
-      } else if (total >= Math.ceil(Number(v.reported_total || 0) * COMMENT_GROWTH) && total !== Number(v.reported_total || 0)) {
-        if (commented >= MAX_COMMENTS_PER_CALL) continue;
-        const ok = await commentTicket(io, v.ticket, ticketComment({ fp: t.fp, wfs, total }));
-        if (!ok) {
-          sum2.errors.push(`\u7559\u8A00 ${v.ticket} \u5931\u6557`);
-          continue;
-        }
-        commented++;
-        sum2.tickets_commented.push({ fp: t.fp, ref: v.ticket });
-        await writeRec(io, T_FP, t.id, { ...v, reported_total: String(total) }, true, counter).catch((e) => sum2.errors.push(msg(e)));
-      }
-    }
-    sum2.writes = wcount.writes + counter.writes;
-  } catch (e) {
-    sum2.errors.push(msg(e));
-  }
-  return sum2;
-}
-async function writeErr(io, th, fp, error, at, exists = false) {
-  await ensureTemplate4(io, T_ERR);
-  await writeRec(io, T_ERR, `cfe~${th}~${fp}`, { fp, error, at }, exists, { writes: 0 });
-}
-async function cfgRecordId(tenant2) {
-  return `cfc~${await short(tenant2)}`;
-}
-async function fpIdPrefix(tenant2) {
-  return `cfp~${await short(tenant2)}~`;
-}
-async function readConfiguredParent(io) {
-  try {
-    await ensureTemplate4(io, T_CFG);
-    const id = await cfgRecordId(io.tenant);
-    const got = await batchGet(io, [id], { reads: 0 });
-    return (got.get(id)?.values.parent ?? "").trim();
-  } catch {
-    return null;
-  }
-}
-async function writeConfiguredParent(io, parent, by, now2 = (/* @__PURE__ */ new Date()).toISOString()) {
-  await ensureTemplate4(io, T_CFG);
-  const id = await cfgRecordId(io.tenant);
-  const exists = (await batchGet(io, [id], { reads: 0 })).has(id);
-  await writeRec(io, T_CFG, id, { parent, updated_by: by, updated_at: now2 }, exists, { writes: 0 });
-}
-async function platformToken(tenant2) {
-  const tok = "ahubapp_" + await sha256Hex8(`${TICKET_LOGIN}:${tenant2}`);
-  return { tok, hash: await sha256Hex8(tok) };
-}
-async function callAhub(io, wf, envelope) {
-  const res = await io.ahub(wf, envelope);
-  const j = await res.json().catch(() => null);
-  if (res.status === 404 && !j) return { status: 404, body: {} };
-  const o = j && typeof j.data === "object" && j.data && "status" in j.data ? j.data : j;
-  const status = typeof o?.status === "number" ? o.status : res.status;
-  return { status, body: o?.body && typeof o.body === "object" ? o.body : {} };
-}
-async function withToken(io, wf, build) {
-  const { tok, hash } = await platformToken(io.tenant);
-  let r = await callAhub(io, wf, build(tok));
-  if (r.status === 401) {
-    const reg = await callAhub(io, "token_register", { method: "POST", path: "/ahub/tokens", params: {}, query: {}, body: { login: TICKET_LOGIN, kind: "agent", token_sha256: hash, name: "code-fingerprint" }, token: "" });
-    if (reg.status >= 200 && reg.status < 300) r = await callAhub(io, wf, build(tok));
-  }
-  return r;
-}
-async function openTicket(io, repo, parent, parentWhy, info2) {
-  const [owner, name] = repo.split("/");
-  const mk = (withParent, note2) => ({
-    title: ticketTitle({ name: info2.name, wfs: info2.wfs }),
-    body: ticketBody(info2) + (note2 ? `
-
-> \u26A0 \u9019\u5F35\u7968\u6C92\u6709\u639B\u7238\u7238\uFF08\u610F\u5716\uFF09\uFF1A${note2}\u3002\u8981\u8B93\u4E4B\u5F8C\u65B0\u958B\u7684\u7968\u639B\u4E0A\uFF1APUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF1B\u9019\u4E00\u5F35\u8ACB\u5230 AHub \u624B\u52D5\u6307\u5B9A\u7238\u7238\u3002` : ""),
-    event_key: `code-fp:${info2.fp}`,
-    proposer: TICKET_LOGIN,
-    ...withParent ? { parent: withParent } : {}
-  });
-  const send0 = (body2) => withToken(io, "issue_create", (token) => ({ method: "POST", path: `/repos/${repo}/issues`, params: { owner, repo: name }, query: {}, body: body2, token }));
-  const send = async (body2) => {
-    const first = await send0(body2);
-    const cands = first.status === 409 ? first.body.candidates : void 0;
-    if (!Array.isArray(cands) || cands.length === 0) return first;
-    const compared = cands.map((c) => String(c.ref ?? "").trim()).filter(Boolean).map((ref) => ({ ref, reason: `\u9019\u662F\u7A0B\u5F0F\u78BC\u6307\u7D0B ${info2.fp}\uFF08\u51FD\u5F0F ${info2.name}\uFF09\u7684\u81EA\u52D5\u958B\u7968\uFF1B${ref} \u8655\u7406\u7684\u662F\u53E6\u4E00\u6BB5\u4E0D\u540C\u7684 code\uFF0C\u4E0D\u662F\u540C\u4E00\u500B\u6307\u7D0B` }));
-    return compared.length ? send0({ ...body2, compared }) : first;
-  };
-  let note = parentWhy;
-  let r = await send(mk(parent, note));
-  let parentMissing = "";
-  if (r.status === 422 && parent) {
-    note = `\u7238\u7238\u7968 ${parent} \u5728\u9019\u53F0\u5BE6\u4F8B\u7684 AHub \u627E\u4E0D\u5230\uFF08${String(r.body.message ?? "").slice(0, 80)}\uFF09`;
-    parentMissing = note;
-    r = await send(mk(void 0, note));
-  }
-  if (r.status === 404) return { skipped: "AHub \u6C92\u88DD\u6216\u6C92\u6709 " + repo };
-  if (r.status >= 200 && r.status < 300) {
-    const n = Number(r.body.number);
-    const ref = Number.isFinite(n) && n > 0 ? `${repo}#${n}` : String(r.body.ref ?? "");
-    return ref ? { ref, ...note ? { parent_note: note } : {} } : { error: "\u958B\u7968\u56DE\u61C9\u6C92\u6709\u7968\u865F" };
-  }
-  const msg2 = String(r.body.message ?? "").slice(0, 120);
-  if (parentMissing) return { error: `${parentMissing}\uFF1B\u4E0D\u639B\u7238\u7238\u91CD\u958B\u4E5F\u5931\u6557\uFF08AHub \u539F\u8A71\uFF1AHTTP ${r.status} ${msg2}\uFF09` };
-  if (r.status === 422 && !parent) {
-    return { error: `\u9019\u53F0 AHub \u8981\u6C42\u6BCF\u5F35\u7968\u639B\u4E00\u500B\u610F\u5716\uFF08\u7238\u7238\u7968\uFF09\uFF0C\u800C\u9019\u88E1\u9084\u6C92\u8A2D\u5B9A\u3002\u5148 PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF08AHub \u539F\u8A71\uFF1A${msg2}\uFF09` };
-  }
-  return { error: `HTTP ${r.status} ${msg2}` };
-}
-async function commentTicket(io, ref, text) {
-  const m = /^([^/]+)\/([^#]+)#(\d+)$/.exec(ref);
-  if (!m) return false;
-  const r = await withToken(io, "comment_create", (token) => ({ method: "POST", path: `/repos/${m[1]}/${m[2]}/issues/${m[3]}/comments`, params: { owner: m[1], repo: m[2], index: m[3] }, query: {}, body: { body: text }, token }));
-  return r.status >= 200 && r.status < 300;
-}
-var T_WF, T_FP, T_CFG, T_ERR, SLOTS, DEFAULT_MIN_WORKFLOWS, DEFAULT_WRITE_BUDGET, MAX_TICKETS_PER_CALL, MAX_COMMENTS_PER_CALL, COMMENT_GROWTH, TICKET_LOGIN, short, ensured, parseMap, PARENT_RE, msg, sortKeys;
-var init_code_fingerprint_store = __esm({
-  "cypher-executor/src/lib/code-fingerprint-store.ts"() {
-    "use strict";
-    init_code_fingerprint();
-    T_WF = "code_fp_wf";
-    T_FP = "code_fp";
-    T_CFG = "code_fp_cfg";
-    T_ERR = "code_fp_err";
-    SLOTS = {
-      [T_CFG]: ["parent", "updated_by", "updated_at"],
-      [T_ERR]: ["fp", "error", "at"],
-      [T_WF]: ["wf", "fps", "updated_at"],
-      [T_FP]: ["fp", "name", "len", "wfs", "total", "sample", "ticket", "reported_total", "updated_at"]
-    };
-    DEFAULT_MIN_WORKFLOWS = 10;
-    DEFAULT_WRITE_BUDGET = 150;
-    MAX_TICKETS_PER_CALL = 3;
-    MAX_COMMENTS_PER_CALL = 5;
-    COMMENT_GROWTH = 1.2;
-    TICKET_LOGIN = "arcrun-platform";
-    short = async (s, n = 12) => (await sha256Hex8(s)).slice(0, n);
-    ensured = /* @__PURE__ */ new Set();
-    parseMap = (s) => {
-      try {
-        const o = JSON.parse(s ?? "{}");
-        return o && typeof o === "object" ? o : {};
-      } catch {
-        return {};
-      }
-    };
-    PARENT_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+#\d+$/;
-    msg = (e) => e instanceof Error ? e.message : String(e);
-    sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : 1));
-  }
-});
-
-// cypher-executor/src/lib/http-response-spec.ts
-function extractHttpSpec(data) {
-  const direct = extractFrom(data);
-  if (direct) return direct;
-  if (data && typeof data === "object" && !Array.isArray(data)) {
-    const o = data;
-    const extra = Object.keys(o).filter((k) => k !== "success" && k !== "data");
-    if (extra.length === 0 && o.data && typeof o.data === "object" && !Array.isArray(o.data)) return extractFrom(o.data);
-  }
-  return null;
-}
-function extractFrom(data) {
-  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
-  const obj = data;
-  const raw2 = obj._http;
-  if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return null;
-  const spec = raw2;
-  const status = spec.status;
-  if (typeof status !== "number" || !Number.isInteger(status) || status < 200 || status > 599) return null;
-  const headers = {};
-  if (spec.headers && typeof spec.headers === "object" && !Array.isArray(spec.headers)) {
-    for (const [k, v] of Object.entries(spec.headers)) {
-      if (typeof v !== "string" && typeof v !== "number") continue;
-      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(k)) continue;
-      if (DENY.has(k.toLowerCase())) continue;
-      const val = String(v);
-      if (/[\r\n]/.test(val)) continue;
-      headers[k] = val;
-    }
-  }
-  let body2;
-  if ("body" in spec) {
-    body2 = spec.body;
-  } else {
-    const { _http: _drop, ...rest } = obj;
-    body2 = rest;
-  }
-  return { status, headers, body: body2 };
-}
-function statusForbidsBody(status) {
-  return status === 204 || status === 205 || status === 304;
-}
-var DENY;
-var init_http_response_spec = __esm({
-  "cypher-executor/src/lib/http-response-spec.ts"() {
-    "use strict";
-    DENY = /* @__PURE__ */ new Set([
-      "content-length",
-      "content-encoding",
-      "transfer-encoding",
-      "connection",
-      "host",
-      "set-cookie",
-      "set-cookie2",
-      "upgrade",
-      "keep-alive",
-      "te",
-      "trailer"
-    ]);
-  }
-});
-
-// cypher-executor/src/lib/trace-summary.ts
-function isFailedOutput(output) {
-  if (!output || typeof output !== "object") return false;
-  const r = output;
-  return r["success"] === false || "error" in r;
-}
-function preview(output) {
-  if (output === void 0) return void 0;
-  let s;
-  try {
-    s = typeof output === "string" ? output : JSON.stringify(output);
-  } catch {
-    return void 0;
-  }
-  if (typeof s !== "string") return void 0;
-  return s.length > FAILED_OUTPUT_PREVIEW_CHARS ? `${s.slice(0, FAILED_OUTPUT_PREVIEW_CHARS)}\u2026(\u622A\u65B7\uFF0C\u5171 ${s.length} \u5B57\u5143)` : s;
-}
-function summarizeTrace(trace) {
-  if (!Array.isArray(trace)) return trace;
-  return trace.map((raw2) => {
-    if (!raw2 || typeof raw2 !== "object") return raw2;
-    const s = raw2;
-    const id = s.nodeId ?? s.node ?? "";
-    if (s.status && !("output" in s) && !("input" in s)) {
-      return { ...raw2, node: id, nodeId: id };
-    }
-    const failed = Boolean(s.error) || isFailedOutput(s.output);
-    const step = {
-      node: id,
-      nodeId: id,
-      ...s.type !== void 0 ? { type: s.type } : {},
-      status: failed ? "failed" : "success",
-      ...s.duration_ms !== void 0 ? { duration_ms: s.duration_ms } : {},
-      ...s.error ? { error: s.error } : {}
-    };
-    if (failed) {
-      const p = preview(s.output);
-      if (p !== void 0) step.output_preview = p;
-    }
-    return step;
-  });
-}
-function wantsFullTrace(query) {
-  return query("trace") === "full";
-}
-function shapeTraceForResponse(result, full) {
-  if (full || result.trace === void 0) return result;
-  return { ...result, trace: summarizeTrace(result.trace), trace_mode: "summary" };
-}
-var FAILED_OUTPUT_PREVIEW_CHARS;
-var init_trace_summary = __esm({
-  "cypher-executor/src/lib/trace-summary.ts"() {
-    "use strict";
-    FAILED_OUTPUT_PREVIEW_CHARS = 2048;
-  }
-});
-
-// cypher-executor/src/lib/inflight-coalesce.ts
-function stableStringify(v) {
-  if (v === null || typeof v !== "object") return JSON.stringify(v) ?? "null";
-  if (Array.isArray(v)) return "[" + v.map(stableStringify).join(",") + "]";
-  const o = v;
-  return "{" + Object.keys(o).sort().map((k) => JSON.stringify(k) + ":" + stableStringify(o[k])).join(",") + "}";
-}
-function isCoalescable(name, ctx) {
-  return name.startsWith("ahub__") && String(ctx.method ?? "").toUpperCase() === "GET";
-}
-function isAhubWrite(name, ctx) {
-  const m = String(ctx.method ?? "").toUpperCase();
-  return name.startsWith("ahub__") && !!m && m !== "GET" && m !== "HEAD";
-}
-function sealScope(scope) {
-  for (const [k, e] of inflight) if (e.scope === scope) inflight.delete(k);
-}
-async function coalesce(scope, key, run2, now2 = Date.now()) {
-  const fullKey = scope + "\0" + key;
-  const hit = inflight.get(fullKey);
-  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) return { shared: await hit.promise, joined: true };
-  if (inflight.size >= MAX_ENTRIES2) return { shared: await run2(), joined: false };
-  const entry = { startedAt: now2, scope, promise: void 0 };
-  entry.promise = run2();
-  inflight.set(fullKey, entry);
-  const forget = () => {
-    if (inflight.get(fullKey) === entry) inflight.delete(fullKey);
-  };
-  entry.promise.then(forget, forget);
-  return { shared: await entry.promise, joined: false };
-}
-var inflight, JOIN_WINDOW_MS, MAX_ENTRIES2;
-var init_inflight_coalesce = __esm({
-  "cypher-executor/src/lib/inflight-coalesce.ts"() {
-    "use strict";
-    inflight = /* @__PURE__ */ new Map();
-    JOIN_WINDOW_MS = 3e3;
-    MAX_ENTRIES2 = 256;
-  }
-});
-
-// cypher-executor/src/lib/code-fingerprint-io.ts
-function fpEnabled(env) {
-  return !/^(0|off|false|no)$/i.test(String(env.CODE_FP_MODE ?? "").trim());
-}
-async function fingerprintSubjects(subjects) {
-  const out = [];
-  for (const s of subjects) {
-    try {
-      out.push(await fingerprintWorkflow({ name: s.name, graph: s.graph, config: s.config }));
-    } catch {
-    }
-  }
-  return out;
-}
-function hintsOf(results) {
-  return results.flatMap((r) => replaceableHints(r));
-}
-function makeFpIO(env, tenant2, origin2) {
-  return {
-    tenant: tenant2,
-    kbdb: (path, init) => {
-      const { base, headers } = kbdbBase(env);
-      return kbdbFetchRaw(`${base}${path}`, { ...init, headers: { ...withCaller(headers, KBDB_CALLERS.codeFingerprint), ...init?.headers } });
-    },
-    ahub: (wf, envelope) => {
-      const url = `${origin2.replace(/\/+$/, "")}/webhooks/named/${encodeURIComponent(tenant2)}/ahub__${wf}/query`;
-      const init = { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(envelope) };
-      return trySelfFetch(env, url, init) ?? fetch(url, init);
-    }
-  };
-}
-async function noteCodeFingerprints(env, tenant2, origin2, results) {
-  if (!fpEnabled(env) || results.length === 0) return null;
-  try {
-    return await recordCodeFingerprints(makeFpIO(env, tenant2, origin2), results, {
-      minWorkflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
-      ticketRepo: env.CODE_FP_TICKET_REPO || void 0,
-      // 沒有內建預設：爸爸票是每個實例自己的設定（見 store 檔頭），這裡只是環境變數的後備
-      ticketParent: env.CODE_FP_TICKET_PARENT || void 0,
-      ...Number(env.CODE_FP_WRITE_BUDGET) > 0 ? { writeBudget: Number(env.CODE_FP_WRITE_BUDGET) } : {}
-    });
-  } catch (e) {
-    console.error("[code-fingerprint] failed", e instanceof Error ? e.message : String(e));
-    return null;
-  }
-}
-function noticesOf(sum2) {
-  if (!sum2) return [];
-  const out = [];
-  for (const t of sum2.tickets_opened) out.push(`\u9019\u6BB5 code \u5728\u591A\u689D\u5DE5\u4F5C\u6D41\u91CD\u8907\u51FA\u73FE\uFF0C\u5DF2\u958B\u7968 ${t.ref} \u8981\u6C42\u505A\u6210\u96F6\u4EF6`);
-  for (const n of sum2.ticket_notes) out.push(`\u6C92\u6709\u639B\u4E0A\u7238\u7238\uFF1A${n}`);
-  for (const f of sum2.ticket_failed) out.push(`\u7F3A\u53E3\u5DF2\u8A18\u5E33\uFF0C\u4F46\u6C92\u958B\u51FA\u7968\uFF08\u6307\u7D0B ${f.fp}\uFF09\uFF1A${f.error}\u3002\u8A2D\u597D\u7238\u7238\u7968\uFF08PUT /workflows/code-fingerprints/config { "ticket_parent": "owner/repo#N" }\uFF09\u6216\u6392\u9664\u539F\u56E0\u5F8C\uFF0C\u4E0B\u4E00\u6B21\u63A8\u9001\u6703\u81EA\u52D5\u88DC\u958B\uFF1B\u539F\u56E0\u4E5F\u5728 GET /workflows/code-fingerprints \u8A72\u5217\u7684 last_error`);
-  return out;
-}
-function hasCandidates(results) {
-  return results.some((r) => [...r.functions.keys()].some((fp) => !knownComponentOf(fp)));
-}
-async function readFingerprintReport(env, tenant2, origin2) {
-  const io = makeFpIO(env, tenant2, origin2);
-  const prefix = await fpIdPrefix(tenant2);
-  const fps = [];
-  let workflows = 0;
-  for (let offset = 0; offset < 2e3; offset += 500) {
-    const res = await io.kbdb(`/records/by-template/${T_FP}?limit=500&offset=${offset}`);
-    if (!res.ok) {
-      await res.arrayBuffer().catch(() => void 0);
-      if (res.status === 404) break;
-      throw new Error(`by-template ${T_FP} \u2192 ${res.status}`);
-    }
-    const b = await res.json().catch(() => null);
-    const recs = b?.records ?? [];
-    for (const r of recs) if (r.record_id.startsWith(prefix)) {
-      const v = r.values ?? {};
-      fps.push({ fp: v.fp, name: v.name, len: Number(v.len), workflows: Number(v.wfs), nodes: Number(v.total), ticket: v.ticket || null, reported_total: Number(v.reported_total || 0), known_component: knownComponentOf(String(v.fp)) ?? null, updated_at: v.updated_at });
-    }
-    if (recs.length < 500) break;
-  }
-  const errs = /* @__PURE__ */ new Map();
-  const er = await io.kbdb(`/records/by-template/${T_ERR}?limit=500`);
-  if (er.ok) {
-    const b = await er.json().catch(() => null);
-    const epre = `cfe~${prefix.slice(4, -1)}~`;
-    for (const r of b?.records ?? []) if (r.record_id.startsWith(epre) && r.values?.error) errs.set(String(r.values.fp), r.values.error);
-  } else await er.arrayBuffer().catch(() => void 0);
-  for (const f of fps) f.last_error = f.ticket ? null : errs.get(String(f.fp)) ?? null;
-  const wp = `/records/by-template/${T_WF}?limit=500`;
-  const wr = await io.kbdb(wp);
-  if (wr.ok) {
-    const b = await wr.json().catch(() => null);
-    const wpre = `cfw~${prefix.slice(4, -1)}~`;
-    workflows = (b?.records ?? []).filter((r) => r.record_id.startsWith(wpre)).length;
-  } else await wr.arrayBuffer().catch(() => void 0);
-  fps.sort((a, b) => Number(b.workflows) - Number(a.workflows));
-  const configured = await readConfiguredParent(io);
-  const parent = configured || env.CODE_FP_TICKET_PARENT || "";
-  return {
-    tenant_scope: "record_id \u524D\u7DB4\uFF08\u79DF\u6236\u540D\u7684\u96DC\u6E4A\uFF09\uFF1B\u9019\u4E9B record \u6C92\u6709 owner_id\uFF08\u7CFB\u7D71\u8A18\u5E33\uFF09\uFF0C\u6240\u4EE5 /kbdb/records/by-template/code_fp \u6C38\u9060\u662F 0 \u7B46",
-    ticket_parent: parent || null,
-    ticket_parent_source: configured ? "instance_setting" : env.CODE_FP_TICKET_PARENT ? "env" : "unset",
-    min_workflows: Number(env.CODE_FP_MIN_WORKFLOWS) > 0 ? Number(env.CODE_FP_MIN_WORKFLOWS) : DEFAULT_MIN_WORKFLOWS,
-    workflows_tracked: workflows,
-    fingerprints: fps
-  };
-}
-async function setTicketParent(env, tenant2, origin2, parent, by) {
-  await writeConfiguredParent(makeFpIO(env, tenant2, origin2), parent, by);
-}
-async function noteAppInstallFingerprints(env, tenant2, origin2, decl) {
-  if (!fpEnabled(env)) return null;
-  const d = decl;
-  if (!d || typeof d.id !== "string" || !Array.isArray(d.workflows)) return null;
-  const subjects = d.workflows.map((w) => ({ name: `${d.id}__${String(w.name)}`, graph: w.graph }));
-  return noteCodeFingerprints(env, tenant2, origin2, await fingerprintSubjects(subjects));
-}
-var init_code_fingerprint_io = __esm({
-  "cypher-executor/src/lib/code-fingerprint-io.ts"() {
-    "use strict";
-    init_code_fingerprint();
-    init_kbdb_proxy();
-    init_kbdb_caller();
-    init_kbdb_transport();
-    init_self_dispatch();
-    init_code_fingerprint_store();
-  }
-});
-
-// cypher-executor/src/lib/needs-match.ts
-function nameOf(r) {
-  return String(r.name ?? r.page_name ?? r.workflow_name ?? r.canonical_id ?? "?");
-}
-async function matchNeeds(env, apiKey, needs, excludePrefix = "") {
-  const q = needs.trim().slice(0, 300);
-  const [wf, tp] = await Promise.all([searchByTarget("workflow", q, env, apiKey), searchByTarget("template", q, env, apiKey)]);
-  const errors = [];
-  const pick = (r, label) => {
-    if (!r.ok) {
-      errors.push(`${label}\u641C\u5C0B\u5931\u6557\uFF1A${r.error}`);
-      return [];
-    }
-    const list = r.body.results ?? r.body.entries;
-    return Array.isArray(list) ? list.map((e) => "page_name" in e ? { name: e.page_name, description: e.content } : e) : [];
-  };
-  const workflows = pick(wf, "\u5DE5\u4F5C\u6D41").filter((r) => !(excludePrefix && nameOf(r).startsWith(excludePrefix))).slice(0, TOP);
-  const templates = pick(tp, "\u8CC7\u6599\u683C").slice(0, TOP);
-  const parts = [];
-  if (workflows.length) parts.push(`\u73FE\u6709\u5DE5\u4F5C\u6D41\uFF1A${workflows.map(nameOf).join("\u3001")}`);
-  if (templates.length) parts.push(`\u73FE\u6709\u8CC7\u6599\u683C\uFF1A${templates.map(nameOf).join("\u3001")}`);
-  const summary = parts.length ? `\u9019\u8DDF\u73FE\u6709\u7684\u6771\u897F\u53EF\u80FD\u662F\u540C\u4E00\u7A2E\uFF08${parts.join("\uFF1B")}\uFF09\u3002\u5148\u770B\u904E\u518D\u6C7A\u5B9A\u8981\u4E0D\u8981\u53E6\u505A\u4E00\u5957\u3002` : errors.length ? `\u6BD4\u5C0D\u6C92\u505A\u5B8C\uFF08${errors.join("\uFF1B")}\uFF09\u3002` : "\u73FE\u6709\u5DE5\u4F5C\u6D41\u8207\u8CC7\u6599\u683C\u88E1\u6C92\u627E\u5230\u76F8\u8FD1\u7684\uFF08\u5B57\u9762\u6BD4\u5C0D\uFF0C\u63DB\u500B\u8AAA\u6CD5\u53EF\u80FD\u627E\u5F97\u5230\uFF09\u3002";
-  return { needs: q, workflows, templates, errors, queries: { kbdb: 2 }, summary };
-}
-var TOP;
-var init_needs_match = __esm({
-  "cypher-executor/src/lib/needs-match.ts"() {
-    "use strict";
-    init_target_search();
-    TOP = 5;
   }
 });
 
@@ -43733,97 +40072,6 @@ var init_webhooks_named = __esm({
   }
 });
 
-// cypher-executor/src/lib/studio-scope.ts
-function scopeDataflowReport(report, scope) {
-  if (!report.checked) return report;
-  if (scope.showSystem) return report;
-  const mineWf = (name) => scope.hasWf(name);
-  const out = {
-    ...report,
-    errors: report.errors.filter((e) => mineWf(e.workflow)),
-    warnings: report.warnings.filter((e) => mineWf(e.workflow)),
-    uncertain: report.uncertain.filter((u) => mineWf(u.workflow))
-  };
-  out.ok = out.errors.length === 0;
-  if (report.against) {
-    out.against = { ...report.against, deployed_workflows: scope.wfKeys.size, installed_apps: scope.appIds.size };
-  }
-  if (report.app_ids) out.app_ids = report.app_ids.filter((id) => scope.appIds.has(id));
-  if (report.workflow_steps) {
-    out.workflow_steps = Object.fromEntries(Object.entries(report.workflow_steps).filter(([n]) => mineWf(n)));
-  }
-  if (report.graph) {
-    const own = /* @__PURE__ */ new Set();
-    for (const n of report.graph.nodes) {
-      if (n.type === "workflow" && mineWf(n.id.slice("workflow:".length))) own.add(n.id);
-      else if (n.type === "app" && scope.appIds.has(n.id.slice("app:".length))) own.add(n.id);
-    }
-    const keepEdge = (e) => own.has(e.from) || own.has(e.to);
-    const edges = report.graph.edges.filter(keepEdge).filter((e) => {
-      const other = own.has(e.from) ? e.to : e.from;
-      const isOwn = own.has(other);
-      const t = other.split(":")[0];
-      return isOwn || t === "template" || t === "missing";
-    });
-    const ids = new Set(own);
-    for (const e of edges) {
-      ids.add(e.from);
-      ids.add(e.to);
-    }
-    out.graph = { nodes: report.graph.nodes.filter((n) => ids.has(n.id)), edges };
-  }
-  return out;
-}
-var init_studio_scope = __esm({
-  "cypher-executor/src/lib/studio-scope.ts"() {
-    "use strict";
-  }
-});
-
-// cypher-executor/src/lib/permission-table.ts
-function previewAppPermissions(env, rawDecl, coords) {
-  let decl0 = rawDecl;
-  if (coords) {
-    try {
-      decl0 = resolveDeclarationPlaceholders(rawDecl, coords);
-    } catch (e) {
-      return { ok: false, step: "\u88DC\u4E0A\u9019\u53F0\u5BE6\u4F8B\u7684\u4F4D\u5740", error: e instanceof Error ? e.message : String(e) };
-    }
-  }
-  const left = remainingPlaceholders(decl0);
-  if (left.length > 0) return { ok: false, step: "\u88DC\u4E0A\u9019\u53F0\u5BE6\u4F8B\u7684\u4F4D\u5740", error: `\u9019\u4EFD\u5BA3\u544A\u88E1\u9084\u6709\u6C92\u586B\u7684\u4F4D\u7F6E\uFF1A${left.join("\u3001")}` };
-  const v = validateAppDeclaration(decl0);
-  if (!v.ok) return { ok: false, step: "\u6AA2\u67E5\u9019\u500B App \u7684\u5BA3\u544A", error: v.errors.join("\uFF1B") };
-  const decl = applyDeclarationDefaults(decl0);
-  const recipes = decl.requires?.recipes ?? [];
-  const scan = runSecurityScan(env, decl.workflows.map((wf) => ({ name: `${decl.id}__${wf.name}`, graph: wf.graph })), {
-    selfOrigins: coords ? [coords.cypherBase] : [],
-    recipes
-  });
-  return {
-    ok: true,
-    app: { id: decl.id, name: decl.name, ...decl.version ? { version: String(decl.version) } : {} },
-    table: buildPermissionTable(scan, normalizeRequiredCredentials(decl.requires), recipes),
-    ...scan.ok ? {} : { security: securityPayload(scan) }
-  };
-}
-async function withInstalledUpdate(env, tenant2, pv) {
-  if (!pv.ok) return pv;
-  const installed = await getInstalledApp(env, tenant2, pv.app.id);
-  const update = permissionUpdateFor(installed, pv.table);
-  if (!update) return pv;
-  return { ...pv, update: { ...update, ...pv.app.version ? { to_version: pv.app.version } : {} } };
-}
-var init_permission_table = __esm({
-  "cypher-executor/src/lib/permission-table.ts"() {
-    "use strict";
-    init_security_scan();
-    init_permission_core();
-    init_app_system();
-    init_permission_core();
-  }
-});
-
 // cypher-executor/src/lib/app-package.ts
 function restorePlaceholders(value, coords) {
   const base = coords.cypherBase.replace(/\/+$/, "");
@@ -44318,9 +40566,9 @@ function parseIntro(raw2) {
   for (const s of (Array.isArray(r.screenshots) ? r.screenshots : []).slice(0, INTRO_MAX_SHOTS)) {
     const o = s && typeof s === "object" ? s : {};
     if (typeof o.src !== "string" || o.src.length > INTRO_MAX_SRC_CHARS || !DATA_IMAGE_RE.test(o.src)) continue;
-    const caption = str3(o.caption, 30);
+    const caption = str2(o.caption, 30);
     screenshots.push({
-      alt: str3(o.alt, 200) ?? "",
+      alt: str2(o.alt, 200) ?? "",
       src: o.src,
       ...caption ? { caption } : {},
       ...typeof o.bg === "string" && HEX_RE.test(o.bg) ? { bg: o.bg } : {},
@@ -44331,9 +40579,9 @@ function parseIntro(raw2) {
   const features = [];
   for (const f of (Array.isArray(r.features) ? r.features : []).slice(0, 3)) {
     const o = f && typeof f === "object" ? f : {};
-    const title = str3(o.title, 20);
+    const title = str2(o.title, 20);
     if (!title) continue;
-    const text = str3(o.text, 60);
+    const text = str2(o.text, 60);
     features.push({ title, ...text ? { text } : {}, ...typeof o.icon_path === "string" && SVG_PATH_RE.test(o.icon_path) ? { icon_path: o.icon_path } : {} });
   }
   const news = (Array.isArray(r.news) ? r.news : []).filter((n) => typeof n === "string" && n.trim().length > 0 && n.length <= 80).slice(0, 6).map((n) => n.trim());
@@ -44360,7 +40608,7 @@ function parseMarketIndex(raw2, sourceUrl) {
   for (const [i, r] of idx.apps.slice(0, MAX_INDEX_APPS).entries()) {
     const a = r && typeof r === "object" ? r : {};
     const label = typeof a.id === "string" ? a.id : `\u7B2C ${i + 1} \u884C`;
-    const id = str3(a.id, 64);
+    const id = str2(a.id, 64);
     if (!id || !ID_RE2.test(id)) {
       rejected.push(`${label}\uFF1Aid \u4E0D\u5408\u898F\u5247`);
       continue;
@@ -44369,28 +40617,28 @@ function parseMarketIndex(raw2, sourceUrl) {
       rejected.push(`${label}\uFF1A\u540C\u4E00\u500B id \u51FA\u73FE\u7B2C\u4E8C\u6B21\uFF0C\u53EA\u6536\u7B2C\u4E00\u884C`);
       continue;
     }
-    const version = str3(a.version, 40);
+    const version = str2(a.version, 40);
     if (!version || compareVersions(version, "0.0.0") === null) {
       rejected.push(`${label}\uFF1A\u7248\u672C\u4E0D\u662F \u4E3B.\u6B21.\u4FEE \u4E09\u6BB5\u6578\u5B57`);
       continue;
     }
-    const name = str3(a.name, 80);
+    const name = str2(a.name, 80);
     if (!name) {
       rejected.push(`${label}\uFF1A\u6C92\u6709\u540D\u5B57`);
       continue;
     }
     const pkg = a.package && typeof a.package === "object" ? a.package : {};
-    const pkgUrl = str3(pkg.url, 1e3) ? resolveUrl(String(pkg.url), sourceUrl) : null;
+    const pkgUrl = str2(pkg.url, 1e3) ? resolveUrl(String(pkg.url), sourceUrl) : null;
     if (!pkgUrl) {
       rejected.push(`${label}\uFF1Apackage.url \u7F3A\u6216\u4E0D\u662F\u7DB2\u5740`);
       continue;
     }
-    const sha2 = str3(pkg.sha256, 64)?.toLowerCase();
+    const sha2 = str2(pkg.sha256, 64)?.toLowerCase();
     if (sha2 !== void 0 && !/^[0-9a-f]{64}$/.test(sha2)) {
       rejected.push(`${label}\uFF1Apackage.sha256 \u4E0D\u662F 64 \u78BC\u5341\u516D\u9032\u4F4D`);
       continue;
     }
-    const engineMin = str3(a.engine_min, 40);
+    const engineMin = str2(a.engine_min, 40);
     if (engineMin !== void 0 && compareVersions(engineMin, "0.0.0") === null) {
       rejected.push(`${label}\uFF1Aengine_min \u4E0D\u662F \u4E3B.\u6B21.\u4FEE \u4E09\u6BB5\u6578\u5B57`);
       continue;
@@ -44399,12 +40647,12 @@ function parseMarketIndex(raw2, sourceUrl) {
     entries.push({
       id,
       name,
-      icon: str3(a.icon, 16) ?? "\u{1F4E6}",
-      summary: str3(a.summary, 600) ?? "",
+      icon: str2(a.icon, 16) ?? "\u{1F4E6}",
+      summary: str2(a.summary, 600) ?? "",
       version,
-      author: str3(a.author, 80) ?? "\u5E02\u96C6\u4F86\u6E90",
+      author: str2(a.author, 80) ?? "\u5E02\u96C6\u4F86\u6E90",
       ...engineMin ? { engine_min: engineMin } : {},
-      ...str3(a.notes, 2e3) ? { notes: str3(a.notes, 2e3) } : {},
+      ...str2(a.notes, 2e3) ? { notes: str2(a.notes, 2e3) } : {},
       ...parseIntro(a.intro) ? { intro: parseIntro(a.intro) } : {},
       ...a.retired === true ? { retired: true } : {},
       ...a.requires && typeof a.requires === "object" ? { requires: a.requires } : {},
@@ -44486,7 +40734,7 @@ async function resolveCatalog(env, fetchImpl = fetch, bundled = APP_CATALOG) {
     sources: reads.map((r) => r.report)
   };
 }
-async function sha256Hex10(buf) {
+async function sha256Hex8(buf) {
   const d = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -44502,7 +40750,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   const buf = await res.arrayBuffer();
   if (buf.byteLength > MAX_PACKAGE_BYTES) return fail2("too_big", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u592A\u5927\u4E86\uFF0C\u4E0D\u50CF\u662F\u4E00\u500B App`, "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u78BA\u8A8D\u3002");
   if (entry.package.sha256) {
-    const got = await sha256Hex10(buf);
+    const got = await sha256Hex8(buf);
     if (got !== entry.package.sha256) {
       return fail2("hash_mismatch", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u8DDF\u76EE\u9304\u4E0A\u5BEB\u7684\u96DC\u6E4A\u5C0D\u4E0D\u4E0A\uFF0C\u6C92\u6709\u5B89\u88DD`, "\u6A94\u6848\u5728\u50B3\u8F38\u4E2D\u88AB\u6539\u904E\u3001\u6216\u4F86\u6E90\u7684\u76EE\u9304\u8207\u6A94\u6848\u4E0D\u540C\u6B65\uFF1B\u6C92\u6709\u52D5\u5230\u4F60\u5DF2\u88DD\u7684\u7248\u672C\u3002\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
     }
@@ -44521,7 +40769,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   }
   return { ok: true, declaration: decl };
 }
-var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str3, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, HEX_RE, SVG_PATH_RE, feedCache;
+var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str2, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, HEX_RE, SVG_PATH_RE, feedCache;
 var init_app_market = __esm({
   "cypher-executor/src/lib/app-market.ts"() {
     "use strict";
@@ -44536,7 +40784,7 @@ var init_app_market = __esm({
     MAX_INDEX_CHARS = 2e6;
     MAX_PACKAGE_BYTES = 16e6;
     ID_RE2 = /^[a-z][a-z0-9_-]{0,63}$/;
-    str3 = (v, max = 2e3) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : void 0;
+    str2 = (v, max = 2e3) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : void 0;
     INTRO_MAX_BODY = 8;
     INTRO_MAX_PARAGRAPH = 800;
     INTRO_MAX_SHOTS = 3;
@@ -44545,6 +40793,4224 @@ var init_app_market = __esm({
     HEX_RE = /^#[0-9A-Fa-f]{6}$/;
     SVG_PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]{1,400}$/;
     feedCache = /* @__PURE__ */ new Map();
+  }
+});
+
+// cypher-executor/src/lib/app-listing.ts
+function listingMetaOf(id, installed) {
+  const decl = APP_CATALOG.find((e) => e.id === id)?.declaration;
+  const entry = isBuiltinApp(id) ? installed?.entry ?? decl?.entry : void 0;
+  const access = installed?.access ?? decl?.access;
+  return { id, ...entry ? { entry } : {}, ...access ? { access } : {} };
+}
+function isListed(meta, viewer) {
+  if (meta.entry === "kb") return false;
+  if (meta.access === "graph" && !viewer.graphAllowed) return false;
+  if (meta.access === "admin" && !viewer.isAdmin) return false;
+  return true;
+}
+var init_app_listing = __esm({
+  "cypher-executor/src/lib/app-listing.ts"() {
+    "use strict";
+    init_app_catalog();
+    init_builtin_ids();
+  }
+});
+
+// cypher-executor/src/lib/push-events.ts
+function eventsFromCenter(center) {
+  const out = [];
+  const UPDATES = "#/updates";
+  for (const i of center.items) {
+    const n = i.ledger?.notice;
+    if (n && n.kind === "user_action") {
+      out.push({ key: `ledger:${i.id}:${n.action?.type ?? "other"}`, level: "act", text: clip3(n.text, 140), admin_only: false, url: UPDATES });
+    }
+  }
+  for (const i of center.items) {
+    if (i.kind === "engine" && i.status === "update") {
+      out.push({ key: `engine:${i.latest}`, level: "act", text: `Portal \u6709\u65B0\u7248 ${i.latest}\uFF0C\u5230 App \u5E02\u96C6\u6309\u66F4\u65B0\u3002`, admin_only: true, url: UPDATES });
+    }
+  }
+  for (const i of center.items) {
+    if (i.kind === "daemon" && i.status === "update") {
+      out.push({ key: `daemon:${i.id}:${i.latest}`, level: "act", text: `${i.name}\u6709\u65B0\u7248 ${i.latest}\uFF0C\u91CD\u65B0\u555F\u52D5\u5C31\u6703\u66F4\u65B0\u3002`, admin_only: false, url: UPDATES });
+    }
+  }
+  for (const i of center.items) {
+    if (i.kind === "app" && i.status === "update") {
+      out.push({ key: `app:${i.id}:${i.latest}`, level: "act", text: `${i.name} \u6709\u65B0\u7248 ${i.latest}\uFF0C\u5230 App \u5E02\u96C6\u6309\u66F4\u65B0\u3002`, admin_only: true, url: UPDATES });
+    }
+  }
+  for (const i of center.items) {
+    if (i.kind === "rule" && i.status === "update") {
+      out.push({ key: `rule:${i.id}:${i.latest}`, level: "act", text: clip3(`${i.name}\uFF1A${i.note}`, 140), admin_only: true, url: UPDATES });
+    }
+  }
+  for (const i of center.items) {
+    const n = i.ledger?.notice;
+    if (n && n.kind === "reported") {
+      out.push({ key: `reported:${i.id}:${n.ticket ?? "open"}:${n.report_status ?? "open"}`, level: "info", text: clip3(n.text, 140), admin_only: false, url: UPDATES });
+    }
+  }
+  return out;
+}
+function audienceOf(role) {
+  return role === "admin" ? "admin" : "member";
+}
+function planRound(events, state, aud, channel, nowSec) {
+  const mine = events.filter((e) => aud === "admin" || !e.admin_only);
+  const next = {};
+  for (const [k, v] of Object.entries(state)) if (!k.startsWith(`${aud}|`)) next[k] = v;
+  const fresh = [];
+  const present = /* @__PURE__ */ new Set();
+  for (const e of mine) {
+    const sk = `${aud}|${e.key}`;
+    present.add(sk);
+    const old = state[sk];
+    if (old) next[sk] = { ...old, seen: nowSec };
+    else {
+      fresh.push(e);
+      next[sk] = { sent: nowSec, seen: nowSec, by: channel };
+    }
+  }
+  for (const [k, v] of Object.entries(state)) {
+    if (k.startsWith(`${aud}|`) && !present.has(k) && nowSec - v.seen < FORGET_AFTER_SEC) next[k] = v;
+  }
+  const totalAct = mine.filter((e) => e.level === "act").length;
+  if (fresh.length === 0) return { round: null, next };
+  const top = fresh.find((e) => e.level === "act") ?? fresh[0];
+  const lines = [top.text];
+  if (totalAct > 1) lines.push(`\u5171 ${totalAct} \u4EF6\u8981\u8655\u7406`);
+  return {
+    round: {
+      title: top.level === "act" ? "\u5148\u505A\u9019\u4E00\u4EF6" : "\u6709\u65B0\u6D88\u606F",
+      body: lines.join("\n"),
+      url: top.url,
+      tag: "arcrun-notice",
+      keys: fresh.map((e) => e.key),
+      total_act: totalAct
+    },
+    next
+  };
+}
+var clip3, FORGET_AFTER_SEC;
+var init_push_events = __esm({
+  "cypher-executor/src/lib/push-events.ts"() {
+    "use strict";
+    clip3 = (s, n) => s.length > n ? `${s.slice(0, n - 1)}\u2026` : s;
+    FORGET_AFTER_SEC = 6 * 3600;
+  }
+});
+
+// cypher-executor/src/lib/push-store.ts
+async function kFetch2(env, path, init) {
+  const { base, headers } = kbdbBase(env);
+  return fetch(`${base}${path}`, { ...init, headers: { ...headers, ...init?.headers } });
+}
+async function sha256Hex9(input) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function ensureTemplate4(env, name) {
+  if (ensured2.has(name)) return;
+  const got = await kFetch2(env, `/templates/${encodeURIComponent(name)}`);
+  if (!got.ok) {
+    releaseBody(got);
+    releaseBody(await kFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name, slots: SLOTS2[name] }) }).catch(() => void 0));
+  } else releaseBody(got);
+  ensured2.add(name);
+}
+async function idsByKey(env, template, k) {
+  const res = await kFetch2(env, `/records/by-source/${encodeURIComponent(template)}?field=k&value=${encodeURIComponent(k)}`);
+  if (!res.ok) {
+    releaseBody(res);
+    return [];
+  }
+  const b = await res.json().catch(() => null);
+  return b?.record_ids ?? [];
+}
+async function saveSubscription(env, s) {
+  await ensureTemplate4(env, T_SUB);
+  const k = await sha256Hex9(`${T_SUB}:${s.endpoint}`);
+  const values = { ...s, created_at: String(Math.floor(Date.now() / 1e3)), k };
+  const ids = await idsByKey(env, T_SUB, k);
+  const res = ids[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_SUB, values }) });
+  releaseBody(res);
+  if (!res.ok) throw new Error(`push subscription save \u2192 ${res.status}`);
+}
+async function deleteSubscription(env, endpoint) {
+  const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
+  const ids = await idsByKey(env, T_SUB, k);
+  for (const id of ids) releaseBody(await kFetch2(env, `/records/${encodeURIComponent(id)}`, { method: "DELETE" }));
+  return ids.length > 0;
+}
+async function hasSubscription(env, endpoint) {
+  const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
+  return (await idsByKey(env, T_SUB, k)).length > 0;
+}
+async function listSubscriptions(env) {
+  const res = await kFetch2(env, `/records/by-template/${encodeURIComponent(T_SUB)}?limit=200`);
+  if (!res.ok) {
+    releaseBody(res);
+    return [];
+  }
+  const b = await res.json().catch(() => null);
+  return (b?.records ?? []).map((r) => ({ record_id: r.record_id, user_id: r.values.user_id ?? "", role: r.values.role ?? "", endpoint: r.values.endpoint ?? "", p256dh: r.values.p256dh ?? "", auth: r.values.auth ?? "", created_at: r.values.created_at ?? "" })).filter((s) => s.endpoint && s.p256dh && s.auth);
+}
+async function dropSubscriptionRecord(env, recordId) {
+  releaseBody(await kFetch2(env, `/records/${encodeURIComponent(recordId)}`, { method: "DELETE" }));
+}
+async function readNoticeState(env) {
+  const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
+  const res = await kFetch2(env, `/records/by-source/${encodeURIComponent(T_STATE)}?field=k&value=${encodeURIComponent(k)}&with_values=1&limit=1`);
+  if (!res.ok) {
+    releaseBody(res);
+    return {};
+  }
+  const b = await res.json().catch(() => null);
+  try {
+    return JSON.parse(b?.records?.[0]?.values?.state ?? "{}");
+  } catch {
+    return {};
+  }
+}
+async function writeNoticeState(env, state) {
+  await ensureTemplate4(env, T_STATE);
+  const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
+  const values = { state: JSON.stringify(state), k };
+  const ids = await idsByKey(env, T_STATE, k);
+  const res = ids[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_STATE, values }) });
+  releaseBody(res);
+  if (!res.ok) throw new Error(`push notice state save \u2192 ${res.status}`);
+}
+var T_SUB, T_STATE, SLOTS2, ensured2, STATE_KEY;
+var init_push_store = __esm({
+  "cypher-executor/src/lib/push-store.ts"() {
+    "use strict";
+    init_kbdb_proxy();
+    init_release_body();
+    T_SUB = "push_subscription";
+    T_STATE = "push_notice_state";
+    SLOTS2 = {
+      [T_SUB]: ["user_id", "role", "endpoint", "p256dh", "auth", "created_at", "k"],
+      [T_STATE]: ["state", "k"]
+    };
+    ensured2 = /* @__PURE__ */ new Set();
+    STATE_KEY = "main";
+  }
+});
+
+// cypher-executor/src/lib/web-push.ts
+var web_push_exports = {};
+__export(web_push_exports, {
+  b64uDecode: () => b64uDecode2,
+  b64uEncode: () => b64uEncode,
+  encryptPayload: () => encryptPayload,
+  generateVapidKeysJson: () => generateVapidKeysJson,
+  parseVapidKeys: () => parseVapidKeys,
+  sendWebPush: () => sendWebPush,
+  vapidAuthorization: () => vapidAuthorization
+});
+function b64uEncode(buf) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64uDecode2(s) {
+  const pad = "=".repeat((4 - s.length % 4) % 4);
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/") + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function concat2(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
+async function parseVapidKeys(raw2) {
+  if (!raw2) return null;
+  try {
+    const jwk = JSON.parse(raw2);
+    if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y || !jwk.d) return null;
+    const privateKey = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y, d: jwk.d }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+    const publicKey = b64uEncode(concat2(new Uint8Array([4]), b64uDecode2(jwk.x), b64uDecode2(jwk.y)));
+    return { publicKey, privateKey };
+  } catch {
+    return null;
+  }
+}
+async function generateVapidKeysJson() {
+  const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const jwk = await crypto.subtle.exportKey("jwk", kp.privateKey);
+  return JSON.stringify({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d });
+}
+async function vapidAuthorization(endpoint, subject, keys, nowSec = Math.floor(Date.now() / 1e3)) {
+  const aud = new URL(endpoint).origin;
+  const head = b64uEncode(enc6.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const claims = b64uEncode(enc6.encode(JSON.stringify({ aud, exp: nowSec + 12 * 3600, sub: subject })));
+  const input = `${head}.${claims}`;
+  const sig2 = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, enc6.encode(input));
+  return `vapid t=${input}.${b64uEncode(sig2)}, k=${keys.publicKey}`;
+}
+async function hkdf(ikm, salt, info2, bytes) {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: info2 }, key, bytes * 8));
+}
+async function encryptPayload(plaintext, p256dh, auth, opts = {}) {
+  const uaPublic = b64uDecode2(p256dh);
+  const authSecret = b64uDecode2(auth);
+  let asPrivate;
+  let asPublic;
+  if (opts.asPrivateJwk && opts.asPublicRaw) {
+    asPrivate = await crypto.subtle.importKey("jwk", opts.asPrivateJwk, { name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+    asPublic = opts.asPublicRaw;
+  } else {
+    const kp = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    asPrivate = kp.privateKey;
+    asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+  }
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, asPrivate, 256));
+  const salt = opts.salt ?? crypto.getRandomValues(new Uint8Array(16));
+  const keyInfo = concat2(enc6.encode("WebPush: info\0"), uaPublic, asPublic);
+  const ikm = await hkdf(shared, authSecret, keyInfo, 32);
+  const cek = await hkdf(ikm, salt, enc6.encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(ikm, salt, enc6.encode("Content-Encoding: nonce\0"), 12);
+  const record = concat2(plaintext, new Uint8Array([2]));
+  if (record.length + 16 > 4096) throw new Error("push payload too large");
+  const aes = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce }, aes, record));
+  const rs = new Uint8Array([0, 0, 16, 0]);
+  return concat2(salt, rs, new Uint8Array([asPublic.length]), asPublic, cipher);
+}
+async function sendWebPush(sub, payload, keys, subject, fetchImpl = fetch) {
+  try {
+    const body2 = await encryptPayload(enc6.encode(JSON.stringify(payload)), sub.p256dh, sub.auth);
+    const res = await fetchImpl(sub.endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: await vapidAuthorization(sub.endpoint, subject, keys),
+        "Content-Encoding": "aes128gcm",
+        "Content-Type": "application/octet-stream",
+        TTL: "86400",
+        Urgency: "normal"
+      },
+      body: body2
+    });
+    try {
+      void res.body?.cancel();
+    } catch {
+    }
+    return { status: res.status, gone: res.status === 404 || res.status === 410 };
+  } catch {
+    return { status: 0, gone: false };
+  }
+}
+var enc6;
+var init_web_push = __esm({
+  "cypher-executor/src/lib/web-push.ts"() {
+    "use strict";
+    enc6 = new TextEncoder();
+  }
+});
+
+// cypher-executor/src/lib/push-run.ts
+async function buildSystemCenter(env) {
+  const { listDaemonReports: listDaemonReports2 } = await Promise.resolve().then(() => (init_portal(), portal_exports));
+  const tenant2 = knowledgeOwner(env);
+  const [latest2, installed, daemonReports, catalog] = await Promise.all([
+    fetchInstallerLatest(env),
+    listInstalledApps(env, tenant2),
+    listDaemonReports2(env),
+    resolveCatalog(env)
+  ]);
+  const apps = installed.filter((a) => isListed(listingMetaOf(a.id, a), { graphAllowed: true, isAdmin: true }));
+  return buildUpdateCenter({
+    engineCurrent: env.ARCRUN_BUNDLE_VERSION ?? "",
+    latest: latest2,
+    apps: apps.map((a) => ({ id: a.id, name: a.name, version: a.version, ...updateInfo(a.version, a.id, catalog.entries, env.ARCRUN_BUNDLE_VERSION) })),
+    daemonReports,
+    marketSources: catalog.sources,
+    rules: pendingFromApps(installed)
+  });
+}
+async function currentEvents(env, nowMs = Date.now()) {
+  if (evCache && nowMs - evCache.at < 6e4) return evCache.events;
+  const events = eventsFromCenter(await buildSystemCenter(env));
+  evCache = { at: nowMs, events };
+  return events;
+}
+async function runPushRound(env, opts = {}) {
+  const nowSec = opts.nowSec ?? Math.floor(Date.now() / 1e3);
+  const empty = (skipped2) => ({ skipped: skipped2, sent: 0, gone: 0, failed: 0, statuses: [] });
+  if (opts.throttleSec && nowSec - lastRun < opts.throttleSec) return empty("throttled");
+  const keys = opts.keys !== void 0 ? opts.keys : await parseVapidKeys(env.VAPID_KEYS);
+  if (!keys) return empty("no_keys");
+  const subs = await listSubscriptions(env);
+  if (subs.length === 0) return empty("no_subscribers");
+  lastRun = nowSec;
+  const events = await currentEvents(env, nowSec * 1e3);
+  let state = await readNoticeState(env);
+  const subject = env.PUBLIC_BASE_URL || "https://arcrun.dev";
+  const out = { sent: 0, gone: 0, failed: 0, statuses: [] };
+  let changed = false;
+  for (const aud of ["admin", "member"]) {
+    const group = subs.filter((s) => (s.role === "admin" ? "admin" : "member") === aud);
+    if (group.length === 0) continue;
+    const plan = planRound(events, state, aud, opts.channel ?? "web", nowSec);
+    if (!plan.round) {
+      if (Object.entries(plan.next).some(([k, v]) => state[k] && v.seen - state[k].seen >= 1800)) changed = true;
+      state = plan.next;
+      continue;
+    }
+    const payload = { title: plan.round.title, body: plan.round.body, url: plan.round.url, tag: plan.round.tag, at: nowSec };
+    let delivered = 0;
+    for (const s of group) {
+      const r = await sendWebPush(s, payload, keys, subject, opts.fetchImpl);
+      out.statuses.push(r.status);
+      if (r.status >= 200 && r.status < 300) {
+        out.sent++;
+        delivered++;
+      } else if (r.gone) {
+        out.gone++;
+        await dropSubscriptionRecord(env, s.record_id).catch(() => void 0);
+      } else out.failed++;
+    }
+    if (delivered > 0) {
+      state = plan.next;
+      changed = true;
+    }
+  }
+  if (changed) await writeNoticeState(env, state);
+  if (out.sent === 0 && out.gone === 0 && out.failed === 0) out.skipped = "nothing_new";
+  return out;
+}
+var evCache, lastRun;
+var init_push_run = __esm({
+  "cypher-executor/src/lib/push-run.ts"() {
+    "use strict";
+    init_tenant();
+    init_update_center();
+    init_app_system();
+    init_app_market();
+    init_app_catalog();
+    init_app_listing();
+    init_rule_sources_ops();
+    init_push_events();
+    init_push_store();
+    init_web_push();
+    evCache = null;
+    lastRun = 0;
+  }
+});
+
+// cypher-executor/src/routes/portal.ts
+var portal_exports = {};
+__export(portal_exports, {
+  KbdbError: () => KbdbError,
+  LIBRARY_TEMPLATE: () => LIBRARY_TEMPLATE,
+  activeUserByEmail: () => activeUserByEmail,
+  applyHqSeatLicense: () => applyHqSeatLicense,
+  assertPortalUserRecord: () => assertPortalUserRecord,
+  buildDiagnostics: () => buildDiagnostics,
+  checkLibraryWrite: () => checkLibraryWrite,
+  countLiveAccounts: () => countLiveAccounts,
+  daemonCallerUser: () => daemonCallerUser,
+  daemonKeyMayUse: () => daemonKeyMayUse,
+  ensurePortalTemplates: () => ensurePortalTemplates,
+  getRecordById: () => getRecordById,
+  graphSourceLibraries: () => graphSourceLibraries,
+  hasGraphAccess: () => hasGraphAccess,
+  kbdbFetch: () => kbdbFetch2,
+  libraryAclCacheClear: () => libraryAclCacheClear,
+  listDaemonReports: () => listDaemonReports,
+  listRecordsByTemplate: () => listRecordsByTemplate,
+  loadLibraryAcls: () => loadLibraryAcls,
+  loginForLink: () => loginForLink,
+  mintPortalSession: () => mintPortalSession,
+  movePortalPasswordsToAuthStore: () => movePortalPasswordsToAuthStore,
+  parseLibraries: () => parseLibraries,
+  portalRouter: () => portalRouter,
+  portalTenant: () => portalTenant,
+  portalUiOrigin: () => portalUiOrigin,
+  readExtractAiConfig: () => readExtractAiConfig,
+  readHqSeatLicense: () => readHqSeatLicense,
+  rememberDaemonCaller: () => rememberDaemonCaller,
+  requirePortalAdmin: () => requirePortalAdmin,
+  requirePortalHq: () => requirePortalHq,
+  requirePortalUser: () => requirePortalUser,
+  run: () => run,
+  workflowsVisible: () => workflowsVisible
+});
+function portalTenant(env) {
+  return accountTenant(env);
+}
+function portalNamespace(env) {
+  return `${accountTenant(env)}::portal`;
+}
+function sessionTtl(env) {
+  const n = Number.parseInt(env.PORTAL_SESSION_TTL ?? "", 10);
+  return Number.isFinite(n) && n >= 60 ? n : DEFAULT_SESSION_TTL;
+}
+async function mintPortalSession(env, recordId) {
+  const token = randomHex3(32);
+  const ttl = sessionTtl(env);
+  await ephemeralPut(env, {
+    template: SESSION_TEMPLATE2,
+    slots: ["record_id"],
+    hashField: "token_hash",
+    rawKey: token,
+    values: { record_id: recordId },
+    ttlSeconds: ttl,
+    fresh: true
+  });
+  return { token, expires_in: ttl };
+}
+function bearerToken(c) {
+  const auth = c.req.header("authorization") ?? "";
+  return auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? null;
+}
+async function kbdbFetch2(env, path, init, opts) {
+  const { base, headers } = kbdbBase(env);
+  const baseHeaders = opts?.essential ? withEssential(headers) : headers;
+  let res;
+  const tTrace = Date.now();
+  try {
+    res = await kbdbFetchRaw(`${base}${path}`, { ...init, headers: { ...bookmarkHeader(), ...baseHeaders, ...init?.headers } });
+  } catch (e) {
+    throw new KbdbError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
+  }
+  noteKbdbCall(init?.method ?? "GET", path, tTrace, res);
+  rememberBookmark(res);
+  return res;
+}
+async function aiPercentNow(env) {
+  const now2 = Date.now();
+  return aiPercentToday(await getCfMonth(env, now2), now2) ?? void 0;
+}
+async function run(c, fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof AuthStorePropagatingError) {
+      return c.json({ error: e.message, code: "auth_store_propagating" }, 503);
+    }
+    const origin2 = new URL(c.req.url).origin;
+    if (e instanceof AuthStoreWriteError) {
+      const { body: body2, status } = portalErrorBody(origin2, "auth_store_not_writable", { advanced: e.message });
+      return c.json(body2, status);
+    }
+    if (e instanceof TenantUnresolvedError) {
+      const { body: body2, status } = portalErrorBody(origin2, e.code, { advanced: e.message });
+      return c.json(body2, status);
+    }
+    if (e instanceof KbdbError) {
+      if (e.status !== 0 && isKbdbBusyStatus(e.status)) {
+        console.warn("[portal] kbdb busy:", e.message);
+        return kbdbBusyJson(c);
+      }
+      return c.json({ error: `KBDB \u4E0D\u53EF\u9054\u6216\u56DE\u932F\uFF1A${e.message}` }, 502);
+    }
+    throw e;
+  }
+}
+function honestStop(c, code, advanced) {
+  const { body: body2, status } = portalErrorBody(new URL(c.req.url).origin, code, advanced ? { advanced } : void 0);
+  return c.json(body2, status);
+}
+async function ensurePortalTemplates(env) {
+  const created = [];
+  const existing = [];
+  const errors = [];
+  for (const seed of PORTAL_TEMPLATE_SEEDS) {
+    try {
+      const got = await kbdbFetch2(env, `/templates/${encodeURIComponent(seed.name)}`, void 0, { essential: true });
+      if (got.ok) {
+        const body2 = await got.json().catch(() => null);
+        const tpl = body2?.template;
+        if (tpl?.id && tpl.slots_json) {
+          let currentSlots = [];
+          try {
+            const parsed = JSON.parse(tpl.slots_json);
+            if (Array.isArray(parsed)) currentSlots = parsed.filter((s) => typeof s === "string");
+          } catch {
+          }
+          const missing = seed.slots.filter((s) => !currentSlots.includes(s));
+          if (missing.length > 0) {
+            const patched = await kbdbFetch2(env, `/templates/${encodeURIComponent(tpl.id)}`, {
+              method: "PATCH",
+              body: JSON.stringify({ slots: [...currentSlots, ...missing] })
+            }, { essential: true });
+            if (!patched.ok) throw new KbdbError(`PATCH /templates/${seed.name} \u88DC slots \u2192 ${patched.status}`);
+          }
+        }
+        existing.push(seed.name);
+        continue;
+      }
+      if (got.status !== 404) throw new KbdbError(`GET /templates/${seed.name} \u2192 ${got.status}`);
+      const res = await kbdbFetch2(env, "/templates", {
+        method: "POST",
+        body: JSON.stringify({
+          name: seed.name,
+          slots: seed.slots,
+          description: seed.description,
+          created_by: seed.created_by
+        })
+      }, { essential: true });
+      if (!res.ok) throw new KbdbError(`POST /templates ${seed.name} \u2192 ${res.status}`);
+      created.push(seed.name);
+    } catch (e) {
+      errors.push(`${seed.name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return { created, existing, errors };
+}
+function authUserToRecord(u) {
+  return {
+    record_id: u.id,
+    template_id: USER_TEMPLATE,
+    values: {
+      email: u.email,
+      display_name: u.display_name,
+      status: u.status,
+      role: u.role,
+      password_hash: u.password_hash,
+      libraries: JSON.stringify(u.libraries ?? []),
+      created_at: u.created_at,
+      updated_at: u.updated_at
+    }
+  };
+}
+function recordValuesToAuthUser(id, v) {
+  return {
+    id,
+    email: (v.email ?? "").toLowerCase(),
+    display_name: v.display_name ?? "",
+    status: v.status ?? "active",
+    role: v.role ?? "user",
+    libraries: parseLibraries(v.libraries),
+    password_hash: v.password_hash ?? "",
+    created_at: v.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
+    updated_at: v.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function promoteToKbdb(env, rec) {
+  try {
+    const email = (rec.values.email ?? "").toLowerCase();
+    if (!email) return null;
+    const already = await findKbdbUserRecordId(env, email);
+    if (already) return already;
+    const recordId = await createKbdbUserRecord(env, email, {
+      display_name: rec.values.display_name ?? "",
+      status: rec.values.status ?? "active",
+      role: rec.values.role ?? "user",
+      libraries: rec.values.libraries ?? "[]",
+      created_at: rec.values.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
+      updated_at: rec.values.updated_at ?? (/* @__PURE__ */ new Date()).toISOString()
+    });
+    if (rec.values.password_hash) await setPortalPasswordHash(env, recordId, rec.values.password_hash);
+    return recordId;
+  } catch {
+    return null;
+  }
+}
+async function findUserRecordId(env, email) {
+  const inKbdb = await findKbdbUserRecordId(env, email);
+  if (inKbdb) return inKbdb;
+  return findAuthUserByEmail(env, email)?.id ?? null;
+}
+async function findKbdbHeadEntry(env, email) {
+  const ns = portalNamespace(env);
+  const params = new URLSearchParams({
+    page_name: email,
+    template: USER_HEAD_TEMPLATE,
+    owner_id: ns,
+    limit: "1"
+  });
+  const res = await kbdbFetch2(env, `/entries?${params.toString()}`, void 0, { essential: true });
+  if (!res.ok) throw new KbdbError(`head entry \u67E5\u627E \u2192 ${res.status}`);
+  const body2 = await res.json();
+  const head = body2.entries?.[0];
+  if (!head) return null;
+  return { id: head.id ?? null, content: head.content ?? null };
+}
+async function findKbdbUserRecordId(env, email) {
+  return (await findKbdbHeadEntry(env, email))?.content ?? null;
+}
+async function findLiveUserRecordId(env, email) {
+  const head = await findKbdbHeadEntry(env, email);
+  if (head?.content) {
+    const rec = await getRecordById(env, head.content);
+    if (rec) return head.content;
+    await dropKbdbHeadEntry(env, head);
+  }
+  return findAuthUserByEmail(env, email)?.id ?? null;
+}
+async function dropKbdbHeadEntry(env, head) {
+  if (!head.id) return;
+  try {
+    const r = await kbdbFetch2(env, `/entries/${encodeURIComponent(head.id)}`, { method: "DELETE" }, { essential: true });
+    releaseBody(r);
+  } catch {
+  }
+}
+async function getRecordById(env, recordId) {
+  if (isAuthStoreId(recordId)) {
+    const u = findAuthUserById(env, recordId);
+    return u ? authUserToRecord(u) : null;
+  }
+  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, void 0, { essential: true });
+  if (res.status === 404) {
+    releaseBody(res);
+    return null;
+  }
+  if (!res.ok) {
+    releaseBody(res);
+    throw new KbdbError(`GET /records/${recordId} \u2192 ${res.status}`);
+  }
+  const body2 = await res.json();
+  return body2.record ?? null;
+}
+async function patchRecordValues(env, recordId, values) {
+  authCacheClear();
+  try {
+    return await patchRecordValuesRaw(env, recordId, values);
+  } finally {
+    authCacheClear();
+  }
+}
+async function patchRecordValuesRaw(env, recordId, values) {
+  if (isAuthStoreId(recordId)) {
+    let updated = null;
+    await mutateAuthStore(env, (data) => {
+      const idx = data.users.findIndex((u) => u.id === recordId);
+      if (idx < 0) throw new KbdbError(`\u8A8D\u8B49\u5132\u5B58\u627E\u4E0D\u5230\u5E33\u865F ${recordId}`);
+      const merged = { ...authUserToRecord(data.users[idx]).values, ...values };
+      updated = recordValuesToAuthUser(recordId, merged);
+      data.users[idx] = updated;
+    });
+    if (!updated) throw new KbdbError(`\u8A8D\u8B49\u5132\u5B58\u66F4\u65B0\u5931\u6557 ${recordId}`);
+    return authUserToRecord(updated);
+  }
+  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ values })
+  }, { essential: true });
+  if (!res.ok) throw new KbdbError(`PATCH /records/${recordId} \u2192 ${res.status}`);
+  const body2 = await res.json();
+  if (!body2.record) throw new KbdbError(`PATCH /records/${recordId} \u56DE\u61C9\u7F3A record`);
+  return body2.record;
+}
+async function deleteKbdbRecord(env, recordId) {
+  authCacheClear();
+  try {
+    return await deleteKbdbRecordRaw(env, recordId);
+  } finally {
+    authCacheClear();
+  }
+}
+async function deleteKbdbRecordRaw(env, recordId) {
+  if (isAuthStoreId(recordId)) {
+    let found = false;
+    await mutateAuthStore(env, (data) => {
+      const idx = data.users.findIndex((u) => u.id === recordId);
+      if (idx >= 0) {
+        data.users.splice(idx, 1);
+        found = true;
+      }
+    });
+    return found;
+  }
+  const res = await kbdbFetch2(env, `/records/${encodeURIComponent(recordId)}`, { method: "DELETE" }, { essential: true });
+  if (res.status === 404) return false;
+  if (!res.ok) throw new KbdbError(`DELETE /records/${recordId} \u2192 ${res.status}`);
+  return true;
+}
+function daemonActiveKey(env) {
+  return `${portalTenant(env)}:portal:daemon_active_libs`;
+}
+async function markDaemonLibraryActive(env, library) {
+  try {
+    const names = /* @__PURE__ */ new Set();
+    const raw2 = await env.WEBHOOKS.get(daemonActiveKey(env), "text");
+    if (raw2) {
+      for (const n of JSON.parse(raw2)) {
+        const s = String(n ?? "").trim();
+        if (s) names.add(s);
+      }
+    }
+    names.add(library);
+    await env.WEBHOOKS.put(daemonActiveKey(env), JSON.stringify([...names]), { expirationTtl: 172800 });
+  } catch {
+  }
+}
+async function listRecordsByTemplate(env, template) {
+  if (template === USER_TEMPLATE) {
+    let fromKbdb = [];
+    try {
+      fromKbdb = await listKbdbRecordsByTemplate(env, template);
+    } catch {
+      fromKbdb = [];
+    }
+    const seen = new Set(fromKbdb.map((r) => (r.values.email ?? "").toLowerCase()));
+    const fromLegacy = readAuthStore(env).users.map(authUserToRecord).filter((r) => !seen.has((r.values.email ?? "").toLowerCase()));
+    return [...fromKbdb, ...fromLegacy];
+  }
+  return listKbdbRecordsByTemplate(env, template);
+}
+async function listKbdbRecordsByTemplate(env, template) {
+  const ns = portalNamespace(env);
+  const res = await kbdbFetch2(env, `/records/by-template/${encodeURIComponent(template)}?owner_id=${encodeURIComponent(ns)}`);
+  if (!res.ok) {
+    releaseBody(res);
+    throw new KbdbError(`GET /records/by-template/${template} \u2192 ${res.status}`);
+  }
+  const body2 = await res.json();
+  return body2.records ?? [];
+}
+async function createKbdbUserRecord(env, email, values) {
+  const ns = portalNamespace(env);
+  const res = await kbdbFetch2(env, "/records", {
+    method: "POST",
+    body: JSON.stringify({ template: USER_TEMPLATE, owner_id: ns, values: { ...values, email } })
+  }, { essential: true });
+  if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_user\uFF09\u2192 ${res.status}`);
+  const body2 = await res.json();
+  const recordId = body2.record?.record_id;
+  if (!recordId) throw new KbdbError("POST /records \u56DE\u61C9\u7F3A record_id");
+  const head = await kbdbFetch2(env, "/entries", {
+    method: "POST",
+    body: JSON.stringify({ template: USER_HEAD_TEMPLATE, page_name: email, content: recordId, owner_id: ns })
+  }, { essential: true });
+  if (!head.ok) throw new KbdbError(`head entry \u5EFA\u7ACB\u5931\u6557\uFF08record ${recordId} \u5DF2\u5EFA\uFF0C\u9700\u4EBA\u5DE5\u6536\u62FE\uFF09\u2192 ${head.status}`);
+  return recordId;
+}
+async function createPortalUser(env, input, tokenOverride) {
+  if (!authStoreWritable(env, tokenOverride)) {
+    throw new AuthStoreWriteError(
+      "\u9019\u53F0\u5BE6\u4F8B\u76EE\u524D\u5BEB\u4E0D\u9032\u8A8D\u8B49\u5132\u5B58\uFF08\u7F3A\u53EF\u7528\u7684 Cloudflare \u5BEB\u5165\u6191\u8B49\uFF09\u3002\u5B89\u88DD\u7CBE\u9748\u5EFA\u7ACB\u5E33\u865F\u6642\u6703\u81EA\u52D5\u5E36\u4E0A\uFF1B\u5B89\u88DD\u5B8C\u4E4B\u5F8C\u8981\u65B0\u589E\u5E33\u865F\uFF0C\u9700\u8981\u5BE6\u4F8B\u8A2D\u5B9A CF_SECRETS_API_TOKEN\uFF08\u8ACB\u56DE\u5831\u652F\u63F4\uFF09\u3002"
+    );
+  }
+  const now2 = (/* @__PURE__ */ new Date()).toISOString();
+  const recordId = await createKbdbUserRecord(env, input.email.toLowerCase(), {
+    display_name: input.display_name,
+    status: "active",
+    role: input.role,
+    libraries: JSON.stringify(input.libraries),
+    created_at: now2,
+    updated_at: now2
+  });
+  try {
+    await setPortalPasswordHash(env, recordId, input.password_hash, tokenOverride);
+  } catch (e) {
+    await deleteKbdbRecord(env, recordId).catch(() => {
+    });
+    try {
+      const head = await findKbdbHeadEntry(env, input.email.toLowerCase());
+      if (head && head.content === recordId) await dropKbdbHeadEntry(env, head);
+    } catch {
+    }
+    throw e;
+  }
+  return recordId;
+}
+function parseLibraries(raw2) {
+  if (!raw2) return [];
+  try {
+    const arr = JSON.parse(raw2);
+    if (Array.isArray(arr) && arr.every((x) => typeof x === "string")) return arr;
+  } catch {
+  }
+  return [];
+}
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
+}
+function isValidLibraryName(name) {
+  return /^(\*|[A-Za-z0-9_-]{1,64})$/.test(name);
+}
+function validLibrariesInput(libs) {
+  return Array.isArray(libs) && libs.length > 0 && libs.every((x) => typeof x === "string" && isValidLibraryName(x));
+}
+async function countLiveAccounts(env) {
+  const users = await listRecordsByTemplate(env, USER_TEMPLATE);
+  return users.filter((u) => (u.values.status ?? "") !== "removed").length;
+}
+function toPublicUser(rec) {
+  const v = rec.values;
+  return {
+    record_id: rec.record_id,
+    email: v.email ?? "",
+    display_name: v.display_name ?? "",
+    status: v.status ?? "",
+    role: v.role ?? "",
+    libraries: parseLibraries(v.libraries),
+    groups: parseGroups(v.groups),
+    created_at: v.created_at ?? "",
+    updated_at: v.updated_at ?? ""
+  };
+}
+function inactiveMessage(status) {
+  return status === "removed" ? "\u5E33\u865F\u5DF2\u88AB\u79FB\u51FA\u9019\u53F0\u77E5\u8B58\u5EAB\uFF0C\u4E0D\u80FD\u518D\u767B\u5165\u2014\u2014\u5982\u6709\u7591\u554F\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" : "\u5E33\u865F\u5DF2\u505C\u7528";
+}
+function auditWho(user) {
+  return { actorId: user.recordId, actor: (user.values.email ?? "") || (user.values.display_name ?? "") };
+}
+async function requirePortalUser(c, onSessionFound) {
+  const token = bearerToken(c);
+  if (!token) return { ok: false, res: c.json({ error: "\u672A\u767B\u5165" }, 401) };
+  if (token.startsWith(DAEMON_USER_KEY_PREFIX)) return requireByDaemonKey(c, token);
+  const cacheMs = authCacheWindow(c.env);
+  const hit = authCacheGet(token, cacheMs);
+  if (hit) {
+    onSessionFound?.();
+    return { ok: true, user: { token, recordId: hit.recordId, values: hit.values } };
+  }
+  const startedGen = authCacheGeneration();
+  const sessFollow = await ephemeralGetFollow(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token, follow: "record_id" });
+  const sess = sessFollow?.values ?? null;
+  if (!sess) return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
+  onSessionFound?.();
+  const recordId = sess.record_id;
+  if (!recordId) {
+    await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
+    return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
+  }
+  const joined = sessFollow?.followed;
+  let rec = joined && joined.record_id === recordId && !isAuthStoreId(recordId) ? joined : await getRecordById(c.env, recordId);
+  if (!rec && await hydrateFromAccelerator(c.env)) {
+    rec = await getRecordById(c.env, recordId);
+  }
+  if (!rec) {
+    if (await authStoreRecentlyWritten(c.env)) {
+      return {
+        ok: false,
+        res: c.json(
+          {
+            error: "\u8A8D\u8B49\u8CC7\u6599\u6B63\u5728\u66F4\u65B0\u4E2D\uFF08Cloudflare \u6B63\u5728\u92EA\u958B\u65B0\u7248\u672C\uFF09\uFF0C\u8ACB\u7A0D\u5019\u5E7E\u79D2\u518D\u8A66\u2014\u2014\u4F60\u4E26\u6C92\u6709\u88AB\u767B\u51FA\u3002",
+            code: "auth_store_propagating"
+          },
+          503
+        )
+      };
+    }
+    return { ok: false, res: c.json({ error: "session \u7121\u6548\u6216\u5DF2\u904E\u671F" }, 401) };
+  }
+  if ((rec.values.status ?? "") !== "active") {
+    await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
+    return { ok: false, res: c.json({ error: inactiveMessage(rec.values.status) }, 403) };
+  }
+  const sessExp = Number(sess.exp);
+  const values = await withEffectiveLibraries(c.env, rec.values);
+  authCacheSet(token, { sessExp: Number.isFinite(sessExp) ? sessExp : Infinity, recordId, values }, startedGen, cacheMs);
+  return { ok: true, user: { token, recordId, values } };
+}
+function daemonKeyMayUse(method, pathname) {
+  if (!DAEMON_KEY_PORTAL_PATHS.test(pathname)) return "not_for_this_route";
+  const m = method.toUpperCase();
+  if (DAEMON_KEY_BLOCKED.some((b) => b.method === m && b.path.test(pathname))) return "browser_login_required";
+  return "ok";
+}
+async function requireByDaemonKey(c, token) {
+  const reconnect = (reason, status = 401) => ({
+    ok: false,
+    res: c.json(
+      { error: "\u540C\u6B65\u6191\u8B49\u5DF2\u5931\u6548\u6216\u5E33\u865F\u5DF2\u4E0D\u80FD\u4F7F\u7528\uFF0C\u8ACB\u5728\u5C0F\u5E6B\u624B\u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\u3002", code: "reconnect_required", reason },
+      status
+    )
+  });
+  const scope = daemonKeyMayUse(c.req.method, new URL(c.req.url).pathname);
+  if (scope === "not_for_this_route") return reconnect("key_not_for_this_route", 403);
+  const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, String(knowledgeOwner(c.env)), token);
+  if (!v) return reconnect("key_invalid");
+  const user = await activeUserByEmail(c.env, v.email);
+  if (!user) {
+    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
+    return reconnect("account_inactive");
+  }
+  if (scope === "browser_login_required") {
+    return { ok: false, res: c.json({ error: "\u9019\u500B\u52D5\u4F5C\u8981\u5728\u700F\u89BD\u5668\u767B\u5165 Portal \u624D\u80FD\u505A\uFF08\u5C0F\u5E6B\u624B\u7684\u540C\u6B65\u6191\u8B49\u4E0D\u958B\u653E\u5B89\u88DD\uFF0F\u532F\u5165\uFF0F\u79FB\u9664 App\uFF09\u3002", code: "browser_login_required" }, 403) };
+  }
+  return { ok: true, user };
+}
+function libraryAclCacheClear() {
+  aclListCache = null;
+}
+async function loadLibraryAcls(env) {
+  const now2 = Date.now();
+  const windowMs = authCacheWindow(env);
+  if (windowMs > 0 && aclListCache && now2 - aclListCache.at < windowMs) return aclListCache.list;
+  const recs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
+  const list = recs.filter((r) => (r.values.status ?? "active") !== "disabled").map((r) => aclOf(r.values));
+  aclListCache = { at: now2, list };
+  return list;
+}
+function aclUserOf(values) {
+  return {
+    email: (values.email ?? "").toLowerCase(),
+    role: values.role ?? "user",
+    libraries: parseLibraries(values.libraries_explicit ?? values.libraries),
+    groups: parseGroups(values.groups)
+  };
+}
+async function withEffectiveLibraries(env, values) {
+  const u = aclUserOf({ ...values, libraries_explicit: void 0 });
+  if (u.role === "admin" || u.libraries.includes("*")) return values;
+  try {
+    const eff = effectiveLibraries(u, await loadLibraryAcls(env));
+    return { ...values, libraries: JSON.stringify(eff), libraries_explicit: values.libraries ?? "[]" };
+  } catch {
+    return values;
+  }
+}
+async function effectiveLibrariesOf(env, values) {
+  return parseLibraries((await withEffectiveLibraries(env, values)).libraries);
+}
+async function activeUserByEmail(env, email) {
+  const id = await findUserRecordId(env, email.toLowerCase());
+  if (!id) return null;
+  const rec = await getRecordById(env, id);
+  if (!rec || (rec.values.status ?? "") !== "active") return null;
+  return { token: "", recordId: id, values: await withEffectiveLibraries(env, rec.values) };
+}
+function rememberDaemonCaller(req, user) {
+  callerMemo.set(req, user);
+}
+async function daemonCallerUser(c) {
+  const memo = callerMemo.get(c.req.raw);
+  if (memo) return isUnrestricted(memo.values) ? null : memo;
+  const auth = c.req.header("Authorization") ?? "";
+  const bearer = auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+  if (!bearer) return null;
+  if (bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
+    const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, String(knowledgeOwner(c.env)), bearer);
+    if (!v) return null;
+    const u = await activeUserByEmail(c.env, v.email);
+    return u && !isUnrestricted(u.values) ? u : null;
+  }
+  const pu = await requirePortalUser(c);
+  if (pu.ok && !isUnrestricted(pu.user.values)) return pu.user;
+  return null;
+}
+function isMemberRec(values) {
+  return !isUnrestricted(values);
+}
+function isUnrestricted(values) {
+  const u = aclUserOf(values);
+  return u.role === "admin" || u.libraries.includes("*");
+}
+async function checkLibraryWrite(env, user, library, meta = {}) {
+  const acls = await loadLibraryAcls(env);
+  const acl = acls.find((a) => a.name === library) ?? null;
+  const decision = writeDecision(aclUserOf(user.values), acl);
+  if (decision === "allow") return null;
+  if (decision === "deny") {
+    return {
+      status: 403,
+      body: {
+        error: `\u5EAB\u300C${library}\u300D\u4E0D\u662F\u4F60\u7684\u2014\u2014\u5B83${acl?.owner ? `\u662F ${acl.owner} \u9001\u9032\u4F86\u7684` : "\u7531\u7BA1\u7406\u54E1\u5EFA\u7ACB"}\uFF0C\u4F60\u6C92\u6709\u5BEB\u5165\u6B0A\u9650\u3002\u8981\u9001\u81EA\u5DF1\u7684\u8CC7\u6599\u593E\uFF0C\u8ACB\u63DB\u4E00\u500B\u8CC7\u6599\u593E\u540D\u7A31\uFF0C\u6216\u8ACB\u7BA1\u7406\u54E1\u5354\u52A9\u3002`,
+        code: "library_not_yours"
+      }
+    };
+  }
+  await ensurePortalTemplates(env);
+  const email = (user.values.email ?? "").toLowerCase();
+  const existing = (await listRecordsByTemplate(env, LIBRARY_TEMPLATE)).find((l) => (l.values.name ?? "") === library);
+  if (existing) {
+    libraryAclCacheClear();
+    return checkLibraryWrite(env, user, library, meta);
+  }
+  const res = await kbdbFetch2(env, "/records", {
+    method: "POST",
+    body: JSON.stringify({
+      template: LIBRARY_TEMPLATE,
+      owner_id: portalNamespace(env),
+      values: {
+        name: library,
+        display_name: meta.display_name || library,
+        description: "",
+        status: "active",
+        root: meta.root ?? "",
+        mode: meta.mode ?? "",
+        reason: meta.reason ?? "",
+        owner: email,
+        owner_name: user.values.display_name ?? "",
+        scope: "private",
+        share_groups: "[]"
+      }
+    })
+  });
+  if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0C\u8A8D\u9818\u5EAB\uFF09\u2192 ${res.status}`);
+  libraryAclCacheClear();
+  authCacheClear();
+  await recordAudit(env, {
+    ...auditWho(user),
+    action: "library_claim",
+    target: library,
+    detail: `\u9001\u9032\u516C\u53F8\u7684\u8CC7\u6599\u593E${meta.root ? `\uFF1A${meta.root}` : ""}`
+  });
+  return null;
+}
+async function requirePortalAdmin(c) {
+  const auth = await requirePortalUser(c);
+  if (!auth.ok) return auth;
+  if ((auth.user.values.role ?? "") !== "admin") {
+    return { ok: false, res: c.json({ error: "\u9700\u8981 admin \u6B0A\u9650" }, 403) };
+  }
+  return auth;
+}
+async function requirePortalHq(c) {
+  const auth = await requirePortalAdmin(c);
+  if (!auth.ok) return auth;
+  if (!await isHqInstalled(c.env, knowledgeOwner(c.env))) {
+    return { ok: false, res: c.json(hqNotInstalledBody(), 404) };
+  }
+  return auth;
+}
+async function readHqSeatLicense(env) {
+  const rows = await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE);
+  const row = rows.find((r) => (r.values.code ?? "").trim());
+  const ev = await evaluateHqLicense(row?.values.code ?? null, knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
+  return { ...ev, record_id: row?.record_id ?? null };
+}
+async function hqSeatLimit(env) {
+  return (await readHqSeatLicense(env)).limit;
+}
+async function applyHqSeatLicense(env, code, actor) {
+  const ev = await evaluateHqLicense(code.trim(), knowledgeOwner(env), Math.floor(Date.now() / 1e3), env.LICENSE_PUBLIC_KEY || void 0);
+  if (ev.state !== "active") return { ok: false, reason: ev.state === "none" ? "no_code" : ev.reason, license: ev };
+  const seeded = await ensurePortalTemplates(env);
+  if (seeded.errors.length > 0) throw new KbdbError(`portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}`);
+  const values = { code: code.trim(), updated_at: (/* @__PURE__ */ new Date()).toISOString(), updated_by: actor };
+  const existing = (await listRecordsByTemplate(env, HQ_LICENSE_TEMPLATE))[0];
+  if (existing) {
+    await patchRecordValues(env, existing.record_id, values);
+  } else {
+    const res = await kbdbFetch2(env, "/records", {
+      method: "POST",
+      body: JSON.stringify({ template: HQ_LICENSE_TEMPLATE, owner_id: portalNamespace(env), values })
+    });
+    if (!res.ok) throw new KbdbError(`POST /records\uFF08${HQ_LICENSE_TEMPLATE}\uFF09\u2192 ${res.status}`);
+  }
+  return { ok: true, license: ev };
+}
+async function graphSourceLibraries(env) {
+  const libs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
+  const marked = libs.filter((l) => (l.values.graph_source ?? "") === "true" && (l.values.status ?? "active") !== "disabled").map((l) => l.values.name ?? "").filter(Boolean);
+  return marked.length > 0 ? marked : ["general"];
+}
+async function hasGraphAccess(env, userLibraries) {
+  if (userLibraries.includes("*")) return true;
+  if (userLibraries.length === 0) return false;
+  const sources = await graphSourceLibraries(env);
+  return sources.some((s) => userLibraries.includes(s));
+}
+function workflowsVisible(env, role) {
+  const setting = (env.PORTAL_SHOW_WORKFLOWS ?? "admin").toLowerCase();
+  if (setting === "off") return false;
+  if (setting === "all") return true;
+  return role === "admin";
+}
+async function assertPortalUserRecord(env, recordId) {
+  const rec = await getRecordById(env, recordId);
+  if (!rec) return null;
+  const email = rec.values.email;
+  if (!email) return null;
+  const headRecordId = await findUserRecordId(env, email);
+  if (headRecordId !== recordId) return null;
+  return rec;
+}
+async function isLocked(env, email) {
+  return (await lockState(env, email)).locked;
+}
+async function lockState(env, email) {
+  const rec = await ephemeralGet(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
+  if (!rec) return { locked: false, hasFailures: false };
+  return { locked: (Number(rec.count) || 0) >= LOCK_LIMIT, hasFailures: true };
+}
+async function recordLoginFail(env, email) {
+  const rec = await ephemeralGet(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
+  const count2 = rec ? Number(rec.count) || 0 : 0;
+  await ephemeralPut(env, {
+    template: LOCKFAIL_TEMPLATE,
+    slots: ["count"],
+    hashField: "email_hash",
+    rawKey: email,
+    values: { count: String(count2 + 1) },
+    ttlSeconds: LOCK_TTL_SECONDS
+  });
+}
+async function clearLoginFail(env, email) {
+  await ephemeralDelete(env, { template: LOCKFAIL_TEMPLATE, hashField: "email_hash", rawKey: email });
+}
+function lockedResponse(c) {
+  return c.json({ error: LOCKED_MESSAGE, code: "login_locked", retry_after_seconds: LOCK_TTL_SECONDS }, 429);
+}
+async function listSessionsFor(env, recordId, currentTokenHash) {
+  const rows = await ephemeralListBy(env, SESSION_TEMPLATE2, "record_id", recordId, SESSION_LIST_MAX);
+  const now2 = Date.now();
+  const out = [];
+  for (const r of rows) {
+    const exp = Number(r.values.exp);
+    const finite = Number.isFinite(exp);
+    if (finite && exp < now2) continue;
+    out.push({ id: r.record_id, exp: finite ? exp : null, current: r.values.token_hash === currentTokenHash });
+  }
+  return out;
+}
+async function revokeSessionsFor(env, recordId, exceptTokenHash) {
+  authCacheClear();
+  const rows = await ephemeralListBy(env, SESSION_TEMPLATE2, "record_id", recordId, SESSION_LIST_MAX);
+  let n = 0;
+  for (const r of rows) {
+    if (exceptTokenHash && r.values.token_hash === exceptTokenHash) continue;
+    await ephemeralDeleteById(env, r.record_id);
+    n += 1;
+  }
+  authCacheClear();
+  return n;
+}
+async function instanceHasNoAuthData(env) {
+  if (readAuthStore(env).users.length > 0) return false;
+  try {
+    return (await listKbdbRecordsByTemplate(env, USER_TEMPLATE)).length === 0;
+  } catch {
+    return true;
+  }
+}
+async function findAndVerifyUser(env, email, password) {
+  const attempt = async () => {
+    const recordId = await findUserRecordId(env, email);
+    const rec = recordId ? await getRecordById(env, recordId) : null;
+    const hash = recordId ? findPortalPasswordHash(env, recordId) ?? rec?.values.password_hash ?? "" : "";
+    const ok = rec ? await verifyPassword(password, hash) : false;
+    return { recordId, rec, ok };
+  };
+  const first = await attempt();
+  if (first.ok) return first;
+  if (await hydrateFromAccelerator(env)) {
+    const second = await attempt();
+    if (second.ok || second.rec) return second;
+  }
+  return first;
+}
+async function loginForLink(c, email, password) {
+  if (await isLocked(c.env, email)) {
+    return { ok: false, res: lockedResponse(c) };
+  }
+  const { recordId, rec, ok } = await findAndVerifyUser(c.env, email, password);
+  if (!recordId || !rec) {
+    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
+    await recordLoginFail(c.env, email);
+    return { ok: false, res: c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401) };
+  }
+  if ((rec.values.status ?? "") !== "active") return { ok: false, res: c.json({ error: inactiveMessage(rec.values.status) }, 403) };
+  if (!ok) {
+    if (await authStoreStaleHere(c.env)) return { ok: false, res: propagatingLogin(c) };
+    await recordLoginFail(c.env, email);
+    return { ok: false, res: c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401) };
+  }
+  await clearLoginFail(c.env, email);
+  return { ok: true, recordId, values: rec.values };
+}
+function propagatingLogin(c) {
+  return c.json(
+    {
+      error: "\u5E33\u865F\u8CC7\u6599\u525B\u525B\u66F4\u65B0\u904E\uFF0C\u9019\u53F0\u4F3A\u670D\u5668\u9084\u5728\u540C\u6B65\u4E2D\u2014\u2014\u8ACB\u7B49 10\uFF5E30 \u79D2\u518D\u767B\u5165\u4E00\u6B21\uFF08\u9019\u6B21\u4E0D\u7B97\u5931\u6557\uFF09\u3002",
+      code: "auth_store_propagating"
+    },
+    503
+  );
+}
+async function sessionLifeFor(c, body2) {
+  if (body2?.purpose !== "mcp") return sessionTtl(c.env);
+  const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
+  const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+  if (!expected || !got || !constantTimeEqual(got, expected)) return sessionTtl(c.env);
+  const ttl = await readMcpTokenTtl(c.env).catch(() => null);
+  if (!ttl || ttl.seconds === NEVER_EXPIRES_SECONDS) return null;
+  return ttl.seconds;
+}
+function portalUiOrigin(env) {
+  const declared = String(env.UI_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (declared.length > 0) return declared[0];
+  if (isPrivateCloud(env)) return null;
+  const sub = String(env.WORKER_SUBDOMAIN ?? "").trim();
+  return sub ? `https://arcrun-rag-ui.${sub}.workers.dev` : null;
+}
+async function issueResetToken(env, recordId, email) {
+  const token = randomHex3(32);
+  await ephemeralPut(env, {
+    template: PWRESET_TEMPLATE,
+    slots: ["record_id", "email", "created_at"],
+    hashField: "token_hash",
+    rawKey: token,
+    values: { record_id: recordId, email, created_at: (/* @__PURE__ */ new Date()).toISOString() },
+    ttlSeconds: PWRESET_TTL_SECONDS
+  });
+  return token;
+}
+async function peekResetToken(env, token) {
+  if (!token || !/^[0-9a-f]{16,128}$/i.test(token)) return null;
+  const rec = await ephemeralGet(env, { template: PWRESET_TEMPLATE, hashField: "token_hash", rawKey: token });
+  if (!rec) return null;
+  return { record_id: rec.record_id ?? "", email: rec.email ?? "", created_at: rec.created_at ?? "" };
+}
+async function restoreResetToken(env, token, payload) {
+  const age = Math.floor((Date.now() - new Date(payload.created_at).getTime()) / 1e3);
+  const remaining = PWRESET_TTL_SECONDS - (Number.isFinite(age) && age > 0 ? age : 0);
+  if (remaining <= 0) return;
+  try {
+    await ephemeralPut(env, {
+      template: PWRESET_TEMPLATE,
+      slots: ["record_id", "email", "created_at"],
+      hashField: "token_hash",
+      rawKey: token,
+      values: { record_id: payload.record_id, email: payload.email, created_at: payload.created_at },
+      ttlSeconds: remaining
+    });
+  } catch {
+  }
+}
+async function consumeResetToken(env, token) {
+  if (!token || !/^[0-9a-f]{16,128}$/i.test(token)) return null;
+  const rec = await ephemeralGet(env, { template: PWRESET_TEMPLATE, hashField: "token_hash", rawKey: token, consume: true });
+  if (!rec) return null;
+  return { record_id: rec.record_id ?? "", email: rec.email ?? "", created_at: rec.created_at ?? "" };
+}
+async function writeNewPassword(env, recordId, newPassword, keepTokenHash) {
+  const newHash = await hashPassword2(newPassword);
+  await setPortalPasswordHash(env, recordId, newHash);
+  await patchRecordValues(env, recordId, {
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  });
+  return revokeSessionsFor(env, recordId, keepTokenHash).catch(() => 0);
+}
+async function relayResetLink(env, apiOrigin, email, ticket) {
+  const base = String(env.PORTAL_MAIL_RELAY_BASE ?? "").trim().replace(/\/$/, "");
+  if (!base) return "not_configured";
+  const headers = { "Content-Type": "application/json" };
+  if (env.PORTAL_MAIL_RELAY_KEY) headers["X-Arcrun-Relay-Key"] = env.PORTAL_MAIL_RELAY_KEY;
+  try {
+    const res = await fetch(`${base}/api/send-password-reset`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ email, api_origin: apiOrigin, ticket })
+    });
+    return res.ok ? "sent" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+async function handlePasswordChange(c) {
+  const body2 = await c.req.json().catch(() => null);
+  const next = String(body2?.new ?? "");
+  const resetToken = String(body2?.reset_token ?? "").trim();
+  if (!next) return c.json({ error: "new\uFF08\u65B0\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
+  if (next.length < 8) return c.json({ error: "\u65B0\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
+  if (resetToken) {
+    const payload = await consumeResetToken(c.env, resetToken);
+    if (!payload) {
+      return c.json(
+        { error: "\u9019\u689D\u9023\u7D50\u5DF2\u7D93\u5931\u6548\u4E86\uFF08\u53EA\u80FD\u7528\u4E00\u6B21\u300130 \u5206\u9418\u5167\u6709\u6548\uFF09\u3002\u8ACB\u56DE\u767B\u5165\u9801\u91CD\u65B0\u6309\u4E00\u6B21\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u3002", code: "reset_token_invalid" },
+        400
+      );
+    }
+    let revoked2 = 0;
+    try {
+      revoked2 = await writeNewPassword(c.env, payload.record_id, next);
+    } catch (e) {
+      if (e instanceof AuthStoreWriteError) await restoreResetToken(c.env, resetToken, payload);
+      throw e;
+    }
+    await clearLoginFail(c.env, payload.email.trim().toLowerCase()).catch(() => void 0);
+    return c.json({ success: true, email: payload.email, via: "reset_link", sessions_revoked: revoked2, lock_cleared: true });
+  }
+  const auth = await requirePortalUser(c);
+  if (!auth.ok) return auth.res;
+  const current = String(body2?.current ?? "");
+  if (!current) return c.json({ error: "current\uFF08\u73FE\u6709\u5BC6\u78BC\uFF09\u5FC5\u586B" }, 400);
+  const currentHash = findPortalPasswordHash(c.env, auth.user.recordId) ?? auth.user.values.password_hash ?? "";
+  const ok = await verifyPassword(current, currentHash);
+  if (!ok) return c.json({ error: "\u820A\u5BC6\u78BC\u4E0D\u6B63\u78BA" }, 401);
+  const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex5(auth.user.token));
+  return c.json({ success: true, via: "current_password", sessions_revoked: revoked });
+}
+function toPublicLibrary(rec) {
+  const v = rec.values;
+  return {
+    record_id: rec.record_id,
+    name: v.name ?? "",
+    display_name: v.display_name ?? "",
+    description: v.description ?? "",
+    status: v.status ?? "",
+    // D-4：此庫是否為知識圖譜萃取來源（graph 粗閘按這個判定；全都沒標 → 預設 general）
+    graph_source: (v.graph_source ?? "") === "true",
+    // InkStoneCo#44：一個庫＝地端的一個資料夾。這三個是「資料夾」這個物件本身的屬性
+    // （小幫手回報時登記，見 POST /portal/daemon/folder-tree），空字串＝這台小幫手還沒報過。
+    root: v.root ?? "",
+    mode: v.mode ?? "",
+    reason: v.reason ?? "",
+    // inkstone/arcrun-rag#390：誰送的、開放給誰
+    owner: v.owner ?? "",
+    owner_name: v.owner_name ?? "",
+    scope: parseScope(v.scope),
+    share_groups: parseGroups(v.share_groups)
+  };
+}
+function folderTreeKey(env, library) {
+  return `${portalTenant(env)}:portal:folder_tree:${library}`;
+}
+async function notifyLedgerStuck(env, t) {
+  const url = env.NOTIFY_LEO_WEBHOOK_URL;
+  if (!url || !t.ledger) return;
+  try {
+    const who = t.machine_label || t.machine || "\u4E00\u53F0\u96FB\u8166";
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: `[\u9001\u4EF6\u5E33] ${who}\uFF08\u5EAB ${t.library}\uFF09${ledgerText(t.ledger)}` })
+    });
+  } catch {
+  }
+}
+function normalizeFolderNode(raw2) {
+  if (!raw2 || typeof raw2 !== "object") return null;
+  const r = raw2;
+  const path = typeof r.path === "string" ? r.path : "";
+  const num4 = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  };
+  const node = {
+    path,
+    name: typeof r.name === "string" && r.name ? r.name : path.split("/").pop() || "",
+    parent: typeof r.parent === "string" ? r.parent : "-",
+    depth: num4(r.depth),
+    total_files: num4(r.total_files),
+    synced_files: num4(r.synced_files),
+    pending_files: num4(r.pending_files),
+    error_files: num4(r.error_files),
+    unsupported_files: num4(r.unsupported_files),
+    excluded_files: num4(r.excluded_files)
+  };
+  if (r.skipped === true) {
+    node.skipped = true;
+    node.skip_reason = typeof r.skip_reason === "string" ? r.skip_reason : "";
+  }
+  return node;
+}
+async function readFolderTree(env, library) {
+  let raw2 = null;
+  try {
+    raw2 = await env.WEBHOOKS.get(folderTreeKey(env, library), "text");
+  } catch {
+    return null;
+  }
+  if (!raw2) return null;
+  try {
+    return JSON.parse(raw2);
+  } catch {
+    return null;
+  }
+}
+async function listDaemonReports(env) {
+  let libs = [];
+  try {
+    libs = await listRecordsByTemplate(env, LIBRARY_TEMPLATE);
+  } catch {
+    return [];
+  }
+  const names = libs.map((l) => (l.values.name ?? "").trim()).filter(Boolean).slice(0, 25);
+  const trees = await Promise.all(names.map((n) => readFolderTree(env, n)));
+  return trees.filter((t) => t !== null).map((t) => ({
+    machine: t.machine ?? "",
+    machine_label: t.machine_label ?? "",
+    daemon_version: t.daemon_version ?? "",
+    received_at: t.received_at ?? 0,
+    library: t.library ?? "",
+    ...t.consent_decision ? { consent_decision: t.consent_decision } : {},
+    ...t.ledger ? { ledger: t.ledger } : {}
+  }));
+}
+function summarizeFolderTree(tree) {
+  let total = 0;
+  let synced = 0;
+  let pending = 0;
+  let errors = 0;
+  let unsupported = 0;
+  let excluded = 0;
+  let skippedDirs = 0;
+  for (const n of tree.nodes ?? []) {
+    if (n.skipped) skippedDirs++;
+    total += n.total_files;
+    synced += n.synced_files;
+    pending += n.pending_files;
+    errors += n.error_files ?? 0;
+    unsupported += n.unsupported_files;
+    excluded += n.excluded_files;
+  }
+  return {
+    root: tree.root,
+    mode: tree.mode,
+    reason: tree.reason,
+    // inkstone/Arcrun#180：庫目錄那張列表就是靠這兩格把庫掛到正確的機器底下。
+    // 摘要吐它們（而不是只放在整棵樹裡）的理由：分組要在**畫第一層之前**就成立，
+    // 而整棵樹是使用者展開那一列才去抓的 ⇒ 只放樹裡的話第一眼永遠是「未知來源」。
+    machine: tree.machine ?? "",
+    machine_label: tree.machine_label ?? "",
+    node_count: (tree.nodes ?? []).length,
+    total_nodes: tree.total_nodes,
+    truncated: !!tree.truncated,
+    total_files: total,
+    synced_files: synced,
+    pending_files: pending,
+    // inkstone/arcrun-rag#246 c18738：用戶看的數字與小幫手同一套——
+    // 分母 handled_files＝可讀檔＝已上傳＋待上傳（待上傳已含出錯）；error_files 是其中出錯的。
+    // 不在知識範圍的（格式讀不了、程式碼）不進分母，total_files 保留給需要「資料夾裡共幾個檔」的人。
+    handled_files: synced + pending,
+    error_files: errors,
+    unsupported_files: unsupported,
+    excluded_files: excluded,
+    skipped_dirs: skippedDirs,
+    generated_at: tree.generated_at,
+    received_at: tree.received_at
+  };
+}
+function auditedDaemonAi(c, fn) {
+  const t0 = Date.now();
+  return fn().then((res) => {
+    let bg;
+    try {
+      bg = c.executionCtx;
+    } catch {
+    }
+    return auditAiTurnEnd(c.env, AI_TURN_EXTRACT, t0, res, bg);
+  });
+}
+async function readExtractAiRow(env) {
+  const ns = portalNamespace(env);
+  const res = await kbdbFetch2(env, `/records/by-template/${encodeURIComponent(EXTRACT_AI_TEMPLATE)}?owner_id=${encodeURIComponent(ns)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new KbdbError(`GET /records/by-template/${EXTRACT_AI_TEMPLATE} \u2192 ${res.status}`);
+  const body2 = await res.json();
+  for (const r of body2.records ?? []) {
+    const v = validateExtractAiConfig({ recipe: r.values.recipe, base_url: r.values.base_url, model: r.values.model });
+    if (v.ok) {
+      return { record_id: r.record_id, config: v.config, updated_at: r.values.updated_at ?? "", updated_by: r.values.updated_by ?? "" };
+    }
+  }
+  return null;
+}
+async function readExtractAiConfig(env) {
+  return (await readExtractAiRow(env))?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
+}
+function extractPromptName(c) {
+  const name = (c.req.param("name") ?? "extract_wiki").trim();
+  return Object.prototype.hasOwnProperty.call(BUILTIN_PROMPT_TABLES, name) ? name : null;
+}
+function daemonKeyDenied(c) {
+  const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+  if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+  let ns = "";
+  try {
+    ns = knowledgeOwner(c.env);
+  } catch {
+    ns = "";
+  }
+  if (!ns || !constantTimeEqual(apiKey, ns)) return c.json({ error: "X-Arcrun-API-Key \u4E0D\u5C6C\u65BC\u9019\u53F0\u5BE6\u4F8B" }, 401);
+  return null;
+}
+async function listMcpRedirectHosts(env) {
+  const rows = await listRecordsByTemplate(env, MCP_REDIRECT_HOST_TEMPLATE);
+  return rows.filter((r) => (r.values.host ?? "").trim() !== "").sort((a, b) => (a.values.host ?? "").localeCompare(b.values.host ?? ""));
+}
+async function readMcpTokenTtl(env) {
+  const rows = await listRecordsByTemplate(env, MCP_TOKEN_TTL_TEMPLATE);
+  for (const r of rows) {
+    const n = Number.parseInt(r.values.ttl_seconds ?? "", 10);
+    if (Number.isFinite(n) && n >= 0) {
+      return {
+        record_id: r.record_id,
+        seconds: n,
+        updated_at: r.values.updated_at ?? "",
+        updated_by: r.values.updated_by ?? ""
+      };
+    }
+  }
+  return null;
+}
+function credFail(c, label, e, fallbackStatus = 502) {
+  if (isSecretsNotReady(e)) return c.json({ error: "\u9700 Cloudflare \u6388\u6B0A", code: SECRETS_NOT_READY_CODE }, 502);
+  const msg2 = e instanceof Error ? e.message : String(e);
+  return c.json({ error: `${label}\uFF1A${msg2}` }, fallbackStatus);
+}
+async function buildDiagnostics(env, tenant2) {
+  const notes = [];
+  let embedding = { checked: false };
+  try {
+    const [statusRes, selftestRes] = await Promise.all([
+      kbdbFetch2(env, `/embed/backfill/status?${ownerQuery(tenant2)}`),
+      kbdbFetch2(env, `/embed/selftest?${ownerQuery(tenant2)}`)
+    ]);
+    const statusBody = await statusRes.json().catch(() => null);
+    const selftestBody = await selftestRes.json().catch(() => null);
+    embedding = {
+      checked: true,
+      module_enabled: statusBody?.enabled ?? false,
+      // Vectorize+AI binding 都在，才有「index」這回事
+      cards_embedded: statusBody?.embedded ?? 0,
+      cards_pending: statusBody?.pending ?? 0,
+      self_test: {
+        ran: selftestBody?.tested ?? false,
+        // 三態：true=能搜到自己 ／ false=搜不到自己（index 收錄有缺）／ null=還沒東西可測或模組未開
+        found_itself: selftestBody?.tested ? selftestBody?.passed ?? null : null,
+        note: selftestBody?.note ?? ""
+      }
+    };
+  } catch (e) {
+    notes.push(`embed \u5065\u5EB7\u72C0\u614B\u67E5\u8A62\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
+  }
+  let library_count = 0;
+  let triplet_count = 0;
+  const ownerParam = ownerQuery(tenant2);
+  try {
+    const [registeredLibs, autoRes, tripletRes] = await Promise.all([
+      listRecordsByTemplate(env, LIBRARY_TEMPLATE).catch(() => []),
+      kbdbFetch2(env, `/entries/libraries?${ownerParam}`),
+      kbdbFetch2(env, `/records/triplet-stats?${ownerParam}`)
+    ]);
+    const knownLibs = new Set(
+      registeredLibs.map((r) => (r.values.name ?? "").trim()).filter((n) => !!n)
+    );
+    const autoBody = await autoRes.json().catch(() => null);
+    for (const name of autoBody?.libraries ?? []) {
+      const n = String(name ?? "").trim();
+      if (n && n !== "general") knownLibs.add(n);
+    }
+    library_count = knownLibs.size;
+    const tripletBody = await tripletRes.json().catch(() => null);
+    triplet_count = (tripletBody?.stats ?? []).reduce((sum2, s) => sum2 + (Number(s.triplet_count) || 0), 0);
+  } catch (e) {
+    notes.push(`\u77E5\u8B58\u5EAB\u898F\u6A21\u67E5\u8A62\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
+  }
+  let library_scope_check = { ran: false };
+  if (library_count === 0 && triplet_count === 0) {
+    try {
+      const probeRes = await kbdbFetch2(env, `/entries?${new URLSearchParams({ owner_id: ownerField(tenant2), limit: "1" }).toString()}`);
+      const probeBody = await probeRes.json().catch(() => null);
+      const total = probeBody?.total ?? 0;
+      library_scope_check = {
+        ran: true,
+        any_entries_found: total > 0,
+        note: total > 0 ? `\u9019\u500B\u79DF\u6236\u5E95\u4E0B\u67E5\u5F97\u5230\u5176\u4ED6\u8CC7\u6599\uFF08entries \u5171 ${total} \u7B46\uFF09\uFF0C\u4F46\u5EAB\uFF0F\u4E09\u5143\u7D44\u7D71\u8A08\u4ECD\u56DE 0\u2014\u2014\u50CF\u662F\u67E5\u8A62\u65B9\u5F0F\u6216\u79DF\u6236\u5C0D\u4E0D\u4E0A\uFF0C\u4E0D\u50CF\u771F\u7684\u6C92\u8CC7\u6599\uFF0C\u9700\u8981\u4EBA\u518D\u67E5\u4E00\u6B21` : "\u9019\u500B\u79DF\u6236\u5E95\u4E0B\u5B8C\u5168\u67E5\u4E0D\u5230\u4EFB\u4F55\u8CC7\u6599\u2014\u2014\u6BD4\u8F03\u50CF\u662F\u771F\u7684\u9084\u6C92\u6709\u8CC7\u6599\uFF0C\u4E0D\u662F\u67E5\u8A62\u65B9\u5F0F\u932F\u4E86"
+      };
+    } catch (e) {
+      library_scope_check = {
+        ran: true,
+        any_entries_found: null,
+        note: `\u81EA\u6211\u63A2\u6E2C\u67E5\u8A62\u672C\u8EAB\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`
+      };
+    }
+  }
+  return { library_count, triplet_count, library_scope_check, embedding, notes };
+}
+async function movePortalPasswordsToAuthStore(env, tokenOverride) {
+  const users = (await listRecordsByTemplate(env, USER_TEMPLATE)).filter(
+    (r) => !isAuthStoreId(r.record_id) && (r.values.password_hash ?? "") !== ""
+  );
+  if (users.length === 0) return { moved: 0, already: 0, cleared: 0 };
+  let moved = 0;
+  let already = 0;
+  await mutateAuthStore(
+    env,
+    (data) => {
+      for (const u of users) {
+        if (data.passwords[u.record_id]) {
+          already++;
+          continue;
+        }
+        data.passwords[u.record_id] = u.values.password_hash;
+        moved++;
+      }
+    },
+    tokenOverride
+  );
+  let cleared = 0;
+  for (const u of users) {
+    await patchRecordValues(env, u.record_id, { password_hash: "" });
+    cleared++;
+  }
+  return { moved, already, cleared };
+}
+var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, HQ_LICENSE_TEMPLATE, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
+var init_portal = __esm({
+  "cypher-executor/src/routes/portal.ts"() {
+    "use strict";
+    init_kbdb_bookmark();
+    init_kbdb_busy();
+    init_battery();
+    init_ai_brake();
+    init_ai_audit_turn();
+    init_cf_live();
+    init_cf_usage();
+    init_dist();
+    init_kbdb_trace();
+    init_kbdb_transport();
+    init_kbdb_proxy();
+    init_console_auth();
+    init_portal_auth();
+    init_portal_auth();
+    init_mcp_redirect_hosts();
+    init_endpoints();
+    init_app_system();
+    init_mcp_token_ttl();
+    init_portal_seeds();
+    init_extract_ai();
+    init_extract_ai_providers();
+    init_auth_dispatcher();
+    init_embed_ai();
+    init_reset_mail_workflow();
+    init_tenant();
+    init_credentials();
+    init_portal_auth_store();
+    init_release_body();
+    init_credential_check();
+    init_credential_service();
+    init_ephemeral_store();
+    init_portal_session_cache();
+    init_kbdb_caller();
+    init_portal_audit();
+    init_account_link();
+    init_hq_seats();
+    init_hq_license();
+    init_library_acl();
+    init_ai_response();
+    init_prompt_table();
+    init_portal_error_catalog();
+    init_instance_update();
+    init_update_center();
+    init_push_run();
+    init_kbdb_proxy_key();
+    portalRouter = new Hono2();
+    SESSION_TEMPLATE2 = "portal_session";
+    LOCKFAIL_TEMPLATE = "portal_lockfail";
+    LOCK_LIMIT = 5;
+    LOCK_TTL_SECONDS = 15 * 60;
+    DEFAULT_SESSION_TTL = 604800;
+    HQ_LICENSE_TEMPLATE = "portal_hq_license";
+    USER_TEMPLATE = "portal_user";
+    USER_HEAD_TEMPLATE = "portal_user_head";
+    LIBRARY_TEMPLATE = "portal_library";
+    KbdbError = class extends Error {
+      /** 訊息尾端「→ 503」這種 KBDB 狀態碼；抓不到（連線失敗等）＝undefined，一律當「忙」。 */
+      status;
+      constructor(message3) {
+        super(message3);
+        const m = message3.match(/→\s*(\d{3})\b/);
+        this.status = m ? Number(m[1]) : /失敗|不可達|沒有收到回應/.test(message3) ? void 0 : 0;
+      }
+    };
+    DAEMON_KEY_PORTAL_PATHS = /^\/portal\//;
+    DAEMON_KEY_BLOCKED = [
+      { method: "POST", path: /^\/portal\/data\/apps\/catalog\/[^/]+\/install$/ },
+      { method: "POST", path: /^\/portal\/data\/apps\/(import|pack)$/ },
+      { method: "POST", path: /^\/portal\/data\/apps\/[^/]+\/workflows$/ },
+      { method: "DELETE", path: /^\/portal\/data\/(apps|workflows)\/[^/]+$/ }
+    ];
+    aclListCache = null;
+    callerMemo = /* @__PURE__ */ new WeakMap();
+    portalRouter.get(
+      "/portal/admin/hq-license",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const { record_id: _r, ...lic } = await readHqSeatLicense(c.env);
+        return c.json({ success: true, ...lic, free_seats: FREE_SEATS });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/hq-license",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const code = typeof body2?.code === "string" ? body2.code.trim() : "";
+        if (!code) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u555F\u7528\u78BC" }, 400);
+        const r = await applyHqSeatLicense(c.env, code, auth.user.values.email ?? "");
+        if (!r.ok) {
+          const msg2 = r.license.state === "expired" ? "\u9019\u5F35\u78BC\u5DF2\u904E\u671F" : r.reason === "wrong_install" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u9019\u53F0\u7684" : r.reason === "not_seat_code" ? "\u9019\u5F35\u78BC\u4E0D\u662F\u5E33\u865F\u5E2D\u4F4D\u78BC" : "\u9019\u5F35\u78BC\u4E0D\u80FD\u7528";
+          return c.json({ error: msg2, code: "bad_license", reason: r.reason }, 400);
+        }
+        return c.json({ success: true, ...r.license });
+      })
+    );
+    LOCKED_MESSAGE = "\u767B\u5165\u5931\u6557\u6B21\u6578\u904E\u591A\uFF0C\u5DF2\u66AB\u6642\u9396\u5B9A\u3002\u8981\u99AC\u4E0A\u9032\u4F86\uFF1A\u6309\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\uFF0C\u5F9E\u4F60\u7684\u4FE1\u7BB1\u9EDE\u9023\u7D50\u6539\u4E00\u6B21\u5BC6\u78BC\uFF0C\u6539\u5B8C\u7ACB\u523B\u89E3\u9396\uFF1B\u4E0D\u60F3\u6539\u5C31\u7B49 15 \u5206\u9418\uFF0C\u6703\u81EA\u52D5\u89E3\u958B\u3002";
+    SESSION_LIST_MAX = 30;
+    portalRouter.post(
+      "/portal/login",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const password = String(body2?.password ?? "");
+        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
+        const lock = await lockState(c.env, email);
+        if (lock.locked) return lockedResponse(c);
+        const t0 = Date.now();
+        const { recordId, rec, ok } = await findAndVerifyUser(c.env, email, password);
+        const tVerify = Date.now() - t0;
+        if (!recordId || !rec) {
+          if (await instanceHasNoAuthData(c.env)) {
+            return c.json(
+              {
+                error: "\u9019\u53F0\u5BE6\u4F8B\u8B80\u4E0D\u5230\u4EFB\u4F55\u767B\u5165\u8CC7\u6599\u2014\u2014\u4E0D\u662F\u5BC6\u78BC\u932F\u3002\u8A8D\u8B49\u5132\u5B58\u662F\u7A7A\u7684\uFF0C\u8ACB\u91CD\u65B0\u57F7\u884C\u5B89\u88DD\uFF0F\u66F4\u65B0\u4EE5\u91CD\u65B0\u5EFA\u7ACB\u7BA1\u7406\u54E1\u5E33\u865F\u3002",
+                code: "auth_store_empty",
+                auth_store: { home: "kbdb", writable: true, users: 0 }
+              },
+              503
+            );
+          }
+          if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        if ((rec.values.status ?? "") !== "active") {
+          return c.json({ error: inactiveMessage(rec.values.status) }, 403);
+        }
+        if (!ok) {
+          if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        let sessionRecordId = recordId;
+        if (isAuthStoreId(recordId)) {
+          const migrated = await promoteToKbdb(c.env, rec);
+          if (migrated) sessionRecordId = migrated;
+        }
+        const t1 = Date.now();
+        const token = randomHex3(32);
+        const sessionLife = await sessionLifeFor(c, body2);
+        await Promise.all([
+          lock.hasFailures ? clearLoginFail(c.env, email) : Promise.resolve(),
+          ephemeralPut(c.env, {
+            template: SESSION_TEMPLATE2,
+            slots: ["record_id"],
+            hashField: "token_hash",
+            rawKey: token,
+            values: { record_id: sessionRecordId },
+            ttlSeconds: sessionLife,
+            fresh: true
+          })
+        ]);
+        c.header("Server-Timing", `verify;dur=${tVerify}, session;dur=${Date.now() - t1}`);
+        await recordAuditLater(c, {
+          action: "login",
+          actorId: sessionRecordId,
+          actor: rec.values.email ?? "",
+          detail: body2?.purpose === "mcp" ? "MCP \u6388\u6B0A\u767B\u5165" : ""
+        });
+        return c.json({
+          success: true,
+          session_token: token,
+          display_name: rec.values.display_name ?? "",
+          role: rec.values.role ?? "user",
+          libraries: await effectiveLibrariesOf(c.env, rec.values),
+          // session 還能活多久（秒）。**非機密**（是這台實例的 TTL 設定，不是任何人的憑據），
+          // 但呼叫端需要它才能把自己發的憑證對齊這個上限——arcrun-mcp 用它把 OAuth
+          // access_token 的 TTL 夾到 min(自己的 TTL, 這個值)：否則 MCP token 活 30 天、
+          // 底下的 portal session 7 天就死，使用者會在第 8 天遇到「連著卻查不到」的鬼打牆。
+          // null＝不過期（僅 MCP 授權、且效期設定為不過期時）。
+          session_expires_in: sessionLife
+          // 絕不回租戶字串（design §3.3：portal_user 拿到租戶字串就能繞過庫 filter 直打 /kbdb/*）
+        });
+      })
+    );
+    portalRouter.post("/portal/logout", async (c) => {
+      const token = bearerToken(c);
+      authCacheClear();
+      if (token) await ephemeralDelete(c.env, { template: SESSION_TEMPLATE2, hashField: "token_hash", rawKey: token });
+      authCacheClear();
+      return c.json({ success: true });
+    });
+    portalRouter.get(
+      "/portal/me/sessions",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
+        const life = sessionTtl(c.env) * 1e3;
+        const now2 = Date.now();
+        return c.json({
+          sessions: rows.map((r) => ({
+            id: r.id,
+            current: r.current,
+            expires_at: r.exp === null ? null : new Date(r.exp).toISOString(),
+            long_lived: r.exp === null || r.exp - now2 > life + 6e4
+          })),
+          max_listed: SESSION_LIST_MAX
+        });
+      })
+    );
+    portalRouter.delete(
+      "/portal/me/sessions/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const id = c.req.param("id");
+        const rows = await listSessionsFor(c.env, auth.user.recordId, await sha256Hex5(auth.user.token));
+        const hit = rows.find((r) => r.id === id);
+        if (!hit) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u500B\u9023\u7DDA\uFF08\u53EF\u80FD\u5DF2\u7D93\u767B\u51FA\u6216\u904E\u671F\u4E86\uFF09" }, 404);
+        authCacheClear();
+        await ephemeralDeleteById(c.env, hit.id);
+        authCacheClear();
+        return c.json({ success: true, revoked: 1, was_current: hit.current });
+      })
+    );
+    portalRouter.post(
+      "/portal/me/sessions/revoke",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const includeCurrent = body2?.include_current === true;
+        const revoked = await revokeSessionsFor(
+          c.env,
+          auth.user.recordId,
+          includeCurrent ? void 0 : await sha256Hex5(auth.user.token)
+        );
+        return c.json({ success: true, revoked, include_current: includeCurrent });
+      })
+    );
+    portalRouter.get(
+      "/portal/session",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const v = auth.user.values;
+        const role = v.role ?? "user";
+        const libraries = parseLibraries(v.libraries);
+        return c.json({
+          valid: true,
+          display_name: v.display_name ?? "",
+          email: v.email ?? "",
+          // t53：完成安裝清單在站內生 daemon config.json 要用（身分顯示欄）
+          role,
+          libraries,
+          graph_allowed: await hasGraphAccess(c.env, libraries),
+          workflows_visible: workflowsVisible(c.env, role),
+          // inkstone/Arcrun#429：工作流畫布是可裝可卸的開發者 App。角色看得到工作流、而且這台裝了它，前端才露出畫布入口；
+          // 一般成員（或沒裝）不查 KV、直接 false。同樣只是顯示提示——真閘在 /portal/data/* 路由。
+          flow_canvas: workflowsVisible(c.env, role) && await isFlowCanvasInstalled(c.env, knowledgeOwner(c.env)),
+          // inkstone/Arcrun#512：HQ（企業版）App 裝了、而且是管理員，前端才露出 HQ 頁。同樣只是顯示提示——真閘在 requirePortalHq。
+          hq: role === "admin" && await isHqInstalled(c.env, knowledgeOwner(c.env)),
+          // inkstone/Arcrun#623：知識庫 App 的上傳鈕。帳號有庫才顯示；同上只是顯示提示，真閘在 /portal/data/upload（庫的寫入權限）。
+          upload_enabled: libraries.length > 0
+        });
+      })
+    );
+    PWRESET_TEMPLATE = "portal_pwreset";
+    PWRESET_TTL_SECONDS = 30 * 60;
+    PWRESET_THROTTLE_TEMPLATE = "portal_pwreset_throttle";
+    PWRESET_THROTTLE_SECONDS = 120;
+    RELAY_TICKET_TEMPLATE = "portal_relay_ticket";
+    RELAY_TICKET_TTL_SECONDS = 120;
+    portalRouter.post(
+      "/portal/password/relay-verify",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const ticket = String(body2?.ticket ?? "").trim();
+        if (!ticket || !/^[0-9a-f]{8,64}$/i.test(ticket)) return c.json({ ok: false }, 400);
+        const rec = await ephemeralGet(c.env, { template: RELAY_TICKET_TEMPLATE, hashField: "ticket_hash", rawKey: ticket, consume: true });
+        if (!rec) return c.json({ ok: false }, 404);
+        if (!rec.record_id || !rec.api_origin) return c.json({ ok: false }, 404);
+        const token = await issueResetToken(c.env, rec.record_id, rec.email ?? "");
+        const link = `${rec.api_origin}/portal/password/reset-link?token=${encodeURIComponent(token)}`;
+        return c.json({ ok: true, email_sha256: await sha256Hex5(rec.email ?? ""), link });
+      })
+    );
+    portalRouter.get("/portal/password/reset-link", (c) => {
+      const token = c.req.query("token") ?? "";
+      const ui = portalUiOrigin(c.env);
+      if (!ui) return c.text("\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A portal \u524D\u7AEF\u7DB2\u5740\uFF0C\u7121\u6CD5\u5C0E\u5411\u4FEE\u6539\u5BC6\u78BC\u756B\u9762\u3002", 500);
+      return c.redirect(`${ui}/portal/#/reset?token=${encodeURIComponent(token)}`, 302);
+    });
+    portalRouter.post(
+      "/portal/password/forgot",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        if (!email || !isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
+        if (!String(c.env.PORTAL_MAIL_RELAY_BASE ?? "").trim()) {
+          return c.json(
+            {
+              error: "\u5BC4\u4FE1\u529F\u80FD\u9084\u6C92\u63A5\u4E0A\uFF0C\u6240\u4EE5\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u7684\u4FE1\u5BC4\u4E0D\u51FA\u53BB\u3002\u8ACB\u7167\u7576\u521D\u6536\u5230\u7684\u5B89\u88DD\u7DB2\u5740\uFF0C\u91CD\u65B0\u57F7\u884C\u4E00\u6B21\u5B89\u88DD\uFF08\u9078\u540C\u4E00\u500B Cloudflare \u5E33\u865F\uFF09\u2014\u2014\u5B8C\u6210\u5F8C\u9019\u500B\u529F\u80FD\u5C31\u6703\u81EA\u52D5\u63A5\u4E0A\uFF0C\u4E0D\u9700\u8981\u81EA\u5DF1\u8A2D\u5B9A\u4EFB\u4F55\u6771\u897F\uFF0C\u4E5F\u4E0D\u7528\u627E\u4EFB\u4F55\u4EBA\u5E6B\u5FD9\u3002",
+              code: "mail_relay_not_configured"
+            },
+            503
+          );
+        }
+        const generic = {
+          success: true,
+          message: "\u5982\u679C\u9019\u500B email \u6709\u5E33\u865F\uFF0C\u6211\u5011\u5DF2\u7D93\u628A\u300C\u4FEE\u6539\u5BC6\u78BC\u300D\u7684\u9023\u7D50\u5BC4\u904E\u53BB\u4E86\uFF08\u9023\u7D50 30 \u5206\u9418\u5167\u6709\u6548\u3001\u53EA\u80FD\u7528\u4E00\u6B21\uFF09\u3002"
+        };
+        const throttled = await ephemeralGet(c.env, { template: PWRESET_THROTTLE_TEMPLATE, hashField: "email_hash", rawKey: email });
+        if (throttled) return c.json(generic);
+        await ephemeralPut(c.env, {
+          template: PWRESET_THROTTLE_TEMPLATE,
+          slots: ["marker"],
+          hashField: "email_hash",
+          rawKey: email,
+          values: { marker: "1" },
+          ttlSeconds: PWRESET_THROTTLE_SECONDS
+        });
+        const recordId = await findUserRecordId(c.env, email).catch(() => null);
+        if (!recordId) return c.json(generic);
+        const apiOrigin = new URL(c.req.url).origin;
+        const ticket = randomHex3(16);
+        await ephemeralPut(c.env, {
+          template: RELAY_TICKET_TEMPLATE,
+          slots: ["email", "record_id", "api_origin"],
+          hashField: "ticket_hash",
+          rawKey: ticket,
+          values: { email, record_id: recordId, api_origin: apiOrigin },
+          ttlSeconds: RELAY_TICKET_TTL_SECONDS
+        });
+        const relayBase = String(c.env.PORTAL_MAIL_RELAY_BASE ?? "").trim().replace(/\/$/, "");
+        const viaWorkflow = await runResetMailWorkflow(c.env, String(knowledgeOwner(c.env)), c.executionCtx, {
+          email,
+          api_origin: apiOrigin,
+          ticket,
+          relay_base: relayBase
+        });
+        if (viaWorkflow === "not_installed") {
+          console.warn("[deprecated] portal_password_reset_mail \u5DE5\u4F5C\u6D41\u672A\u5B89\u88DD\uFF0C\u5FD8\u8A18\u5BC6\u78BC\u6539\u8D70 relayResetLink \u9000\u8DEF\uFF08inkstone/arcrun-rag#75\uFF09");
+          await relayResetLink(c.env, apiOrigin, email, ticket);
+        }
+        return c.json(generic);
+      })
+    );
+    portalRouter.get(
+      "/portal/password/reset",
+      (c) => run(c, async () => {
+        const payload = await peekResetToken(c.env, c.req.query("token") ?? "");
+        if (!payload) {
+          return c.json(
+            { valid: false, error: "\u9019\u689D\u9023\u7D50\u5DF2\u7D93\u5931\u6548\u4E86\uFF08\u53EA\u80FD\u7528\u4E00\u6B21\u300130 \u5206\u9418\u5167\u6709\u6548\uFF09\u3002\u8ACB\u56DE\u767B\u5165\u9801\u91CD\u65B0\u6309\u4E00\u6B21\u300C\u5FD8\u8A18\u5BC6\u78BC\u300D\u3002" },
+            400
+          );
+        }
+        return c.json({ valid: true, email: payload.email });
+      })
+    );
+    portalRouter.post("/portal/password/change", (c) => run(c, () => handlePasswordChange(c)));
+    portalRouter.post("/portal/me/password", (c) => run(c, () => handlePasswordChange(c)));
+    portalRouter.post(
+      "/portal/admin/bootstrap",
+      (c) => run(c, async () => {
+        const consoleOk = await validateConsoleSession(c.env, c.req.header("authorization"));
+        if (!consoleOk) return c.json({ error: "\u9700\u8981 console owner session\uFF08\u5148\u767B\u5165 /console\uFF09" }, 401);
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const users = await listRecordsByTemplate(c.env, USER_TEMPLATE);
+        if (users.some((u) => (u.values.role ?? "") === "admin")) {
+          return c.json({ error: "\u5DF2\u6709 admin\uFF0Cbootstrap \u53EA\u80FD\u57F7\u884C\u4E00\u6B21\uFF1B\u5F8C\u7E8C\u5E33\u865F\u8ACB\u7528 /portal/admin/users" }, 409);
+        }
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const password = String(body2?.password ?? "");
+        const displayName = String(body2?.display_name ?? "").trim() || email;
+        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
+        if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
+        if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
+        const recordId = await createPortalUser(c.env, {
+          email,
+          display_name: displayName,
+          role: "admin",
+          libraries: ["*"],
+          // bootstrap admin 預設全庫（design §3.3：["*"]＝不注 library filter）
+          password_hash: await hashPassword2(password)
+        }, c.req.header("x-cf-secrets-token") || void 0);
+        return c.json({ success: true, record_id: recordId, email, role: "admin" });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/recover-password",
+      (c) => run(c, async () => {
+        const consoleOk = await validateConsoleSession(c.env, c.req.header("authorization"));
+        if (!consoleOk) return c.json({ error: "\u9700\u8981 console owner session\uFF08\u5148\u767B\u5165 /console\uFF09" }, 401);
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
+        const recordId = await findUserRecordId(c.env, email);
+        const rec = recordId ? await getRecordById(c.env, recordId) : null;
+        if (!recordId || !rec) return c.json({ error: `\u627E\u4E0D\u5230 email\uFF1D${email} \u7684 portal \u5E33\u865F` }, 404);
+        const password = generatePassword();
+        await writeNewPassword(c.env, recordId, password);
+        return c.json({ success: true, email, password });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/account-orphans",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const params = new URLSearchParams({ owner_id: portalNamespace(c.env) });
+        const limit = c.req.query("limit");
+        if (limit) params.set("limit", limit);
+        const res = await kbdbFetch2(c.env, `/maintenance/kind-orphans?${params.toString()}`);
+        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/account-orphans/purge",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2 || !Array.isArray(body2.ids) || body2.ids.length === 0) return c.json({ error: "ids \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
+        const res = await kbdbFetch2(c.env, "/maintenance/kind-orphans/purge", {
+          method: "POST",
+          body: JSON.stringify({ ids: body2.ids, owner_id: portalNamespace(c.env), confirm: body2.confirm === true })
+        });
+        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/users",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const users = await listRecordsByTemplate(c.env, USER_TEMPLATE);
+        return c.json({ success: true, users: users.map(toPublicUser), count: users.length });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/users",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const displayName = String(body2?.display_name ?? "").trim() || email;
+        const role = body2?.role === "admin" ? "admin" : "user";
+        const libraries = validLibrariesInput(body2?.libraries) ? body2.libraries : ["general"];
+        if (!isValidEmail(email)) return c.json({ error: "email \u683C\u5F0F\u4E0D\u6B63\u78BA" }, 400);
+        if (body2?.libraries !== void 0 && !validLibrariesInput(body2?.libraries)) {
+          return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
+        }
+        if (await findLiveUserRecordId(c.env, email)) return c.json({ error: "\u6B64 email \u5DF2\u5B58\u5728" }, 409);
+        {
+          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
+          if (used >= FREE_SEATS) {
+            const limit = await hqSeatLimit(c.env);
+            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
+          }
+        }
+        let password = body2?.password !== void 0 ? String(body2.password) : "";
+        let generated;
+        if (password) {
+          if (password.length < 8) return c.json({ error: "\u5BC6\u78BC\u81F3\u5C11 8 \u78BC" }, 400);
+        } else {
+          generated = generatePassword();
+          password = generated;
+        }
+        const recordId = await createPortalUser(c.env, {
+          email,
+          display_name: displayName,
+          role,
+          libraries,
+          password_hash: await hashPassword2(password)
+        });
+        let groups = [];
+        if (body2?.groups !== void 0) {
+          if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
+          groups = body2.groups;
+        }
+        if (groups.length > 0) {
+          await ensurePortalTemplates(c.env);
+          await patchRecordValues(c.env, recordId, { groups: JSON.stringify(groups) });
+        }
+        const rec = await getRecordById(c.env, recordId);
+        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_create", target: email, detail: `role=${role}${groups.length ? `\uFF1Bgroups=${groups.join(",")}` : ""}` });
+        return c.json({
+          success: true,
+          user: rec ? toPublicUser(rec) : { record_id: recordId, email },
+          // 一次性回傳（不儲存明碼）；admin 口頭轉交同仁後即失效於 server 側
+          ...generated ? { generated_password: generated } : {}
+        });
+      })
+    );
+    portalRouter.patch(
+      "/portal/admin/users/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const rec = await assertPortalUserRecord(c.env, recordId);
+        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+        const wasRemoved = (rec.values.status ?? "") === "removed";
+        if (wasRemoved && !(body2.status === "active" && body2.role === void 0 && body2.libraries === void 0 && body2.groups === void 0)) {
+          return c.json({ error: "\u9019\u4F4D\u540C\u4EC1\u5DF2\u88AB\u79FB\u51FA\u3002\u8981\u8ACB\u4ED6\u56DE\u4F86\uFF0C\u53EA\u80FD\u628A\u72C0\u614B\u6539\u56DE active\uFF08\u6062\u5FA9\uFF09\uFF0C\u5176\u4ED6\u8A2D\u5B9A\u6062\u5FA9\u5F8C\u518D\u6539\u3002" }, 409);
+        }
+        const patch2 = {};
+        if (body2.status !== void 0) {
+          if (body2.status !== "active" && body2.status !== "disabled") {
+            return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
+          }
+          patch2.status = body2.status;
+        }
+        if (body2.role !== void 0) {
+          if (body2.role !== "user" && body2.role !== "admin") return c.json({ error: "role \u53EA\u80FD\u662F user / admin" }, 400);
+          patch2.role = body2.role;
+        }
+        if (body2.libraries !== void 0) {
+          if (!validLibrariesInput(body2.libraries)) {
+            return c.json({ error: 'libraries \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u5EAB\u540D\u9650 A-Za-z0-9_- \u6216 "*"\uFF09' }, 400);
+          }
+          patch2.libraries = JSON.stringify(body2.libraries);
+        }
+        if (body2.groups !== void 0) {
+          if (!validGroupsInput(body2.groups)) return c.json({ error: "groups \u9808\u70BA\u5B57\u4E32\u9663\u5217\uFF08\u6BCF\u500B\u7FA4\u7D44\u540D 1\u201332 \u5B57\uFF0C\u4E0D\u542B\u7A7A\u767D\u8207\u9017\u865F\uFF09" }, 400);
+          await ensurePortalTemplates(c.env);
+          patch2.groups = JSON.stringify(body2.groups);
+        }
+        if (Object.keys(patch2).length === 0) return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08status/role/libraries/groups\uFF09" }, 400);
+        if (patch2.status === "active" && !isSeatActive(rec.values)) {
+          const used = activeSeats(await listRecordsByTemplate(c.env, USER_TEMPLATE));
+          if (used >= FREE_SEATS) {
+            const limit = await hqSeatLimit(c.env);
+            if (used >= limit) return c.json(seatsFullBody(used, limit), 402);
+          }
+        }
+        const isActiveAdmin = (rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active";
+        const wouldLoseAdmin = patch2.status === "disabled" || patch2.role === "user";
+        if (isActiveAdmin && wouldLoseAdmin) {
+          const all = await listRecordsByTemplate(c.env, USER_TEMPLATE);
+          const otherActiveAdmins = all.filter(
+            (u) => u.record_id !== recordId && (u.values.role ?? "") === "admin" && (u.values.status ?? "") === "active"
+          );
+          if (otherActiveAdmins.length === 0) {
+            return c.json({ error: "\u4E0D\u53EF\u505C\u7528\u6216\u964D\u7D1A\u6700\u5F8C\u4E00\u500B\u7BA1\u7406\u54E1\u2014\u2014\u7CFB\u7D71\u81F3\u5C11\u8981\u4FDD\u7559\u4E00\u500B active admin" }, 409);
+          }
+        }
+        patch2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+        const updated = await patchRecordValues(c.env, recordId, patch2);
+        const changes = [];
+        for (const k of ["status", "role", "libraries", "groups"]) {
+          if (patch2[k] !== void 0 && patch2[k] !== (rec.values[k] ?? "")) {
+            const show = (raw2) => k === "libraries" ? parseLibraries(raw2).join(",") : k === "groups" ? parseGroups(raw2).join(",") : raw2 ?? "";
+            changes.push(`${k}: ${show(rec.values[k])} \u2192 ${show(patch2[k])}`);
+          }
+        }
+        authCacheClear();
+        await recordAudit(c.env, {
+          ...auditWho(auth.user),
+          action: wasRemoved ? "user_restore" : "user_update",
+          target: rec.values.email ?? recordId,
+          detail: changes.join("\uFF1B")
+        });
+        return c.json({ success: true, user: toPublicUser(updated) });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/users/:id/reset-password",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const rec = await assertPortalUserRecord(c.env, recordId);
+        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
+        const password = generatePassword();
+        const revoked = await writeNewPassword(c.env, recordId, password);
+        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_reset_password", target: rec.values.email ?? recordId });
+        return c.json({ success: true, password, sessions_revoked: revoked });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/users/:id/unlock",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const rec = await assertPortalUserRecord(c.env, c.req.param("id"));
+        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
+        const email = String(rec.values.email ?? "").trim().toLowerCase();
+        const lock = await lockState(c.env, email);
+        await clearLoginFail(c.env, email);
+        return c.json({ success: true, was_locked: lock.locked });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/users/:id/revoke-sessions",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const rec = await assertPortalUserRecord(c.env, recordId);
+        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
+        const keep = recordId === auth.user.recordId ? await sha256Hex5(auth.user.token) : void 0;
+        const revoked = await revokeSessionsFor(c.env, recordId, keep);
+        await recordAudit(c.env, { ...auditWho(auth.user), action: "user_revoke_sessions", target: rec.values.email ?? recordId, detail: `${revoked} \u689D\u9023\u7DDA` });
+        return c.json({ success: true, revoked });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/users/:id/remove",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const rec = await assertPortalUserRecord(c.env, recordId);
+        if (!rec) return c.json({ error: "\u7528\u6236\u4E0D\u5B58\u5728" }, 404);
+        const body2 = await c.req.json().catch(() => null);
+        if (body2?.confirm !== true) return c.json({ error: "\u79FB\u51FA\u662F\u91CD\u52D5\u4F5C\uFF0C\u8ACB\u5E36 confirm:true \u78BA\u8A8D" }, 400);
+        if (recordId === auth.user.recordId) return c.json({ error: "\u4E0D\u80FD\u628A\u81EA\u5DF1\u79FB\u51FA\u2014\u2014\u8ACB\u53E6\u4E00\u4F4D\u7BA1\u7406\u54E1\u4F86\u505A" }, 400);
+        const alreadyRemoved = (rec.values.status ?? "") === "removed";
+        if ((rec.values.role ?? "") === "admin" && (rec.values.status ?? "") === "active") {
+          const all = await listRecordsByTemplate(c.env, USER_TEMPLATE);
+          const otherActiveAdmins = all.filter(
+            (u) => u.record_id !== recordId && (u.values.role ?? "") === "admin" && (u.values.status ?? "") === "active"
+          );
+          if (otherActiveAdmins.length === 0) {
+            return c.json({ error: "\u4E0D\u53EF\u505C\u7528\u6216\u964D\u7D1A\u6700\u5F8C\u4E00\u500B\u7BA1\u7406\u54E1\u2014\u2014\u7CFB\u7D71\u81F3\u5C11\u8981\u4FDD\u7559\u4E00\u500B active admin" }, 409);
+          }
+        }
+        const now2 = (/* @__PURE__ */ new Date()).toISOString();
+        let user = toPublicUser(rec);
+        if (!alreadyRemoved) {
+          user = toPublicUser(
+            await patchRecordValues(c.env, recordId, {
+              status: "removed",
+              // 誰、何時移出＝稽核紀錄（portal_user 的欄位不增）
+              updated_at: now2
+            })
+          );
+        }
+        const sessions_revoked = await revokeSessionsFor(c.env, recordId);
+        const purged = await purgeLinksOf(c.env, recordId);
+        const who = auditWho(auth.user);
+        const target = rec.values.email ?? recordId;
+        await recordAudit(c.env, {
+          ...who,
+          action: "user_remove",
+          target,
+          detail: `\u8E22\u6389 ${sessions_revoked} \u689D\u9023\u7DDA\u3001\u64A4\u92B7 ${purged.issued.length} \u628A\u9023\u7D50\u91D1\u9470\u3001\u79FB\u9664 ${purged.linked} \u500B\u9023\u9032\u4F86\u7684\u5E33\u865F${alreadyRemoved ? "\uFF08\u5DF2\u662F\u79FB\u51FA\u72C0\u614B\uFF0C\u88DC\u6E05\uFF09" : ""}`
+        });
+        for (const k of purged.issued) {
+          await recordAudit(c.env, { ...who, action: "link_key_purge", target: `${target}\uFF0F${k.key_id}`, detail: k.label });
+        }
+        return c.json({
+          success: true,
+          user,
+          already_removed: alreadyRemoved,
+          sessions_revoked,
+          link_keys_revoked: purged.issued.length,
+          links_removed: purged.linked
+        });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/audit",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const action = c.req.query("action") ?? "";
+        if (action && !AUDIT_ACTIONS.includes(action)) {
+          return c.json({ error: `action \u4E0D\u8A8D\u5F97\uFF1A${action}`, actions: AUDIT_ACTIONS }, 400);
+        }
+        const days = Number(c.req.query("days") ?? "7");
+        const r = await listAudit(c.env, { days: Number.isFinite(days) ? days : 7, who: c.req.query("who") ?? "", action });
+        return c.json({ success: true, ...r, count: r.events.length, actions: AUDIT_ACTIONS });
+      })
+    );
+    portalRouter.post(
+      "/portal/daemon/folder-tree",
+      (c) => run(c, async () => {
+        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+        const library = String(body2.library ?? "").trim();
+        if (!isValidLibraryName(library) || library === "*") {
+          return c.json({ error: "library \u9808\u70BA\u5408\u6CD5\u5EAB\u540D\uFF08A-Za-z0-9_-\uFF0C1-64 \u5B57\uFF09" }, 400);
+        }
+        const rawNodes = Array.isArray(body2.nodes) ? body2.nodes : [];
+        const nodes = rawNodes.map(normalizeFolderNode).filter((n) => n !== null);
+        const displayName = String(body2.display_name ?? "").trim() || library;
+        const root = String(body2.root ?? "").trim();
+        const mode = String(body2.mode ?? "").trim();
+        const reason = String(body2.reason ?? "").trim();
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const caller = await daemonCallerUser(c);
+        if (caller) {
+          const denied = await checkLibraryWrite(c.env, caller, library, { display_name: displayName, root, mode, reason });
+          if (denied) return c.json(denied.body, denied.status);
+        }
+        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        const mine = existing.find((l) => (l.values.name ?? "") === library);
+        let registered = false;
+        if (!mine) {
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({
+              template: LIBRARY_TEMPLATE,
+              owner_id: portalNamespace(c.env),
+              values: { name: library, display_name: displayName, description: "", status: "active", root, mode, reason }
+            })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0C\u8CC7\u6599\u593E\u6A39\u767B\u8A18\uFF09\u2192 ${res.status}`);
+          registered = true;
+        } else {
+          const patch2 = {};
+          if ((mine.values.root ?? "") !== root) patch2.root = root;
+          if ((mine.values.mode ?? "") !== mode) patch2.mode = mode;
+          if ((mine.values.reason ?? "") !== reason) patch2.reason = reason;
+          if (Object.keys(patch2).length > 0) await patchRecordValues(c.env, mine.record_id, patch2);
+        }
+        const stored = {
+          library,
+          display_name: displayName,
+          root,
+          mode,
+          reason,
+          // 🔴 缺 → 空字串，**不猜也不 backfill**（同卡片那條路：D97）。
+          //    舊版小幫手不送這兩格，而「不知道是哪一台」本身就是要顯示出來的事實。
+          machine: String(body2.machine ?? "").trim(),
+          machine_label: String(body2.machine_label ?? "").trim(),
+          // arcrun-rag#122：版號只收短字串（防有人塞一大包進 KV）；不合理就當沒送。
+          daemon_version: ((v) => v.length <= 40 ? v : "")(String(body2.daemon_version ?? "").trim()),
+          truncated: body2.truncated === true,
+          total_nodes: Number.isFinite(Number(body2.total_nodes)) ? Number(body2.total_nodes) : nodes.length,
+          sync_token: String(body2.sync_token ?? ""),
+          generated_at: Number.isFinite(Number(body2.generated_at)) ? Number(body2.generated_at) : 0,
+          received_at: Math.floor(Date.now() / 1e3),
+          nodes
+        };
+        const ledgerIn = normalizeLedgerSummary(body2.ledger_summary);
+        if (ledgerIn) {
+          const prevTree = await readFolderTree(c.env, library);
+          stored.ledger = trackLedger(prevTree?.ledger, ledgerIn);
+          const d = prevTree?.consent_decision;
+          const ask = ledgerIn.consent;
+          if (d && ask && d.fingerprint === ask.fingerprint && d.sha === ask.sha) stored.consent_decision = d;
+        }
+        await c.env.WEBHOOKS.put(folderTreeKey(c.env, library), JSON.stringify(stored));
+        if (stored.ledger && stored.ledger.no_progress_rounds === 2 && !stored.ledger.report?.ticket) {
+          await notifyLedgerStuck(c.env, stored);
+        }
+        await markDaemonLibraryActive(c.env, library);
+        if (stored.ledger && ledgerNotice(stored.ledger, { receivedAt: stored.received_at }).kind === "user_action") {
+          try {
+            c.executionCtx.waitUntil(runPushRound(c.env, { throttleSec: 60 }).then(() => void 0, (e) => console.warn(`[web-push] ${e instanceof Error ? e.message : String(e)}`)));
+          } catch {
+          }
+        }
+        const consent = stored.consent_decision ? { fingerprint: stored.consent_decision.fingerprint, sha: stored.consent_decision.sha, decision: stored.consent_decision.decision } : void 0;
+        return c.json({ success: true, library, registered, nodes: nodes.length, truncated: stored.truncated, ...consent ? { consent } : {} });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/ledger-consent",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const library = typeof body2?.library === "string" ? body2.library : "";
+        const fingerprint = typeof body2?.fingerprint === "string" ? body2.fingerprint : "";
+        const sha2 = typeof body2?.sha === "string" ? body2.sha : "";
+        const decision = body2?.decision;
+        if (!isValidLibraryName(library) || library === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
+        if (!fingerprint || !sha2 || decision !== "agree" && decision !== "dismiss") {
+          return c.json({ error: "\u8981\u5E36 library\u3001fingerprint\u3001sha\uFF0Cdecision \u53EA\u80FD\u662F agree \u6216 dismiss" }, 400);
+        }
+        const tree = await readFolderTree(c.env, library);
+        const ask = tree?.ledger?.consent;
+        if (!tree || tree.ledger?.fix_state !== "asked" || !ask || ask.fingerprint !== fingerprint || ask.sha !== sha2) {
+          return c.json({ error: "\u9019\u4EFD\u63D0\u554F\u5DF2\u7D93\u8B8A\u4E86\u6216\u5DF2\u7D93\u6C92\u6709\u4E86\uFF0C\u8ACB\u91CD\u65B0\u6574\u7406\u518D\u770B", code: "ask_changed" }, 409);
+        }
+        tree.consent_decision = { fingerprint, sha: sha2, decision, at: Math.floor(Date.now() / 1e3) };
+        await c.env.WEBHOOKS.put(folderTreeKey(c.env, library), JSON.stringify(tree));
+        await recordAudit(c.env, {
+          ...auditWho(auth.user),
+          action: "ledger_consent",
+          target: library,
+          detail: `${decision === "agree" ? "\u540C\u610F\u901A\u5831" : "\u4E0D\u7528\u4E86"}\uFF08${fingerprint.slice(0, 40)}\uFF09`
+        });
+        return c.json({ success: true, decision });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/libraries/:name/share",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const name = c.req.param("name");
+        if (!isValidLibraryName(name) || name === "*") return c.json({ error: "\u5EAB\u540D\u4E0D\u5408\u6CD5" }, 400);
+        const body2 = await c.req.json().catch(() => null);
+        const scope = body2?.scope;
+        if (scope !== "private" && scope !== "groups" && scope !== "company") {
+          return c.json({ error: "scope \u53EA\u80FD\u662F private\uFF08\u53EA\u6709\u9001\u7684\u4EBA\uFF09\uFF0Fgroups\uFF08\u6307\u5B9A\u7FA4\u7D44\uFF09\uFF0Fcompany\uFF08\u5168\u516C\u53F8\uFF09" }, 400);
+        }
+        let groups = [];
+        if (scope === "groups") {
+          if (!validGroupsInput(body2?.groups) || body2.groups.length === 0) {
+            return c.json({ error: 'scope=groups \u6642 groups \u9808\u70BA\u975E\u7A7A\u5B57\u4E32\u9663\u5217\uFF08\u4F8B ["\u696D\u52D9"]\uFF09' }, 400);
+          }
+          groups = body2.groups;
+        }
+        await ensurePortalTemplates(c.env);
+        const lib = (await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE)).find((l) => (l.values.name ?? "") === name);
+        if (!lib) return c.json({ error: `\u627E\u4E0D\u5230\u5EAB\u300C${name}\u300D` }, 404);
+        const before = `${parseScope(lib.values.scope)}${parseGroups(lib.values.share_groups).length ? `(${parseGroups(lib.values.share_groups).join(",")})` : ""}`;
+        const updated = await patchRecordValues(c.env, lib.record_id, { scope, share_groups: JSON.stringify(groups) });
+        libraryAclCacheClear();
+        authCacheClear();
+        await recordAudit(c.env, {
+          ...auditWho(auth.user),
+          action: "library_share",
+          target: name,
+          detail: `${before} \u2192 ${scope}${groups.length ? `(${groups.join(",")})` : ""}`
+        });
+        return c.json({ success: true, library: toPublicLibrary(updated) });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/folder-tree",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const library = (c.req.query("library") ?? "").trim();
+        if (!isValidLibraryName(library) || library === "*") {
+          return c.json({ error: "library \u53C3\u6578\u5FC5\u586B\u4E14\u9808\u70BA\u5408\u6CD5\u5EAB\u540D" }, 400);
+        }
+        const tree = await readFolderTree(c.env, library);
+        if (!tree) {
+          return c.json({
+            success: true,
+            library,
+            tree: null,
+            note: "\u540C\u6B65\u5C0F\u5E6B\u624B\u9084\u6C92\u56DE\u5831\u904E\u9019\u500B\u8CC7\u6599\u593E\u7684\u7D50\u69CB\uFF08\u820A\u7248\u5C0F\u5E6B\u624B\u4E0D\u6703\u56DE\u5831\uFF0C\u66F4\u65B0\u5F8C\u624D\u6703\u51FA\u73FE\uFF09\u3002"
+          });
+        }
+        return c.json({ success: true, library, tree });
+      })
+    );
+    portalRouter.post(
+      "/portal/daemon/extract",
+      (c) => run(c, () => auditedDaemonAi(c, async () => {
+        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+        const body2 = await c.req.json().catch(() => null);
+        const pageName = String(body2?.page_name ?? "").trim();
+        const srcText = String(body2?.text ?? "");
+        const daemonPrompt = String(body2?.prompt ?? "").trim();
+        const tableName = daemonPrompt ? "" : String(body2?.prompt_table ?? "").trim();
+        let tableMode = null;
+        if (tableName) {
+          if (!pageName || !srcText.trim()) return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
+          const loaded = await loadPromptTable(c.env.RECIPES, tableName);
+          if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
+          const assembled = assemblePromptTable(loaded.table, sanitizeTableInput(body2?.kinds, body2?.hints), { pageName, text: srcText });
+          tableMode = {
+            ...assembled.system ? { system: assembled.system } : {},
+            user: assembled.user,
+            expect: loaded.table.expect,
+            meta: {
+              name: loaded.table.name,
+              source: loaded.source,
+              inject: loaded.table.inject,
+              blocks: assembled.used,
+              ...assembled.unknownKinds.length ? { unknown_kinds: assembled.unknownKinds } : {},
+              ...loaded.note ? { note: loaded.note } : {}
+            }
+          };
+        }
+        const expectShape = tableMode && !body2?.expect ? tableMode.expect : parseExpectShape(body2?.expect, Boolean(daemonPrompt));
+        if (!daemonPrompt && (!pageName || !srcText.trim()))
+          return c.json({ error: "page_name \u8207 text \u5FC5\u586B" }, 400);
+        let aiConfig = DEFAULT_EXTRACT_AI_CONFIG;
+        let configReadError;
+        try {
+          aiConfig = await readExtractAiConfig(c.env);
+        } catch (e) {
+          configReadError = `\u8B80\u4E0D\u5230\u9019\u53F0\u96F2\u7AEF\u7684\u8403\u53D6 AI \u8A2D\u5B9A\uFF0C\u5DF2\u9000\u56DE\u9810\u8A2D\uFF1A${e instanceof Error ? e.message : String(e)}`;
+        }
+        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe && !c.env.AI) {
+          return honestStop(c, "ai_binding_missing", configReadError);
+        }
+        const REL = ">".repeat(2);
+        const prompt = tableMode ? tableMode.user : daemonPrompt || `\u628A\u4EE5\u4E0B\u539F\u7A3F\u91CD\u5BEB\u6210\u5B9A\u7A3F\u77E5\u8B58\u5361\uFF08\u6B63\u9AD4\u4E2D\u6587\uFF09\u3002\u76F4\u63A5\u8F38\u51FA\u5361\u7247\u672C\u8EAB\uFF1A\u7B2C\u4E00\u884C\u5FC5\u9808\u662F\u300C# ${pageName}\u300D\uFF0C\u4E0D\u8981\u4EFB\u4F55\u524D\u8A00\u3001\u601D\u8003\u904E\u7A0B\u3001\u82F1\u6587\u8349\u7A3F\u6216\u8AAA\u660E\u3002\u683C\u5F0F\uFF1A
+# ${pageName}
+## \u4E00\u53E5\u8A71\u5B9A\u7FA9
+\uFF08\u4E00\u884C\uFF09
+## \u8981\u9EDE
+- \uFF083-12 \u689D\uFF0C\u5177\u9AD4\u3001\u542B\u6578\u5B57\u689D\u4EF6\uFF09
+## \u95DC\u9375\u5BE6\u9AD4
+- **\u5BE6\u9AD4\u540D** \u2014 \u4E00\u53E5\u8AAA\u660E
+## \u95DC\u806F
+- \u5BE6\u9AD4A ${REL} \u95DC\u4FC2 ${REL} \u5BE6\u9AD4B\uFF083-8 \u884C\uFF0C\u7528\u4E0A\u9762\u5BE6\u9AD4\u540D\uFF09
+
+\u539F\u7A3F\uFF1A
+${srcText}`;
+        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe) {
+          const verdict = await aiBrakeVerdict(c.env, (path, init) => kbdbFetch2(c.env, path, init));
+          if (verdict.blocked) {
+            return c.json(
+              { error: verdict.message, code: "usage_brake", brake: verdict.brake, used: verdict.used, limit: verdict.limit, unit: "neurons" },
+              429
+            );
+          }
+        }
+        try {
+          const ran = await runExtractAi(c.env, credentialOwner(c.env), aiConfig, {
+            prompt,
+            ...tableMode?.system ? { system: tableMode.system } : {},
+            maxTokens: daemonPrompt || tableMode ? 8192 : 2048,
+            temperature: 0.2,
+            // 🔴 Arcrun#134（2026-08-27）：呼叫端說它要一個 JSON 物件 ⇒ **就用模型保證得了的方式去要**
+            //	（`response_format: json_object` 走受限解碼，語法由平台保證 ⇒ 骰子拿掉）。
+            //	實測（youlin 真檔打 6 次）3 次壞在模型把字串收尾引號打成全形 `”`。
+            //	只在呼叫端宣告要 JSON 時才要：legacy（要 markdown 卡）那條路一個字都沒動。
+            //	#277：組請求的是 recipe（body_template），這裡只宣告「要不要 JSON」。
+            jsonObject: expectShape === "json_object"
+          });
+          if (!ran.ok) {
+            if (ran.code === "ai_binding_missing") return honestStop(c, "ai_binding_missing");
+            return c.json({ error: `\u96F2\u7AEF\u8403\u53D6\uFF1A${ran.error}`, code: ran.code }, 502);
+          }
+          const out = ran.out;
+          const norm2 = normalizeAiText(out);
+          if (norm2.kind === "unrenderable") {
+            return c.json({ error: `\u96F2\u7AEF\u8403\u53D6\uFF1A${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} \u7684\u56DE\u61C9\u9084\u539F\u4E0D\u56DE\u6587\u5B57\uFF08${norm2.reason ?? "\u672A\u77E5\u539F\u56E0"}\uFF09` }, 502);
+          }
+          const raw2 = norm2.text;
+          if (!raw2) return c.json({ error: `${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} \u6C92\u6709\u56DE\u50B3\u5167\u5BB9` }, 502);
+          if (daemonPrompt || tableMode) {
+            if (expectShape === "json_object") {
+              const check = hasJsonObject(raw2);
+              if (!check.ok) {
+                return c.json(
+                  {
+                    error: `\u96F2\u7AEF\u8403\u53D6\uFF1A\u6A21\u578B\u6C92\u6709\u7167\u5951\u7D04\u56DE JSON \u7269\u4EF6\uFF08${check.reason}\uFF09\u3002\u9019\u4E00\u6BB5\u662F\u5728\u4F60\u7684\u77E5\u8B58\u5EAB\u96F2\u7AEF\u8DD1\u7684\uFF08${ran.provider === DEFAULT_EXTRACT_AI_CONFIG.recipe ? "Workers AI" : "AI"} ${ran.model}\uFF09\uFF0C\u4E0D\u662F\u5728\u4F60\u7684\u96FB\u8166\u4E0A\u3002\u6A21\u578B\u5BE6\u969B\u56DE\u7684\u524D 120 \u5B57\uFF1A${snippetForError(raw2)}`,
+                    code: "ai_output_not_json_object",
+                    output_kind: norm2.kind
+                  },
+                  502
+                );
+              }
+            }
+            return c.json({ success: true, output: raw2, output_kind: norm2.kind, model: ran.model, ...tableMode ? { prompt: tableMode.meta } : {} });
+          }
+          const marker = `# ${pageName}`;
+          const idx = raw2.lastIndexOf(marker);
+          return c.json({ success: true, card: (idx >= 0 ? raw2.slice(idx) : raw2).trim() + "\n", model: ran.model });
+        } catch (e) {
+          return c.json({ error: `Workers AI \u57F7\u884C\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
+        }
+      }))
+    );
+    READ_IMAGE_MAX_BASE64 = 6 * 1024 * 1024;
+    READ_IMAGE_MIMES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
+    portalRouter.post(
+      "/portal/daemon/read-image",
+      (c) => run(c, () => auditedDaemonAi(c, async () => {
+        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+        const body2 = await c.req.json().catch(() => null);
+        const pageName = String(body2?.page_name ?? "").trim();
+        const page = Number(body2?.page ?? 0);
+        const pass = String(body2?.pass ?? "primary").trim();
+        const mime = String(body2?.mime ?? "image/png").trim().toLowerCase();
+        const b642 = String(body2?.image_base64 ?? "").replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+        const caption = String(body2?.caption ?? "").trim().slice(0, 300);
+        if (!pageName) return c.json({ error: "page_name \u5FC5\u586B" }, 400);
+        if (!Number.isInteger(page) || page < 1 || page > 1e4) return c.json({ error: "page \u5FC5\u9808\u662F 1 \u4EE5\u4E0A\u7684\u6574\u6578\u9801\u78BC" }, 400);
+        if (pass !== "primary" && pass !== "check") return c.json({ error: "pass \u53EA\u80FD\u662F 'primary' \u6216 'check'" }, 400);
+        if (!READ_IMAGE_MIMES.has(mime)) return c.json({ error: `mime \u53EA\u6536 ${[...READ_IMAGE_MIMES].join("\u3001")}` }, 400);
+        if (!b642) return c.json({ error: "image_base64 \u5FC5\u586B" }, 400);
+        if (b642.length > READ_IMAGE_MAX_BASE64) return c.json({ error: `\u5716\u592A\u5927\uFF08base64 \u8D85\u904E ${READ_IMAGE_MAX_BASE64} \u5B57\u5143\uFF09`, code: "image_too_large" }, 413);
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b642)) return c.json({ error: "image_base64 \u4E0D\u662F\u5408\u6CD5\u7684 base64" }, 400);
+        const tableName = String(body2?.prompt_table ?? "read_image").trim();
+        const loaded = await loadPromptTable(c.env.RECIPES, tableName);
+        if (!loaded) return c.json({ error: `\u6C92\u6709\u53EB\u300C${tableName}\u300D\u7684\u6307\u793A\u8868`, code: "prompt_table_missing" }, 400);
+        const assembled = assemblePromptTable(
+          loaded.table,
+          { kinds: pass === "check" ? ["check"] : [], hints: caption ? { caption: [caption] } : {} },
+          { pageName: `${pageName} \u7B2C ${page} \u9801`, text: "\uFF08\u898B\u5716\u7247\uFF09" }
+        );
+        let aiConfig = DEFAULT_EXTRACT_AI_CONFIG;
+        try {
+          aiConfig = await readExtractAiConfig(c.env);
+        } catch {
+        }
+        if (aiConfig.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe && !c.env.AI) return honestStop(c, "ai_binding_missing");
+        const tableModel = loaded.table.models?.[pass];
+        const ran = await runExtractAi(c.env, credentialOwner(c.env), aiConfig, {
+          prompt: assembled.user,
+          ...assembled.system ? { system: assembled.system } : {},
+          images: [`data:${mime};base64,${b642}`],
+          ...tableModel ? { model: tableModel } : {},
+          maxTokens: loaded.table.max_tokens ?? 3072,
+          temperature: 0.1,
+          // 抑制「同一頁重複亂轉」（實測 mistral 讀勾選框多的表單會轉到吃滿 token）
+          extra: { frequency_penalty: 0.4 },
+          jsonObject: false,
+          source: "extract_image"
+          // #625 稽核
+        });
+        if (!ran.ok) {
+          if (ran.code === "ai_binding_missing") return honestStop(c, "ai_binding_missing");
+          return c.json({ error: `\u96F2\u7AEF\u8B80\u5716\uFF1A${ran.error}`, code: ran.code }, 502);
+        }
+        const norm2 = normalizeAiText(ran.out);
+        if (norm2.kind === "unrenderable") return c.json({ error: `\u96F2\u7AEF\u8B80\u5716\uFF1A\u56DE\u61C9\u9084\u539F\u4E0D\u56DE\u6587\u5B57\uFF08${norm2.reason ?? "\u672A\u77E5\u539F\u56E0"}\uFF09`, code: "ai_output_unrenderable" }, 502);
+        if (!norm2.text.trim()) return c.json({ error: "\u96F2\u7AEF\u8B80\u5716\uFF1A\u6A21\u578B\u6C92\u6709\u56DE\u50B3\u5167\u5BB9", code: "ai_output_empty" }, 502);
+        const usage = ran.out?.usage;
+        return c.json({
+          success: true,
+          output: norm2.text.trim(),
+          model: ran.model,
+          ...usage && typeof usage === "object" ? { usage } : {},
+          pass,
+          page,
+          prompt: { name: loaded.table.name, source: loaded.source, blocks: assembled.used, ...loaded.note ? { note: loaded.note } : {} }
+        });
+      }))
+    );
+    portalRouter.post(
+      "/portal/daemon/libraries",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const password = String(body2?.password ?? "");
+        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
+        if (await isLocked(c.env, email)) return lockedResponse(c);
+        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
+        if (!rec || (rec.values.status ?? "") !== "active" || !ok) {
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        await clearLoginFail(c.env, email);
+        const wanted = Array.isArray(body2?.libraries) ? body2.libraries : [];
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        const have = new Set(existing.map((l) => String(l.values.name ?? "")));
+        const ns = portalNamespace(c.env);
+        const created = [];
+        for (const item2 of wanted) {
+          const name = String(item2?.name ?? "").trim();
+          if (!isValidLibraryName(name) || name === "*" || have.has(name)) continue;
+          if (isMemberRec(rec.values)) {
+            const denied = await checkLibraryWrite(c.env, { token: "", recordId: rec.record_id, values: rec.values }, name, {
+              display_name: String(item2?.display_name ?? "").trim() || name
+            });
+            if (!denied) {
+              have.add(name);
+              created.push(name);
+            }
+            continue;
+          }
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({
+              template: LIBRARY_TEMPLATE,
+              owner_id: ns,
+              values: {
+                name,
+                display_name: String(item2?.display_name ?? "").trim() || name,
+                description: "\u540C\u6B65\u5C0F\u5E6B\u624B\u770B\u5B88\u7684\u8CC7\u6599\u593E",
+                status: "active"
+              }
+            })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF09\u2192 ${res.status}`);
+          have.add(name);
+          created.push(name);
+        }
+        const after = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        const activeNames = wanted.map((item2) => String(item2?.name ?? "").trim()).filter(Boolean);
+        if (activeNames.length > 0) {
+          await c.env.WEBHOOKS.put(daemonActiveKey(c.env), JSON.stringify(activeNames), { expirationTtl: 172800 });
+        }
+        return c.json({ success: true, created, libraries: after.map(toPublicLibrary) });
+      })
+    );
+    portalRouter.post(
+      "/portal/daemon/config",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const password = String(body2?.password ?? "");
+        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
+        if (await isLocked(c.env, email)) {
+          return lockedResponse(c);
+        }
+        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
+        if (!rec) {
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        if ((rec.values.status ?? "") !== "active") return c.json({ error: inactiveMessage(rec.values.status) }, 403);
+        if (!ok) {
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        await clearLoginFail(c.env, email);
+        const daemonCfg = {
+          cypher_url: new URL(c.req.url).origin,
+          namespace: knowledgeOwner(c.env),
+          library: "kb",
+          email,
+          instance_name: String(rec.values.display_name ?? "")
+        };
+        const kbdbKey = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, daemonCfg.namespace, email);
+        if (kbdbKey) daemonCfg.kbdb_key = kbdbKey;
+        return c.json({ success: true, config: daemonCfg });
+      })
+    );
+    portalRouter.get(
+      "/portal/daemon/key",
+      (c) => run(c, async () => {
+        const bearer = (c.req.header("Authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+        const ns0 = String(knowledgeOwner(c.env));
+        if (bearer && c.req.query("email") !== void 0 && !bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
+          const swapFail = (reason, status) => c.json({ error: "\u540C\u6B65\u6191\u8B49\u5DF2\u5931\u6548\u6216\u5E33\u865F\u5DF2\u4E0D\u80FD\u4F7F\u7528\uFF0C\u8ACB\u5728\u5C0F\u5E6B\u624B\u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\u3002", code: "reconnect_required", reason }, status);
+          if (!await isTenantKey(c.env.KBDB_INTERNAL_TOKEN, ns0, bearer)) return swapFail("key_invalid", 401);
+          const em = String(c.req.query("email") ?? "").trim().toLowerCase();
+          if (!em) return c.json({ error: "email \u5FC5\u586B" }, 400);
+          const u = await activeUserByEmail(c.env, em);
+          if (!u) {
+            if (await authStoreStaleHere(c.env)) return propagatingLogin(c);
+            return swapFail("account_inactive", 401);
+          }
+          const dk = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, ns0, em);
+          if (!dk) return c.json({ error: "\u9019\u53F0\u6C92\u6709\u8A2D\u5B9A\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u767C\u6191\u8B49" }, 503);
+          await recordAudit(c.env, { actorId: u.recordId, actor: em, action: "daemon_key_swap", target: em, detail: "\u79DF\u6236\u91D1\u9470\u63DB\u7D81\u4EBA\u7684\u540C\u6B65\u6191\u8B49" });
+          return c.json({ success: true, kbdb_key: dk, scope: "member" });
+        }
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const ns = String(knowledgeOwner(c.env));
+        const email = (auth.user.values.email ?? "").toLowerCase();
+        const kbdbKey = await deriveDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, ns, email);
+        if (!kbdbKey) return c.json({ error: "\u9019\u53F0\u6C92\u6709\u8A2D\u5B9A\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u767C\u6191\u8B49" }, 503);
+        return c.json({ success: true, kbdb_key: kbdbKey, scope: kbdbKey.startsWith("dk1.") ? "member" : "tenant" });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/chat-key",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const key = String(body2?.key ?? "").trim();
+        if (!key) return c.json({ error: "\u8ACB\u8CBC\u4E0A\u4F60\u7684 Google AI \u91D1\u9470" }, 400);
+        const tenant2 = knowledgeOwner(c.env);
+        const kvKey2 = `${tenant2}:wf:rag_chat`;
+        const raw2 = await c.env.WEBHOOKS.get(kvKey2, "text");
+        if (!raw2) return honestStop(c, "ai_workflow_missing");
+        let record;
+        try {
+          record = JSON.parse(raw2);
+        } catch {
+          return honestStop(c, "ai_workflow_corrupt");
+        }
+        let replaced = 0;
+        const visit = (o) => {
+          if (Array.isArray(o)) {
+            o.forEach(visit);
+            return;
+          }
+          if (o && typeof o === "object") {
+            const rec = o;
+            for (const k of Object.keys(rec)) {
+              if (k.toLowerCase() === "x-goog-api-key") {
+                rec[k] = key;
+                replaced += 1;
+              } else visit(rec[k]);
+            }
+          }
+        };
+        visit(record["graph"]);
+        visit(record["config"]);
+        if (replaced === 0) return honestStop(c, "ai_workflow_no_key_field");
+        await c.env.WEBHOOKS.put(kvKey2, JSON.stringify(record));
+        return c.json({ success: true, replaced });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/libraries",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        let daemonActive = null;
+        try {
+          const raw2 = await c.env.WEBHOOKS.get(daemonActiveKey(c.env), "text");
+          if (raw2) daemonActive = new Set(JSON.parse(raw2).map((n) => String(n).trim()));
+        } catch {
+        }
+        const out = libs.map((rec) => {
+          const lib = toPublicLibrary(rec);
+          const watching = daemonActive === null ? void 0 : daemonActive.has(lib.name);
+          return { ...lib, ...watching !== void 0 ? { daemon_watching: watching } : {} };
+        });
+        const known = new Set(out.map((l) => l.name));
+        if (c.req.query("lite") === "1") {
+          if (daemonActive) {
+            for (const n of daemonActive) {
+              if (!n || n === "general" || known.has(n)) continue;
+              known.add(n);
+              out.push({ record_id: "", name: n, display_name: n, description: "", status: "active", graph_source: false, auto: true, daemon_watching: true });
+            }
+          }
+          return c.json({ success: true, libraries: out, count: out.length, lite: true });
+        }
+        try {
+          const tenant2 = knowledgeOwner(c.env);
+          const ownerParam = ownerQuery(tenant2);
+          const [cardRes, tripletRes] = await Promise.all([
+            kbdbFetch2(c.env, `/entries/library-stats?${ownerParam}`).catch(() => null),
+            kbdbFetch2(c.env, `/records/triplet-stats?${ownerParam}`).catch(() => null)
+          ]);
+          for (const r of [cardRes, tripletRes]) if (r && !r.ok) releaseBody(r);
+          const cardMap = /* @__PURE__ */ new Map();
+          if (cardRes?.ok) {
+            const body2 = await cardRes.json();
+            for (const s of body2.stats ?? []) cardMap.set(s.library, s.card_count);
+          }
+          const tripletMap = /* @__PURE__ */ new Map();
+          if (tripletRes?.ok) {
+            const body2 = await tripletRes.json();
+            for (const s of body2.stats ?? []) tripletMap.set(s.library, s.triplet_count);
+          }
+          for (const lib of out) {
+            lib.card_count = cardMap.get(lib.name) ?? 0;
+            lib.triplet_count = tripletMap.get(lib.name) ?? 0;
+          }
+          {
+            for (const name of cardMap.keys()) {
+              const n = String(name ?? "").trim();
+              if (!n || n === "general" || known.has(n)) continue;
+              known.add(n);
+              const watching = daemonActive === null ? void 0 : daemonActive.has(n);
+              out.push({
+                record_id: "",
+                name: n,
+                display_name: n,
+                description: "\u8CC7\u6599\u540C\u6B65\u6642\u81EA\u52D5\u51FA\u73FE\uFF08\u53EF\u5728\u6B64\u88DC\u986F\u793A\u540D\uFF09",
+                status: "active",
+                graph_source: false,
+                auto: true,
+                card_count: cardMap.get(n) ?? 0,
+                triplet_count: tripletMap.get(n) ?? 0,
+                ...watching !== void 0 ? { daemon_watching: watching } : {}
+              });
+            }
+          }
+        } catch {
+        }
+        await Promise.all(out.map(async (lib) => {
+          const name = String(lib.name ?? "");
+          if (!name) return;
+          const tree = await readFolderTree(c.env, name);
+          if (tree) lib.folder_tree = summarizeFolderTree(tree);
+        }));
+        return c.json({ success: true, libraries: out, count: out.length });
+      })
+    );
+    portalRouter.post(
+      "/portal/daemon/libraries",
+      (c) => run(c, async () => {
+        const body2 = await c.req.json().catch(() => null);
+        const email = String(body2?.email ?? "").trim().toLowerCase();
+        const password = String(body2?.password ?? "");
+        if (!email || !password) return c.json({ error: "email \u8207 password \u5FC5\u586B" }, 400);
+        const items = Array.isArray(body2?.libraries) ? body2.libraries : [];
+        if (items.length === 0) return c.json({ success: true, registered: [], skipped: [] });
+        if (await isLocked(c.env, email)) return lockedResponse(c);
+        const { rec, ok } = await findAndVerifyUser(c.env, email, password);
+        if (!rec || (rec.values.status ?? "") !== "active" || !ok) {
+          await recordLoginFail(c.env, email);
+          return c.json({ error: "email \u6216\u5BC6\u78BC\u932F\u8AA4" }, 401);
+        }
+        await clearLoginFail(c.env, email);
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const existing = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        const have = new Set(existing.map((l) => l.values.name ?? ""));
+        const ns = portalNamespace(c.env);
+        const registered = [];
+        const skipped2 = [];
+        for (const it of items) {
+          const name = String(it?.name ?? "").trim();
+          const displayName = String(it?.display_name ?? "").trim() || name;
+          if (!isValidLibraryName(name) || name === "*") {
+            skipped2.push(name || "(\u7A7A)");
+            continue;
+          }
+          if (have.has(name)) {
+            skipped2.push(name);
+            continue;
+          }
+          if (isMemberRec(rec.values)) {
+            const denied = await checkLibraryWrite(c.env, { token: "", recordId: rec.record_id, values: rec.values }, name, { display_name: displayName });
+            if (denied) skipped2.push(name);
+            else {
+              have.add(name);
+              registered.push(name);
+            }
+            continue;
+          }
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({
+              template: LIBRARY_TEMPLATE,
+              owner_id: ns,
+              values: { name, display_name: displayName, description: "", status: "active" }
+            })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08portal_library\uFF0Cdaemon \u767B\u8A18\uFF09\u2192 ${res.status}`);
+          have.add(name);
+          registered.push(name);
+        }
+        return c.json({ success: true, registered, skipped: skipped2 });
+      })
+    );
+    portalRouter.patch(
+      "/portal/admin/libraries/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        if (!libs.some((l) => l.record_id === recordId)) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2) return c.json({ error: "body \u5FC5\u9808\u662F JSON" }, 400);
+        const patch2 = {};
+        if (body2.display_name !== void 0) patch2.display_name = String(body2.display_name).trim();
+        if (body2.description !== void 0) patch2.description = String(body2.description).trim();
+        if (body2.status !== void 0) {
+          if (body2.status !== "active" && body2.status !== "disabled") {
+            return c.json({ error: "status \u53EA\u80FD\u662F active / disabled" }, 400);
+          }
+          patch2.status = body2.status;
+        }
+        if (body2.graph_source !== void 0) {
+          if (typeof body2.graph_source !== "boolean") {
+            return c.json({ error: "graph_source \u53EA\u80FD\u662F true / false" }, 400);
+          }
+          patch2.graph_source = body2.graph_source ? "true" : "false";
+        }
+        if (Object.keys(patch2).length === 0) {
+          return c.json({ error: "\u6C92\u6709\u53EF\u66F4\u65B0\u7684\u6B04\u4F4D\uFF08display_name/description/status/graph_source\uFF09" }, 400);
+        }
+        const updated = await patchRecordValues(c.env, recordId, patch2);
+        return c.json({ success: true, library: toPublicLibrary(updated) });
+      })
+    );
+    portalRouter.get(
+      "/portal/extract-ai/current",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const row = await readExtractAiRow(c.env);
+        const config = row?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
+        const p = findProvider(config.recipe);
+        return c.json({
+          success: true,
+          recipe: config.recipe,
+          provider_label: p?.label ?? config.recipe,
+          model: config.model ?? null,
+          is_default: !row
+        });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/extract-ai",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const row = await readExtractAiRow(c.env);
+        let have = /* @__PURE__ */ new Set();
+        try {
+          have = new Set((await listCredentialRows(c.env, credentialOwner(c.env))).map((r) => r.name));
+        } catch {
+          have = /* @__PURE__ */ new Set();
+        }
+        const providers = EXTRACT_AI_PROVIDERS.map((p) => ({
+          id: p.id,
+          label: p.label,
+          group: p.group,
+          key: p.key,
+          credential: p.credential ?? null,
+          has_key: !!p.credential && have.has(p.credential),
+          needs_base_url: !!p.needs_base_url,
+          live_models: !!p.models_url || !!p.needs_base_url || !!p.live_binding,
+          default_base_url: p.default_base_url ?? null,
+          models: p.models,
+          description: p.description
+        }));
+        const config = row?.config ?? DEFAULT_EXTRACT_AI_CONFIG;
+        const current = providers.find((p) => p.id === config.recipe);
+        return c.json({
+          success: true,
+          recipe: config.recipe,
+          provider_label: current?.label ?? config.recipe,
+          base_url: config.base_url ?? null,
+          model: config.model ?? null,
+          has_key: current?.has_key ?? false,
+          is_default: !row,
+          providers,
+          available_recipes: providers.map((p) => p.id),
+          updated_at: row?.updated_at || null,
+          updated_by: row?.updated_by || null
+        });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/extract-ai/models",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const recipe = (c.req.query("recipe") ?? "").trim();
+        if (!findProvider(recipe)) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u63D0\u4F9B\u5546" }, 400);
+        const list = await listProviderModels(c.env, credentialOwner(c.env), recipe, c.req.query("base_url") ?? void 0);
+        const quota = findProvider(recipe)?.live_binding ? { free_neurons_per_day: WORKERS_AI_FREE_NEURONS_PER_DAY } : {};
+        return c.json({ success: true, recipe, ...list, ...quota });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/extract-ai/models",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const recipe = typeof body2?.recipe === "string" ? body2.recipe.trim() : "";
+        if (!findProvider(recipe)) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u63D0\u4F9B\u5546" }, 400);
+        const list = await listProviderModels(
+          c.env,
+          credentialOwner(c.env),
+          recipe,
+          typeof body2?.base_url === "string" ? body2.base_url : void 0,
+          typeof body2?.api_key === "string" ? body2.api_key : void 0
+        );
+        const quota = findProvider(recipe)?.live_binding ? { free_neurons_per_day: WORKERS_AI_FREE_NEURONS_PER_DAY } : {};
+        return c.json({ success: true, recipe, ...list, ...quota });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/extract-ai",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const v = validateExtractAiConfig(body2);
+        if (!v.ok) return c.json({ error: v.error }, 400);
+        const provider = findProvider(v.config.recipe);
+        const apiKey = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
+        if (provider.key === "required" && !apiKey) {
+          let have = false;
+          try {
+            have = await hasCredential(c.env, credentialOwner(c.env), provider.credential);
+          } catch {
+            have = false;
+          }
+          if (!have) {
+            return c.json({ error: `${provider.label} \u9700\u8981\u91D1\u9470\uFF1A\u8ACB\u5148\u586B\u5165\u91D1\u9470\uFF08\u6703\u5B58\u9032\u6191\u8B49\u4E2D\u5FC3\uFF0C\u540D\u7A31 ${provider.credential}\uFF09` }, 400);
+          }
+        }
+        if (apiKey && provider.credential) {
+          try {
+            await storeCredential(c.env, credentialOwner(c.env), provider.credential, apiKey, "extract_ai");
+          } catch (e) {
+            return c.json({ error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
+          }
+        }
+        let warning;
+        if (v.config.recipe === LEMONADE_ID && v.config.base_url) {
+          let key = apiKey;
+          if (!key && provider.credential) {
+            try {
+              key = (await resolveSecretsFromNewHome(c.env, credentialOwner(c.env), [provider.credential]))[provider.credential] ?? "";
+            } catch {
+              key = "";
+            }
+          }
+          const pr = await probeLemonade(v.config.base_url, key ? { Authorization: `Bearer ${key}` } : {});
+          if (pr.ok) v.config.base_url = pr.base;
+          else warning = pr.error;
+        }
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const values = {
+          recipe: v.config.recipe,
+          base_url: v.config.base_url ?? "",
+          model: v.config.model ?? "",
+          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
+          updated_by: auth.user.values.email ?? ""
+        };
+        const existing = await readExtractAiRow(c.env);
+        if (existing) {
+          await patchRecordValues(c.env, existing.record_id, values);
+        } else {
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({ template: EXTRACT_AI_TEMPLATE, owner_id: portalNamespace(c.env), values })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08${EXTRACT_AI_TEMPLATE}\uFF09\u2192 ${res.status}`);
+        }
+        return c.json({ success: true, recipe: v.config.recipe, base_url: v.config.base_url ?? null, model: v.config.model ?? null, ...warning ? { warning } : {} });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/extract-ai",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const existing = await readExtractAiRow(c.env);
+        if (!existing) return c.json({ success: true, already: true });
+        const found = await deleteKbdbRecord(c.env, existing.record_id);
+        return c.json({ success: true, removed: found });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/embed-ai/auth",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        let has_key = false;
+        try {
+          has_key = await hasCredential(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL);
+        } catch {
+          has_key = false;
+        }
+        return c.json({ success: true, email: auth.user.values.email ?? "", credential: EMBED_LEMONADE_CREDENTIAL, has_key });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/embed-ai/key",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const key = typeof body2?.api_key === "string" ? body2.api_key.trim() : "";
+        if (!key) return c.json({ error: "api_key \u4E0D\u80FD\u662F\u7A7A\u7684\uFF08\u8981\u6E05\u6389\u91D1\u9470\u8ACB\u7528 DELETE\uFF09" }, 400);
+        try {
+          await storeCredential(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL, key, "embed_ai");
+        } catch (e) {
+          return c.json({ error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
+        }
+        return c.json({ success: true, credential: EMBED_LEMONADE_CREDENTIAL });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/embed-ai/key",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const r = await deleteCredentialByName(c.env, credentialOwner(c.env), EMBED_LEMONADE_CREDENTIAL);
+        if (!r.ok && r.status !== 404) return c.json({ error: r.error }, r.status);
+        return c.json({ success: true, removed: r.ok });
+      })
+    );
+    portalRouter.get(
+      "/portal/internal/embed-credential",
+      (c) => run(c, async () => {
+        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
+        if (!expected) return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
+        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
+        const got2 = await resolveSecretsFromNewHome(c.env, credentialOwner(c.env), [EMBED_LEMONADE_CREDENTIAL]);
+        return c.json({ success: true, api_key: got2[EMBED_LEMONADE_CREDENTIAL] ?? null });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/extract-prompt/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = extractPromptName(c);
+        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
+        const loaded = await loadPromptTable(c.env.RECIPES, name);
+        if (!loaded) return c.json({ error: "\u8B80\u4E0D\u5230\u6307\u793A\u8868" }, 502);
+        return c.json({
+          success: true,
+          source: loaded.source,
+          ...loaded.note ? { note: loaded.note } : {},
+          blocks: loaded.table.blocks.map((b) => `${b.key}@${b.v}`),
+          table: loaded.table,
+          builtin: BUILTIN_PROMPT_TABLES[name]
+        });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/extract-prompt/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = extractPromptName(c);
+        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
+        const body2 = await c.req.json().catch(() => null);
+        const v = validatePromptTable(body2);
+        if (!v.ok) return c.json({ error: `\u8868\u4E0D\u5408\u683C\uFF1A${v.error}` }, 400);
+        if (v.table.name !== name) return c.json({ error: `\u8868\u7684 name\uFF08${v.table.name}\uFF09\u8207\u8DEF\u5F91\uFF08${name}\uFF09\u4E0D\u4E00\u81F4` }, 400);
+        await c.env.RECIPES.put(promptTableKey(name), JSON.stringify(v.table));
+        return c.json({ success: true, source: "installed", blocks: v.table.blocks.map((b) => `${b.key}@${b.v}`) });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/extract-prompt/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = extractPromptName(c);
+        if (!name) return c.json({ error: `\u6C92\u6709\u9019\u5F35\u6307\u793A\u8868\uFF1B\u53EF\u7528\uFF1A${Object.keys(BUILTIN_PROMPT_TABLES).join("\u3001")}` }, 404);
+        await c.env.RECIPES.delete(promptTableKey(name));
+        return c.json({ success: true, source: "builtin" });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/ai",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const tenantSlug = credentialOwner(c.env);
+        let hasKey = false;
+        try {
+          hasKey = await hasCredential(c.env, tenantSlug, "gemini_api_key");
+        } catch {
+          hasKey = false;
+        }
+        return c.json({ success: true, has_key: hasKey });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/execution-log-retention",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const ownerId = knowledgeOwner(c.env);
+        const res = await kbdbFetch2(c.env, `/execution-log/retention?${ownerQuery(ownerId)}`);
+        if (!res.ok) throw new KbdbError(`GET /execution-log/retention \u2192 ${res.status}`);
+        const data = await res.json();
+        return c.json({ success: true, retention_days: data.retention_days ?? null, default_days: data.default_days ?? 90 });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/execution-log-retention",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const days = body2?.retention_days;
+        if (days !== null && days !== void 0 && (typeof days !== "number" || !Number.isFinite(days) || days <= 0)) {
+          return c.json({ error: "retention_days \u5FC5\u9808\u662F\u6B63\u6574\u6578\uFF0C\u6216 null\uFF08\u4EE3\u8868\u4E0D\u522A\u9664\uFF09" }, 400);
+        }
+        const ownerId = knowledgeOwner(c.env);
+        const res = await kbdbFetch2(c.env, "/execution-log/retention", {
+          method: "PUT",
+          body: JSON.stringify({ owner_id: ownerField(ownerId), retention_days: days === void 0 ? null : days })
+        });
+        if (!res.ok) throw new KbdbError(`PUT /execution-log/retention \u2192 ${res.status}`);
+        const data = await res.json();
+        return c.json({ success: true, retention_days: data.retention_days ?? null });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/usage-brakes",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const [settingsRes, brakesRes, usageRes] = await Promise.all([
+          kbdbFetch2(c.env, "/usage-brakes/settings"),
+          kbdbFetch2(c.env, "/usage-brakes?limit=20"),
+          kbdbFetch2(c.env, "/usage-brakes/usage")
+        ]);
+        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
+        if (!brakesRes.ok) throw new KbdbError(`GET /usage-brakes \u2192 ${brakesRes.status}`);
+        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
+        const settings = await settingsRes.json();
+        const brakesBody = await brakesRes.json();
+        const usage = await usageRes.json();
+        const active = (brakesBody.brakes ?? []).filter((b) => b.active === true);
+        return c.json({
+          success: true,
+          brake_enabled: settings.brake_enabled !== false,
+          updated_at: settings.updated_at ?? null,
+          updated_by: settings.updated_by ?? null,
+          active_brakes: active,
+          // 電池模型（#293 c18013）：判準只在 lib/battery.ts，前端只畫。
+          battery: computeBattery({
+            brake_enabled: settings.brake_enabled !== false,
+            percent_written: usage.percent_written,
+            percent_read: usage.percent_read,
+            reset_at: usage.reset_at,
+            month: usage.month,
+            kbdb_plan: usage.plan === "paid" ? "paid" : usage.plan === "free" ? "free" : null,
+            percent_ai: await aiPercentNow(c.env)
+          }),
+          usage: {
+            plan: usage.plan,
+            limit_period: usage.limit_period,
+            basis: usage.basis,
+            rows_written: usage.rows_written,
+            rows_read: usage.rows_read,
+            limit_rows_written: usage.limit_rows_written,
+            limit_rows_read: usage.limit_rows_read,
+            percent_written: usage.percent_written,
+            percent_read: usage.percent_read,
+            reset_at: usage.reset_at,
+            month: usage.month
+          }
+        });
+      })
+    );
+    portalRouter.get(
+      "/portal/daemon/battery",
+      (c) => run(c, async () => {
+        const denied = daemonKeyDenied(c);
+        if (denied) return denied;
+        const [settingsRes, usageRes] = await Promise.all([
+          kbdbFetch2(c.env, "/usage-brakes/settings"),
+          kbdbFetch2(c.env, "/usage-brakes/usage")
+        ]);
+        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
+        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
+        const settings = await settingsRes.json();
+        const usage = await usageRes.json();
+        return c.json({
+          success: true,
+          battery: computeBattery({
+            brake_enabled: settings.brake_enabled !== false,
+            percent_written: usage.percent_written,
+            percent_read: usage.percent_read,
+            reset_at: usage.reset_at,
+            month: usage.month,
+            percent_ai: await aiPercentNow(c.env)
+          })
+        });
+      })
+    );
+    USAGE_TTL_MS = 6e4;
+    usageCache = null;
+    BRAKE_COVERS_D1 = ["d1_write", "d1_read"];
+    BRAKE_COVERS_WITH_AI = [...BRAKE_COVERS_D1, "ai"];
+    portalRouter.get(
+      "/portal/daemon/usage",
+      (c) => run(c, async () => {
+        const denied = daemonKeyDenied(c);
+        if (denied) return denied;
+        const now2 = Date.now();
+        const accountId = c.env.CF_ACCOUNT_ID || "";
+        const priv = isPrivateCloud(c.env);
+        const cacheKey2 = `${accountId}|${priv}`;
+        if (usageCache && usageCache.key === cacheKey2 && now2 - usageCache.at < USAGE_TTL_MS) {
+          return c.json({ success: true, usage: usageCache.snap });
+        }
+        const [settingsRes, usageRes] = await Promise.all([
+          kbdbFetch2(c.env, "/usage-brakes/settings"),
+          kbdbFetch2(c.env, "/usage-brakes/usage")
+        ]);
+        if (!settingsRes.ok) throw new KbdbError(`GET /usage-brakes/settings \u2192 ${settingsRes.status}`);
+        if (!usageRes.ok) throw new KbdbError(`GET /usage-brakes/usage \u2192 ${usageRes.status}`);
+        const settings = await settingsRes.json();
+        const kusage = await usageRes.json();
+        const cfMonth = priv ? null : await getCfMonth(c.env, now2);
+        const brake = { on: settings.brake_enabled !== false, covers: cfMonth ? BRAKE_COVERS_WITH_AI : BRAKE_COVERS_D1 };
+        const selfSnap = () => buildSelfUsage({
+          now: now2,
+          brake,
+          d1: {
+            day_written: Number(kusage.rows_written ?? 0),
+            day_read: Number(kusage.rows_read ?? 0),
+            month_written: Number(kusage.month?.rows_written ?? 0),
+            month_read: Number(kusage.month?.rows_read ?? 0),
+            exceeded_free_daily: kusage.month?.exceeded_free_daily === true
+          }
+        });
+        let snap;
+        if (priv) {
+          const s = selfSnap();
+          snap = {
+            ...s,
+            plan: "local",
+            base_usd: void 0,
+            brake: { on: false, covers: [] },
+            items: s.items.map(({ cost_usd: _c, unit_usd: _u, ...rest }) => ({ ...rest, limit: null }))
+          };
+        } else if (cfMonth) {
+          snap = buildUsage({ now: now2, brake, data: cfMonth });
+        } else {
+          snap = selfSnap();
+        }
+        usageCache = { at: now2, key: cacheKey2, snap };
+        return c.json({ success: true, usage: snap });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/usage-brakes/settings",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        if (typeof body2?.brake_enabled !== "boolean") {
+          return c.json({ error: "brake_enabled \u5FC5\u9808\u662F boolean" }, 400);
+        }
+        const res = await kbdbFetch2(c.env, "/usage-brakes/settings", {
+          method: "POST",
+          body: JSON.stringify({ brake_enabled: body2.brake_enabled, by: auth.user.values.email ?? "portal" })
+        });
+        if (!res.ok) throw new KbdbError(`POST /usage-brakes/settings \u2192 ${res.status}`);
+        const data = await res.json();
+        return c.json({ success: true, brake_enabled: data.brake_enabled !== false });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/usage-brakes/:id/release",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const id = c.req.param("id");
+        const res = await kbdbFetch2(c.env, `/usage-brakes/${encodeURIComponent(id)}/release`, {
+          method: "POST",
+          body: JSON.stringify({ by: auth.user.values.email ?? "portal" })
+        });
+        if (res.status === 404) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u7B46\u524E\u8ECA\u7D00\u9304\uFF08\u53EF\u80FD\u5DF2\u7D93\u653E\u884C\u904E\u4E86\uFF09" }, 404);
+        if (!res.ok) throw new KbdbError(`POST /usage-brakes/:id/release \u2192 ${res.status}`);
+        const data = await res.json();
+        return c.json({ success: true, brake: data.brake ?? null });
+      })
+    );
+    portalRouter.get(
+      "/portal/mcp-settings",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const isAdmin2 = (auth.user.values.role ?? "") === "admin";
+        const sub = String(c.env.WORKER_SUBDOMAIN ?? "").trim();
+        const mcpBase = mcpBaseUrl(c.env);
+        const mcpUrl = mcpBase ? `${mcpBase}/mcp` : mcpUrlFor(sub);
+        const payload = {
+          success: true,
+          mcp_url: mcpUrl,
+          // 誠實講「為什麼沒有」：這台實例的部署設定裡沒有 WORKER_SUBDOMAIN ⇒ 多半是安裝
+          // 中途失敗（畫面卻說裝好了）。不要讓使用者以為是自己沒找到。
+          mcp_url_reason: mcpUrl ? "" : "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u8A18\u9304\u81EA\u5DF1\u7684\u90E8\u7F72\u4F4D\u7F6E\uFF08\u5B89\u88DD\u53EF\u80FD\u6C92\u6709\u5B8C\u6210\uFF09\uFF0C\u6240\u4EE5\u7B97\u4E0D\u51FA MCP \u7DB2\u5740",
+          builtin_hosts: [...MCP_BUILTIN_REDIRECT_HOSTS],
+          can_edit: isAdmin2
+        };
+        const ttl = await readMcpTokenTtl(c.env).catch(() => null);
+        payload.token_ttl_seconds = ttl?.seconds ?? null;
+        payload.token_ttl_default_seconds = DEFAULT_TOKEN_TTL_SECONDS;
+        if (isAdmin2 && ttl) {
+          payload.token_ttl_updated_at = ttl.updated_at;
+          payload.token_ttl_updated_by = ttl.updated_by;
+        }
+        if (isAdmin2) {
+          payload.hosts = (await listMcpRedirectHosts(c.env)).map((r) => ({
+            record_id: r.record_id,
+            host: r.values.host ?? "",
+            label: r.values.label ?? "",
+            created_at: r.values.created_at ?? "",
+            created_by: r.values.created_by ?? ""
+          }));
+        }
+        return c.json(payload);
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/mcp-redirect-hosts",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const norm2 = normalizeRedirectHost(body2?.host);
+        if (!norm2.ok) return c.json({ error: norm2.error }, 400);
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const existing = await listMcpRedirectHosts(c.env);
+        const dup = existing.find((r) => (r.values.host ?? "") === norm2.host);
+        if (dup) {
+          return c.json({ success: true, already: true, host: norm2.host, record_id: dup.record_id });
+        }
+        const ns = portalNamespace(c.env);
+        const res = await kbdbFetch2(c.env, "/records", {
+          method: "POST",
+          body: JSON.stringify({
+            template: MCP_REDIRECT_HOST_TEMPLATE,
+            owner_id: ns,
+            values: {
+              host: norm2.host,
+              label: String(body2?.label ?? "").trim().slice(0, 80),
+              created_at: (/* @__PURE__ */ new Date()).toISOString(),
+              created_by: auth.user.values.email ?? ""
+            }
+          })
+        });
+        if (!res.ok) throw new KbdbError(`POST /records\uFF08${MCP_REDIRECT_HOST_TEMPLATE}\uFF09\u2192 ${res.status}`);
+        const created = await res.json().catch(() => null);
+        return c.json({
+          success: true,
+          host: norm2.host,
+          record_id: created?.record_id ?? created?.record?.record_id ?? ""
+        });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/mcp-redirect-hosts/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const rows = await listMcpRedirectHosts(c.env);
+        const target = rows.find((r) => r.record_id === recordId);
+        if (!target) return c.json({ error: "\u9019\u500B\u7DB2\u57DF\u4E0D\u5728\u540D\u55AE\u4E0A\uFF08\u53EF\u80FD\u5DF2\u7D93\u88AB\u79FB\u9664\u4E86\uFF09" }, 404);
+        const found = await deleteKbdbRecord(c.env, recordId);
+        if (!found) return c.json({ error: "\u9019\u500B\u7DB2\u57DF\u4E0D\u5728\u540D\u55AE\u4E0A\uFF08\u53EF\u80FD\u5DF2\u7D93\u88AB\u79FB\u9664\u4E86\uFF09" }, 404);
+        return c.json({ success: true, host: target.values.host ?? "" });
+      })
+    );
+    portalRouter.get(
+      "/portal/internal/mcp-redirect-hosts",
+      (c) => run(c, async () => {
+        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
+        if (!expected) {
+          return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
+        }
+        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
+        const rows = await listMcpRedirectHosts(c.env);
+        return c.json({ success: true, hosts: rows.map((r) => (r.values.host ?? "").trim()).filter(Boolean) });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/mcp-token-ttl",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const raw2 = body2?.ttl_seconds !== void 0 ? body2.ttl_seconds : body2?.ttl_days !== void 0 && body2.ttl_days !== null ? Number(body2.ttl_days) * 86400 : void 0;
+        const norm2 = normalizeTokenTtl(raw2);
+        if (!norm2.ok) return c.json({ error: norm2.error }, 400);
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) {
+          return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        }
+        const values = {
+          ttl_seconds: String(norm2.seconds),
+          updated_at: (/* @__PURE__ */ new Date()).toISOString(),
+          updated_by: auth.user.values.email ?? ""
+        };
+        const existing = await readMcpTokenTtl(c.env);
+        if (existing) {
+          await patchRecordValues(c.env, existing.record_id, values);
+        } else {
+          const ns = portalNamespace(c.env);
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({ template: MCP_TOKEN_TTL_TEMPLATE, owner_id: ns, values })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08${MCP_TOKEN_TTL_TEMPLATE}\uFF09\u2192 ${res.status}`);
+        }
+        return c.json({ success: true, ttl_seconds: norm2.seconds, clamped: norm2.clamped });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/mcp-token-ttl",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const existing = await readMcpTokenTtl(c.env);
+        if (!existing) return c.json({ success: true, already: true });
+        const found = await deleteKbdbRecord(c.env, existing.record_id);
+        return c.json({ success: true, removed: found });
+      })
+    );
+    portalRouter.get(
+      "/portal/internal/mcp-token-ttl",
+      (c) => run(c, async () => {
+        const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
+        if (!expected) {
+          return c.json({ error: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u8A2D\u5B9A\u670D\u52D9\u5167\u90E8\u91D1\u9470\uFF08KBDB_INTERNAL_TOKEN\uFF09\uFF0C\u7121\u6CD5\u56DE\u7B54" }, 503);
+        }
+        const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+        if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
+        const ttl = await readMcpTokenTtl(c.env);
+        return c.json({ success: true, ttl_seconds: ttl?.seconds ?? null });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/libraries/by-name/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = decodeURIComponent(c.req.param("name"));
+        const body2 = await c.req.json().catch(() => null);
+        const confirm = String(body2?.confirm ?? "").trim();
+        if (!confirm) return c.json({ error: 'body \u9808\u5E36 { confirm: "<\u5EAB\u540D>" } \u624D\u57F7\u884C\uFF08\u79FB\u9664\u6703\u5F71\u97FF\u8CC7\u6599\u53EF\u641C\u6027\uFF09' }, 400);
+        if (confirm !== name) return c.json({ error: `confirm \u503C\u300C${confirm}\u300D\u8207\u5EAB\u540D\u300C${name}\u300D\u4E0D\u7B26` }, 400);
+        const ownerId = knowledgeOwner(c.env);
+        const res = await kbdbFetch2(c.env, "/entries/deprecate-by-library", {
+          method: "PATCH",
+          body: JSON.stringify({ owner_id: ownerField(ownerId), library: name })
+        });
+        if (!res.ok) throw new KbdbError(`PATCH /entries/deprecate-by-library \u2192 ${res.status}`);
+        const data = await res.json();
+        return c.json({
+          success: true,
+          deprecated_count: data.deprecated_count ?? 0,
+          message: `\u5DF2\u5F9E\u81EA\u52D5\u6E05\u55AE\u79FB\u9664\u300C${name}\u300D\uFF08\u5171\u6A19\u8A18 ${data.deprecated_count ?? 0} \u7B46\u8CC7\u6599\u4E0D\u53EF\u641C\uFF09\u3002\u8CC7\u6599\u4FDD\u7559\u53EF\u9084\u539F\u2014\u2014\u91CD\u65B0\u540C\u6B65\u6642\u6703\u518D\u51FA\u73FE\u3002`
+        });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/ai",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const rawKey = typeof body2?.gemini_api_key === "string" ? body2.gemini_api_key.trim() : "";
+        if (!rawKey) {
+          return c.json({ error: "\u6C92\u6709\u8981\u8B8A\u66F4\u7684\u9805\u76EE\uFF08\u91D1\u9470\u7559\u7A7A\uFF09" }, 400);
+        }
+        const tenantSlug = credentialOwner(c.env);
+        try {
+          await storeCredential(c.env, tenantSlug, "gemini_api_key", rawKey, "gemini");
+        } catch (e) {
+          return c.json(
+            { error: `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` },
+            502
+          );
+        }
+        return c.json({ success: true, has_key: true });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/credentials",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const tenantSlug = credentialOwner(c.env);
+        try {
+          const ov = await credentialOverview(c.env, tenantSlug);
+          return c.json({ success: true, credentials: ov.credentials, total: ov.credentials.length, services: ov.services, merge_hints: ov.merge_hints, known_services: ov.known_services });
+        } catch (e) {
+          return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 502);
+        }
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/credentials/test",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const name = typeof body2?.name === "string" && body2.name.trim() ? body2.name.trim() : void 0;
+        const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
+        if (!name && !service) return c.json({ error: "\u8981\u7D66\u91D1\u9470\u540D\u5B57\uFF08name\uFF09\u6216\u670D\u52D9\u540D\uFF08service\uFF09" }, 400);
+        try {
+          const r = await testCredentialGroup(c.env, credentialOwner(c.env), { name, service });
+          return c.json({ success: true, ...r });
+        } catch (e) {
+          if (e instanceof TestTargetNotFound) return c.json({ success: false, error: e.message }, 404);
+          return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 502);
+        }
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/credential-services/:service",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const hasDesc = typeof body2?.description === "string", hasName = typeof body2?.display_name === "string";
+        if (!hasDesc && !hasName) return c.json({ error: "description \u6216 display_name \u81F3\u5C11\u8981\u7D66\u4E00\u500B\uFF08\u5B57\u4E32\uFF1B\u7A7A\u5B57\u4E32\uFF1D\u6E05\u6389\uFF09" }, 400);
+        const aliases = aliasesFromRecipes(await loadAllAuthRecipes(c.env).catch(() => []));
+        const key = canonicalServiceKey(decodeURIComponent(c.req.param("service")), aliases);
+        if (!key) return c.json({ error: "\u670D\u52D9\u540D\u4E0D\u80FD\u662F\u7A7A\u7684" }, 400);
+        try {
+          await setServiceMeta(c.env, credentialOwner(c.env), key, {
+            ...hasDesc ? { description: body2.description } : {},
+            ...hasName ? { display_name: body2.display_name } : {}
+          });
+          return c.json({
+            success: true,
+            service_key: key,
+            ...hasDesc ? { description: body2.description.trim() } : {},
+            ...hasName ? { display_name: body2.display_name.trim() } : {}
+          });
+        } catch (e) {
+          const msg2 = e instanceof Error ? e.message : String(e);
+          return c.json({ success: false, error: msg2 }, msg2.includes("\u6700\u591A") ? 400 : 502);
+        }
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/credential-shape",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const service = (c.req.query("service") ?? "").trim();
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(service)) return c.json({ success: true, found: false, fields: [], scopes: [] });
+        const shape2 = await credentialShape(c.env, service);
+        return c.json({ success: true, found: !!shape2, fields: shape2?.fields ?? [], scopes: shape2?.scopes ?? [], token_url: shape2?.token_url ?? "", authorize_url: shape2?.authorize_url ?? "", verify_url: shape2?.verify_url ?? "", extra_params: shape2?.extra_params ?? "" });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/credentials",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const service = typeof body2?.service === "string" && body2.service.trim() ? body2.service.trim() : void 0;
+        const sensitivity = typeof body2?.sensitivity === "string" ? body2.sensitivity : void 0;
+        const tenantSlug = credentialOwner(c.env);
+        if (Array.isArray(body2?.fields)) {
+          const raw2 = body2.fields;
+          if (raw2.length < 1 || raw2.length > 20) return c.json({ error: "\u4E00\u7D44\u8981\u6709 1 \u5230 20 \u6B04" }, 400);
+          const fields = [];
+          for (const f of raw2) {
+            if (!validateName(f?.name)) return c.json({ error: "\u6B04\u4F4D\u540D\u7A31\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
+            if (typeof f.value !== "string" || !f.value) return c.json({ error: `\u300C${String(f.name)}\u300D\u7684\u503C\u5FC5\u586B` }, 400);
+            if (fields.some((x) => x.name === f.name)) return c.json({ error: `\u6B04\u4F4D\u300C${String(f.name)}\u300D\u91CD\u8907\u4E86` }, 400);
+            fields.push({ name: f.name, value: f.value });
+          }
+          const saved = [];
+          for (const f of fields) {
+            try {
+              await writeCredential(c.env, tenantSlug, f.name, f.value, service, sensitivity);
+              saved.push(f.name);
+            } catch (e) {
+              const msg2 = e instanceof Error ? e.message : String(e);
+              const res = credFail(c, `\u91D1\u9470\u5132\u5B58\u5931\u6557\uFF08\u300C${f.name}\u300D${saved.length ? `\uFF1B\u524D\u9762\u5DF2\u5B58 ${saved.join("\u3001")}` : ""}\uFF09`, e, msg2.includes("\u4F54\u7528") ? 409 : 502);
+              return res;
+            }
+          }
+          const verify2 = await verifyCredentialsNow(c.env, tenantSlug, Object.fromEntries(fields.map((f) => [f.name, f.value])), service);
+          await recordCredentialTest(c.env, tenantSlug, saved, verify2, "save").catch(() => []);
+          return c.json({ success: true, names: saved, service: service ?? null, verify: verify2 });
+        }
+        if (!validateName(body2?.name)) {
+          return c.json({ error: "name \u5FC5\u586B\uFF0C\u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
+        }
+        if (!body2?.value || typeof body2.value !== "string") {
+          return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
+        }
+        try {
+          await writeCredential(c.env, tenantSlug, body2.name, body2.value, service, sensitivity);
+        } catch (e) {
+          const msg2 = e instanceof Error ? e.message : String(e);
+          return credFail(c, "\u91D1\u9470\u5132\u5B58\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
+        }
+        const verify = await verifyCredentialNow(c.env, tenantSlug, body2.name, body2.value, service);
+        await recordCredentialTest(c.env, tenantSlug, [body2.name], verify, "save").catch(() => []);
+        return c.json({ success: true, name: body2.name, service: service ?? null, verify });
+      })
+    );
+    portalRouter.put(
+      "/portal/admin/credentials/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = c.req.param("name");
+        if (!validateName(name)) {
+          return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
+        }
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2?.value || typeof body2.value !== "string") {
+          return c.json({ error: "value \u5FC5\u586B\uFF08\u91D1\u9470\u660E\u6587\u503C\uFF0C\u7D93 TLS \u50B3\u8F38\uFF0C\u4E0D\u843D\u5730\u3001\u4E0D\u8A18 log\uFF09" }, 400);
+        }
+        const service = typeof body2.service === "string" ? body2.service : void 0;
+        const sensitivity = typeof body2.sensitivity === "string" ? body2.sensitivity : void 0;
+        const tenantSlug = credentialOwner(c.env);
+        try {
+          await writeCredential(c.env, tenantSlug, name, body2.value, service, sensitivity);
+        } catch (e) {
+          const msg2 = e instanceof Error ? e.message : String(e);
+          return credFail(c, "\u91D1\u9470\u8986\u5BEB\u5931\u6557", e, msg2.includes("\u4F54\u7528") ? 409 : 502);
+        }
+        const verify = await verifyCredentialNow(c.env, tenantSlug, name, body2.value, service);
+        await recordCredentialTest(c.env, tenantSlug, [name], verify, "save").catch(() => []);
+        return c.json({ success: true, name, service: service ?? null, verify });
+      })
+    );
+    portalRouter.patch(
+      "/portal/admin/credentials/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = c.req.param("name");
+        if (!validateName(name)) {
+          return c.json({ error: "name \u53EA\u80FD\u5305\u542B\u82F1\u6587\u5B57\u6BCD\u3001\u6578\u5B57\u548C\u5E95\u7DDA" }, 400);
+        }
+        const body2 = await c.req.json().catch(() => null);
+        const newName = typeof body2?.new_name === "string" ? body2.new_name : void 0;
+        const service = typeof body2?.service === "string" ? body2.service : void 0;
+        const value = typeof body2?.value === "string" ? body2.value : void 0;
+        const tenantSlug = credentialOwner(c.env);
+        try {
+          const result = await editCredential(c.env, tenantSlug, name, { newName, service, value });
+          const verify = value ? await verifyCredentialNow(c.env, tenantSlug, newName ?? name, value, service) : { status: "skipped", message: "\u6C92\u63DB\u503C\uFF0C\u6C92\u8A66" };
+          if (value) await recordCredentialTest(c.env, tenantSlug, [result.name], verify, "save").catch(() => []);
+          return c.json({ success: true, ...result, verify });
+        } catch (e) {
+          const msg2 = e instanceof Error ? e.message : String(e);
+          const status = msg2.includes("\u627E\u4E0D\u5230") ? 404 : msg2.includes("\u5DF2\u88AB\u4F7F\u7528") ? 409 : 502;
+          return credFail(c, "\u91D1\u9470\u4FEE\u6539\u5931\u6557", e, status);
+        }
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/credentials/:name",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const name = c.req.param("name");
+        const tenantSlug = credentialOwner(c.env);
+        const result = await deleteCredentialByName(c.env, tenantSlug, name);
+        if (!result.ok) {
+          if (isSecretsNotReady(result.error)) return c.json({ error: "\u9700 Cloudflare \u6388\u6B0A", code: SECRETS_NOT_READY_CODE }, 502);
+          return c.json({ error: result.error }, result.status);
+        }
+        return c.json({ success: true, name });
+      })
+    );
+    portalRouter.delete(
+      "/portal/admin/libraries/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const recordId = c.req.param("id");
+        const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
+        const target = libs.find((l) => l.record_id === recordId);
+        if (!target) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
+        const found = await deleteKbdbRecord(c.env, recordId);
+        if (!found) return c.json({ error: "\u5EAB\u4E0D\u5B58\u5728" }, 404);
+        try {
+          await c.env.WEBHOOKS.delete(folderTreeKey(c.env, target.values.name ?? ""));
+        } catch {
+        }
+        return c.json({
+          success: true,
+          name: target.values.name ?? "",
+          message: `\u5DF2\u5F9E\u76EE\u9304\u79FB\u9664\u300C${target.values.display_name ?? target.values.name ?? ""}\u300D\u3002\u8CC7\u6599\u4ECD\u5728\uFF0C\u91CD\u65B0\u540C\u6B65\u6703\u518D\u51FA\u73FE\u3002`
+        });
+      })
+    );
+    portalRouter.get(
+      "/portal/daemon/diagnostics",
+      (c) => run(c, async () => {
+        const apiKey = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+        if (!apiKey) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
+        const core = await buildDiagnostics(c.env, tenantFromApiKey(apiKey));
+        return c.json({
+          generated_at: (/* @__PURE__ */ new Date()).toISOString(),
+          instance_url: new URL(c.req.url).origin,
+          bundle_version: c.env.ARCRUN_BUNDLE_VERSION ?? null,
+          ...core
+        });
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/update",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const r = await requestInstanceUpdate(c.env);
+        return c.json(r.body, r.status);
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/update-status",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        return c.json(await requestInstanceUpdateStatus(c.env));
+      })
+    );
+    portalRouter.post(
+      "/portal/admin/accelerator-indexes",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const res = await kbdbFetch2(c.env, "/maintenance/accelerator-indexes", {
+          method: "POST",
+          body: JSON.stringify({ confirm: body2?.confirm === true })
+        });
+        return new Response(await res.text(), { status: res.status, headers: { "Content-Type": "application/json" } });
+      })
+    );
+  }
+});
+
+// cypher-executor/src/lib/kbdb-proxy-auth.ts
+function constantTimeEqual2(a, b) {
+  const ab = new TextEncoder().encode(a);
+  const bb = new TextEncoder().encode(b);
+  let diff = ab.length ^ bb.length;
+  const len = Math.max(ab.length, bb.length);
+  for (let i = 0; i < len; i++) diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  return diff === 0;
+}
+function compatWindowOpen(env, now2 = /* @__PURE__ */ new Date()) {
+  const v = String(env.CYPHER_AUTH_COMPAT_UNTIL ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  return now2.getTime() < Date.parse(`${v}T00:00:00Z`) ? v : null;
+}
+async function cypherTenantAuth(c, next) {
+  if (c.req.method === "OPTIONS") return next();
+  const path = new URL(c.req.url).pathname;
+  const gate = gateInfo(path);
+  if (!gate.gated) return next();
+  const headerTenant = (c.req.header("X-Arcrun-API-Key") ?? "").trim();
+  const claimed = gate.pathTenant ? gate.pathTenant.trim() : headerTenant;
+  const mismatch = !!gate.pathTenant && !!headerTenant && headerTenant !== gate.pathTenant.trim();
+  if (!claimed) return path.startsWith("/artifacts/repos/") ? c.json(UNAUTHORIZED, 401) : next();
+  const auth = c.req.header("Authorization") ?? "";
+  const bearer = auth.match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
+  if (claimed && !mismatch && bearer.startsWith(DAEMON_USER_KEY_PREFIX)) {
+    if (claimed === String(knowledgeOwner(c.env))) {
+      const v = await verifyDaemonUserKey(c.env.KBDB_INTERNAL_TOKEN, claimed, bearer);
+      const user = v ? await activeUserByEmail(c.env, v.email) : null;
+      if (user) {
+        rememberDaemonCaller(c.req.raw, user);
+        const blocked = await memberCallerGate(c, path, user);
+        if (blocked) return blocked;
+        return next();
+      }
+    }
+    return c.json(UNAUTHORIZED, 401);
+  }
+  if (claimed && !mismatch && bearer) {
+    const want = await deriveKbdbProxyKey(c.env.KBDB_INTERNAL_TOKEN, claimed);
+    if (want && constantTimeEqual2(bearer, want)) return next();
+    if (claimed === String(knowledgeOwner(c.env)) && await validateConsoleSession(c.env, auth)) return next();
+    if (claimed === String(knowledgeOwner(c.env))) {
+      const pu = await requirePortalUser(c);
+      if (pu.ok) {
+        rememberDaemonCaller(c.req.raw, pu.user);
+        const blocked = await memberCallerGate(c, path, pu.user);
+        if (blocked) return blocked;
+        return next();
+      }
+    }
+  }
+  const until = claimed && !mismatch && !path.startsWith("/artifacts/repos/") ? compatWindowOpen(c.env) : null;
+  if (until) {
+    console.warn(`[cypher-auth] compat: plaintext tenant accepted until ${until} ${c.req.method} ${path}`);
+    markAnonymousCompat(c.req.raw);
+    await next();
+    c.res.headers.set("X-Arcrun-Auth-Deprecated", `plaintext tenant is accepted until ${until}; send Authorization: Bearer <key>`);
+    return;
+  }
+  return c.json(UNAUTHORIZED, 401);
+}
+async function memberCallerGate(c, path, user) {
+  const values = user.values;
+  const role = values.role ?? "user";
+  const libs = parseLibs(values.libraries);
+  if (role === "admin" || libs.includes("*")) return null;
+  if (path.startsWith("/portal/daemon/")) return null;
+  const method = c.req.method;
+  const trigger = path.match(/^\/webhooks\/named\/[^/]+\/([^/]+)\/trigger\/?$/);
+  if (method === "POST" && trigger) {
+    if (MEMBER_OPEN_WORKFLOWS.has(decodeURIComponent(trigger[1]))) return null;
+    let library = "";
+    try {
+      const body2 = await c.req.raw.clone().json();
+      library = typeof body2?.library === "string" ? body2.library.trim() : "";
+    } catch {
+      library = "";
+    }
+    if (!library) {
+      return c.json({ error: "\u4E00\u822C\u540C\u4EC1\u53EA\u80FD\u9001\u9032\u81EA\u5DF1\u7684\u5EAB\uFF1A\u8ACB\u6C42\u8981\u6307\u660E library\u3002\u8981\u8DD1\u5176\u4ED6\u5DE5\u4F5C\u6D41\u8ACB\u627E\u7BA1\u7406\u54E1\u3002", code: "library_required" }, 403);
+    }
+    const denied = await checkLibraryWrite(c.env, user, library);
+    return denied ? c.json(denied.body, denied.status) : null;
+  }
+  if (method === "GET" && /^\/kbdb\/entries\/?$/.test(path)) {
+    const library = (new URL(c.req.url).searchParams.get("library") ?? "").trim();
+    if (!library || !libs.includes(library)) {
+      return c.json({ error: "\u4E00\u822C\u540C\u4EC1\u53EA\u80FD\u67E5\u81EA\u5DF1\u6709\u6B0A\u9650\u7684\u5EAB\uFF1A\u8ACB\u6C42\u8981\u6307\u660E library\uFF0C\u4E14\u8981\u662F\u4F60\u67E5\u5F97\u5230\u7684\u5EAB\u3002", code: "library_not_yours" }, 403);
+    }
+    return null;
+  }
+  return c.json({ error: "\u9019\u500B\u52D5\u4F5C\u53EA\u6709\u7BA1\u7406\u54E1\u80FD\u505A\u3002", code: "admin_only" }, 403);
+}
+function parseLibs(raw2) {
+  try {
+    const v = JSON.parse(raw2 ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+var UNAUTHORIZED, MEMBER_OPEN_WORKFLOWS;
+var init_kbdb_proxy_auth = __esm({
+  "cypher-executor/src/lib/kbdb-proxy-auth.ts"() {
+    "use strict";
+    init_console_auth();
+    init_portal();
+    init_tenant();
+    init_anonymous_trigger();
+    init_kbdb_proxy_key();
+    UNAUTHORIZED = {
+      error: "unauthorized",
+      message: "\u9700\u8981\u8EAB\u5206\u8B49\u660E\uFF1A\u9664\u4E86 X-Arcrun-API-Key\uFF08\u79DF\u6236\u540D\uFF09\uFF0C\u9084\u8981\u5E36 Authorization: Bearer <\u6191\u8B49>\u3002\u53EA\u77E5\u9053\u7DB2\u5740\u8207\u79DF\u6236\u540D\u4E0D\u5920\u3002\u6191\u8B49\u5F9E\u5DF2\u767B\u5165\u7684 console \u53D6\uFF08GET /console/kbdb-key\uFF09\u3001\u5C0F\u5E6B\u624B\u9023\u7DDA\u8A2D\u5B9A\uFF08POST /portal/daemon/config\uFF09\u53D6\u5F97\uFF0C\u6216\u7531\u5F15\u64CE\u66FF\u5DF2\u5B58\u5DE5\u4F5C\u6D41\u81EA\u52D5\u88DC\u4E0A\u3002"
+    };
+    MEMBER_OPEN_WORKFLOWS = /* @__PURE__ */ new Set(["feedback_report"]);
+  }
+});
+
+// cypher-executor/src/lib/rule-upstream-hook.ts
+async function ruleWebhookToken(env, tenant2, sourceId) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(env.RULE_WEBHOOK_SECRET ?? "")), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig2 = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`rule-source:${tenant2}:${sourceId}`)));
+  return [...sig2.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function isRulePullSlot(now2) {
+  return now2.getUTCMinutes() === 20 && now2.getUTCHours() % 6 === 0;
+}
+async function runRuleUpstreamTick(env, now2) {
+  if (!isRulePullSlot(now2)) return [];
+  return pullAllSources(env, knowledgeOwner(env), { minIntervalMs: RULE_PULL_MIN_INTERVAL_MS, now: now2 });
+}
+var RULE_PULL_MIN_INTERVAL_MS, ruleWebhookConfigured, ruleUpstreamHookRouter;
+var init_rule_upstream_hook = __esm({
+  "cypher-executor/src/lib/rule-upstream-hook.ts"() {
+    "use strict";
+    init_dist();
+    init_portal_auth();
+    init_tenant();
+    init_rule_sources_ops();
+    RULE_PULL_MIN_INTERVAL_MS = 30 * 6e4;
+    ruleWebhookConfigured = (env) => !!String(env.RULE_WEBHOOK_SECRET ?? "").trim();
+    ruleUpstreamHookRouter = new Hono2();
+    ruleUpstreamHookRouter.post("/hooks/rule-source/:tenant/:id/:token", async (c) => {
+      if (!ruleWebhookConfigured(c.env)) return c.json({ error: "webhook_disabled", message: "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u958B\u898F\u7AE0\u4E0A\u6E38 webhook\u3002" }, 503);
+      const tenant2 = knowledgeOwner(c.env), id = c.req.param("id");
+      const want = await ruleWebhookToken(c.env, tenant2, id);
+      if (c.req.param("tenant") !== tenant2 || !constantTimeEqual(c.req.param("token"), want)) return c.json({ error: "unauthorized" }, 401);
+      if (c.req.header("x-github-event") === "ping") return c.json({ ok: true, pulled: false });
+      const r = await refreshSource(c.env, tenant2, id, { auto: true, minIntervalMs: RULE_PULL_MIN_INTERVAL_MS });
+      if (!r.ok) return c.json({ error: r.code }, r.status);
+      return c.json({ ok: true, pulled: r.state !== "skipped", state: r.state }, 202);
+    });
+  }
+});
+
+// cypher-executor/src/lib/studio-scope.ts
+function scopeDataflowReport(report, scope) {
+  if (!report.checked) return report;
+  if (scope.showSystem) return report;
+  const mineWf = (name) => scope.hasWf(name);
+  const out = {
+    ...report,
+    errors: report.errors.filter((e) => mineWf(e.workflow)),
+    warnings: report.warnings.filter((e) => mineWf(e.workflow)),
+    uncertain: report.uncertain.filter((u) => mineWf(u.workflow))
+  };
+  out.ok = out.errors.length === 0;
+  if (report.against) {
+    out.against = { ...report.against, deployed_workflows: scope.wfKeys.size, installed_apps: scope.appIds.size };
+  }
+  if (report.app_ids) out.app_ids = report.app_ids.filter((id) => scope.appIds.has(id));
+  if (report.workflow_steps) {
+    out.workflow_steps = Object.fromEntries(Object.entries(report.workflow_steps).filter(([n]) => mineWf(n)));
+  }
+  if (report.graph) {
+    const own = /* @__PURE__ */ new Set();
+    for (const n of report.graph.nodes) {
+      if (n.type === "workflow" && mineWf(n.id.slice("workflow:".length))) own.add(n.id);
+      else if (n.type === "app" && scope.appIds.has(n.id.slice("app:".length))) own.add(n.id);
+    }
+    const keepEdge = (e) => own.has(e.from) || own.has(e.to);
+    const edges = report.graph.edges.filter(keepEdge).filter((e) => {
+      const other = own.has(e.from) ? e.to : e.from;
+      const isOwn = own.has(other);
+      const t = other.split(":")[0];
+      return isOwn || t === "template" || t === "missing";
+    });
+    const ids = new Set(own);
+    for (const e of edges) {
+      ids.add(e.from);
+      ids.add(e.to);
+    }
+    out.graph = { nodes: report.graph.nodes.filter((n) => ids.has(n.id)), edges };
+  }
+  return out;
+}
+var init_studio_scope = __esm({
+  "cypher-executor/src/lib/studio-scope.ts"() {
+    "use strict";
+  }
+});
+
+// cypher-executor/src/lib/permission-table.ts
+function previewAppPermissions(env, rawDecl, coords) {
+  let decl0 = rawDecl;
+  if (coords) {
+    try {
+      decl0 = resolveDeclarationPlaceholders(rawDecl, coords);
+    } catch (e) {
+      return { ok: false, step: "\u88DC\u4E0A\u9019\u53F0\u5BE6\u4F8B\u7684\u4F4D\u5740", error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  const left = remainingPlaceholders(decl0);
+  if (left.length > 0) return { ok: false, step: "\u88DC\u4E0A\u9019\u53F0\u5BE6\u4F8B\u7684\u4F4D\u5740", error: `\u9019\u4EFD\u5BA3\u544A\u88E1\u9084\u6709\u6C92\u586B\u7684\u4F4D\u7F6E\uFF1A${left.join("\u3001")}` };
+  const v = validateAppDeclaration(decl0);
+  if (!v.ok) return { ok: false, step: "\u6AA2\u67E5\u9019\u500B App \u7684\u5BA3\u544A", error: v.errors.join("\uFF1B") };
+  const decl = applyDeclarationDefaults(decl0);
+  const recipes = decl.requires?.recipes ?? [];
+  const scan = runSecurityScan(env, decl.workflows.map((wf) => ({ name: `${decl.id}__${wf.name}`, graph: wf.graph })), {
+    selfOrigins: coords ? [coords.cypherBase] : [],
+    recipes
+  });
+  return {
+    ok: true,
+    app: { id: decl.id, name: decl.name, ...decl.version ? { version: String(decl.version) } : {} },
+    table: buildPermissionTable(scan, normalizeRequiredCredentials(decl.requires), recipes),
+    ...scan.ok ? {} : { security: securityPayload(scan) }
+  };
+}
+async function withInstalledUpdate(env, tenant2, pv) {
+  if (!pv.ok) return pv;
+  const installed = await getInstalledApp(env, tenant2, pv.app.id);
+  const update = permissionUpdateFor(installed, pv.table);
+  if (!update) return pv;
+  return { ...pv, update: { ...update, ...pv.app.version ? { to_version: pv.app.version } : {} } };
+}
+var init_permission_table = __esm({
+  "cypher-executor/src/lib/permission-table.ts"() {
+    "use strict";
+    init_security_scan();
+    init_permission_core();
+    init_app_system();
+    init_permission_core();
   }
 });
 
@@ -44682,27 +45148,6 @@ var init_builtin_apps = __esm({
     HQ_RECHECK_MS = 10 * 6e4;
     hqCheckedAt = /* @__PURE__ */ new Map();
     hqInflight = /* @__PURE__ */ new Map();
-  }
-});
-
-// cypher-executor/src/lib/app-listing.ts
-function listingMetaOf(id, installed) {
-  const decl = APP_CATALOG.find((e) => e.id === id)?.declaration;
-  const entry = isBuiltinApp(id) ? installed?.entry ?? decl?.entry : void 0;
-  const access = installed?.access ?? decl?.access;
-  return { id, ...entry ? { entry } : {}, ...access ? { access } : {} };
-}
-function isListed(meta, viewer) {
-  if (meta.entry === "kb") return false;
-  if (meta.access === "graph" && !viewer.graphAllowed) return false;
-  if (meta.access === "admin" && !viewer.isAdmin) return false;
-  return true;
-}
-var init_app_listing = __esm({
-  "cypher-executor/src/lib/app-listing.ts"() {
-    "use strict";
-    init_app_catalog();
-    init_builtin_ids();
   }
 });
 
@@ -45688,7 +46133,7 @@ var init_proofread = __esm({
 });
 
 // cypher-executor/src/lib/proofread-store.ts
-async function kFetch3(env, path, init) {
+async function kFetch4(env, path, init) {
   const { base, headers } = kbdbBase(env);
   try {
     return await fetch(`${base}${path}`, { ...init, headers: { ...headers, ...init?.headers } });
@@ -45696,21 +46141,21 @@ async function kFetch3(env, path, init) {
     throw new ProofreadStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex11(input) {
+async function sha256Hex12(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function shortHash(input) {
-  return (await sha256Hex11(input)).slice(0, 16);
+  return (await sha256Hex12(input)).slice(0, 16);
 }
-async function ensureTemplate6(env, name) {
-  if (ensured2.has(name)) return;
-  const got = await kFetch3(env, `/templates/${encodeURIComponent(name)}`);
+async function ensureTemplate7(env, name) {
+  if (ensured3.has(name)) return;
+  const got = await kFetch4(env, `/templates/${encodeURIComponent(name)}`);
   if (!got.ok) {
     releaseBody(got);
-    releaseBody(await kFetch3(env, "/templates", {
+    releaseBody(await kFetch4(env, "/templates", {
       method: "POST",
-      body: JSON.stringify({ name, slots: [...SLOTS3[name], "k"] })
+      body: JSON.stringify({ name, slots: [...SLOTS4[name], "k"] })
     }).catch(() => void 0));
   } else {
     const b = await got.json().catch(() => null);
@@ -45720,18 +46165,18 @@ async function ensureTemplate6(env, name) {
     } catch {
       have = [];
     }
-    const missing = [...SLOTS3[name], "k"].filter((x) => !have.includes(x));
+    const missing = [...SLOTS4[name], "k"].filter((x) => !have.includes(x));
     if (have.length > 0 && missing.length > 0) {
-      releaseBody(await kFetch3(env, `/templates/${encodeURIComponent(name)}`, {
+      releaseBody(await kFetch4(env, `/templates/${encodeURIComponent(name)}`, {
         method: "PATCH",
         body: JSON.stringify({ slots: [...have, ...missing] })
       }).catch(() => void 0));
     }
   }
-  ensured2.add(name);
+  ensured3.add(name);
 }
 async function getRec(env, id) {
-  const res = await kFetch3(env, `/records/${encodeURIComponent(id)}`);
+  const res = await kFetch4(env, `/records/${encodeURIComponent(id)}`);
   if (!res.ok) {
     releaseBody(res);
     return null;
@@ -45740,7 +46185,7 @@ async function getRec(env, id) {
   return b?.record ?? null;
 }
 async function idsBy(env, template, field, value) {
-  const res = await kFetch3(env, `/records/by-source/${encodeURIComponent(template)}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}`);
+  const res = await kFetch4(env, `/records/by-source/${encodeURIComponent(template)}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}`);
   if (!res.ok) {
     releaseBody(res);
     return [];
@@ -45752,7 +46197,7 @@ async function getMany(env, ids) {
   if (ids.length === 0) return [];
   const out = [];
   for (let i = 0; i < ids.length; i += 200) {
-    const res = await kFetch3(env, "/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
+    const res = await kFetch4(env, "/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
     if (!res.ok) {
       releaseBody(res);
       throw new ProofreadStoreError(`POST /records/batch-get \u2192 ${res.status}`, res.status);
@@ -45766,8 +46211,8 @@ async function listBy(env, template, field, value) {
   return getMany(env, await idsBy(env, template, field, value));
 }
 async function create(env, template, values) {
-  await ensureTemplate6(env, template);
-  const res = await kFetch3(env, "/records", { method: "POST", body: JSON.stringify({ template, values }) });
+  await ensureTemplate7(env, template);
+  const res = await kFetch4(env, "/records", { method: "POST", body: JSON.stringify({ template, values }) });
   if (!res.ok) {
     releaseBody(res);
     throw new ProofreadStoreError(`POST /records(${template}) \u2192 ${res.status}`, res.status);
@@ -45778,13 +46223,13 @@ async function create(env, template, values) {
   return id;
 }
 async function patch(env, id, values) {
-  const res = await kFetch3(env, `/records/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ values }) });
+  const res = await kFetch4(env, `/records/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ values }) });
   releaseBody(res);
   if (!res.ok) throw new ProofreadStoreError(`PATCH /records \u2192 ${res.status}`, res.status);
 }
 async function upsertByKey(env, template, key, values) {
-  await ensureTemplate6(env, template);
-  const k = await sha256Hex11(`${template}:${key}`);
+  await ensureTemplate7(env, template);
+  const k = await sha256Hex12(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   if (ids[0]) {
     await patch(env, ids[0], values);
@@ -45793,7 +46238,7 @@ async function upsertByKey(env, template, key, values) {
   return create(env, template, { ...values, k });
 }
 async function getByKey(env, template, key) {
-  const k = await sha256Hex11(`${template}:${key}`);
+  const k = await sha256Hex12(`${template}:${key}`);
   const ids = await idsBy(env, template, "k", k);
   return ids[0] ? getRec(env, ids[0]) : null;
 }
@@ -46006,13 +46451,13 @@ async function editObjection(env, o, input) {
   const values = { claim_b: normalizeClaim(input.claim_b) };
   if (typeof input.reason === "string") values.reason = input.reason.slice(0, 200);
   if (typeof input.source === "string") values.source = input.source.trim().slice(0, 500);
-  await ensureTemplate6(env, T_OBJECTION);
+  await ensureTemplate7(env, T_OBJECTION);
   await patch(env, o.id, values);
   idxCache.delete(o.library);
   return { ...o, claim_b: values.claim_b, reason: values.reason ?? o.reason, source: values.source ?? o.source };
 }
 async function withdrawObjection(env, o) {
-  await ensureTemplate6(env, T_OBJECTION);
+  await ensureTemplate7(env, T_OBJECTION);
   await patch(env, o.id, { status: "withdrawn" });
   const rest = (await listBy(env, T_OBJECTION, "card_key", o.card_key)).map(toObjection).filter((x) => x.id !== o.id && x.status !== "rejected" && x.status !== "withdrawn");
   if (rest.length === 0) await writeIndex2(env, o.library, (s) => {
@@ -46064,7 +46509,7 @@ async function reextractSupplement(env, supplementId, now2 = Date.now()) {
     return { status: "failed", reason: "\u88DC\u5145\u539F\u7A3F\u7F3A\u6B04\u4F4D" };
   }
   const params = new URLSearchParams({ library, page_name: pageName, owner_id: String(knowledgeOwner(env)), limit: "200" });
-  const res = await kFetch3(env, `/entries?${params.toString()}`);
+  const res = await kFetch4(env, `/entries?${params.toString()}`);
   if (!res.ok) {
     releaseBody(res);
     return { status: "failed", reason: `\u8B80\u5361\u5931\u6557 HTTP ${res.status}` };
@@ -46076,7 +46521,7 @@ async function reextractSupplement(env, supplementId, now2 = Date.now()) {
     return { status: "no_match", reason: "\u5361\u4E0A\u5DF2\u627E\u4E0D\u5230\u539F\u6BB5\u843D" };
   }
   const next = hit.content.split(paragraph).join(corrected);
-  const up = await kFetch3(env, `/entries/${encodeURIComponent(hit.id)}`, { method: "PATCH", body: JSON.stringify({ content: next }) });
+  const up = await kFetch4(env, `/entries/${encodeURIComponent(hit.id)}`, { method: "PATCH", body: JSON.stringify({ content: next }) });
   releaseBody(up);
   if (!up.ok) return { status: "failed", reason: `\u6539\u5361\u5931\u6557 HTTP ${up.status}` };
   await mark("done", "\u5DF2\u5C31\u5730\u6539\u5BEB\u8A72\u6BB5", hit.id);
@@ -46149,7 +46594,7 @@ async function digestFor(env, library, now2 = Date.now()) {
 async function recordSignal(env, kind, library, pageName, userId, question, now2 = Date.now()) {
   await create(env, T_SIGNAL, { card_key: cardKeyOf(library, pageName), kind, user_id: userId, question: question.slice(0, 300), created_at: new Date(now2).toISOString() });
 }
-var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS3, ProofreadStoreError, ensured2, str4, idxCache, IDX_TTL_MS;
+var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS4, ProofreadStoreError, ensured3, str4, idxCache, IDX_TTL_MS;
 var init_proofread_store = __esm({
   "cypher-executor/src/lib/proofread-store.ts"() {
     "use strict";
@@ -46167,7 +46612,7 @@ var init_proofread_store = __esm({
     T_SETTING = "proofread_setting";
     T_PROBE = "proofread_probe";
     T_PROBE_DAY = "proofread_probe_day";
-    SLOTS3 = {
+    SLOTS4 = {
       [T_OBJECTION]: ["card_key", "library", "page_name", "paragraph", "paragraph_id", "claim_b", "source", "author_id", "author_name", "created_at", "status", "card_version", "question", "reason", "decided_by", "decided_at", "decision_reason", "source_path", "machine"],
       [T_VOTE]: ["objection_id", "voter_id", "voter_name", "choice", "basis", "quote", "channel", "weight", "created_at"],
       [T_SIGNAL]: ["card_key", "kind", "user_id", "question", "created_at"],
@@ -46187,7 +46632,7 @@ var init_proofread_store = __esm({
       }
       status;
     };
-    ensured2 = /* @__PURE__ */ new Set();
+    ensured3 = /* @__PURE__ */ new Set();
     str4 = (v) => typeof v === "string" ? v : "";
     idxCache = /* @__PURE__ */ new Map();
     IDX_TTL_MS = 2e4;
@@ -47148,17 +47593,17 @@ function sniffImage(bytes) {
   if (bytes.length >= 12 && at(0, [82, 73, 70, 70]) && at(8, [87, 69, 66, 80])) return "image/webp";
   return null;
 }
-async function ensureTemplate7(env) {
-  if (ensured3) return;
+async function ensureTemplate8(env) {
+  if (ensured4) return;
   const got = await kbdbFetch2(env, `/templates/${NOTE_IMAGE_TEMPLATE}`);
   releaseBody(got);
   if (!got.ok) {
-    releaseBody(await kbdbFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name: NOTE_IMAGE_TEMPLATE, slots: SLOTS4 }) }).catch(() => void 0));
+    releaseBody(await kbdbFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name: NOTE_IMAGE_TEMPLATE, slots: SLOTS5 }) }).catch(() => void 0));
   }
-  ensured3 = true;
+  ensured4 = true;
 }
 function resetNoteImageTemplateForTests() {
-  ensured3 = false;
+  ensured4 = false;
 }
 function decodeB64(b642) {
   try {
@@ -47170,7 +47615,7 @@ function decodeB64(b642) {
     return null;
   }
 }
-var portalNoteImagesRouter, NOTE_IMAGE_TEMPLATE, SLOTS4, MAX_IMAGE_BYTES, ALLOWED, ensured3, cleanName;
+var portalNoteImagesRouter, NOTE_IMAGE_TEMPLATE, SLOTS5, MAX_IMAGE_BYTES, ALLOWED, ensured4, cleanName;
 var init_portal_note_images = __esm({
   "cypher-executor/src/routes/portal-note-images.ts"() {
     "use strict";
@@ -47179,10 +47624,10 @@ var init_portal_note_images = __esm({
     init_release_body();
     portalNoteImagesRouter = new Hono2();
     NOTE_IMAGE_TEMPLATE = "note_image";
-    SLOTS4 = ["name", "mime", "data", "size", "author", "created_at"];
+    SLOTS5 = ["name", "mime", "data", "size", "author", "created_at"];
     MAX_IMAGE_BYTES = 8e5;
     ALLOWED = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
-    ensured3 = false;
+    ensured4 = false;
     cleanName = (raw2) => {
       const base = typeof raw2 === "string" ? raw2.split(/[/\\]/).pop() ?? "" : "";
       return base.replace(/[\u0000-\u001f\u007f[\]()<>]/g, "").trim().slice(0, 80);
@@ -47204,7 +47649,7 @@ var init_portal_note_images = __esm({
         const mime = sniffImage(bytes);
         if (!mime || !ALLOWED.has(mime)) return c.json({ error: "\u53EA\u6536 PNG\u3001JPEG\u3001GIF\u3001WebP \u5716\u7247", code: "unsupported_image" }, 415);
         const name = cleanName(b?.name) || "\u5716\u7247";
-        await ensureTemplate7(c.env);
+        await ensureTemplate8(c.env);
         const res = await kbdbFetch2(c.env, "/records", {
           method: "POST",
           body: JSON.stringify({
@@ -47560,16 +48005,16 @@ __export(portal_publish_exports, {
   resetPublishTemplatesForTests: () => resetPublishTemplatesForTests
 });
 async function ensureTemplates(env) {
-  if (ensured4) return;
+  if (ensured5) return;
   for (const [name, slots] of [[PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS], [POLICY_TEMPLATE, ["enabled", "set_by", "set_at"]]]) {
     const got = await kbdbFetch2(env, `/templates/${name}`);
     releaseBody(got);
     if (!got.ok) releaseBody(await kbdbFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name, slots }) }).catch(() => void 0));
   }
-  ensured4 = true;
+  ensured5 = true;
 }
 function resetPublishTemplatesForTests() {
-  ensured4 = false;
+  ensured5 = false;
 }
 async function getRec2(env, id) {
   const res = await kbdbFetch2(env, `/records/${encodeURIComponent(id)}`);
@@ -47660,7 +48105,7 @@ async function readSnapshot(env, code) {
 function htmlResponse(body2, status, extra = {}) {
   return new Response(body2, { status, headers: { ...PUBLIC_PAGE_HEADERS, ...extra } });
 }
-var portalPublishRouter, publicPageRouter, PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS, LIST_SLOTS, HOME_PAGE_SIZE, POLICY_TEMPLATE, POLICY_ID, PUBLIC_CACHE_S, MAX_IMAGE_TOTAL, ensured4, portalOwner;
+var portalPublishRouter, publicPageRouter, PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS, LIST_SLOTS, HOME_PAGE_SIZE, POLICY_TEMPLATE, POLICY_ID, PUBLIC_CACHE_S, MAX_IMAGE_TOTAL, ensured5, portalOwner;
 var init_portal_publish = __esm({
   "cypher-executor/src/routes/portal-publish.ts"() {
     "use strict";
@@ -47683,7 +48128,7 @@ var init_portal_publish = __esm({
     POLICY_ID = "publish_policy";
     PUBLIC_CACHE_S = 60;
     MAX_IMAGE_TOTAL = 9e5;
-    ensured4 = false;
+    ensured5 = false;
     portalOwner = (env) => `${portalTenant(env)}::portal`;
     portalPublishRouter.get(
       "/portal/data/publish/policy",
@@ -49666,7 +50111,13 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
           const result = await runAppAction(c.env, tenant2, appId, action, payload, c.executionCtx, prefetch);
           const rowsAll = kbdbRowsTotal(currentKbdbMarks(), result.timing);
           c.header("Server-Timing", [["iso_age", isoAge], ["auth", authMs], ["sign", signMs], ...result.timing ?? [], ["kbdb_rows_total", rowsAll.read], ["kbdb_wrows_total", rowsAll.written]].map(([n, d]) => `${n};dur=${d}`).join(", ") + ", " + kbdbMarksToTiming(currentKbdbMarks()).join(", "));
-          if (!result.ok) return c.json({ error: result.error }, result.status);
+          if (!result.ok) {
+            if (result.busy) {
+              c.header("Retry-After", KBDB_BUSY_RETRY_AFTER);
+              return c.json({ error: result.error, code: "kbdb_busy", retryable: true }, 503);
+            }
+            return c.json({ error: result.error }, result.status);
+          }
           return c.json({ ok: true, result: result.result });
         }
       })
@@ -50850,6 +51301,7 @@ async function runUsageBrakeNotifyTick(env, log = console.log, logError = consol
 
 // cypher-executor/src/scheduled.ts
 init_rule_upstream_hook();
+init_push_run();
 async function handleScheduled(controller, env, ctx) {
   const now2 = new Date(controller.scheduledTime);
   console.log("[scheduled] tick", now2.toISOString(), "controller.cron=", controller.cron);
@@ -50923,6 +51375,16 @@ async function handleScheduled(controller, env, ctx) {
           if (r.length) console.log("[scheduled] rule-upstream pull", JSON.stringify(r));
         },
         (e) => console.error("[scheduled] rule-upstream pull failed", e)
+      )
+    );
+  }
+  if (now2.getUTCMinutes() % 10 === 7) {
+    ctx.waitUntil(
+      runPushRound(env).then(
+        (r) => {
+          if (!r.skipped) console.log("[scheduled] web-push round", JSON.stringify({ sent: r.sent, gone: r.gone, failed: r.failed }));
+        },
+        (e) => console.error("[scheduled] web-push round failed", e)
       )
     );
   }
@@ -51344,7 +51806,7 @@ async function kbdbFetch3(env, path, init, op) {
   }
 }
 var elapsedOf = /* @__PURE__ */ new WeakMap();
-async function ensureTemplate3(env, spec) {
+async function ensureTemplate5(env, spec) {
   if (ensuredTemplates2.has(spec.name)) return;
   const got = await kbdbFetchBounded(env, `/templates/${encodeURIComponent(spec.name)}`, void 0, "template");
   if (got.ok) {
@@ -51437,14 +51899,14 @@ async function upsertRecord(env, tpl, recordId, owner, values) {
   if (patch2.ok) return;
   if (patch2.status === 400) {
     ensuredTemplates2.delete(tpl.name);
-    await ensureTemplate3(env, tpl);
+    await ensureTemplate5(env, tpl);
     const retry = await kbdbWrite(env, path, patchInit);
     if (retry.ok) return;
     if (retry.status !== 404) throw new AssetStoreUnavailableError("put", `PATCH ${path} \u2192 HTTP ${retry.status}${await bodySnippet(retry)}`, retry.status);
   } else if (patch2.status !== 404) {
     throw new AssetStoreUnavailableError("put", `PATCH ${path} \u2192 HTTP ${patch2.status}${await bodySnippet(patch2)}`, patch2.status);
   }
-  await ensureTemplate3(env, tpl);
+  await ensureTemplate5(env, tpl);
   const created = await kbdbWrite(env, "/records", {
     method: "POST",
     body: JSON.stringify({ template: tpl.name, record_id: recordId, owner_id: owner, values, derived_cell_ids: true })
@@ -51781,7 +52243,7 @@ var KbdbAssetStore = class {
     const ref = classify(this.store, key);
     if (!ref || ref.kind !== "record" || ref.tpl !== "appLean") return;
     try {
-      await ensureTemplate3(this.env, ASSET_TEMPLATES.appLean);
+      await ensureTemplate5(this.env, ASSET_TEMPLATES.appLean);
       const res = await kbdbWrite(this.env, "/records", {
         method: "POST",
         body: JSON.stringify({
@@ -51858,15 +52320,15 @@ init_kbdb_tally();
 // cypher-executor/src/lib/grant-session.ts
 var GRANT_SESSION_HEADER = "x-arcrun-grant-session";
 var GRANT_SESSION_TTL_MS = 30 * 6e4;
-var MAX_ENTRIES = 200;
+var MAX_ENTRIES2 = 200;
 var store = /* @__PURE__ */ new Map();
-async function sha256Hex6(s) {
+async function sha256Hex10(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 function sweep(now2) {
   for (const [k, v] of store) if (v.exp <= now2) store.delete(k);
-  while (store.size > MAX_ENTRIES) {
+  while (store.size > MAX_ENTRIES2) {
     const first = store.keys().next().value;
     if (first === void 0) break;
     store.delete(first);
@@ -51876,19 +52338,19 @@ async function mintGrantSession(token, bearer, now2 = Date.now()) {
   sweep(now2);
   const raw2 = crypto.getRandomValues(new Uint8Array(32));
   const id = [...raw2].map((b) => b.toString(16).padStart(2, "0")).join("");
-  store.set(await sha256Hex6(id), { token, bearerHash: await sha256Hex6(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
+  store.set(await sha256Hex10(id), { token, bearerHash: await sha256Hex10(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
   return id;
 }
 async function lookupGrantSession(id, bearer, now2 = Date.now()) {
   if (!/^[0-9a-f]{64}$/.test(id) || !bearer) return null;
-  const key = await sha256Hex6(id);
+  const key = await sha256Hex10(id);
   const e = store.get(key);
   if (!e) return null;
   if (e.exp <= now2) {
     store.delete(key);
     return null;
   }
-  if (e.bearerHash !== await sha256Hex6(bearer)) return null;
+  if (e.bearerHash !== await sha256Hex10(bearer)) return null;
   return e.token;
 }
 
@@ -52793,7 +53255,7 @@ init_ephemeral_store();
 init_kbdb_transport();
 var PlatformUserStoreError = class extends Error {
 };
-async function kFetch2(env, path, init) {
+async function kFetch3(env, path, init) {
   const { base, headers } = kbdbBase(env);
   try {
     return await kbdbFetchRaw(`${base}${path}`, {
@@ -52804,12 +53266,12 @@ async function kFetch2(env, path, init) {
     throw new PlatformUserStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex9(input) {
+async function sha256Hex11(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 var TEMPLATE = "platform_oauth_user";
-var SLOTS2 = [
+var SLOTS3 = [
   "provider_key_hash",
   "api_key_hash",
   "email",
@@ -52822,11 +53284,11 @@ var SLOTS2 = [
   "revoked"
 ];
 var templateEnsured = false;
-async function ensureTemplate5(env) {
+async function ensureTemplate6(env) {
   if (templateEnsured) return;
-  const got = await kFetch2(env, `/templates/${TEMPLATE}`);
+  const got = await kFetch3(env, `/templates/${TEMPLATE}`);
   if (!got.ok) {
-    await kFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name: TEMPLATE, slots: SLOTS2 }) }).catch(
+    await kFetch3(env, "/templates", { method: "POST", body: JSON.stringify({ name: TEMPLATE, slots: SLOTS3 }) }).catch(
       () => void 0
     );
   }
@@ -52846,32 +53308,32 @@ function toUser(recordId, v) {
   };
 }
 async function findByHash2(env, field, hash) {
-  const res = await kFetch2(env, `/records/by-source/${TEMPLATE}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(hash)}`);
+  const res = await kFetch3(env, `/records/by-source/${TEMPLATE}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(hash)}`);
   if (!res.ok) throw new EphemeralStoreError(`GET /records/by-source(${TEMPLATE}) \u2192 ${res.status}`, res.status);
   const body2 = await res.json().catch(() => null);
   const id = body2?.record_ids?.[0];
   if (!id) return null;
-  const rec = await kFetch2(env, `/records/${encodeURIComponent(id)}`);
+  const rec = await kFetch3(env, `/records/${encodeURIComponent(id)}`);
   if (rec.status === 404) return null;
   if (!rec.ok) throw new EphemeralStoreError(`GET /records/:id(${TEMPLATE}) \u2192 ${rec.status}`, rec.status);
   const recBody = await rec.json().catch(() => null);
   return recBody?.record ?? null;
 }
 async function findPlatformUserByProvider(env, provider, providerId) {
-  const hash = await sha256Hex9(`${provider}:${providerId}`);
+  const hash = await sha256Hex11(`${provider}:${providerId}`);
   const found = await findByHash2(env, "provider_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function findPlatformUserByApiKey(env, apiKey) {
-  const hash = await sha256Hex9(apiKey);
+  const hash = await sha256Hex11(apiKey);
   const found = await findByHash2(env, "api_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function createPlatformUser(env, input) {
-  await ensureTemplate5(env);
+  await ensureTemplate6(env);
   const values = {
-    provider_key_hash: await sha256Hex9(`${input.provider}:${input.provider_id}`),
-    api_key_hash: await sha256Hex9(input.api_key),
+    provider_key_hash: await sha256Hex11(`${input.provider}:${input.provider_id}`),
+    api_key_hash: await sha256Hex11(input.api_key),
     email: input.email,
     display_name: input.display_name,
     avatar_url: input.avatar_url ?? "",
@@ -52881,7 +53343,7 @@ async function createPlatformUser(env, input) {
     created_at: (/* @__PURE__ */ new Date()).toISOString(),
     revoked: "false"
   };
-  const res = await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: TEMPLATE, values }) });
+  const res = await kFetch3(env, "/records", { method: "POST", body: JSON.stringify({ template: TEMPLATE, values }) });
   if (!res.ok) throw new PlatformUserStoreError(`POST /records(${TEMPLATE}) \u2192 ${res.status}`);
   const body2 = await res.json().catch(() => null);
   const recordId = body2?.record?.record_id;
@@ -52894,11 +53356,11 @@ async function updatePlatformUser(env, recordId, patch2) {
   if (patch2.avatar_url !== void 0) values.avatar_url = patch2.avatar_url ?? "";
   if (patch2.api_key !== void 0) {
     values.api_key = patch2.api_key;
-    values.api_key_hash = await sha256Hex9(patch2.api_key);
+    values.api_key_hash = await sha256Hex11(patch2.api_key);
   }
   if (patch2.revoked !== void 0) values.revoked = String(patch2.revoked);
   if (Object.keys(values).length === 0) return;
-  const res = await kFetch2(env, `/records/${encodeURIComponent(recordId)}`, { method: "PATCH", body: JSON.stringify({ values }) });
+  const res = await kFetch3(env, `/records/${encodeURIComponent(recordId)}`, { method: "PATCH", body: JSON.stringify({ values }) });
   if (!res.ok) throw new PlatformUserStoreError(`PATCH /records/${recordId} \u2192 ${res.status}`);
 }
 
@@ -55027,7 +55489,7 @@ function normalizeTier(v) {
   const mapped = typeof v === "string" ? TIER_ALIASES[v.trim()] : void 0;
   return mapped ? { tier: mapped, unclassified: false } : { tier: "collab", unclassified: true };
 }
-function str2(v) {
+function str3(v) {
   return typeof v === "string" ? v.trim() : "";
 }
 function todoToTriageItem(e) {
@@ -55035,12 +55497,12 @@ function todoToTriageItem(e) {
   const { tier, unclassified } = normalizeTier(j?.owner_tier);
   return {
     id: e.id,
-    text: str2(j?.text) || (e.content ?? ""),
+    text: str3(j?.text) || (e.content ?? ""),
     tier,
     unclassified,
-    project: str2(j?.project),
-    source: str2(j?.source),
-    marker: str2(j?.marker),
+    project: str3(j?.project),
+    source: str3(j?.source),
+    marker: str3(j?.marker),
     status: normalizeStatus(j?.status),
     origin: "todo",
     at: e.created_at,
@@ -55049,10 +55511,10 @@ function todoToTriageItem(e) {
 }
 function inboxToTriageItem(e) {
   const j = parseJsonContent(e);
-  const from = str2(j?.from);
+  const from = str3(j?.from);
   return {
     id: e.id,
-    text: str2(j?.text) || (e.content ?? ""),
+    text: str3(j?.text) || (e.content ?? ""),
     tier: "collab",
     unclassified: true,
     project: "",
@@ -55461,6 +55923,134 @@ consoleDashboardRouter.post("/console/triage-check", async (c) => {
 
 // cypher-executor/src/index.ts
 init_portal();
+
+// cypher-executor/src/routes/portal-push.ts
+init_dist();
+init_portal();
+init_push_store();
+init_push_run();
+init_push_events();
+init_web_push();
+var portalPushRouter = new Hono2();
+var PUSH_HOST_SUFFIXES = [".googleapis.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com"];
+function validEndpoint(raw2) {
+  if (typeof raw2 !== "string" || raw2.length > 1e3) return null;
+  try {
+    const u = new URL(raw2);
+    if (u.protocol !== "https:" || u.port) return null;
+    return PUSH_HOST_SUFFIXES.some((s) => u.hostname.endsWith(s)) ? raw2 : null;
+  } catch {
+    return null;
+  }
+}
+var b64u = (v, max) => typeof v === "string" && v.length > 0 && v.length <= max && /^[A-Za-z0-9_-]+$/.test(v) ? v : null;
+portalPushRouter.get(
+  "/portal/push/config",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const keys = await parseVapidKeys(c.env.VAPID_KEYS);
+    if (!keys) return c.json({ enabled: false });
+    const ep = validEndpoint(c.req.query("endpoint"));
+    return c.json({ enabled: true, public_key: keys.publicKey, subscribed: ep ? await hasSubscription(c.env, ep) : false });
+  })
+);
+portalPushRouter.post(
+  "/portal/push/subscribe",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    if (!await parseVapidKeys(c.env.VAPID_KEYS)) return c.json({ error: "\u9019\u53F0\u9084\u6C92\u958B\u901A\u901A\u77E5" }, 409);
+    const body2 = await c.req.json().catch(() => null);
+    const endpoint = validEndpoint(body2?.endpoint);
+    const p256dh = b64u(body2?.keys?.p256dh, 200);
+    const authKey = b64u(body2?.keys?.auth, 100);
+    if (!endpoint || !p256dh || !authKey) return c.json({ error: "\u8A02\u95B1\u8CC7\u6599\u4E0D\u5B8C\u6574\u6216\u4E0D\u662F\u700F\u89BD\u5668\u7684\u63A8\u64AD\u670D\u52D9" }, 400);
+    await saveSubscription(c.env, { user_id: auth.user.recordId, role: audienceOf(auth.user.values.role), endpoint, p256dh, auth: authKey });
+    return c.json({ success: true });
+  })
+);
+portalPushRouter.post(
+  "/portal/push/unsubscribe",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const body2 = await c.req.json().catch(() => null);
+    const endpoint = validEndpoint(body2?.endpoint);
+    if (!endpoint) return c.json({ error: "endpoint \u4E0D\u5408\u6CD5" }, 400);
+    return c.json({ success: true, removed: await deleteSubscription(c.env, endpoint) });
+  })
+);
+portalPushRouter.post(
+  "/portal/push/test",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const keys = await parseVapidKeys(c.env.VAPID_KEYS);
+    if (!keys) return c.json({ error: "\u9019\u53F0\u9084\u6C92\u958B\u901A\u901A\u77E5" }, 409);
+    const body2 = await c.req.json().catch(() => null);
+    const endpoint = validEndpoint(body2?.endpoint);
+    const p256dh = b64u(body2?.p256dh, 200);
+    const authKey = b64u(body2?.auth, 100);
+    if (!endpoint || !p256dh || !authKey) return c.json({ error: "\u8981\u5E36 endpoint\u3001p256dh\u3001auth" }, 400);
+    const { sendWebPush: sendWebPush2 } = await Promise.resolve().then(() => (init_web_push(), web_push_exports));
+    const r = await sendWebPush2({ endpoint, p256dh, auth: authKey }, { title: "\u6E2C\u8A66\u901A\u77E5", body: "\u6536\u5230\u9019\u5247\uFF0C\u901A\u77E5\u5C31\u901A\u4E86\u3002", url: "#/launcher", tag: "arcrun-test", at: Math.floor(Date.now() / 1e3) }, keys, c.env.PUBLIC_BASE_URL || "https://arcrun.dev");
+    return c.json({ success: r.status >= 200 && r.status < 300, push_status: r.status });
+  })
+);
+portalPushRouter.get(
+  "/portal/push/notices",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const aud = audienceOf(auth.user.values.role);
+    const [events, state] = await Promise.all([currentEvents(c.env), readNoticeState(c.env)]);
+    const mine = events.filter((e) => aud === "admin" || !e.admin_only);
+    return c.json({
+      notices: mine.map((e) => ({ key: e.key, level: e.level, text: e.text, url: e.url, pushed: Boolean(state[`${aud}|${e.key}`]), pushed_by: state[`${aud}|${e.key}`]?.by ?? null })),
+      total_act: mine.filter((e) => e.level === "act").length
+    });
+  })
+);
+portalPushRouter.post(
+  "/portal/push/claim",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    const body2 = await c.req.json().catch(() => null);
+    const keys = Array.isArray(body2?.keys) ? body2.keys.filter((k) => typeof k === "string" && k.length > 0 && k.length <= 200).slice(0, 50) : [];
+    if (keys.length === 0) return c.json({ error: "\u8981\u5E36 keys\uFF08\u5F9E GET /portal/push/notices \u62FF\u5230\u7684 key\uFF09" }, 400);
+    const aud = audienceOf(auth.user.values.role);
+    const known = new Set((await currentEvents(c.env)).filter((e) => aud === "admin" || !e.admin_only).map((e) => e.key));
+    const state = await readNoticeState(c.env);
+    const now2 = Math.floor(Date.now() / 1e3);
+    const claimed = [];
+    const already = [];
+    const unknown = [];
+    for (const k of keys) {
+      if (!known.has(k)) {
+        unknown.push(k);
+        continue;
+      }
+      if (state[`${aud}|${k}`]) already.push(k);
+      else {
+        state[`${aud}|${k}`] = { sent: now2, seen: now2, by: "daemon" };
+        claimed.push(k);
+      }
+    }
+    if (claimed.length > 0) await writeNoticeState(c.env, state);
+    return c.json({ claimed, already, unknown });
+  })
+);
+portalPushRouter.post(
+  "/portal/push/run",
+  (c) => run(c, async () => {
+    const auth = await requirePortalUser(c);
+    if (!auth.ok) return auth.res;
+    if (auth.user.values.role !== "admin") return c.json({ error: "\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5" }, 403);
+    return c.json(await runPushRound(c.env));
+  })
+);
 
 // cypher-executor/src/routes/portal-oauth.ts
 init_dist();
@@ -56599,6 +57189,7 @@ app.route("/", kbdbProxyRouter);
 app.route("/", consoleAuthRouter);
 app.route("/", consoleDashboardRouter);
 app.route("/", portalRouter);
+app.route("/", portalPushRouter);
 app.route("/", portalOauthRouter);
 app.route("/", portalActorRouter);
 app.route("/", portalProofreadRouter);

@@ -3690,6 +3690,178 @@ var init_maintenance_quota = __esm({
   }
 });
 
+// kbdb/src/storage/gate.ts
+function clone(v) {
+  try {
+    return structuredClone(v);
+  } catch {
+    return v;
+  }
+}
+function coalesceKey(consistency, sql, params) {
+  if (!consistency) return null;
+  try {
+    return `${consistency}${sql}${JSON.stringify(params ?? [])}`;
+  } catch {
+    return null;
+  }
+}
+function priorityFor(method, path, header) {
+  if (header?.trim().toLowerCase() === "background") return "background";
+  if (header?.trim().toLowerCase() === "interactive") return "interactive";
+  void method;
+  return BACKGROUND_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`)) ? "background" : "interactive";
+}
+var GATE_MAX_ACTIVE, GATE_MAX_BACKGROUND, GATE_MAX_WAIT_MS, GateTimeoutError, FrontGate, sharedGate, InFlightReads, sharedReads, PRIORITY_HEADER, BACKGROUND_PREFIXES;
+var init_gate = __esm({
+  "kbdb/src/storage/gate.ts"() {
+    "use strict";
+    GATE_MAX_ACTIVE = 4;
+    GATE_MAX_BACKGROUND = 1;
+    GATE_MAX_WAIT_MS = 8e3;
+    GateTimeoutError = class extends Error {
+      constructor(waitedMs) {
+        super(`kbdb front-door queue timed out after ${waitedMs}ms\uFF08\u77E5\u8B58\u5EAB\u6B63\u9580\u6392\u968A\u592A\u4E45\uFF09`);
+        this.name = "GateTimeoutError";
+      }
+    };
+    FrontGate = class {
+      active = 0;
+      activeBackground = 0;
+      interactiveQ = [];
+      backgroundQ = [];
+      maxActive;
+      maxBackground;
+      maxWaitMs;
+      /** 量測用：累計有幾句在閘內等過、最長等了多久（毫秒）。 */
+      queued = 0;
+      maxQueuedMs = 0;
+      timedOut = 0;
+      constructor(o = {}) {
+        this.maxActive = Math.max(1, o.maxActive ?? GATE_MAX_ACTIVE);
+        this.maxBackground = Math.max(1, Math.min(this.maxActive, o.maxBackground ?? GATE_MAX_BACKGROUND));
+        this.maxWaitMs = o.maxWaitMs ?? GATE_MAX_WAIT_MS;
+      }
+      get inFlight() {
+        return this.active;
+      }
+      get waiting() {
+        return this.interactiveQ.length + this.backgroundQ.length;
+      }
+      canRun(p) {
+        if (this.active >= this.maxActive) return false;
+        return p === "interactive" || this.activeBackground < this.maxBackground;
+      }
+      start(p) {
+        this.active++;
+        if (p === "background") this.activeBackground++;
+      }
+      done(p) {
+        this.active--;
+        if (p === "background") this.activeBackground--;
+        this.pump();
+      }
+      /** 空出位置就依序放行：先人按的，再背景（背景受自己的上限限制）。 */
+      pump() {
+        for (; ; ) {
+          let w;
+          if (this.interactiveQ.length && this.canRun("interactive")) w = this.interactiveQ.shift();
+          else if (this.backgroundQ.length && this.canRun("background")) w = this.backgroundQ.shift();
+          if (!w) return;
+          if (w.timer !== null) clearTimeout(w.timer);
+          this.start(w.priority);
+          w.grant();
+        }
+      }
+      /** 取得一個名額（等到有位置，或等太久丟 GateTimeoutError）。回傳放掉名額的函式，只會生效一次。 */
+      acquire(priority) {
+        const release = () => {
+          let released = false;
+          return () => {
+            if (!released) {
+              released = true;
+              this.done(priority);
+            }
+          };
+        };
+        if (this.waiting === 0 && this.canRun(priority)) {
+          this.start(priority);
+          return Promise.resolve(release());
+        }
+        this.queued++;
+        const t0 = Date.now();
+        return new Promise((resolve, reject) => {
+          const q = priority === "interactive" ? this.interactiveQ : this.backgroundQ;
+          const w = {
+            priority,
+            grant: () => {
+              this.maxQueuedMs = Math.max(this.maxQueuedMs, Date.now() - t0);
+              resolve(release());
+            },
+            reject,
+            timer: null
+          };
+          w.timer = setTimeout(() => {
+            const i = q.indexOf(w);
+            if (i >= 0) q.splice(i, 1);
+            this.timedOut++;
+            this.maxQueuedMs = Math.max(this.maxQueuedMs, Date.now() - t0);
+            reject(new GateTimeoutError(Date.now() - t0));
+          }, this.maxWaitMs);
+          q.push(w);
+          this.pump();
+        });
+      }
+      /** 排進閘、跑 fn、放掉名額。 */
+      async run(priority, fn) {
+        const release = await this.acquire(priority);
+        try {
+          return await fn();
+        } finally {
+          release();
+        }
+      }
+    };
+    sharedGate = new FrontGate();
+    InFlightReads = class {
+      m = /* @__PURE__ */ new Map();
+      hits = 0;
+      /** 寫入開始：後來才到的讀一律重打。 */
+      invalidate() {
+        this.m.clear();
+      }
+      async share(key, fn) {
+        if (key === null) return fn();
+        const hit = this.m.get(key);
+        if (hit) {
+          this.hits++;
+          return clone(await hit);
+        }
+        const p = fn();
+        this.m.set(key, p);
+        const drop = () => {
+          if (this.m.get(key) === p) this.m.delete(key);
+        };
+        p.then(drop, drop);
+        return p;
+      }
+    };
+    sharedReads = new InFlightReads();
+    PRIORITY_HEADER = "X-Arcrun-Priority";
+    BACKGROUND_PREFIXES = [
+      "/maintenance",
+      "/embed",
+      "/usage-brakes",
+      "/map/recompute",
+      "/graph/canonicalize-entities",
+      "/execution-log/cleanup",
+      "/entries/fts-backfill",
+      "/entries/backfill-library",
+      "/records/field-index"
+    ];
+  }
+});
+
 // kbdb/src/storage/d1.ts
 function metaOf(m) {
   return m ?? {};
@@ -3712,6 +3884,7 @@ async function withReadRetry(fn, o) {
       return await Promise.race([fn(), timeout]);
     } catch (e) {
       last = e;
+      if (e instanceof GateTimeoutError) throw e;
       if (!isTransientD1Error(e) || i === attempts - 1) throw e;
       await sleep(backoff * (i + 1) + Math.floor(Math.random() * backoff));
     } finally {
@@ -3720,33 +3893,58 @@ async function withReadRetry(fn, o) {
   }
   throw last;
 }
-function d1Port(d1, retry = {}) {
+function d1Port(d1, retry = {}, front) {
   if (isSqlPort(d1)) return d1;
   const raw2 = d1;
   const stmt = (sql, params = []) => {
     const s = raw2.prepare(sql);
     return params.length === 0 && typeof s.bind !== "function" ? s : s.bind(...params);
   };
+  const gated = (fn) => front ? () => front.gate.run(front.priority, fn) : fn;
+  const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, ...retry } : retry;
+  const noteWrite = () => {
+    if (front) front.reads.invalidate();
+  };
   const port = {
     [SQL_PORT]: true,
     info: D1_INFO,
     async all(sql, params) {
-      const run = () => stmt(sql, params).all();
-      const r = isReadSql(sql) ? await withReadRetry(run, retry) : await run();
-      return { results: r.results ?? [], meta: metaOf(r.meta) };
+      const run = gated(() => stmt(sql, params).all());
+      if (!isReadSql(sql)) {
+        noteWrite();
+        const r = await run();
+        return { results: r.results ?? [], meta: metaOf(r.meta) };
+      }
+      const go = async () => {
+        const r = await withReadRetry(run, readRetry);
+        return { results: r.results ?? [], meta: metaOf(r.meta) };
+      };
+      return front ? front.reads.share(coalesceKey(front.consistency, sql, params), go) : go();
     },
     first(sql, params) {
-      const run = () => stmt(sql, params).first();
-      return isReadSql(sql) ? withReadRetry(run, retry) : run();
+      const run = gated(() => stmt(sql, params).first());
+      if (!isReadSql(sql)) {
+        noteWrite();
+        return run();
+      }
+      const go = () => withReadRetry(run, readRetry);
+      return front ? front.reads.share(coalesceKey(front.consistency, `first:${sql}`, params), go) : go();
     },
     async run(sql, params) {
-      const r = await stmt(sql, params).run();
+      noteWrite();
+      const r = await gated(() => stmt(sql, params).run())();
       return { meta: metaOf(r.meta) };
     },
     async batch(stmts) {
-      const run = () => raw2.batch(stmts.map((s) => stmt(s.sql, s.params)));
-      const out = stmts.length > 0 && stmts.every((s) => isReadSql(s.sql)) ? await withReadRetry(run, retry) : await run();
-      return out.map((r) => ({ results: r.results ?? [], meta: metaOf(r.meta) }));
+      const run = gated(() => raw2.batch(stmts.map((s) => stmt(s.sql, s.params))));
+      const allReads = stmts.length > 0 && stmts.every((s) => isReadSql(s.sql));
+      if (!allReads) noteWrite();
+      const go = async () => {
+        const out = allReads ? await withReadRetry(run, readRetry) : await run();
+        return out.map((r) => ({ results: r.results ?? [], meta: metaOf(r.meta) }));
+      };
+      if (!front || !allReads) return go();
+      return front.reads.share(coalesceKey(front.consistency, `batch:${stmts.map((s) => s.sql).join("")}`, stmts.map((s) => s.params ?? [])), go);
     }
   };
   return port;
@@ -3759,8 +3957,11 @@ function dbOf(env) {
     );
   }
   if (!env.DB) throw new Error("KBDB_STORAGE=d1 \u4F46\u6C92\u6709 DB \u7D81\u5B9A\uFF1A\u8ACB\u5728 wrangler.toml \u7D81\u5B9A D1\uFF0C\u6216\u6539\u7528 Node \u4E3B\u6A5F\u6A21\u5F0F\u7684 SQLite \u6A94\u5E95\u5EA7\u3002");
+  const f = env.__kbdbFront;
+  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency } : void 0;
   const key = env.DB;
-  if (typeof key !== "object" || key === null) return d1Port(env.DB);
+  if (typeof key !== "object" || key === null) return d1Port(env.DB, {}, front);
+  if (front) return d1Port(env.DB, {}, front);
   let p = cache.get(key);
   if (!p) {
     p = d1Port(env.DB);
@@ -3784,17 +3985,19 @@ function execLogDbOf(env) {
   }
   return p;
 }
-var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, cache;
+var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, D1_FRONT_READ_ATTEMPTS, cache;
 var init_d1 = __esm({
   "kbdb/src/storage/d1.ts"() {
     "use strict";
     init_transient_error();
     init_port();
+    init_gate();
     D1_INFO = { driver: "d1", billing: "metered" };
     D1_READ_TIMEOUT_MS = 1e4;
     D1_READ_ATTEMPTS = 2;
     D1_RETRY_BACKOFF_MS = 150;
     READ_SQL = /^\s*select\b/i;
+    D1_FRONT_READ_ATTEMPTS = 4;
     cache = /* @__PURE__ */ new WeakMap();
   }
 });
@@ -6665,14 +6868,14 @@ var Hono = class _Hono {
     this.getPath = strict ?? true ? options.getPath ?? getPath : getPathNoStrict;
   }
   #clone() {
-    const clone = new _Hono({
+    const clone2 = new _Hono({
       router: this.router,
       getPath: this.getPath
     });
-    clone.errorHandler = this.errorHandler;
-    clone.#notFoundHandler = this.#notFoundHandler;
-    clone.routes = this.routes;
-    return clone;
+    clone2.errorHandler = this.errorHandler;
+    clone2.#notFoundHandler = this.#notFoundHandler;
+    clone2.routes = this.routes;
+    return clone2;
   }
   #notFoundHandler = notFoundHandler;
   // Cannot use `#` because it requires visibility at JavaScript runtime.
@@ -14057,7 +14260,21 @@ var replicaSession = async (c, next) => {
   if (bm) c.res.headers.set(BOOKMARK_HEADER, bm);
 };
 
+// kbdb/src/storage/front-door.ts
+init_gate();
+var frontDoor = async (c, next) => {
+  const env = c.env;
+  const path = new URL(c.req.url).pathname;
+  if (env.__kbdbDb || path === "/" || path === "/health" || !env.DB || typeof env.DB !== "object") return next();
+  const method = c.req.method;
+  const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER));
+  const consistency = isReplicaReadable(method, path) ? sessionArgFor(method, path, c.req.header(BOOKMARK_HEADER)) : void 0;
+  c.env = { ...c.env, __kbdbFront: { priority, ...consistency ? { consistency } : {} } };
+  return next();
+};
+
 // kbdb/src/index.ts
+init_gate();
 var app = new Hono2();
 app.use("*", async (c, next) => {
   const t0 = Date.now();
@@ -14084,6 +14301,7 @@ app.use("*", async (c, next) => {
   return next();
 });
 app.use("*", replicaSession);
+app.use("*", frontDoor);
 app.use("*", speedometer);
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
@@ -14094,7 +14312,7 @@ app.onError((err, c) => {
     return c.json({
       success: false,
       error: "kbdb_busy",
-      reason: /overloaded|too many resources/i.test(err instanceof Error ? err.message : String(err)) ? "d1_overloaded" : "transient",
+      reason: err instanceof GateTimeoutError ? "queue_timeout" : /overloaded|too many resources/i.test(err instanceof Error ? err.message : String(err)) ? "d1_overloaded" : "transient",
       retryable: true,
       message: "\u77E5\u8B58\u5EAB\u7684\u8CC7\u6599\u5EAB\u9019\u4E00\u523B\u592A\u5FD9\uFF0C\u66AB\u6642\u8B80\u5BEB\u4E0D\u5230\u3002\u9019\u4E0D\u662F\u8CC7\u6599\u4E0D\u5B58\u5728\uFF0C\u4E5F\u4E0D\u662F\u767B\u5165\u904E\u671F\uFF1B\u8ACB\u5E7E\u79D2\u5F8C\u518D\u8A66\u3002"
     }, 503);
