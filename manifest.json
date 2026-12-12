@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.423",
- "fingerprint": "a06263427f46b0e8c0033607cb778e18be09c18d4edbfd48ba6dbd7d773a4632",
+ "release": "1.4.425",
+ "fingerprint": "88a4b1106aed7c8e1e0f79f664c5c05d56e738c165aa2c3daf5fbfc5e5ba75e6",
  "built": "2026-12-11",
- "source": "Arcrun@acace62bf947",
+ "source": "Arcrun@7743eea6a767",
  "daemon": {
   "version": "0.18.139",
   "built": "20261208-2210",
@@ -625,7 +625,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2146387,
+   "js_bytes": 2155479,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -638,10 +638,10 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "acace62bf947b2b1f7c78b0df8ae27d2133fe348",
-   "source_content_sha256": "4579e68ea9318509a44677b7b0b85433aa25a112c0fb3dc442e7306b7e52a26b",
-   "sha256": "4579e68ea9318509a44677b7b0b85433aa25a112c0fb3dc442e7306b7e52a26b",
-   "bytes": 2146387
+   "source_commit": "7743eea6a7671ec521828de011d0d3c6c1642246",
+   "source_content_sha256": "fd03db4ddcb9a9d3249bfb8bfc83f8fc5120ee37a6a15a3ea1d07eb9a8fae058",
+   "sha256": "fd03db4ddcb9a9d3249bfb8bfc83f8fc5120ee37a6a15a3ea1d07eb9a8fae058",
+   "bytes": 2155479
   },
   {
    "name": "arcrun-set",
@@ -1428,7 +1428,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2146387,
+   "js_bytes": 2155479,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -1441,8 +1441,8 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "acace62bf947b2b1f7c78b0df8ae27d2133fe348",
-   "source_content_sha256": "4579e68ea9318509a44677b7b0b85433aa25a112c0fb3dc442e7306b7e52a26b",
+   "source_commit": "7743eea6a7671ec521828de011d0d3c6c1642246",
+   "source_content_sha256": "fd03db4ddcb9a9d3249bfb8bfc83f8fc5120ee37a6a15a3ea1d07eb9a8fae058",
    "first_install": true
   },
   {
@@ -2022,9 +2022,9 @@
   }
  ],
  "installer": {
-  "version": "1.0.131"
+  "version": "1.0.132"
  },
  "payload_fingerprint": "565f58d013ff476663c83d136938a38f8ca63dc9f620c330a961fe9f9a572c03",
  "fingerprint_daemon": "0.18.139",
- "fingerprint_apps": "eba166ab9dc648b4cc47a3b5358837b28dc103657863c723659a0c0e56c7db2d"
+ "fingerprint_apps": "89ac5fb9df3a0a1268edb3d2c9cc9d6052be0fba19f172fe0ec0aa34963cd2e6"
 }
