@@ -2823,6 +2823,14 @@ var init_app_portal_reads = __esm({
       { path: "/portal/data/publish", methods: ["GET", "POST"] },
       { path: "/portal/data/publish/policy" },
       { path: "/portal/data/publish/:code/revoke", methods: ["POST"] },
+      { path: "/portal/data/publish/:code/unpublish", methods: ["POST"] },
+      // #644：取消發佈（revoke 的新名）
+      { path: "/portal/data/publish/profile", methods: ["GET", "PUT"] },
+      // #644：作者簡介（公開文章頁與首頁）
+      { path: "/portal/data/doc-actions" },
+      // #644：這份文件上有哪些 App 掛的動作按鈕
+      { path: "/portal/data/doc-actions/:app/:id", methods: ["POST"] },
+      // #644：按下去
       { path: "/portal/admin/publish-policy", methods: ["PUT"] },
       { path: "/portal/data/proofread/feedback", methods: ["POST"] },
       { path: "/portal/data/proofread/objection", methods: ["PATCH", "DELETE"] },
@@ -2835,6 +2843,41 @@ var init_app_portal_reads = __esm({
       { path: "/portal/data/apps/ahub/action", methods: ["POST"], bodyActions: ["ui_read"], routes: ["outline"] }
     ];
     METHODS2 = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+  }
+});
+
+// cypher-executor/src/lib/app-doc-actions.ts
+function validateDocActions(v) {
+  if (v === void 0) return [];
+  if (!Array.isArray(v)) return ["doc_actions \u5FC5\u9808\u662F\u9663\u5217"];
+  const errs = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const e of v) {
+    const o = e;
+    if (!o || typeof o !== "object" || typeof o.id !== "string" || !ID_RE.test(o.id)) {
+      errs.push("doc_actions \u6BCF\u4E00\u9805\u8981\u6709 id\uFF08\u5C0F\u5BEB\u82F1\u6578\u5E95\u7DDA\uFF0C\u958B\u982D\u662F\u5B57\u6BCD\uFF09");
+      continue;
+    }
+    if (seen.has(o.id)) errs.push(`doc_actions \u7684\u300C${o.id}\u300D\u91CD\u8907`);
+    seen.add(o.id);
+    for (const k of ["label", "done_label", "undo_label"]) {
+      const t = o[k];
+      if (t === void 0 && k !== "label") continue;
+      if (typeof t !== "string" || !t.trim() || [...t].length > MAX_LABEL) errs.push(`doc_actions\u300C${o.id}\u300D\u7684 ${k} \u8981\u662F 1\uFF5E${MAX_LABEL} \u5B57\u7684\u6587\u5B57`);
+    }
+    if (!Array.isArray(o.kinds) || o.kinds.length === 0 || !o.kinds.every((k) => DOC_KINDS.includes(k))) errs.push(`doc_actions\u300C${o.id}\u300D\u7684 kinds \u8981\u662F ${DOC_KINDS.join("\uFF0F")} \u5176\u4E2D\u5E7E\u7A2E`);
+    if (!DOC_ACTION_HANDLERS.includes(o.do)) errs.push(`doc_actions\u300C${o.id}\u300D\u7684 do \u53EA\u80FD\u662F ${DOC_ACTION_HANDLERS.join("\uFF0F")}\uFF08\u5F15\u64CE\u8A8D\u5F97\u7684\u8655\u7406\u5668\uFF09`);
+  }
+  return errs;
+}
+var DOC_ACTION_HANDLERS, DOC_KINDS, ID_RE, MAX_LABEL;
+var init_app_doc_actions = __esm({
+  "cypher-executor/src/lib/app-doc-actions.ts"() {
+    "use strict";
+    DOC_ACTION_HANDLERS = ["freeze_publish"];
+    DOC_KINDS = ["note", "card"];
+    ID_RE = /^[a-z][a-z0-9_]{0,30}$/;
+    MAX_LABEL = 20;
   }
 });
 
@@ -2875,18 +2918,18 @@ function normalizeWorkflow(input) {
     return { name, nodes: nodes2, edges: edges2 };
   }
   const flow = Array.isArray(graph.flow) ? graph.flow : [];
-  const ids = /* @__PURE__ */ new Set();
+  const ids2 = /* @__PURE__ */ new Set();
   const edges = [];
   for (const line of flow) {
     const parts = String(line).split(">>").map((s) => s.trim());
     if (parts.length !== 3) continue;
     const [from, label, to] = parts;
-    ids.add(from);
-    ids.add(to);
+    ids2.add(from);
+    ids2.add(to);
     edges.push({ from, to, type: edgeTypeOf(label), ...branchOf(label) ? { branch: branchOf(label) } : {} });
   }
-  for (const k of Object.keys(config)) ids.add(k);
-  const nodes = [...ids].map((id) => {
+  for (const k of Object.keys(config)) ids2.add(k);
+  const nodes = [...ids2].map((id) => {
     const { component, ...data } = config[id] ?? {};
     return { id, component: String(component ?? (id === "input" ? "input" : "")), data };
   });
@@ -3385,16 +3428,16 @@ function item(rule, workflow, nodes, f) {
 function adviceA1(w, ctx) {
   if (w.nodes.some((n) => /^try_catch$/.test(String(n.component)))) return null;
   const hasFail = new Set(w.edges.filter((e) => e.type === "ON_FAIL").map((e) => e.from));
-  const ids = [];
+  const ids2 = [];
   for (const n of w.nodes) {
     const f = ctx.facts.get(n.id);
     if (!f || hasFail.has(n.id)) continue;
-    if (f.req && ctx.isExternal(f) || f.isSend || f.isLlm) ids.push(n.id);
+    if (f.req && ctx.isExternal(f) || f.isSend || f.isLlm) ids2.push(n.id);
   }
-  if (!ids.length) return null;
-  return item("A1", w.name, ids, {
+  if (!ids2.length) return null;
+  return item("A1", w.name, ids2, {
     title: "\u5916\u90E8\u670D\u52D9\u51FA\u72C0\u6CC1\u6642\u6C92\u6709\u4E0B\u4E00\u6B65",
-    message: `${where(w.name)}\u7684 ${nodeList(ids)}\u6703\u547C\u53EB\u5916\u90E8\u670D\u52D9\uFF08\u5BC4\u4FE1\u3001\u767C\u8A0A\u3001AI \u6216\u5225\u4EBA\u7684 API\uFF09\uFF0C\u4F46\u6C92\u6709\u63A5\u300C\u5931\u6557\u6642\u300D\u7684\u8DEF\u3002\u5C0D\u65B9\u6162\u3001\u7576\u6A5F\u6216\u56DE\u932F\u7684\u90A3\u4E00\u6B21\uFF0C\u6574\u652F\u5C31\u5728\u90A3\u4E00\u6B65\u505C\u6389\uFF1A\u4E0D\u6703\u91CD\u8A66\uFF0C\u4E5F\u6C92\u4EBA\u77E5\u9053\u3002`,
+    message: `${where(w.name)}\u7684 ${nodeList(ids2)}\u6703\u547C\u53EB\u5916\u90E8\u670D\u52D9\uFF08\u5BC4\u4FE1\u3001\u767C\u8A0A\u3001AI \u6216\u5225\u4EBA\u7684 API\uFF09\uFF0C\u4F46\u6C92\u6709\u63A5\u300C\u5931\u6557\u6642\u300D\u7684\u8DEF\u3002\u5C0D\u65B9\u6162\u3001\u7576\u6A5F\u6216\u56DE\u932F\u7684\u90A3\u4E00\u6B21\uFF0C\u6574\u652F\u5C31\u5728\u90A3\u4E00\u6B65\u505C\u6389\uFF1A\u4E0D\u6703\u91CD\u8A66\uFF0C\u4E5F\u6C92\u4EBA\u77E5\u9053\u3002`,
     next_action: "\u5728\u90A3\u500B\u7BC0\u9EDE\u52A0\u4E00\u689D\u300C\u5931\u6557\u6642\u300D\uFF08ON_FAIL\uFF09\u7684\u908A\uFF1A\u63A5\u4E00\u500B wait \u7B49\u5E7E\u79D2\u5F8C\u518D\u6253\u4E00\u6B21\uFF0C\u518D\u5931\u6557\u5C31\u767C\u901A\u77E5\u7D66\u81EA\u5DF1\u3002\u6392\u7A0B\u81EA\u5DF1\u8DD1\u7684\u5DE5\u4F5C\u6D41\u6700\u9700\u8981\uFF0C\u56E0\u70BA\u5931\u6557\u6642\u6C92\u4EBA\u5728\u770B\u3002"
   });
 }
@@ -3452,8 +3495,8 @@ function adviceA3(w) {
   const why = [];
   if (fetching.length) why.push(`${nodeList(fetching)}\u5728 code \u88E1\u76F4\u63A5 fetch\uFF08\u6253\u7DB2\u8DEF\uFF09`);
   if (mostlyCode) why.push(`${body2.length} \u500B\u7BC0\u9EDE\u5168\u90E8\u90FD\u662F code`);
-  const ids = [.../* @__PURE__ */ new Set([...fetching, ...mostlyCode ? codeNodes.map((n) => n.id) : []])];
-  return item("A3", w.name, ids, {
+  const ids2 = [.../* @__PURE__ */ new Set([...fetching, ...mostlyCode ? codeNodes.map((n) => n.id) : []])];
+  return item("A3", w.name, ids2, {
     title: "\u6574\u652F\u6D41\u7A0B\u5BEB\u6210\u4E86\u7A0B\u5F0F",
     message: `${where(w.name)}\uFF1A${why.join("\uFF1B")}\u3002\u9019\u6A23\u8868\u9762\u4E0A\u662F\u5DE5\u4F5C\u6D41\u3001\u5BE6\u969B\u662F\u4E00\u652F\u7A0B\u5F0F\u2014\u2014\u6BCF\u4E00\u500B\u5BEB\u9032\u7A0B\u5F0F\u88E1\u7684\u5224\u65B7\u90FD\u6C92\u6709\u88AB\u6E2C\u904E\uFF0C\u51FA\u932F\u6642\u4E5F\u770B\u4E0D\u51FA\u662F\u54EA\u4E00\u6B65\u3002`,
     next_action: "code \u53EA\u7559\u7D66\u300C\u6574\u7406\u8CC7\u6599\u300D\u9019\u7A2E\u5C0F\u4E8B\u3002\u8981\u6253\u5916\u90E8\u670D\u52D9\uFF0C\u6539\u7528 http_request \u52A0 recipe\uFF08\u7F3A\u7684 recipe \u53EF\u4EE5\u81EA\u5DF1\u88DC\uFF09\uFF1B\u8981\u5224\u65B7\uFF0C\u6539\u7528\u689D\u4EF6\u908A\uFF08if_control \u914D ON_TRUE\uFF0FON_FALSE\uFF09\uFF1B\u8981\u8FF4\u5708\uFF0C\u6539\u7528\u300C\u5C0D\u6BCF\u500B\u300D\u3002"
@@ -3474,13 +3517,13 @@ function adviceA4(w) {
     });
   }
   if (!hits.size) return null;
-  const ids = [...hits.keys()];
-  const first = hits.get(ids[0])[0];
-  return item("A4", w.name, ids, {
+  const ids2 = [...hits.keys()];
+  const first = hits.get(ids2[0])[0];
+  return item("A4", w.name, ids2, {
     title: "\u5BEB\u6B7B\u4E86\u770B\u8D77\u4F86\u662F\u6E2C\u8A66\u7528\u7684\u503C",
-    message: `${where(w.name)}\u7684 ${nodeList(ids)}\u88E1\u5BEB\u6B7B\u4E86\u50CF\u662F\u6E2C\u8A66\u7528\u7684\u503C\uFF08\u300C${first.sample}\u300D\u5728\u300C${first.field}\u300D\uFF09\u3002\u4E0A\u7DDA\u5F8C\u4FE1\u6703\u5BC4\u5230\u4E0D\u5B58\u5728\u7684\u5730\u65B9\u3001\u8ACB\u6C42\u6703\u6253\u5230\u6E2C\u8A66\u7DB2\u7AD9\uFF0C\u800C\u4E14\u4E0D\u6703\u5831\u932F\u2014\u2014\u770B\u8D77\u4F86\u6210\u529F\uFF0C\u5176\u5BE6\u6C92\u9001\u5230\u3002`,
+    message: `${where(w.name)}\u7684 ${nodeList(ids2)}\u88E1\u5BEB\u6B7B\u4E86\u50CF\u662F\u6E2C\u8A66\u7528\u7684\u503C\uFF08\u300C${first.sample}\u300D\u5728\u300C${first.field}\u300D\uFF09\u3002\u4E0A\u7DDA\u5F8C\u4FE1\u6703\u5BC4\u5230\u4E0D\u5B58\u5728\u7684\u5730\u65B9\u3001\u8ACB\u6C42\u6703\u6253\u5230\u6E2C\u8A66\u7DB2\u7AD9\uFF0C\u800C\u4E14\u4E0D\u6703\u5831\u932F\u2014\u2014\u770B\u8D77\u4F86\u6210\u529F\uFF0C\u5176\u5BE6\u6C92\u9001\u5230\u3002`,
     next_action: "\u628A\u5B83\u63DB\u6210\u771F\u6B63\u7684\u503C\uFF1B\u6703\u8B8A\u7684\u503C\u6539\u6210\u5F9E\u8F38\u5165\u6216\u8CC7\u6599\u8868\u53D6\uFF08{{input.\u6B04\u4F4D}}\uFF09\uFF0C\u4E0D\u8981\u5BEB\u6B7B\u5728\u7BC0\u9EDE\u88E1\u3002",
-    evidence: Object.fromEntries(ids.slice(0, MAX_NODES_LISTED).map((id) => [id, hits.get(id).slice(0, 3)]))
+    evidence: Object.fromEntries(ids2.slice(0, MAX_NODES_LISTED).map((id) => [id, hits.get(id).slice(0, 3)]))
   });
 }
 function adviceFor(w, ctx) {
@@ -3510,7 +3553,7 @@ var init_advice = __esm({
       else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walkStrings(x, [...path, k], cb);
     };
     where = (workflow) => `\u5DE5\u4F5C\u6D41\u300C${workflow}\u300D`;
-    nodeList = (ids) => ids.slice(0, MAX_NODES_LISTED).map((n) => `\u300C${n}\u300D`).join("\u3001") + (ids.length > MAX_NODES_LISTED ? `\u7B49 ${ids.length} \u500B\u7BC0\u9EDE` : "");
+    nodeList = (ids2) => ids2.slice(0, MAX_NODES_LISTED).map((n) => `\u300C${n}\u300D`).join("\u3001") + (ids2.length > MAX_NODES_LISTED ? `\u7B49 ${ids2.length} \u500B\u7BC0\u9EDE` : "");
     fixPrompt = (a) => `\u8ACB\u5E6B\u6211\u6539${a.app ? `App\u300C${a.app}\u300D` : `\u5DE5\u4F5C\u6D41\u300C${a.workflow}\u300D`}${a.nodes.length ? `\uFF08\u7BC0\u9EDE ${a.nodes.slice(0, MAX_NODES_LISTED).join("\u3001")}\uFF09` : ""}\u3002\u63D0\u9192\uFF1A${a.title}\u3002${a.message} \u6539\u6CD5\uFF1A${a.next_action} \u6539\u5B8C\u518D\u5B58\u4E00\u6B21\u3002`;
     LOCAL_TIME_RE = /\.(getHours|getMinutes|getDay|getDate|getMonth|getFullYear)\s*\(\s*\)|\.toLocale(Date|Time)?String\s*\(([^)]*)\)/g;
     FIND_THEN_FIELD_RE = /\.find\([^)]*\)\s*\.\s*[A-Za-z_]|\.match\([^)]*\)\s*\[\s*\d+\s*\]\s*\.\s*[A-Za-z_]/;
@@ -6218,15 +6261,15 @@ var init_graph_executor_core = __esm({
         const hasIncoming = new Set(graph.edges.map((e) => e.to));
         const sure = /* @__PURE__ */ new Set();
         for (const n of graph.nodes) if (!hasIncoming.has(n.id)) for (const x of sureFrom(n.id, /* @__PURE__ */ new Set())) sure.add(x);
-        const ids = /* @__PURE__ */ new Set();
+        const ids2 = /* @__PURE__ */ new Set();
         for (const n of graph.nodes) {
           if (!sure.has(n.id)) continue;
           const id = n.type === "Component" ? n.componentId : void 0;
           if (!id || RUNTIME_NATIVE_COMPONENT_IDS.has(id)) continue;
           if (id.startsWith("http://") || id.startsWith("https://") || id.startsWith("cmp_")) continue;
-          ids.add(id);
+          ids2.add(id);
         }
-        if (ids.size > 0) this.host.prewarmRecipes(ids);
+        if (ids2.size > 0) this.host.prewarmRecipes(ids2);
       }
       async executeCore(graph, initialContext, outputStore) {
         const trace = [];
@@ -10797,15 +10840,15 @@ var init_lib = __esm({
           });
         }
         if (this._def.catchall instanceof ZodNever) {
-          const unknownKeys = this._def.unknownKeys;
-          if (unknownKeys === "passthrough") {
+          const unknownKeys2 = this._def.unknownKeys;
+          if (unknownKeys2 === "passthrough") {
             for (const key of extraKeys) {
               pairs.push({
                 key: { status: "valid", value: key },
                 value: { status: "valid", value: ctx.data[key] }
               });
             }
-          } else if (unknownKeys === "strict") {
+          } else if (unknownKeys2 === "strict") {
             if (extraKeys.length > 0) {
               addIssueToContext(ctx, {
                 code: ZodIssueCode.unrecognized_keys,
@@ -10813,7 +10856,7 @@ var init_lib = __esm({
               });
               status.dirty();
             }
-          } else if (unknownKeys === "strip") ;
+          } else if (unknownKeys2 === "strip") ;
           else {
             throw new Error(`Internal ZodObject error: invalid unknownKeys value.`);
           }
@@ -13464,10 +13507,16 @@ function rulebookTitle(rb) {
   if (!t) return RULEBOOK_DEFAULT_TITLE;
   return t === LEGACY_FACTORY_TITLE ? FACTORY_BOOK_TITLE : t;
 }
+function unknownKeys(o, allowed, where3) {
+  const extra = Object.keys(o).filter((k) => !allowed.includes(k));
+  if (extra.length === 0) return [];
+  return [`${where3} \u4E0D\u8A8D\u5F97\u300C${extra.join("\u3001")}\u300D\u2014\u2014\u639B\u9032\u77E5\u8B58\u5EAB\u7684\u898F\u7AE0\u53EA\u4EA4\u8CC7\u6599\uFF08\u8A8D\u5F97\u7684\u6B04\u4F4D\uFF1A${allowed.join("\u3001")}\uFF09\uFF1B\u756B\u9762\u53EA\u6709\u77E5\u8B58\u5EAB\u90A3\u4E00\u5957\uFF0C\u5BE6\u4F8B\u4E0D\u80FD\u5E36\u81EA\u5DF1\u7684\u756B\u9762\u3001\u6A23\u5F0F\u6216\u7A0B\u5F0F`];
+}
 function validateRulebook(raw2, workflowNames) {
   const errors = [];
   if (!raw2 || typeof raw2 !== "object" || Array.isArray(raw2)) return ["rulebook \u5FC5\u9808\u662F\u7269\u4EF6"];
   const r = raw2;
+  errors.push(...unknownKeys(r, RULEBOOK_KEYS, "rulebook"));
   if (r.title !== void 0 && (typeof r.title !== "string" || !r.title.trim() || r.title.length > 40)) errors.push("rulebook.title \u5FC5\u9808\u662F 1\uFF5E40 \u5B57\u7684\u5B57\u4E32");
   const portableNames = [];
   if (r.workflows !== void 0) {
@@ -13490,6 +13539,7 @@ function validateRulebook(raw2, workflowNames) {
       return;
     }
     const o = sec;
+    errors.push(...unknownKeys(o, RULEBOOK_SECTION_KEYS, `rulebook.sections[${i}]`));
     if (typeof o.id !== "string" || !SECTION_ID_RE.test(o.id) || o.id.includes("__")) {
       errors.push(`rulebook.sections[${i}].id \u5FC5\u586B\uFF0C\u82F1\u6578\u5B57\uFF0F\u9EDE\uFF0F\u5E95\u7DDA\uFF0F\u9023\u5B57\u865F\uFF08\u226440 \u5B57\uFF09\uFF0C\u4E0D\u53EF\u542B\u5169\u500B\u5E95\u7DDA`);
     } else if (seen.has(o.id)) errors.push(`rulebook.sections[${i}].id\u300C${o.id}\u300D\u91CD\u8907\u4E86`);
@@ -13512,8 +13562,12 @@ function validateRulebook(raw2, workflowNames) {
       errors.push(`rulebook.sections[${i}].description \u5FC5\u9808\u662F 1\uFF5E160 \u5B57\u7684\u5B57\u4E32`);
     }
     if (o.permission !== void 0) errors.push(...validatePermission(o.permission, `rulebook.sections[${i}].permission`));
+    for (const k of ["targets", "globs"]) {
+      if (o[k] !== void 0 && (!Array.isArray(o[k]) || o[k].some((v) => typeof v !== "string"))) errors.push(`rulebook.sections[${i}].${k} \u5FC5\u9808\u662F\u5B57\u4E32\u9663\u5217`);
+    }
     if (o.guard !== void 0) {
       const g = o.guard;
+      if (g && typeof g === "object" && !Array.isArray(g)) errors.push(...unknownKeys(g, RULEBOOK_GUARD_KEYS, `rulebook.sections[${i}].guard`));
       if (!g || typeof g !== "object" || typeof g.workflow !== "string" || !g.workflow.trim()) errors.push(`rulebook.sections[${i}].guard.workflow \u5FC5\u586B`);
       else if (!g.workflow.includes("__") && !knownWorkflows.includes(g.workflow)) {
         errors.push(`rulebook.sections[${i}].guard.workflow\u300C${g.workflow}\u300D\u627E\u4E0D\u5230\u2014\u2014\u8981\u662F\u9019\u500B App \u5BA3\u544A\u7684\u5DE5\u4F5C\u6D41\u4E4B\u4E00\uFF08${knownWorkflows.join("\uFF0F") || "\u9019\u4EFD\u5BA3\u544A\u6C92\u6709\u5DE5\u4F5C\u6D41"}\uFF09`);
@@ -13614,9 +13668,9 @@ function publisherPage(sec) {
   };
 }
 function buildBookRows(publisher, extraIds, effective, edited, pending) {
-  const ids = [...publisher.map((s) => s.id), ...extraIds.filter((x) => !publisher.some((s) => s.id === x))];
+  const ids2 = [...publisher.map((s) => s.id), ...extraIds.filter((x) => !publisher.some((s) => s.id === x))];
   const rows = [];
-  for (const id of ids) {
+  for (const id of ids2) {
     const p = effective[id];
     if (!p) continue;
     rows.push({
@@ -13671,7 +13725,7 @@ function parseRewrite(text, fallbackTitle) {
   if (o.body.length > RULEBOOK_MAX_BODY) return null;
   return { title, body: o.body.trim() };
 }
-var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS, RULEBOOK_SECTION_KINDS, GATE_ARG_OPS, PERMISSION_EFFECTS, PERMISSION_EVENTS;
+var RULEBOOK_DEFAULT_TITLE, LEGACY_FACTORY_TITLE, FACTORY_BOOK_TITLE, RULEBOOK_MAX_SECTIONS, RULEBOOK_MAX_BODY, SECTION_ID_RE, RULEBOOK_DIRECTIONS, RULEBOOK_SECTION_KINDS, GATE_ARG_OPS, PERMISSION_EFFECTS, PERMISSION_EVENTS, RULEBOOK_KEYS, RULEBOOK_SECTION_KEYS, RULEBOOK_GUARD_KEYS;
 var init_app_rulebook = __esm({
   "cypher-executor/src/lib/app-rulebook.ts"() {
     "use strict";
@@ -13701,6 +13755,24 @@ var init_app_rulebook = __esm({
     ];
     PERMISSION_EFFECTS = ["deny", "ask", "allow"];
     PERMISSION_EVENTS = ["pre_ai", "post_ai", "pre_action"];
+    RULEBOOK_KEYS = ["title", "workflows", "sections"];
+    RULEBOOK_SECTION_KEYS = [
+      "id",
+      "chapter",
+      "title",
+      "body",
+      "guard",
+      "permission",
+      "mandatory",
+      "direction",
+      "value",
+      "source",
+      "kind",
+      "description",
+      "targets",
+      "globs"
+    ];
+    RULEBOOK_GUARD_KEYS = ["workflow", "label", "event", "matcher"];
   }
 });
 
@@ -16220,9 +16292,9 @@ async function rejectUpstream(env, tenant2, id, hash) {
   return { ok: true, source: summarizeSource(s) };
 }
 async function pullAllSources(env, tenant2, opts = {}) {
-  const ids = (await readSources(env, tenant2)).items.map((s) => s.id);
+  const ids2 = (await readSources(env, tenant2)).items.map((s) => s.id);
   const out = [];
-  for (const id of ids) {
+  for (const id of ids2) {
     try {
       const r = await refreshSource(env, tenant2, id, { ...opts, auto: true });
       out.push({ id, state: r.ok ? r.state : "error" });
@@ -21165,26 +21237,26 @@ function validateUiSurface(raw2, actions) {
   if (/openUrl|"call"\s*:|functionCall|javascript:|<script|https?:\/\//i.test(text)) {
     errors.push("ui.surface \u4E0D\u53EF\u542B\u51FD\u5F0F\u547C\u53EB\u3001\u7DB2\u5740\u6216\u8173\u672C\uFF08\u53D7\u9650\u5143\u4EF6\u76EE\u9304\u53EA\u6536\u5143\u4EF6\uFF0C\u4E0D\u6536\u51FD\u5F0F\u8207\u4EFB\u610F\u9023\u7D50\uFF09");
   }
-  const ids = /* @__PURE__ */ new Set();
+  const ids2 = /* @__PURE__ */ new Set();
   const comps = s.components;
   for (const [i, c] of comps.entries()) {
     if (!c || typeof c !== "object" || typeof c.id !== "string" || !c.id) {
       errors.push(`ui.surface.components[${i}] \u8981\u6709\u5B57\u4E32 id`);
       continue;
     }
-    if (ids.has(c.id)) errors.push(`ui.surface \u5143\u4EF6 id\u300C${c.id}\u300D\u91CD\u8907`);
-    ids.add(c.id);
+    if (ids2.has(c.id)) errors.push(`ui.surface \u5143\u4EF6 id\u300C${c.id}\u300D\u91CD\u8907`);
+    ids2.add(c.id);
     if (typeof c.component !== "string" || !catalogNames().has(c.component)) {
       errors.push(`ui.surface \u5143\u4EF6\u300C${c.id}\u300D\u7684 component\u300C${String(c.component)}\u300D\u4E0D\u5728\u756B\u9762\u5143\u4EF6\u76EE\u9304\u88E1\uFF08\u53EF\u7528\uFF1A${[...catalogNames()].join("\u3001")}\uFF1Barcrun_list_ui_components \u67E5\uFF09`);
     }
   }
-  if (!ids.has("root")) errors.push("ui.surface \u5FC5\u9808\u6709\u4E00\u500B id \u70BA root \u7684\u5143\u4EF6\uFF08\u756B\u9762\u7684\u6839\uFF09");
+  if (!ids2.has("root")) errors.push("ui.surface \u5FC5\u9808\u6709\u4E00\u500B id \u70BA root \u7684\u5143\u4EF6\uFF08\u756B\u9762\u7684\u6839\uFF09");
   for (const c of comps) {
     if (!c || typeof c.id !== "string") continue;
     const kids = [];
     if (Array.isArray(c.children)) kids.push(...c.children);
     if (typeof c.child === "string") kids.push(c.child);
-    for (const k of kids) if (typeof k === "string" && !ids.has(k)) errors.push(`ui.surface \u5143\u4EF6\u300C${c.id}\u300D\u6307\u5230\u4E0D\u5B58\u5728\u7684\u5B50\u5143\u4EF6\u300C${k}\u300D`);
+    for (const k of kids) if (typeof k === "string" && !ids2.has(k)) errors.push(`ui.surface \u5143\u4EF6\u300C${c.id}\u300D\u6307\u5230\u4E0D\u5B58\u5728\u7684\u5B50\u5143\u4EF6\u300C${k}\u300D`);
     const ev = c.action?.event;
     if (ev) {
       if (typeof ev.name !== "string" || !actions.includes(ev.name)) {
@@ -21942,10 +22014,28 @@ async function sha256Hex2(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function ensureTemplate(env, name, slots) {
+async function ensureTemplate(env, name, slots, growSlots = false) {
   if (ensuredTemplates.has(name)) return;
   const got = await kFetch(env, `/templates/${encodeURIComponent(name)}`);
-  releaseBody(got);
+  if (got.ok && growSlots) {
+    const body2 = await got.json().catch(() => null);
+    const raw2 = body2?.template?.slots_json;
+    let have = [];
+    try {
+      have = Array.isArray(raw2) ? raw2 : JSON.parse(String(raw2 ?? "[]"));
+    } catch {
+      have = [];
+    }
+    const missing = slots.filter((x) => !have.includes(x));
+    if (missing.length > 0 && body2?.template?.id) {
+      releaseBody(await kFetch(env, `/templates/${encodeURIComponent(body2.template.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ slots: [...have, ...missing] })
+      }).catch(() => void 0));
+    }
+  } else {
+    releaseBody(got);
+  }
   if (!got.ok) {
     releaseBody(await kFetch(env, "/templates", {
       method: "POST",
@@ -21987,7 +22077,7 @@ async function deleteRecordById(env, recordId) {
   releaseBody(await kFetch(env, `/records/${encodeURIComponent(recordId)}`, { method: "DELETE" }).catch(() => void 0));
 }
 async function ephemeralPut(env, opts) {
-  await ensureTemplate(env, opts.template, [...opts.slots, opts.hashField, "exp"]);
+  await ensureTemplate(env, opts.template, [...opts.slots, opts.hashField, "exp"], opts.growSlots === true);
   const hash = await sha256Hex2(opts.rawKey);
   const exp = opts.ttlSeconds === null ? "never" : String(Date.now() + opts.ttlSeconds * 1e3);
   const values = { ...opts.values, [opts.hashField]: hash, exp };
@@ -22068,9 +22158,9 @@ async function ephemeralListBy(env, template, field, value, max = 50) {
     return [];
   }
   const body2 = await res.json().catch(() => null);
-  const ids = (body2?.record_ids ?? []).slice(0, max);
+  const ids2 = (body2?.record_ids ?? []).slice(0, max);
   const out = [];
-  for (const id of ids) {
+  for (const id of ids2) {
     const rec = await kFetch(env, `/records/${encodeURIComponent(id)}`);
     if (!rec.ok) {
       releaseBody(rec);
@@ -22446,7 +22536,7 @@ function validateAppDeclaration(raw2) {
     return { ok: false, errors: ["\u5BA3\u544A\u5FC5\u9808\u662F\u4E00\u500B JSON \u7269\u4EF6"] };
   }
   const d = raw2;
-  if (typeof d.id !== "string" || !ID_RE.test(d.id)) {
+  if (typeof d.id !== "string" || !ID_RE2.test(d.id)) {
     errors.push("id \u5FC5\u586B\uFF0C\u4E14\u53EA\u80FD\u662F\u5C0F\u5BEB\u82F1\u6578\u5B57/\u5E95\u7DDA/\u9023\u5B57\u865F\uFF0C\u958B\u982D\u9808\u70BA\u5B57\u6BCD\uFF08\u226464 \u5B57\uFF09");
   }
   if (typeof d.name !== "string" || d.name.trim() === "") {
@@ -22507,6 +22597,7 @@ function validateAppDeclaration(raw2) {
       errors.push("\u9019\u500B App \u6C92\u6709\u81EA\u5DF1\u7684\u9996\u9801\u5716\u793A\u8207\u756B\u9762\uFF1Aentry:'kb'\uFF08\u53EA\u5728\u77E5\u8B58\u5EAB\u88E1\u51FA\u73FE\uFF09\u4E0D\u518D\u653E\u884C\u3002\u4F7F\u7528\u8005\u770B\u5F97\u5230\u7684 App \u4E00\u5F8B\u8981\u6709\u9996\u9801\u5716\u793A\u8207\u756B\u9762\u2014\u2014\u62FF\u6389 entry\uFF0C\u4E26\u88DC\u4E0A ui\uFF08\u756B\u9762\uFF09");
     } else if (hasUi) errors.push("entry \u662F 'kb' \u7684\u5167\u5EFA\u529F\u80FD\u4E0D\u80FD\u518D\u5E36 ui");
   }
+  errors.push(...validateDocActions(d.doc_actions));
   errors.push(...validatePortalReads(d.portal_reads, Array.isArray(d.workflows) ? d.workflows.map((w) => String(w?.name)) : []));
   if (d.access !== void 0 && d.access !== "graph" && d.access !== "admin") errors.push("access \u53EA\u80FD\u5BEB 'graph'\uFF08\u53EA\u7D66\u6709\u6B0A\u9650\u770B\u77E5\u8B58\u7E3D\u5716\u7684\u4EBA\u770B\uFF09\u6216 'admin'\uFF08\u53EA\u7D66\u7BA1\u7406\u54E1\u770B\uFF09\uFF0C\u4E0D\u5BEB\uFF1D\u4EBA\u4EBA\u770B\u5F97\u5230");
   if (d.entry === void 0 && hasRulebook && !hasWorkflows && !hasUi) {
@@ -23391,6 +23482,7 @@ ${securityText(scan)}`],
     ...decl.entry === "kb" && isBuiltinApp(decl.id) ? { entry: "kb" } : {},
     ...decl.access === "graph" || decl.access === "admin" ? { access: decl.access } : {},
     ...decl.portal_reads?.length ? { portal_reads: decl.portal_reads } : {},
+    ...decl.doc_actions?.length ? { doc_actions: decl.doc_actions } : {},
     ...wantedRecipes.length || wantedCreds.length ? { requires: { recipes: wantedRecipes.map((r) => String(r.canonical_id).trim().toLowerCase()), credentials: wantedCreds } } : {},
     ...mcp ? { mcp } : {},
     ...permissions ? { permissions } : {},
@@ -23608,13 +23700,14 @@ function detailApp(app2) {
     ...l.run_action ? { run_action: l.run_action } : {}
   };
 }
-var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES, APP_WIDGET_MAX, APP_WIDGET_HTML_MAX, ID_RE, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, HQ_APP_ID, HQ_APP_NAME, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
+var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES, APP_WIDGET_MAX, APP_WIDGET_HTML_MAX, ID_RE2, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, HQ_APP_ID, HQ_APP_NAME, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
     init_kbdb_busy();
     init_builtin_credentials();
     init_app_portal_reads();
+    init_app_doc_actions();
     init_builtin_ids();
     init_dataflow_graph();
     init_code_node_baseline();
@@ -23645,7 +23738,7 @@ var init_app_system = __esm({
     APP_WIDGET_SIZES = ["1x1", "2x1", "2x2"];
     APP_WIDGET_MAX = 4;
     APP_WIDGET_HTML_MAX = 65536;
-    ID_RE = /^[a-z][a-z0-9_-]{0,63}$/;
+    ID_RE2 = /^[a-z][a-z0-9_-]{0,63}$/;
     SKILL_TEMPLATE = "agent-skill";
     MAX_SKILLS_PER_APP = 50;
     MAX_SKILL_CHARS = 1e5;
@@ -23826,9 +23919,9 @@ async function readBook(env, tenant2, app2) {
   if (!app2.rulebook) return null;
   const layer = layerOf(app2);
   const extra = Object.values(layer.items).filter((i) => i.kind === "page" && i.edited).map((i) => splitPageId(i.id)?.sectionId ?? "").filter(Boolean);
-  const ids = [...app2.rulebook.sections.map((s) => s.id), ...extra];
+  const ids2 = [...app2.rulebook.sections.map((s) => s.id), ...extra];
   const effective = {};
-  await Promise.all(ids.map(async (sid) => {
+  await Promise.all(ids2.map(async (sid) => {
     effective[sid] = await readEffectivePage(env, tenant2, pageId(app2.id, sid), layer);
   }));
   const edited = new Set(Object.values(layer.items).filter((i) => i.kind === "page" && i.edited).map((i) => splitPageId(i.id)?.sectionId ?? ""));
@@ -26675,6 +26768,14 @@ function validateExtractAiConfig(raw2) {
     return { ok: false, error: `recipe \u5FC5\u9808\u662F\u6E05\u55AE\u4E0A\u7684\u63D0\u4F9B\u5546\u4E4B\u4E00\uFF1A${EXTRACT_AI_RECIPE_IDS.join("\u3001")}` };
   }
   const config = { recipe };
+  if (o.wheels && typeof o.wheels === "object") {
+    const w = o.wheels;
+    const wheels = {};
+    if (typeof w.pick === "boolean") wheels.pick = w.pick;
+    if (typeof w.lock === "boolean") wheels.lock = w.lock;
+    if (typeof w.pick_k === "number" && Number.isInteger(w.pick_k) && w.pick_k >= 1 && w.pick_k <= 30) wheels.pick_k = w.pick_k;
+    if (Object.keys(wheels).length > 0) config.wheels = wheels;
+  }
   const model = typeof o.model === "string" ? o.model.trim() : "";
   if (model) config.model = model;
   if (provider.kind === "binding" && model && !/^@(cf|hf)\/[\w.\-/]+$/.test(model)) {
@@ -27223,6 +27324,16 @@ async function listAudit(env, q = {}) {
   const filtered = events.filter((e) => !q.action || e.action === q.action).filter((e) => !who || e.actor_id.toLowerCase() === who || e.actor.toLowerCase().includes(who) || e.target.toLowerCase().includes(who)).sort((a, b) => a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0);
   return { events: filtered, days, truncated_days: truncated.sort().reverse(), unreadable_days: unreadable.sort().reverse() };
 }
+function auditToCsv(events) {
+  const cell = (v) => {
+    const t = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const head = ["\u6642\u9593", "\u8AB0", "\u52D5\u4F5C", "\u5C0D\u8C61", "\u8AAA\u660E"];
+  const lines = [head.map(cell).join(",")];
+  for (const e of events) lines.push([e.ts, e.actor, e.action, e.target, e.detail].map((x) => cell(String(x ?? ""))).join(","));
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
 var AUDIT_TEMPLATE, AUDIT_SLOTS, AUDIT_RETENTION_DAYS, AUDIT_MAX_DAYS, AUDIT_DAY_LIMIT, AUDIT_ACTIONS, dayIndexEnsured;
 var init_portal_audit = __esm({
   "cypher-executor/src/lib/portal-audit.ts"() {
@@ -27277,6 +27388,41 @@ var init_portal_audit = __esm({
       // 管理員在 Portal 決定小幫手修不了的檔要不要通報（inkstone/Arcrun#532）
     ];
     dayIndexEnsured = false;
+  }
+});
+
+// cypher-executor/src/lib/portal-session-device.ts
+function cleanDeviceLabel(s, max = 40) {
+  return String(s ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+function deviceFromUserAgent(ua) {
+  const u = String(ua ?? "");
+  if (!u) return "\u700F\u89BD\u5668";
+  let os = "";
+  if (/iPhone/i.test(u)) os = "iPhone";
+  else if (/iPad/i.test(u)) os = "iPad";
+  else if (/Android/i.test(u)) os = "Android";
+  else if (/Windows/i.test(u)) os = "Windows";
+  else if (/Macintosh|Mac OS X/i.test(u)) os = "Mac";
+  else if (/CrOS/i.test(u)) os = "ChromeOS";
+  else if (/Linux/i.test(u)) os = "Linux";
+  let br = "";
+  if (/Edg\//i.test(u)) br = "Edge";
+  else if (/OPR\/|Opera/i.test(u)) br = "Opera";
+  else if (/Firefox|FxiOS/i.test(u)) br = "Firefox";
+  else if (/CriOS|Chrome\//i.test(u)) br = "Chrome";
+  else if (/Safari\//i.test(u)) br = "Safari";
+  else if (/Arcrun|Electron/i.test(u)) br = "App";
+  const label = [os, br].filter(Boolean).join(" ");
+  return label || "\u700F\u89BD\u5668";
+}
+function deviceFromRedirectHost(host2) {
+  const h = cleanDeviceLabel(host2, 60).toLowerCase().replace(/:\d+$/, "");
+  return h ? `AI \u9023\u7DDA\uFF1A${h}` : "AI \u9023\u7DDA";
+}
+var init_portal_session_device = __esm({
+  "cypher-executor/src/lib/portal-session-device.ts"() {
+    "use strict";
   }
 });
 
@@ -28652,6 +28798,38 @@ var init_catalog = __esm({
           }
         },
         {
+          id: "blog",
+          name: "Blog",
+          icon: "\u270D\uFE0F",
+          summary: "\u628A\u4F60\u7684\u7B46\u8A18\u767C\u4F48\u6210\u516C\u958B\u6587\u7AE0\uFF0C\u4E0D\u7528\u53E6\u5916\u67B6\u7DB2\u7AD9\u3002",
+          author: "Arcrun \u5167\u5EFA",
+          declaration: "declarations/blog.json",
+          intro: {
+            tile: "#B04A2F",
+            icon_path: "M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4",
+            features: [
+              {
+                title: "\u4E00\u9375\u767C\u4F48",
+                text: "\u6253\u958B\u7B46\u8A18\uFF0C\u6309\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\u5C31\u6709\u516C\u958B\u7DB2\u5740\u3002",
+                icon_path: "M12 3v12M7 8l5-5 5 5M5 21h14"
+              },
+              {
+                title: "\u505C\u5728\u6309\u4E0B\u7684\u90A3\u4E00\u523B",
+                text: "\u767C\u4F48\u5F8C\u518D\u6539\u539F\u6587\u4EF6\uFF0C\u516C\u958B\u9801\u4E0D\u6703\u8DDF\u8457\u8B8A\u3002",
+                icon_path: "M6 4h12v16H6zM9 9h6M9 13h4"
+              },
+              {
+                title: "\u96A8\u6642\u53D6\u6D88",
+                text: "\u4E00\u9375\u53D6\u6D88\u767C\u4F48\uFF0C\u7DB2\u5740\u7ACB\u523B\u5931\u6548\u3002",
+                icon_path: "M6 6l12 12M18 6L6 18"
+              }
+            ],
+            news: [
+              "\u7B2C\u4E00\u7248\uFF1A\u628A\u7B46\u8A18\u767C\u4F48\u6210\u516C\u958B\u6587\u7AE0\uFF0C\u6709\u4E3B\u5716\u3001\u4F5C\u8005\u7C21\u4ECB\u3001\u6587\u7AE0\u5217\u8868\u8207\u641C\u5C0B\u5F15\u64CE\u53CB\u5584\u7684\u9801\u9762\u3002"
+            ]
+          }
+        },
+        {
           id: "notes",
           name: "\u7B46\u8A18",
           icon: "\u{1F4DD}",
@@ -28679,7 +28857,7 @@ var init_catalog = __esm({
           id: "global_index",
           name: "\u958B\u5834\u5168\u5C40\u7E3D\u5716",
           icon: "\u{1F9ED}",
-          summary: "\u4E00\u6B21\u5370\u51FA\u73FE\u5728\u6709\u54EA\u4E9B\u7968\u5728\u52D5\u3001\u77E5\u8B58\u5EAB\u88E1\u6709\u4EC0\u9EBC\uFF0C\u958B\u5834\u5148\u770B\u9019\u4EFD\u4E0D\u5FC5\u88AB\u4EBA\u63D0\u9192\u3002",
+          summary: "\u958B\u5DE5\u5148\u770B\u4E00\u773C\uFF1A\u73FE\u5728\u6709\u54EA\u4E9B\u4E8B\u5728\u9032\u884C\u3001\u77E5\u8B58\u5EAB\u88E1\u6709\u4EC0\u9EBC\uFF0C\u4E0D\u5FC5\u7B49\u4EBA\u63D0\u9192\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "../workflows/global_index.app.json"
         },
@@ -28687,7 +28865,7 @@ var init_catalog = __esm({
           id: "kanban",
           name: "\u7968\u5730\u5716",
           icon: "\u{1F5C2}\uFE0F",
-          summary: "\uFF08\u5DF2\u4F75\u5165 AHub\uFF09\u5C08\u6848\u3001\u91CC\u7A0B\u7891\u3001\u7968\u7684\u7D50\u69CB\u8207\u770B\u677F\uFF0C\u4EE5\u53CA\u76EE\u6A19\u6307\u5411\u7684\u9032\u5EA6\uFF0C\u73FE\u5728\u90FD\u5728 AHub \u4E00\u500B\u756B\u9762\u88E1\uFF1B\u5DF2\u88DD\u7684\u6309\u66F4\u65B0\u5C31\u63DB\u6210\u540C\u4E00\u500B\u756B\u9762\uFF0C\u8CC7\u6599\u4E0D\u8B8A\u3002",
+          summary: "\uFF08\u5DF2\u4F75\u5165 AHub\uFF09\u5C08\u6848\u8207\u9032\u5EA6\u7684\u5730\u5716\u3001\u770B\u677F\uFF0C\u73FE\u5728\u90FD\u5728 AHub \u4E00\u500B\u756B\u9762\u88E1\uFF1B\u5DF2\u88DD\u7684\u6309\u66F4\u65B0\u5C31\u63DB\u6210\u540C\u4E00\u500B\u756B\u9762\uFF0C\u8CC7\u6599\u4E0D\u8B8A\u3002",
           retired: true,
           author: "Arcrun \u5167\u5EFA",
           declaration: "../workflows/kanban_ahub.app.json"
@@ -28730,7 +28908,7 @@ var init_catalog = __esm({
           id: "releases",
           name: "\u7248\u672C\u9801",
           icon: "\u{1F3F7}\uFE0F",
-          summary: "\u6253\u958B\u5C31\u770B\u5230\u6BCF\u500B repo \u767C\u4F48\u904E\u54EA\u4E9B\u7248\u672C\u3001\u6BCF\u4E00\u7248\u6539\u4E86\u4EC0\u9EBC\u8207\u9644\u4EF6\uFF0C\u53D6\u4EE3 Gitea \u7684 Releases \u9801\u3002\u9700\u8981\u5148\u5B89\u88DD AHub\u3002",
+          summary: "\u6253\u958B\u5C31\u770B\u5230\u6BCF\u500B\u5C08\u6848\u767C\u4F48\u904E\u54EA\u4E9B\u7248\u672C\u3001\u6BCF\u4E00\u7248\u6539\u4E86\u4EC0\u9EBC\uFF0C\u9644\u4EF6\u4E5F\u5728\u9019\u88E1\u3002\u9700\u8981\u5148\u5B89\u88DD AHub\u3002",
           author: "Arcrun \u5167\u5EFA",
           declaration: "../workflows/releases.app.json"
         },
@@ -30418,9 +30596,9 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.2.3",
-      notes: "1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
-      engine_min: "1.4.390",
+      version: "1.5.0",
+      notes: "1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
+      engine_min: "1.4.431",
       portal_reads: [
         {
           name: "session",
@@ -30479,12 +30657,8 @@ var init_kb = __esm({
           path: "/portal/data/note-images/:id"
         },
         {
-          name: "publish_list",
-          path: "/portal/data/publish"
-        },
-        {
-          name: "publish_policy",
-          path: "/portal/data/publish/policy"
+          name: "doc_actions",
+          path: "/portal/data/doc-actions"
         },
         {
           name: "rules_src_add",
@@ -30552,19 +30726,9 @@ var init_kb = __esm({
           method: "POST"
         },
         {
-          name: "publish_add",
-          path: "/portal/data/publish",
+          name: "doc_action_do",
+          path: "/portal/data/doc-actions/:app/:id",
           method: "POST"
-        },
-        {
-          name: "publish_revoke",
-          path: "/portal/data/publish/:code/revoke",
-          method: "POST"
-        },
-        {
-          name: "publish_policy_set",
-          path: "/portal/admin/publish-policy",
-          method: "PUT"
         },
         {
           name: "proofread_feedback",
@@ -30599,14 +30763,22 @@ var init_kb = __esm({
      \u{1F534} \u5169\u7A2E\u770B\u6CD5\u662F\u540C\u4E00\u4EFD\u8CC7\u6599\uFF0C\u9019\u88E1\u53EA\u6709\u756B\u6CD5\u4E0D\u540C\u3002 */
   #v-kb.on { max-width: none; padding: 0 0 24px; }
   #v-kb > .pagehead { padding-left: 22px; padding-right: 22px; }
-  .kb-top { display: flex; align-items: center; gap: 10px; padding: 12px 22px; flex-wrap: wrap; }
+  /* inkstone/Arcrun#654 \u7B2C\u4E09\u8F2A\uFF1A\u4E00\u689D\u56FA\u5B9A\u4E0D\u6372\u8D70\u7684 nav bar\uFF08icon \u70BA\u4E3B\u3001\u5C11\u6587\u5B57\uFF09\uFF1B\u5DE6\u6B04\u7684 sticky \u63A5\u5728\u5B83\u4E0B\u9762 */
+  #v-kb { --kb-nav-h: 56px; }
+  .kb-top { display: flex; align-items: center; gap: 10px; padding: 8px 22px; flex-wrap: wrap; position: sticky; top: 0; z-index: 30; background: var(--paper, var(--ds-bg, #fff)); border-bottom: 1px solid rgba(var(--ink-rgb),.1); min-height: var(--kb-nav-h); box-sizing: border-box; }
+  .kb-plusw { position: relative; display: inline-flex; }
+  .kb-plus { min-width: 44px; min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .kb-plus[aria-disabled="true"] { opacity: .38; cursor: not-allowed; }
+  .kb-plusmenu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 220px; background: var(--paper-a, #fff); border: 1px solid rgba(var(--ink-rgb),.18); border-radius: 10px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.14); display: flex; flex-direction: column; gap: 2px; }
+  .kb-plusmenu button { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--ink); font-size: 14px; padding: 0 12px; min-height: 44px; border-radius: 8px; cursor: pointer; text-align: left; }
+  .kb-plusmenu button:hover { background: rgba(var(--ink-rgb),.06); }
+  .kb-plusmenu button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
   /* \u5728 App \u756B\u5E03\u88E1\uFF08html.arcrun-frame\uFF09\u5DE6\u53F3\u7559\u767D\u7531\u6BBC\u7D71\u4E00\u7D66\uFF08--ds-gutter\uFF09\uFF0C\u9019\u88E1\u4E0D\u518D\u81EA\u5DF1\u52A0\u4E00\u5C64\uFF08inkstone/Arcrun#619\uFF1A\u684C\u9762\u91CF\u5230 46px\u3001\u624B\u6A5F 30px\uFF09\u3002 */
   html.arcrun-frame .kb-top { padding-left: 0; padding-right: 0; }
   .kb-seg { display: flex; border: 1px solid rgba(var(--ink-rgb),.2); border-radius: 10px; padding: 3px; gap: 2px; background: var(--paper-a); }
-  .kb-seg a { padding: 6px 16px; border-radius: 7px; font-size: 13.5px; text-decoration: none; color: rgba(var(--ink-rgb),.6); min-height: 32px; display: inline-flex; align-items: center; }
+  .kb-seg a { padding: 6px 12px; border-radius: 7px; font-size: 13.5px; text-decoration: none; color: rgba(var(--ink-rgb),.6); min-height: 32px; display: inline-flex; align-items: center; }
   .kb-seg a.on { background: var(--amber); color: var(--ds-on-primary); font-weight: 600; }
   .kb-up { display: none; border: 0; background: none; color: var(--amber); font-size: 15px; padding: 6px 8px; cursor: pointer; min-height: 44px; }
-  .kb-upbtn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; min-height: 44px; font-size: 14px; }
   .kb-note { font-size: 12.5px; color: rgba(var(--ink-rgb),.55); }
   .kb { display: grid; grid-template-columns: 240px 300px minmax(0,1fr); border-top: 1px solid rgba(var(--ink-rgb),.12); min-height: 60vh; }
   .kb[data-mode="river"] { grid-template-columns: 240px minmax(0,1fr); }
@@ -30630,12 +30802,21 @@ var init_kb = __esm({
   /* \u5EAB\u8207\u8CC7\u6599\u593E\u7684\u6A39\u4EA4\u7D66\u5E73\u53F0\u6BBC ArcrunTree\uFF08inkstone/Arcrun#557\uFF09\uFF1A\u6A39\u5217\u6CBF\u7528 .kb-tr\uFF0C\u4E09\u89D2\u5F62\u8207\u76F4\u6B04\u7531\u5143\u4EF6\u756B */
   #kb-rail .tv-row { gap: 0; }
   #kb-rail .tv-tw { width: 26px; height: 32px; font-size: var(--ds-font-m); }
-  #kb-rail .tv-cols { min-height: 0; max-height: 50vh; }
-  #kb-rail { --tv-col-w: 200px; }
+  /* inkstone/Arcrun#654\uFF1A\u5DE6\u6B04\u9802\u5929\u7ACB\u5730\u2014\u2014\u5360\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF08\u4E0D\u662F\u64E0\u5728\u6700\u4E0B\u9762\u4E00\u5C0F\u584A\uFF09\uFF1B\u76F4\u6B04\u5403\u6389\u6A19\u984C\u8207\u641C\u5C0B\u6846\u4EE5\u4E0B\u7684\u5168\u90E8\u9AD8\u5EA6\uFF0C\u6B04\u518D\u591A\u5C31\u5DE6\u53F3\u6ED1 */
+  .kb-rail { position: sticky; top: var(--kb-nav-h); align-self: start; }
+  .kb-railin { display: flex; flex-direction: column; height: calc(100vh - var(--kb-nav-h) - 48px); min-height: 340px; }
+  .kb-railin > * { flex: none; }
+  #kb-tv-libs { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  #kb-tv-libs.tv-columns { overflow: hidden; }
+  #kb-rail .tv-cols { flex: 1 1 auto; min-height: 0; max-height: none; --tv-cols-min: 0; border-radius: 8px; }
+  #kb-rail { --tv-col-w: clamp(150px, 50%, 240px); }   /* \u5DE6\u6B04\u7A84\u6642\u5169\u6B04\u525B\u597D\u653E\u5F97\u4E0B\uFF08\u540D\u5B57\u4E0D\u88AB\u6372\u51FA\u53BB\uFF09\uFF0C\u5BEC\u6642\u6BCF\u6B04\u6700\u591A 240 */
+  .kb-tvlist { padding: 4px 4px 12px; }
+  .kb-tvlist .kb-li { padding: 10px 12px; }
   /* \u76F4\u6B04\u8207 AHub \u540C\u4E00\u7A2E\u884C\u70BA\uFF08\u591A\u6B04\u4E26\u6392\u3001\u4E0D\u9010\u5C64\u4E0B\u947D\uFF09\uFF1A\u5DE6\u6B04\u8981\u653E\u5F97\u4E0B\u4E26\u6392\u7684\u6B04\uFF0C\u684C\u6A5F\u4E09\u6B04\u7248\u9762\u5728\u76F4\u6B04\u756B\u6CD5\u6642\u628A\u5DE6\u6B04\u52A0\u5BEC\uFF08\u53EA\u63DB\u5BEC\u5EA6\uFF0C\u4E0D\u63DB\u884C\u70BA\uFF09 */
   @media (min-width: 1100px) {
-    .kb:has(#kb-rail .tv-columns) { grid-template-columns: 460px 300px minmax(0,1fr); }
-    .kb[data-mode="river"]:has(#kb-rail .tv-columns) { grid-template-columns: 460px minmax(0,1fr); }
+    /* inkstone/Arcrun#654\uFF1A\u76F4\u6B04\u6642\u5DE6\u6B04\u300C\u76E1\u91CF\u5BEC\u3001\u4F46\u95B1\u8B80\u5668\u81F3\u5C11\u7559 480px\u300D\u2014\u2014\u87A2\u5E55\u5920\u5C31\u591A\u7559\u5E7E\u6B04\uFF0C\u4E0D\u5920\u5C31\u5C11\u7559\uFF1B\u64E0\u51FA\u53BB\u7684\u6B04\u9084\u5728\uFF0C\u53EA\u662F\u8981\u5F80\u5DE6\u6ED1 */
+    .kb:has(#kb-rail .tv-columns) { grid-template-columns: minmax(240px,460px) 300px minmax(480px,1fr); }
+    .kb[data-mode="river"]:has(#kb-rail .tv-columns) { grid-template-columns: minmax(240px,460px) minmax(0,1fr); }
   }
   #kb-rail .tv-item .kb-tr { padding-left: 4px; }
   #kb-rail .tv-item.tv-leaf .tv-row, #kb-rail .tv-item .tv-row { min-width: 0; }
@@ -30705,6 +30886,9 @@ var init_kb = __esm({
   .kb-menu button:hover { background: rgba(var(--ink-rgb),.06); }
   .kb-menu button.warn, .kb-panel.warn { color: var(--err, #c0392b); }
   .kb-panel { max-width: 720px; border: 1px solid rgba(var(--ink-rgb),.16); border-radius: 12px; padding: 12px 14px; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; background: var(--well); }
+  .kb-cvs { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .kb-cv { display: inline-flex; gap: 6px; align-items: center; }
+  .kb-cv-th { width: 64px; height: 48px; object-fit: cover; margin: 0; min-height: 0; }
   .kb-panel.warn { border-color: rgba(192,57,43,.4); }
   .kb-panel .row { display: flex; gap: 8px; align-items: center; }
   .kb-panel input[type=text] { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(var(--ink-rgb),.2); background: var(--paper-a); color: var(--ink); min-height: 40px; }
@@ -30795,7 +30979,6 @@ var init_kb = __esm({
   .kb-sync-item { padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(var(--ink-rgb),.12); background: var(--paper-a); display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
   .kb-sync-item .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   @media (max-width: 639px) { .kb-rapp { padding: 4px 12px 24px; } .kb-sync-box { padding: 12px; } .kb-sync-tabs button { flex: 1 1 auto; min-height: 44px; } }
-  .kb-newbtn { margin: 0 0 10px; width: 100%; min-height: 44px; }
   .kb-cm { max-width: 720px; margin-top: 22px; border-top: 1px solid rgba(var(--ink-rgb),.12); padding-top: 12px; }
   .kb-sugmsg { font-size: 13.5px; color: var(--ok); margin: 6px 0; }
   .kb-sugmsg.err { color: #c0392b; }
@@ -30815,20 +30998,67 @@ var init_kb = __esm({
     .kb-read { padding: 16px 16px 40px; }
     .kb-read h1 { font-size: 24px; }
   }
+  /* inkstone/Arcrun#654\uFF1A\u95B1\u8B80\u5668\u300C\u6ED1\u51FA\u300D\u2014\u2014\u5167\u6587\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u5728\u6A39\u8207\u6E05\u55AE\u4E0A\uFF0C\u4E0D\u4F54\u6B04\u4F4D\uFF1B\u300C\u4E26\u6392\u300D\uFF1D\u4E0A\u9762\u7684\u4E09\u6B04\u3002
+     \u5F9E 640px \u8D77\u5C31\u80FD\u7528\uFF08App \u756B\u5E03\u5E38\u5E38\u4E0D\u5230 1100px\uFF0C\u90A3\u6642\u4E26\u6392\u653E\u4E0D\u4E0B\u4E09\u6B04\uFF0C\u53EA\u80FD\u4E00\u6B21\u770B\u4E00\u5C64\uFF1B\u6ED1\u51FA\u53EA\u4F54\u6A39\uFF0B\u6E05\u55AE\u5169\u6B04\u3001\u5167\u6587\u53E6\u5916\u6ED1\u51FA\u4F86\uFF0C\u7A84\u4E00\u9EDE\u4E5F\u770B\u5F97\u5230\u6A39\uFF09\u3002 */
+  .kb-rdclose { display: none; }
+  @media (min-width: 640px) {
+    .kb[data-reader="drawer"][data-mode="dir"] { display: grid; grid-template-columns: minmax(200px,300px) minmax(0,1fr); }
+    .kb[data-reader="drawer"][data-mode="dir"] > .kb-rail, .kb[data-reader="drawer"][data-mode="dir"] > .kb-list { display: block; }
+    .kb[data-reader="drawer"][data-mode="dir"] .kb-up { display: none; }
+    .kb[data-reader="drawer"][data-mode="dir"] > .kb-read { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 30; overflow-y: auto; background: var(--bar-bg, var(--paper-a)); box-shadow: -8px 0 24px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .18s ease-out; padding-top: 52px; }
+    .kb[data-reader="drawer"][data-mode="dir"][data-level="read"] > .kb-read { transform: none; }
+    .kb[data-reader="drawer"][data-mode="dir"] > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; }
+    @media (prefers-reduced-motion: reduce) { .kb[data-reader="drawer"][data-mode="dir"] > .kb-read { transition: none; } }
+  }
+  @media (min-width: 1100px) {
+    .kb[data-reader="drawer"][data-mode="dir"] { grid-template-columns: minmax(240px,460px) minmax(0,1fr); }
+    .kb[data-reader="drawer"][data-mode="dir"]:not(:has(#kb-rail .tv-columns)) { grid-template-columns: 300px minmax(0,1fr); }
+  }
+  /* inkstone/Arcrun#654\uFF1A\u300C\u8996\u5716\u300D\uFF1D\u6A39\u6B04\u5BEC\u5EA6\uFF08data-width\uFF1Arail \u5DE6\u6B04\uFF5Cfull \u5168\u87A2\u5E55\uFF09\xD7 \u7DE8\u8F2F\u5668\uFF08data-reader\uFF1Apane \u5E38\u99D0\uFF5Cdrawer \u6ED1\u51FA\uFF09\u3002
+     \u65B7\u9EDE\u8B93\u4F4D\u7D66\u7528\u6236\u9078\u7684\u8996\u5716\uFF1AApp \u756B\u5E03\u5E38\u5E38\u4E0D\u5230 1100px\uFF08Portal 1280 \u7684\u8996\u7A97\u88E1\u77E5\u8B58\u5EAB\u7D04 831px\uFF09\uFF0C\u6240\u4EE5\u4E0D\u518D\u53EA\u6709 \u22651100px \u624D\u6709\u4E26\u6392\u2014\u2014
+     640px \u8D77\uFF0C\u5DE6\u6B04\u7684\u6A39\u4E00\u76F4\u5728\u3001\u53F3\u908A\u662F\u6E05\u55AE\u6216\u95B1\u8B80\u5668\uFF1B\u5168\u87A2\u5E55\uFF1D\u6A39\u4F54\u6EFF\uFF0C\u6E05\u55AE\u8B8A\u6210\u76F4\u6B04\u6700\u53F3\u908A\u90A3\u4E00\u6B04\uFF08meta\uFF09\u3002 */
+  .kb-vsw { display: inline-flex; }
+  @media (min-width: 640px) and (max-width: 1099px) {
+    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"] { display: grid; grid-template-columns: minmax(200px,300px) minmax(0,1fr); }
+    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"] > .kb-rail { display: block; }
+    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"][data-level="read"] > .kb-list { display: none; }
+    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"]:not([data-level="read"]) > .kb-list { display: block; }
+    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"][data-level="read"] > .kb-read { display: block; }
+  }
+  @media (min-width: 640px) {
+    /* \u5168\u87A2\u5E55\uFF1A\u6E05\u55AE\uFF08meta\uFF09\u5728\u6A39\u88E1\uFF0C\u9019\u88E1\u4E0D\u518D\u6709\u7B2C\u4E8C\u6B04 */
+    #kb.kb[data-width="full"][data-mode="dir"] { display: grid; grid-template-columns: minmax(0,1fr); }
+    #kb.kb[data-width="full"][data-mode="dir"] > .kb-rail { display: block; }
+    #kb.kb[data-width="full"][data-mode="dir"] > .kb-list { display: none; }
+    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"][data-level="read"] { grid-template-columns: minmax(180px,1fr) minmax(min(440px,55%),560px); }
+    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"][data-level="read"] > .kb-read { display: block; }
+    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"]:not([data-level="read"]) > .kb-read { display: none; }
+  }
+  @media (max-width: 639px) {
+    #kb.kb[data-width="full"][data-mode="dir"] > .kb-list { display: none; }
+    #kb.kb[data-width="full"][data-mode="dir"][data-level="list"] > .kb-rail { display: block; }
+  }
   .hide { display: none !important; }
   #v-kb { max-width: none; padding: 0 0 24px; }
 </style>
 
 <div id="v-kb">
-  <div class="kb-top" id="kb-top">
+  <div class="kb-top" id="kb-top" role="toolbar" aria-label="\u77E5\u8B58\u5EAB\u5DE5\u5177\u5217">
     <button type="button" class="kb-up" id="kb-up"><span class="ds-i ds-i-chev-left"></span> \u4E0A\u4E00\u5C64</button>
     <div class="kb-seg" role="tablist" aria-label="\u600E\u9EBC\u770B">
-      <a role="tab" id="kb-m-dir" href="#/app/kb">\u4F9D\u76EE\u9304</a>
-      <a role="tab" id="kb-m-river" href="#/app/kb/r">\u4F9D\u65E5\u671F</a>
+      <a role="tab" id="kb-m-dir" href="#/app/kb" title="\u4F9D\u76EE\u9304" aria-label="\u4F9D\u76EE\u9304"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></a>
+      <a role="tab" id="kb-m-river" href="#/app/kb/r" title="\u4F9D\u65E5\u671F" aria-label="\u4F9D\u65E5\u671F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></a>
     </div>
-    <span class="kb-note" id="kb-note"></span>
+    <span class="kb-plusw">
+      <button type="button" class="btn kb-plus" id="kb-plus" aria-haspopup="menu" aria-expanded="false" aria-label="\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6" title="\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div class="kb-plusmenu hide" id="kb-plusmenu" role="menu" aria-label="\u52A0\u5165\u77E5\u8B58\u6587\u4EF6">
+        <button type="button" role="menuitem" data-kb-plus="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>\u5BEB\u65B0\u7B46\u8A18</span></button>
+        <button type="button" role="menuitem" data-kb-plus="upload" id="kb-plus-up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>\u4E0A\u50B3\u6A94\u6848\uFF08.md\uFF0F.txt\uFF09</span></button>
+      </div>
+    </span>
+    <span class="kb-note" id="kb-note" role="status"></span>
+    <span id="kb-tv-sw" class="kb-vsw"></span>
     <span class="kb-note" id="kb-meta" style="margin-left:auto"></span>
-    <button type="button" class="btn kb-upbtn hide" id="kb-upbtn" aria-label="\u4E0A\u50B3\u6587\u4EF6\uFF08.md\uFF0F.txt\uFF09" title="\u4E0A\u50B3\u6587\u4EF6\uFF08.md\uFF0F.txt\uFF09"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>\u4E0A\u50B3</span></button>
     <input type="file" id="kb-upfile" accept=".md,.txt" multiple style="display:none">
   </div>
   <div class="kb" id="kb" data-mode="dir" data-level="rail">
@@ -30864,8 +31094,7 @@ var init_kb = __esm({
     ['rules_upstream', 'GET', '/portal/data/rules/sources/:id/upstream'],
     ['proofread_state', 'GET', '/portal/data/proofread/state'],
     ['note_image', 'GET', '/portal/data/note-images/:id'],
-    ['publish_list', 'GET', '/portal/data/publish'],
-    ['publish_policy', 'GET', '/portal/data/publish/policy'],
+    ['doc_actions', 'GET', '/portal/data/doc-actions'],
     ['rules_src_add', 'POST', '/portal/data/rules/sources'],
     ['rules_src_del', 'DELETE', '/portal/data/rules/sources/:id'],
     ['rules_src_move', 'POST', '/portal/data/rules/sources/:id/move'],
@@ -30879,9 +31108,7 @@ var init_kb = __esm({
     ['rules_sec_rollback', 'POST', '/portal/data/rules/:app/:sec/rollback'],
     ['note_image_add', 'POST', '/portal/data/note-images'],
     ['upload_add', 'POST', '/portal/data/upload'],
-    ['publish_add', 'POST', '/portal/data/publish'],
-    ['publish_revoke', 'POST', '/portal/data/publish/:code/revoke'],
-    ['publish_policy_set', 'PUT', '/portal/admin/publish-policy'],
+    ['doc_action_do', 'POST', '/portal/data/doc-actions/:app/:id'],
     ['proofread_feedback', 'POST', '/portal/data/proofread/feedback'],
     ['proofread_obj_edit', 'PATCH', '/portal/data/proofread/objection'],
     ['proofread_obj_del', 'DELETE', '/portal/data/proofread/objection'],
@@ -31327,7 +31554,7 @@ var init_kb = __esm({
             rv: { notes: true, cards: true, month: '' }, busy: {},
             tk: {}, tkP: {}, rules: null, rulesFlat: [], rulesBlocked: [], rulesSources: [], rulesTokenOk: false, rulesAdmin: false, rulePages: {}, ruleAsk: {}, ruleUi: {}, ruleExport: null, ruleExportTarget: 'codex', ruleExportMsg: '',
             threads: {}, cm: {}, drafts: {},
-            pub: { pages: null, policy: null, err: '', busy: '', msg: '', panel: '', loading: null } };
+            da: { cat: {}, docs: {}, loading: {}, panel: '', busy: '', msg: '', cover: null, coverFile: null, coverKey: '' } };
   var KB_DIR_LIMIT = 500, KB_DIR_LIMIT_MAX = 999, KB_RIVER_LIMIT = 100;   // 999\uFF1Dlibrary-cards \u7AEF\u9EDE\u7684\u4E0A\u9650\uFF08\u4E09\u4F4D\u6578\uFF09
   function kbGet(url) {
     return fetch(API_BASE + url, { headers: authHeaders() })
@@ -31343,7 +31570,6 @@ var init_kb = __esm({
     else if (segs[0] === 'n') { sel.notes = true; sel.note = segs[1] || ''; sel.explicit = true; }
     else if (segs[0] === 'no' && /^\\d{1,9}$/.test(segs[1] || '')) { sel.notes = true; sel.noteNo = segs[1]; sel.explicit = true; }   // note#N\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B49\u7B46\u8A18\u8B80\u56DE\u4F86\uFF0C\u7528 no \u627E\u5230\u90A3\u4E00\u5247\u518D\u63DB\u6210 #/kb/n/<id>
     else if (segs[0] === 'nf') { sel.notes = true; sel.nfolder = segs.slice(1); sel.explicit = true; }
-    else if (segs[0] === 'p') { sel.pubs = true; sel.explicit = true; }
     else if (segs[0] === 'rs') { sel.rapp = true; sel.explicit = true; }   // \u898F\u7AE0 App \u7684\u756B\u9762\uFF1A\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\u4F86\u6E90\uFF08#501\uFF09
     else if (segs[0] === 'g' && segs[1]) { sel.rule = { app: segs[1], sec: segs[2] || '' }; sel.explicit = true; }
     return { mode: mode, sel: sel };
@@ -31405,8 +31631,8 @@ var init_kb = __esm({
       var libs = K.maps || [];
       if (K.mode === 'dir' && !K.sel.explicit && libs.length) K.sel.lib = libs[0];
       kbRender();
-      var jobs = [kbEnsureNotes().then(function () { if (token === K.token) { kbResolveNoteNo(); kbPendingRestore(); } }), kbEnsureRules(), kbPubLoad(false)];
-      if (K.sel.rule && K.sel.rule.sec && K.sel.rule.sec !== '_log' && K.sel.rule.sec !== '_upstream' && K.sel.rule.sec !== '_sync') jobs.push(kbRuleLoad(K.sel.rule.app, K.sel.rule.sec));
+      var jobs = [kbEnsureNotes().then(function () { if (token === K.token) { kbResolveNoteNo(); kbPendingRestore(); } }), kbEnsureRules()];
+      if (K.sel.rule && K.sel.rule.app !== '_grp' && K.sel.rule.sec && K.sel.rule.sec !== '_log' && K.sel.rule.sec !== '_upstream' && K.sel.rule.sec !== '_sync') jobs.push(kbRuleLoad(K.sel.rule.app, K.sel.rule.sec));
       if (K.sel.rule && K.sel.rule.sec === '_log') jobs.push(kbRuleLogLoad(K.sel.rule.app));
       if (K.sel.rule && K.sel.rule.sec === '_upstream') jobs.push(kbRuleUpstreamLoad(K.sel.rule.app));
       if (K.sel.rule && K.sel.rule.sec === '_sync') jobs.push(kbRuleExportLoad(false));
@@ -31441,18 +31667,38 @@ var init_kb = __esm({
   }
   // \u5EAB\u8207\u8CC7\u6599\u593E\u3001\u6211\u7684\u7B46\u8A18\u8CC7\u6599\u593E\uFF1A\u756B\u6CD5\u4EA4\u7D66\u5E73\u53F0\u6BBC\u7684 ArcrunTree\uFF08\u7E2E\u6392\u4E09\u89D2\u5F62\uFF0F\u76F4\u6B04\uFF0C\u7528\u6236\u81EA\u5DF1\u5207\uFF1B/portal/tree-view.js\uFF0Cinkstone/Arcrun#557\uFF09\u3002
   // \u9019\u88E1\u53EA\u7D44\u7BC0\u9EDE\uFF08\u8CC7\u6599\u6CBF\u7528 kbTree\uFF0FkbNoteTree\uFF0C\u6C92\u6709\u7B2C\u4E8C\u4EFD\uFF09\uFF0C\u4E0D\u81EA\u5DF1\u756B\u6A39\u3002\u5C55\u958B\u7684\u5EAB\u624D\u8B80\u5B83\u7684\u5361\uFF08\u7BC0\u9EDE\u7684 load\uFF09\u3002
-  function kbTvRow(href, name, count, on) {
-    return function () {
-      var d = document.createElement('div');
-      d.className = 'kb-tr' + (on ? ' on' : '');
-      d.innerHTML = '<a href="' + esc(href) + '"><span class="nm">' + esc(name) + '</span>' + kbCount(count) + '</a>';
-      return d;
-    };
+  // \u9019\u662F\u77E5\u8B58\u5EAB\u756B\u300C\u4E00\u5217\u300D\u7684\u552F\u4E00\u4E00\u5957\uFF08#654 \u7B2C\u4E09\u8F2A\uFF09\uFF1A\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u3001\u8CC7\u6599\u593E\u5411\u767B\u8A18\u8655\u4EA4\u7684\u90FD\u53EA\u662F\u8CC7\u6599\uFF08title\uFF0Fcount\uFF0Fhref\uFF0Fbadges\uFF0Fon\u2026\uFF09\uFF0C
+  // \u9019\u4E00\u5217\u7531\u77E5\u8B58\u5EAB\u81EA\u5DF1\u756B\uFF1B\u8A3B\u518A\u65B9\u6C92\u6709\u5730\u65B9\u585E\u756B\u9762\uFF08ArcrunTree.createRegistry \u6703\u64CB row\uFF0Fraw\uFF0Fbody\uFF0Fhtml\uFF09\u3002
+  function kbBadgeHtml(b) {
+    if (!b) return '';
+    if (b.kind === 'lay') return '<span class="kb-lay kb-lay-' + esc(b.variant) + '" title="' + esc(b.title || '') + '">' + esc(b.text) + '</span>';
+    if (b.kind === 'lock') return '<span class="kb-lock">' + esc(b.text) + '</span>';
+    if (b.kind === 'pend') return '<span class="kb-pend">' + esc(b.text) + '</span>';
+    return '';
+  }
+  function kbTvRowOf(n) {
+    var d = document.createElement('div'); d.className = 'kb-tr' + (n.on ? ' on' : '');
+    var dt = n.data || {};
+    var main = '<span class="nm"' + (n.strong ? ' style="font-weight:600"' : '') + '>' + esc(n.title == null ? n.key : n.title) + '</span>' + kbCount(n.count) + (n.badges || []).map(kbBadgeHtml).join('');
+    if (n.sub) main = '<div class="kb-book" style="margin:0;flex:1;min-width:0"><div class="bt">' + esc(n.title) + '</div><div class="bv">' + esc(n.sub) + '</div></div>';
+    if (n.href) {
+      var at = ''; Object.keys(dt.attrs || {}).forEach(function (k) { if (/^(data-|aria-)[a-z-]+$/.test(k)) at += ' ' + k + '="' + esc(dt.attrs[k]) + '"'; });
+      main = '<a' + (dt.wrap ? ' class="kb-rs"' : '') + at + ' href="' + esc(n.href) + '">' + main + '</a>';
+    }
+    d.innerHTML = main;
+    return d;
+  }
+  // \u6392\u5E8F\u7528\u7684\u6642\u9593\uFF08\u6700\u8FD1\u4FEE\u6539\uFF09\uFF1A\u8CC7\u6599\u593E\uFF0F\u5EAB\uFF1D\u5E95\u4E0B\u6700\u65B0\u4E00\u5F35\u5361\u7684\u6642\u9593\uFF08#654\uFF09
+  function kbTvMt(n) {
+    var m = 0;
+    (n.cards || []).forEach(function (c) { var t = Number(c.updated_at) || 0; if (t > m) m = t; });
+    (n.kids || []).forEach(function (k) { var t = kbTvMt(k); if (t > m) m = t; });
+    return m || null;
   }
   function kbTvFolders(lib, node, cur) {
     return node.kids.map(function (k) {
       var on = !K.sel.notes && K.sel.lib === lib && k.path.join('/') === cur.join('/');
-      return { key: kbOpenKey(lib, k.path), title: k.name, data: { lib: lib, path: k.path }, row: kbTvRow(kbHref(['d', lib].concat(k.path)), k.name, k.count, on), kids: kbTvFolders(lib, k, cur) };
+      return { key: kbOpenKey(lib, k.path), title: k.name, sort: { name: k.name, mtime: kbTvMt(k) }, data: { lib: lib, path: k.path }, href: kbHref(['d', lib].concat(k.path)), count: k.count, on: on, kids: kbTvFolders(lib, k, cur) };
     });
   }
   function kbTvMsg(text, err) { return function () { var d = document.createElement('div'); d.className = 'kb-empty' + (err ? ' err' : ''); d.textContent = text; return d; }; }
@@ -31466,7 +31712,7 @@ var init_kb = __esm({
     return rows.filter(function (r) { return r && r.template === 'kb_folder' && r.origin; }).sort(function (a, b) { return a.origin < b.origin ? -1 : a.origin > b.origin ? 1 : 0; }).map(function (r) {
       var segs = String(r.origin).replace(/^kb:\\/\\//, '').split('/').slice(1), name = segs[segs.length - 1] || String(r.origin);
       var path = base.concat([name]), on = !K.sel.notes && K.sel.lib === lib && path.join('/') === cur.join('/');
-      return kbTvTreeVm({ key: kbOpenKey(lib, path), title: name, entryId: r.id, data: { lib: lib, path: path }, row: kbTvRow(kbHref(['d', lib].concat(path)), name, null, on) });
+      return kbTvTreeVm({ key: kbOpenKey(lib, path), title: name, sort: { name: name, mtime: r.updated_at ? Number(r.updated_at) || null : null, ctime: r.created_at ? Number(r.created_at) || null : null }, entryId: r.id, data: { lib: lib, path: path }, href: kbHref(['d', lib].concat(path)), on: on });
     });
   }
   function kbTvTreeVm(vm) {
@@ -31519,7 +31765,7 @@ var init_kb = __esm({
     var cur = kbSelFolder();
     return (K.maps || []).map(function (lib) {
       var L = K.libs[lib], isSel = K.sel.lib === lib && !K.sel.notes;
-      var vm = { key: lib, title: lib, expandable: true, data: { lib: lib, path: [] }, row: kbTvRow(kbHref(['d', lib]), lib, L && !L.err ? L.total : null, isSel && !cur.length) };
+      var vm = { key: lib, title: lib, sort: { name: lib, mtime: L && !L.err ? kbTvMt({ cards: L.cards }) : null }, expandable: true, data: { lib: lib, path: [] }, href: kbHref(['d', lib]), count: L && !L.err ? L.total : null, on: isSel && !cur.length };
       if (!L) {
         if (window.ArcrunTree && window.ArcrunTree.entryLoader) return kbTvTreeVm(vm);
         vm.kids = null;
@@ -31531,22 +31777,131 @@ var init_kb = __esm({
             return kbTvFolders(lib, kbTree(L2.cards), kbSelFolder());
           });
         };
-      } else if (L.err) { vm.kids = []; vm.empty = kbTvMsg(L.err, true); }
+      } else if (L.err) { vm.kids = []; vm.note = L.err; }
       else vm.kids = kbTvFolders(lib, kbTree(L.cards), cur);
       return vm;
     });
+  }
+  function kbTvNoteMt(n) {
+    var m = 0;
+    (n.notes || []).forEach(function (x) { var t = kbNoteMs(x) / 1000; if (t > m) m = t; });
+    (n.kids || []).forEach(function (k) { var t = kbTvNoteMt(k); if (t > m) m = t; });
+    return m || null;
   }
   function kbTvNotes() {
     if (!(K.notes && !K.notesErr)) return [];
     var cur = kbNfolder().join('/');
     function folders(node) {
-      return node.kids.map(function (k) { return { key: 'nf/' + k.path.join('/'), title: k.name, row: kbTvRow(kbHref(['nf'].concat(k.path)), k.name, k.count, K.sel.notes && k.path.join('/') === cur), kids: folders(k) }; });
+      return node.kids.map(function (k) { return { key: 'nf/' + k.path.join('/'), title: k.name, sort: { name: k.name, mtime: kbTvNoteMt(k) }, href: kbHref(['nf'].concat(k.path)), count: k.count, on: !!(K.sel.notes && k.path.join('/') === cur), kids: folders(k) }; });
     }
-    return [{ key: 'notes', title: '\u6211\u7684\u7B46\u8A18', open: true, row: kbTvRow(kbHref(['n']), '\u6211\u7684\u7B46\u8A18', K.notes.length, K.sel.notes && !kbNfolder().length), kids: folders(kbNoteTree(K.notes)) }];
+    return [{ key: 'notes', title: '\u6211\u7684\u7B46\u8A18', sort: { name: '\u6211\u7684\u7B46\u8A18', mtime: kbTvNoteMt(kbNoteTree(K.notes)) }, open: true, expandable: true, href: kbHref(['n']), count: K.notes.length, on: !!(K.sel.notes && !kbNfolder().length), kids: folders(kbNoteTree(K.notes)) }];
+  }
+  // inkstone/Arcrun#654\uFF1A\u898F\u7AE0\u4E5F\u662F\u540C\u4E00\u68F5\u6A39\u4E0A\u7684\u7BC0\u9EDE\uFF08\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u6539\u7531\u767C\u4F48\u7684 App \u81EA\u5DF1\u7BA1\uFF0C#644\uFF09\u3002\u5B83\u5011\u53EA\u4EA4\u8CC7\u6599\uFF08\u540D\u5B57\u3001\u6578\u91CF\u3001\u9023\u7D50\u3001\u5FBD\u7AE0\uFF09\uFF0C\u4E00\u5217\u600E\u9EBC\u756B\u7531 kbTvRowOf \u6C7A\u5B9A\u3002
+  function kbRuleGrpData(key) { var h = kbHref(['g', '_grp', key]); return { href: h, data: { href: h } }; }
+  function kbRuleGrpOn(key) { return !!(K.sel.rule && K.sel.rule.app === '_grp' && K.sel.rule.sec === key); }
+  function kbTvRuleLeaf(key, href, title, on, extra) { return Object.assign({ key: key, title: title, href: href, on: !!on, data: { href: href }, kids: [] }, extra || {}); }
+  function kbTvRules() {
+    var books = K.rules || [];
+    if (!books.length && !(K.rulesSources || []).length) return null;
+    var flat = K.rulesFlat || [], srcs = K.rulesSources || [];
+    var groups = [], idx = {};
+    flat.forEach(function (r) {
+      var ch = r.chapter || '';
+      if (idx[ch] === undefined) { idx[ch] = groups.length; groups.push({ ch: ch, rows: [] }); }
+      groups[idx[ch]].rows.push(r);
+    });
+    var bKey = 'rules/flat', bKids = [];
+    function leaf(r) {
+      var on = K.sel.rule && K.sel.rule.app === r.origin.book_id && K.sel.rule.sec === r.id;
+      var badges = [{ kind: 'lay', variant: r.origin.layer, text: r.origin.layer_label, title: r.origin.layer_label + '\u5C64 \xB7 ' + r.origin.repo }];
+      if (r.mandatory) badges.push({ kind: 'lock', text: '\u5FC5\u5B88' });
+      if (r.pending) badges.push({ kind: 'pend', text: '\u5F85\u6838\u51C6' });
+      var lf = kbTvRuleLeaf('rules/r/' + r.origin.book_id + '/' + r.id, kbHref(['g', r.origin.book_id, r.id]), r.id + ' ' + r.title, !!on, { badges: badges });
+      lf.data.wrap = true;
+      return lf;
+    }
+    groups.forEach(function (g) {
+      if (!g.ch) { g.rows.forEach(function (r) { bKids.push(leaf(r)); }); return; }
+      bKids.push(Object.assign({ key: bKey + '/' + g.ch, title: g.ch, count: g.rows.length, on: kbRuleGrpOn(bKey + '/' + g.ch), open: true, expandable: true, kids: g.rows.map(leaf) }, kbRuleGrpData(bKey + '/' + g.ch)));
+    });
+    books.forEach(function (b) {
+      var onl = K.sel.rule && K.sel.rule.app === b.app_id && K.sel.rule.sec === '_log';
+      bKids.push(kbTvRuleLeaf('rules/log/' + b.app_id, kbHref(['g', b.app_id, '_log']), '\u9644\u9304\u3000' + (books.length > 1 ? b.title + ' ' : '') + '\u4FEE\u8A02\u7D00\u9304', onl));
+    });
+    var sy = kbTvRuleLeaf('rules/sync', kbHref(['g', '_sync', '_sync']), '\u5957\u7528\u5230 AI \u5DE5\u5177', !!(K.sel.rule && K.sel.rule.sec === '_sync'));
+    sy.data.attrs = { 'data-rule-sync-entry': '1' };
+    bKids.push(sy);
+    var book = Object.assign({ key: bKey, title: '\u898F\u7AE0\uFF08\u58D3\u5E73\u5F8C\uFF09', on: kbRuleGrpOn(bKey), sub: flat.length + ' \u689D \xB7 ' + srcs.length + ' \u4EFD\u898F\u7AE0' + (K.rulesBlocked.length ? ' \xB7 ' + K.rulesBlocked.length + ' \u689D\u88AB\u4E0A\u5C64\u64CB\u4E0B' : ''), open: true, expandable: true, kids: bKids }, kbRuleGrpData(bKey));
+    var kids = [book];
+    if (K.rulesBlocked.length) kids.push(Object.assign({ key: 'rules/blocked', title: '\u88AB\u64CB\u4E0B\u7684\u689D\u6587', count: K.rulesBlocked.length, on: kbRuleGrpOn('rules/blocked'), kids: [] }, kbRuleGrpData('rules/blocked')));
+    var mg = kbTvRuleLeaf('rules/manage', '#/app/kb/rs', '\u5230\u898F\u7AE0 App \u7BA1\u7406 \u203A', false);
+    mg.data.attrs = { 'data-rapp-manage': '1', 'aria-label': '\u5230\u898F\u7AE0 App \u7BA1\u7406' };
+    kids.push(mg);
+    return Object.assign({ key: 'rules', title: '\u898F\u7AE0', count: flat.length, on: kbRuleGrpOn('rules'), strong: true, open: true, expandable: true, kids: kids }, kbRuleGrpData('rules'));
+  }
+  function kbTvPathRules() {
+    var r = K.sel.rule; if (!r) return [];
+    var p = ['rules'];
+    if (r.app === '_grp') {   // \u9078\u5230\u7684\u662F\u898F\u7AE0\u7684\u67D0\u4E00\u5C64\uFF08\u898F\u7AE0\uFF0F\u58D3\u5E73\u5F8C\uFF0F\u7AE0\uFF0F\u88AB\u64CB\u4E0B\uFF09\uFF1A\u8DEF\u5F91\uFF1D\u5F9E\u9802\u5C64\u8D70\u5230\u5B83
+      if (r.sec === 'rules') return p;
+      if (r.sec === 'rules/flat' || r.sec === 'rules/blocked') return p.concat([r.sec]);
+      return p.concat(['rules/flat', r.sec]);
+    }
+    if (r.sec === '_sync') return p.concat(['rules/sync']);
+    if (r.sec === '_log') return p.concat(['rules/log/' + r.app]);
+    p.push('rules/flat');
+    var hit = (K.rulesFlat || []).filter(function (x) { return x.origin.book_id === r.app && x.id === r.sec; })[0];
+    if (hit && hit.chapter) p.push('rules/flat/' + hit.chapter);
+    return p.concat(['rules/r/' + r.app + '/' + r.sec]);
+  }
+  // \u6574\u500B\u5DE6\u6B04\u5C31\u662F\u4E00\u68F5\u6A39\uFF1A\u7B46\u8A18\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u90FD\u5411\u540C\u4E00\u500B\u767B\u8A18\u8655\u300C\u8A3B\u518A\u300D\u639B\u9032\u4F86\uFF08ArcrunTree.createRegistry\uFF0C#654\uFF09\uFF0C\u6C92\u6709\u54EA\u4E00\u584A\u662F\u7279\u4F8B\u3002
+  // rank\uFF1D\u9810\u8A2D\u9806\u5E8F\uFF08\u6211\u5011\u7D66\u7684\u5408\u7406\u9806\u5E8F\uFF09\uFF1A\u4F7F\u7528\u8005\u81EA\u5DF1\u7684\u539F\u6587\u5728\u6700\u4E0A\u3001AI \u5BEB\u7684\u5EAB\u5728\u4E2D\u9593\u3001\u898F\u7AE0\uFF08\u7B2C\u4E09\u65B9 App \u501F\u639B\u7684\uFF09\u4E0D\u662F\u6BCF\u5929\u770B\uFF0C\u653E\u6700\u5F8C\uFF1B
+  // \u7528\u6236\u4E4B\u5F8C\u81EA\u5DF1\u6392\uFF08\u540D\u7A31\uFF0F\u6700\u8FD1\u4FEE\u6539\uFF0F\u624B\u62D6\uFF09\u8207\u91D8\u9078\uFF0C\u758A\u5728\u9019\u500B\u9810\u8A2D\u4E0A\u3002
+  var kbReg = null;
+  function kbRegistry() {
+    if (kbReg) return kbReg;
+    kbReg = window.ArcrunTree.createRegistry();
+    kbReg.register({ key: 'notes', title: '\u6211\u7684\u7B46\u8A18', rank: 10, build: kbTvNotes })
+      .register({ key: 'libs', title: '\u5EAB', rank: 50, build: kbTvLibs })
+      .register({ key: 'rules', title: '\u898F\u7AE0', rank: 90, build: kbTvRules });
+    return kbReg;
+  }
+  function kbTvAll() {
+    var roots = kbRegistry().roots();
+    kbTvHostPass(roots);
+    kbTvAttachList(roots);
+    return roots;
+  }
+  // \u5168\u87A2\u5E55\u8996\u5716\uFF1A\u4E2D\u6B04\u7684\u6E05\u55AE\uFF08\u5361\u3001\u8CC7\u6599\u593E\u3001\u7B46\u8A18\uFF09\u4E0D\u53E6\u4F54\u4E00\u6B04\uFF0C\u639B\u5728\u9078\u5230\u7684\u90A3\u500B\u7BC0\u9EDE\u4E0A\uFF1D\u76F4\u6B04\u6700\u53F3\u908A\u90A3\u4E00\u6B04\uFF08meta\uFF09\uFF1BOutline \u5C31\u63A5\u5728\u90A3\u500B\u7BC0\u9EDE\u7684\u5B50\u5C64\u5F8C\u9762
+  // \u767B\u8A18\u9032\u4F86\u7684\u53EA\u6709\u8CC7\u6599\uFF1B\u8981\u300C\u756B\u51FA\u4F86\u300D\u7684\u90E8\u5206\uFF08\u932F\u8AA4\u8AAA\u660E\u3001\u88AB\u64CB\u4E0B\u7684\u689D\u6587\u6E05\u55AE\uFF09\u7531\u77E5\u8B58\u5EAB\u9019\u4E00\u4EFD\u88DC\u4E0A
+  function kbTvHostPass(list) {
+    (list || []).forEach(function (n) {
+      if (n.note) n.empty = kbTvMsg(n.note, true);
+      if (n.key === 'rules/blocked') { n.expandable = true; n.body = function () { var d = document.createElement('div'); d.innerHTML = kbBlockedHtml(); return d; }; }
+      if (n.kids && n.kids.length) kbTvHostPass(n.kids);
+    });
+  }
+  function kbTvAttachList(roots) {
+    if (kbWidthMode !== 'full' || K.mode === 'river' || K.sel.rule) return;
+    var path = kbTvPathAll(), list = roots, node = null;
+    for (var i = 0; i < path.length; i++) {
+      node = null;
+      for (var j = 0; j < list.length; j++) if (!list[j].raw && String(list[j].key) === String(path[i])) { node = list[j]; break; }
+      if (!node) return;
+      list = node.kids || [];
+    }
+    if (!node) return;
+    node.expandable = true;
+    node.body = function () { var d = document.createElement('div'); d.className = 'kb-tvlist'; d.innerHTML = kbListHtml(); return d; };
+  }
+  function kbTvPathAll() {
+    if (K.sel.notes) return kbTvPathNotes();
+    if (K.sel.rule) return kbTvPathRules();
+    return kbTvPathLibs();
   }
   // \u76F4\u6B04\u756B\u6CD5\u7684\u9078\u53D6\u8DEF\u5F91\uFF1D\u76EE\u524D\u9078\u5230\u7684\u4F4D\u7F6E\uFF08\u7DB2\u5740\u6C7A\u5B9A\uFF0C\u4E0D\u662F\u5143\u4EF6\u81EA\u5DF1\u8A18\uFF09
   function kbTvPathLibs() {
-    if (K.sel.notes || K.sel.rule || K.sel.pubs || !K.sel.lib) return [];
+    if (K.sel.notes || K.sel.rule || !K.sel.lib) return [];
     var f = kbSelFolder(), p = [K.sel.lib];
     for (var i = 0; i < f.length; i++) p.push(kbOpenKey(K.sel.lib, f.slice(0, i + 1)));
     return p;
@@ -31574,8 +31929,10 @@ var init_kb = __esm({
   // \u76F4\u6B04\u88E1\u9078\u4E86\u4E00\u5217\uFF1D\u9EDE\u4E86\u5B83\u7684\u540D\u5B57\uFF08\u8D70\u7DB2\u5740\uFF0C\u4E09\u6B04\u8DDF\u8457\u63DB\uFF09
   function kbTvSelect(n) {
     var h = null;
-    if (n.data && n.data.lib) h = kbHref(['d', n.data.lib].concat(n.data.path));
+    if (n.data && n.data.href) h = n.data.href;
+    else if (n.data && n.data.lib) h = kbHref(['d', n.data.lib].concat(n.data.path));
     else if (n.key === 'notes') h = kbHref(['n']);
+    else if (String(n.key).indexOf('rules') === 0) h = kbHref(['g', '_grp', n.key]);   // \u898F\u7AE0\u7684\u8CC7\u6599\u593E\u5C64\uFF1A\u9078\u5230\u5C31\u5728\u53F3\u6B04\u79C0\u5B83\u7684\u5167\u5BB9\uFF08\u8DDF\u7B46\u8A18\u3001Wiki \u4E00\u6A23\uFF0C\u4E0D\u7528\u4E00\u8DEF\u9EDE\u5230\u6587\u4EF6\u624D\u6709\u6771\u897F\uFF09
     else if (n.key.indexOf('nf/') === 0) h = kbHref(['nf'].concat(n.key.slice(3).split('/')));
     if (h && location.hash !== h) location.hash = h;
   }
@@ -31635,15 +31992,20 @@ var init_kb = __esm({
     kbTvs.forEach(function (t) { t.destroy(); }); kbTvs = []; kbTvLib = null;
     var sw = $('kb-tv-sw');
     if (!window.ArcrunTree) { if ($('kb-tv-libs')) $('kb-tv-libs').innerHTML = '<div class="kb-empty err">\u6A39\u7684\u756B\u9762\u5143\u4EF6\u6C92\u8F09\u5165 \xB7 \u8ACB\u91CD\u6574</div>'; return; }
-    if (sw) sw.appendChild(window.ArcrunTree.switcher());
-    var common = { twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
+    if (sw) { sw.replaceChildren(); sw.appendChild(window.ArcrunTree.viewSwitcher({ order: 'kb' })); }
+    if (!kbReaderOn) {
+      kbReaderOn = true;
+      kbReaderMode = window.ArcrunTree.getReader(); kbWidthMode = window.ArcrunTree.getWidth();   // \u5148\u62FF\u73FE\u5728\u7684\u503C\uFF0C\u4E0B\u9762\u8A02\u95B1\u6642\u7B2C\u4E00\u6B21\u901A\u77E5\u5C31\u4E0D\u7B97\u300C\u63DB\u4E86\u300D
+      window.ArcrunTree.onReader(function (m) { var was = kbReaderMode; kbReaderMode = m; if (was !== m && $('kb')) kbReaderChrome(); });
+      window.ArcrunTree.onWidth(function (m) { var was = kbWidthMode; kbWidthMode = m; if (was !== m && $('kb')) kbRender(); });   // \u6A39\u6B04\u5BEC\u5EA6\u63DB\u4E86\uFF1A\u6E05\u55AE\u639B\u9032\u6A39\u6216\u56DE\u5230\u4E2D\u6B04\uFF0C\u6574\u500B\u756B\u9762\u91CD\u756B
+    }
+    var common = { order: 'kb', rowOf: kbTvRowOf, zoomFollow: true, twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
       spin: function () { var d = document.createElement('div'); d.className = 'kb-empty'; d.textContent = '\u8F09\u5165\u4E2D\u2026'; return d; },
       err: function (e, retry) { var d = document.createElement('div'); d.className = 'kb-empty err'; d.textContent = '\u6C92\u8B80\u5230\uFF1A' + ((e && e.message) || e) + ' '; var b = document.createElement('button'); b.type = 'button'; b.className = 'btn3'; b.textContent = '\u518D\u8A66\u4E00\u6B21'; b.onclick = retry; d.appendChild(b); return d; } };
-    var nb = $('kb-tv-notes'), lb = $('kb-tv-libs');
+    var lb = $('kb-tv-libs');
     var sr = $('kb-tv-sr'); if (sr) sr.appendChild(kbSearchEl());   // \u540C\u4E00\u500B\u641C\u5C0B\u6846 DOM\uFF0C\u6BCF\u6B21\u91CD\u756B\u653E\u56DE\u53BB\uFF08\u8F38\u5165\u8207\u72C0\u614B\u5217\u4E0D\u88AB\u6D17\u6389\uFF09
-    if (nb) kbTvs.push(window.ArcrunTree.mount(nb, Object.assign({ roots: kbTvNotes(), path: kbTvPathNotes() }, common)));
     if (lb) {
-      kbTvLib = window.ArcrunTree.mount(lb, Object.assign({ roots: kbTvLibs(), path: kbTvPathLibs() }, common));
+      kbTvLib = window.ArcrunTree.mount(lb, Object.assign({ roots: kbTvAll(), path: kbTvPathAll() }, common));
       kbTvs.push(kbTvLib);
       // \u5F9E\u641C\u5C0B\u9032\u4F86\u3001\u7DB2\u5740\u63DB\u4E86\u3001\u6574\u500B\u756B\u9762\u91CD\u756B\uFF1A\u65B0\u7684\u9019\u4E00\u68F5\u518D\u5B9A\u4F4D\u4E00\u6B21\uFF08\u5C55\u958B\uFF0F\u6A19\u4EAE\uFF0F\u6372\u52D5\uFF09\uFF0C\u518D\u628A\u4E2D\u6B04\u90A3\u5F35\u5361\u4E5F\u6372\u9032\u8996\u91CE
       var rk = kbRevealKeys, first = !!rk;
@@ -31667,15 +32029,12 @@ var init_kb = __esm({
   }
   function kbRailHtml() {
     if (K.mode === 'river') return kbRiverRailHtml();
-    var out = (K.notes && !K.notesErr ? '<button type="button" class="btn kb-newbtn" data-kb-new="dir">\uFF0B \u5BEB\u7B46\u8A18</button>' : '') + '<div class="kb-sech kb-sech-sw">\u6211\u7684\u5EAB<span id="kb-tv-sw"></span></div>';
+    var out = '<div class="kb-railin">' + '<div class="kb-sech">\u6211\u7684\u5EAB</div>';
     out += '<div id="kb-tv-sr" class="kb-sr"></div>';
-    out += '<div id="kb-tv-notes"></div>';
-    out += '<div class="kb-tr' + (K.sel.pubs ? ' on' : '') + '"><span class="tg"></span><a href="' + esc(kbHref(['p'])) + '"><span class="nm">\u6211\u767C\u4F48\u904E\u7684</span>' + kbCount(K.pub.pages ? K.pub.pages.length : null) + '</a></div>';
-    out += kbRuleRailHtml();
     if (K.mapErr) out += '<div class="kb-empty err">' + esc(K.mapErr) + '</div>';
     else if (K.maps === null) out += '<div class="kb-empty">\u8F09\u5165\u4E2D\u2026</div>';
     else if (!K.maps.length) out += '<div class="kb-empty">' + esc(K.mapNote || '\u9084\u6C92\u6709\u5EAB') + '</div>';
-    return out + '<div id="kb-tv-libs"></div>';
+    return out + '<div id="kb-tv-libs"></div></div>';
   }
   function kbCardRow(lib, c, on) {
     return '<a class="kb-li' + (on ? ' on' : '') + '" href="' + esc(kbHref(['c', lib, c.page_name])) + '">' +
@@ -31683,7 +32042,7 @@ var init_kb = __esm({
       (c.gloss ? '<div class="gl">' + esc(c.gloss) + '</div>' : '') + '</a>';
   }
   function kbListHtml() {
-    if (K.mode === 'river' || K.sel.rule || K.sel.pubs) return '';
+    if (K.mode === 'river' || K.sel.rule) return '';
     if (K.sel.notes) {
       if (K.notesErr) return '<div class="kb-empty">' + esc(K.notesErr) + '</div>';
       if (!K.notes) return '<div class="kb-empty">\u8F09\u5165\u4E2D\u2026</div>';
@@ -31694,7 +32053,7 @@ var init_kb = __esm({
         return '<a class="kb-li' + (K.sel.note === n.record_id ? ' on' : '') + '" href="' + esc(kbHref(['n', n.record_id])) + '"><div class="tt"><span class="kb-tg n">\u7B46\u8A18</span><b>' + esc(kbNoteTitle(n.content)) + '</b></div>' +
           '<div class="gl">' + esc(n.date || kbDayKey(kbNoteMs(n))) + (n.replies && n.replies.length ? ' \xB7 \u7559\u8A00 ' + n.replies.length : '') + '</div></a>';
       }).join('');
-      return '<div class="kb-h"><h2>' + esc(cur.length ? cur[cur.length - 1] : '\u6211\u7684\u7B46\u8A18') + '</h2><button type="button" class="btn3" data-kb-new="dir" style="margin-left:auto">\uFF0B \u5BEB\u7B46\u8A18</button><span class="kb-note">' + (cur.length ? '\u6211\u7684\u7B46\u8A18 / ' + esc(cur.join(' / ')) + ' \xB7 ' : '') + node.count + ' \u5247</span></div>' + (rows || '<div class="kb-empty">\u9019\u88E1\u9084\u6C92\u6709\u7B46\u8A18</div>');
+      return '<div class="kb-h"><h2>' + esc(cur.length ? cur[cur.length - 1] : '\u6211\u7684\u7B46\u8A18') + '</h2><span class="kb-note" style="margin-left:auto">' + (cur.length ? '\u6211\u7684\u7B46\u8A18 / ' + esc(cur.join(' / ')) + ' \xB7 ' : '') + node.count + ' \u5247</span></div>' + (rows || '<div class="kb-empty">\u9019\u88E1\u9084\u6C92\u6709\u7B46\u8A18</div>');
     }
     var lib = K.sel.lib; if (!lib) return '<div class="kb-empty">' + (K.maps === null ? '\u8F09\u5165\u4E2D\u2026' : '\u8ACB\u9078\u4E00\u500B\u5EAB') + '</div>';
     var L = K.libs[lib]; if (!L) return '<div class="kb-empty">\u8F09\u5165\u4E2D\u2026</div>';
@@ -31711,7 +32070,6 @@ var init_kb = __esm({
   }
   function kbReadHtml() {
     if (K.sel.rule) return kbRuleReadHtml();
-    if (K.sel.pubs) return kbPubReadHtml();
     if (K.sel.notes) {
       if (!K.sel.note) return '<div class="kb-empty">\u5F9E\u5DE6\u908A\u9078\u4E00\u5247\u7B46\u8A18</div>';
       var n = (K.notes || []).filter(function (x) { return x.record_id === K.sel.note; })[0];
@@ -31872,8 +32230,6 @@ var init_kb = __esm({
   // \u5DE6\u6B04\u300C\u898F\u7AE0\u300D\u5340\uFF1A\u898F\u7AE0 App \u8A3B\u518A\u7684\u5206\u7BC0\uFF08leo 2026-11-26\uFF0F28\uFF09\u3002\u8DDF\u5EAB\u4E00\u6A23\u7684\u6A39\uFF08\u540C\u4E00\u7D44 .kb-tr\uFF0F.tg\uFF0F.kb-kids \u8207\u5C55\u958B\u6536\u5408\uFF09\uFF0C\u5340\u3001\u6BCF\u4E00\u672C\u3001\u6BCF\u4E00\u7AE0\u90FD\u80FD\u647A\u758A\uFF08#500\uFF09\u3002
   // \u5C55\u958B\u72C0\u614B\u653E K.open\uFF0C\u9375\u662F rules\uFF0Frules/<\u898F\u7AE0 id>\uFF0Frules/<\u898F\u7AE0 id>/<\u7AE0>\uFF1B\u6C92\u6309\u904E\uFF1D\u5C55\u958B\u3002
   // \u9019\u88E1\u53EA\u8B80\uFF1A\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\u3001\u91CD\u65B0\u8B80\u53D6\u90FD\u5728\u300C\u898F\u7AE0\u300DApp \u88E1\u505A\uFF08\u9996\u9801\u7684\u5716\u793A\uFF09\uFF0C\u5340\u6A19\u984C\u65C1\u4E0D\u518D\u6709\u300C\uFF0B\u300D\uFF08#501\uFF09\u3002
-  function kbRuleOpen(key) { return K.open[key] === undefined ? true : !!K.open[key]; }
-  function kbRuleTog(key, openIt, label) { return '<button type="button" class="tg" data-kb-rtog="' + esc(key) + '" aria-expanded="' + (openIt ? 'true' : 'false') + '" aria-label="\u5C55\u958B\u6216\u6536\u5408' + esc(label) + '">' + (openIt ? '<span class="ds-i ds-i-tri-down"></span>' : '<span class="ds-i ds-i-tri-right"></span>') + '</button>'; }
   // inkstone/Arcrun#501\uFF1A\u58D3\u5E73\u5F8C\u7684\u90A3\u4E00\u672C\uFF08\u6BCF\u689D\u6A19\u5C64\u7D1A\uFF09\uFF0B\u300C\u5230\u898F\u7AE0 App \u7BA1\u7406 \u203A\u300D\u3002
   var KB_LAYER_ORDER = ['group', 'company', 'dept', 'person'];
   function kbRuleChip(o) { return '<span class="kb-lay kb-lay-' + esc(o.layer) + '" title="' + esc(o.layer_label + '\u5C64 \xB7 ' + o.repo) + '">' + esc(o.layer_label) + '</span>'; }
@@ -31882,49 +32238,6 @@ var init_kb = __esm({
     return '<div class="kb-blocked" role="note"><b>\u88AB\u64CB\u4E0B\u7684\u689D\u6587</b>' + K.rulesBlocked.map(function (b) {
       return '<span>' + esc(b.id + ' ' + b.title + '\uFF1A' + b.from.layer_label + '\u5C64\u300C' + b.from.repo + '\u300D' + (b.reason === 'mandatory_above' ? '\u60F3\u84CB\u904E' + b.by.layer_label + '\u5C64\u300C' + b.by.repo + '\u300D\u7684\u5FC5\u5B88\u689D\u6587\u88AB\u64CB\u4E0B' : '\u8DDF\u300C' + b.by.repo + '\u300D\u540C\u5C64\u91CD\u8907\u3001\u5148\u639B\u7684\u751F\u6548')) + '</span>';
     }).join('') + '</div>';
-  }
-  function kbRuleRailHtml() {
-    var books = K.rules || [];
-    if (!books.length && !(K.rulesSources || []).length) return '';
-    var flat = K.rulesFlat || [], srcs = K.rulesSources || [];
-    var aOpen = kbRuleOpen('rules');
-    var out = '<div><div class="kb-tr">' + kbRuleTog('rules', aOpen, '\u898F\u7AE0') + '<span class="nm" style="font-weight:600;padding:0 4px">\u898F\u7AE0</span>' + kbCount(flat.length) + '</div>';
-    if (aOpen) {
-      out += '<div class="kb-kids">';
-      var bKey = 'rules/flat', bOpen = kbRuleOpen(bKey);
-      out += '<div><div class="kb-tr">' + kbRuleTog(bKey, bOpen, '\u898F\u7AE0\uFF08\u58D3\u5E73\u5F8C\uFF09') + '<div class="kb-book" style="margin:0;flex:1;min-width:0"><div class="bt">\u898F\u7AE0\uFF08\u58D3\u5E73\u5F8C\uFF09</div><div class="bv">' + esc(flat.length + ' \u689D \xB7 ' + (srcs.length) + ' \u4EFD\u898F\u7AE0' + (K.rulesBlocked.length ? ' \xB7 ' + K.rulesBlocked.length + ' \u689D\u88AB\u4E0A\u5C64\u64CB\u4E0B' : '')) + '</div></div></div>';
-      if (bOpen) {
-        out += '<div class="kb-kids">';
-        var groups = [], idx = {};
-        flat.forEach(function (r) {
-          var ch = r.chapter || '';
-          if (idx[ch] === undefined) { idx[ch] = groups.length; groups.push({ ch: ch, rows: [] }); }
-          groups[idx[ch]].rows.push(r);
-        });
-        groups.forEach(function (g) {
-          var cKey = bKey + '/' + g.ch, cOpen = g.ch ? kbRuleOpen(cKey) : true;
-          var rowsHtml = g.rows.map(function (r) {
-            var on = K.sel.rule && K.sel.rule.app === r.origin.book_id && K.sel.rule.sec === r.id;
-            return '<div class="kb-tr' + (on ? ' on' : '') + '"><span class="tg"></span><a class="kb-rs" href="' + esc(kbHref(['g', r.origin.book_id, r.id])) + '"><span class="nm">' + esc(r.id + ' ' + r.title) + '</span>' +
-              kbRuleChip(r.origin) + (r.mandatory ? '<span class="kb-lock">\u5FC5\u5B88</span>' : '') + (r.pending ? '<span class="kb-pend">\u5F85\u6838\u51C6</span>' : '') + '</a></div>';
-          }).join('');
-          if (!g.ch) { out += rowsHtml; return; }
-          out += '<div><div class="kb-tr">' + kbRuleTog(cKey, cOpen, g.ch) + '<span class="nm" style="padding:0 4px">' + esc(g.ch) + '</span>' + kbCount(g.rows.length) + '</div>' + (cOpen ? '<div class="kb-kids">' + rowsHtml + '</div>' : '') + '</div>';
-        });
-        books.forEach(function (b) {
-          var onl = K.sel.rule && K.sel.rule.app === b.app_id && K.sel.rule.sec === '_log';
-          out += '<div class="kb-tr' + (onl ? ' on' : '') + '"><span class="tg"></span><a href="' + esc(kbHref(['g', b.app_id, '_log'])) + '"><span class="nm">\u9644\u9304\u3000' + esc(books.length > 1 ? b.title + ' ' : '') + '\u4FEE\u8A02\u7D00\u9304</span></a></div>';
-        });
-        var ons = K.sel.rule && K.sel.rule.sec === '_sync';
-        out += '<div class="kb-tr' + (ons ? ' on' : '') + '"><span class="tg"></span><a href="' + esc(kbHref(['g', '_sync', '_sync'])) + '" data-rule-sync-entry="1"><span class="nm">\u5957\u7528\u5230 AI \u5DE5\u5177</span></a></div>';
-        out += '</div>';
-      }
-      out += '</div>';
-      out += kbBlockedHtml();
-      out += '<div class="kb-tr kb-manage"><span class="tg"></span><a href="#/app/kb/rs" data-rapp-manage="1" aria-label="\u5230\u898F\u7AE0 App \u7BA1\u7406"><span class="nm">\u5230\u898F\u7AE0 App \u7BA1\u7406 \u203A</span></a></div>';
-      out += '</div>';
-    }
-    return out + '</div>';
   }
   // \u4E00\u6B65\u7684\u767D\u8A71\u540D\u5B57\uFF1A\u7BC0\u9EDE\u6A19\u984C \u2192 \u770B\u5F97\u61C2\u7684 ID \u7E2E\u5BEB \u2192 \u9019\u500B\u96F6\u4EF6\u7684\u7528\u9014 \u2192 \u300C\u7B2C N \u6B65\u300D\u3002\u6C38\u9060\u4E0D\u51FA\u73FE\u96F6\u4EF6\u4EE3\u865F\u6216\u7BC0\u9EDE ID\uFF08inkstone/Arcrun#492\uFF09
   function kbRuleStepName(st, i) {
@@ -32059,8 +32372,21 @@ var init_kb = __esm({
     '</div>';
     return out;
   }
+  // \u898F\u7AE0\u7684\u67D0\u4E00\u5C64\uFF08\u9802\u5C64\uFF0F\u58D3\u5E73\u5F8C\uFF0F\u7AE0\uFF0F\u88AB\u64CB\u4E0B\uFF09\uFF1A\u9078\u5230\u5C31\u79C0\u5B83\u7684\u5167\u5BB9\uFF1D\u5E95\u4E0B\u6709\u54EA\u4E9B\u689D\uFF0C\u4E00\u689D\u4E00\u500B\u9023\u7D50\uFF08\u8DDF\u7B46\u8A18\u3001Wiki \u7684\u8CC7\u6599\u593E\u4E00\u6A23\uFF09
+  function kbRuleGroupHtml(key) {
+    var flat = K.rulesFlat || [], srcs = K.rulesSources || [], title = '\u898F\u7AE0', rows = [], extra = '';
+    function li(r) {
+      return '<a class="kb-li" href="' + esc(kbHref(['g', r.origin.book_id, r.id])) + '"><div class="tt"><span class="kb-tg">\u689D\u6587</span><b>' + esc(r.id + ' ' + r.title) + '</b>' + kbRuleChip(r.origin) + (r.mandatory ? '<span class="kb-lock">\u5FC5\u5B88</span>' : '') + '</div></a>';
+    }
+    if (key === 'rules/blocked') { title = '\u88AB\u64CB\u4E0B\u7684\u689D\u6587'; extra = kbBlockedHtml(); }
+    else if (key.indexOf('rules/flat/') === 0) { var ch = key.slice('rules/flat/'.length); title = ch; rows = flat.filter(function (r) { return (r.chapter || '') === ch; }).map(li); }
+    else { title = key === 'rules/flat' ? '\u898F\u7AE0\uFF08\u58D3\u5E73\u5F8C\uFF09' : '\u898F\u7AE0'; rows = flat.map(li); }
+    var meta = key.indexOf('rules/flat/') === 0 || key === 'rules/blocked' ? '' : '<div class="kb-meta"><span>' + esc(flat.length + ' \u689D \xB7 ' + srcs.length + ' \u4EFD\u898F\u7AE0') + '</span></div>';
+    return '<div class="kb-rule"><div class="crumb">\u898F\u7AE0</div><h1>' + esc(title) + '</h1>' + meta + extra + (rows.join('') || (extra ? '' : '<div class="kb-empty">\u9019\u4E00\u5C64\u9084\u6C92\u6709\u689D\u6587</div>')) + '</div>';
+  }
   function kbRuleReadHtml() {
     var R = K.sel.rule, key = kbRuleKey(R.app, R.sec), v = K.rulePages[key];
+    if (R.app === '_grp') return kbRuleGroupHtml(R.sec);
     if (!R.sec) return '<div class="kb-empty">\u5F9E\u5DE6\u908A\u9078\u4E00\u689D</div>';
     if (R.sec === '_sync') return kbRuleExportHtml();
     if (R.sec === '_upstream') return kbUpstreamHtml(R, v);
@@ -32291,6 +32617,17 @@ var init_kb = __esm({
       return kbEnsureNotes(true).then(kbRender);
     }).catch(function () {});
   }
+  // inkstone/Arcrun#654\uFF1A\u95B1\u8B80\u5668\u9078\u64C7\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\uFF1DApp \u81EA\u5DF1\u7684\u756B\u9762\u5C6C\u6027\uFF1B\u9078\u64C7\u7531\u5E73\u53F0\u6BBC\u7684 ArcrunTree \u8A18\uFF0C\u5207\u4E86\u5C31\u91CD\u756B
+  var kbReaderMode = 'pane', kbReaderOn = false, kbWidthMode = 'rail';
+  function kbReaderChrome() {
+    var kb = $('kb'), rd = $('kb-read'); if (!kb || !rd) return;
+    kb.setAttribute('data-reader', kbReaderMode);
+    kb.setAttribute('data-width', kbWidthMode);
+    if (!rd.querySelector('.kb-rdclose') && K.mode !== 'river') {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn3 kb-rdclose'; b.setAttribute('data-kb-rdclose', '1'); b.setAttribute('aria-label', '\u95DC\u9589\u95B1\u8B80\u5668'); b.setAttribute('title', '\u95DC\u9589\u95B1\u8B80\u5668'); b.innerHTML = '<span class="ds-i ds-i-x" aria-hidden="true"></span>';
+      rd.insertBefore(b, rd.firstChild);
+    }
+  }
   function kbRender() {
     var kb = $('kb'); if (!kb) return;
     // \u898F\u7AE0 App \u7684\u756B\u9762\uFF08#/app/kb/rs\uFF09\uFF1A\u4E0D\u756B\u4E09\u6B04\uFF0C\u756B\u300C\u4E00\u683C\u4E00\u683C\u7684\u898F\u7AE0\u4F86\u6E90\u300D\uFF08#501\uFF09\uFF1B\u5176\u9918\u7167\u820A
@@ -32302,20 +32639,24 @@ var init_kb = __esm({
     var river = K.mode === 'river';
     kb.setAttribute('data-mode', river ? 'river' : (K.sel.rule ? 'rules' : 'dir'));
     var edNew = !!(K.edit && K.edit.isNew);
-    var level = river || edNew ? 'read' : (K.sel.card || K.sel.note || K.sel.rule || K.sel.pubs ? 'read' : (K.sel.explicit ? 'list' : 'rail'));
+    var level = river || edNew ? 'read' : (K.sel.card || K.sel.note || K.sel.rule ? 'read' : (K.sel.explicit ? 'list' : 'rail'));
     kb.setAttribute('data-level', level);
     $('kb-m-dir').classList.toggle('on', !river); $('kb-m-dir').setAttribute('aria-selected', String(!river));
     $('kb-m-river').classList.toggle('on', river); $('kb-m-river').setAttribute('aria-selected', String(river));
-    $('kb-up').classList.toggle('show', !river && level !== 'rail');
+    // \u300C\u4E0A\u4E00\u5C64\u300D\uFF1A\u4E00\u6B21\u53EA\u770B\u4E00\u5C64\u7684\u756B\u9762\u624D\u9700\u8981\uFF1B\u5BEC\u4E00\u9EDE\uFF08\u2265640\uFF09\u5DE6\u6B04\u7684\u6A39\u4E00\u76F4\u5728\uFF0C\u4E0D\u9700\u8981\u2014\u2014\u53EA\u6709\u300C\u5DE6\u6B04\uFF0B\u5E38\u99D0\u300D\u5728 640\uFF5E1099 \u6642\u95B1\u8B80\u5668\u6703\u84CB\u6389\u6E05\u55AE\uFF0C\u624D\u7559\u7D66\u5B83\u56DE\u6E05\u55AE
+    var vw = window.innerWidth || 0, stacked = vw < 640 || K.sel.rule || (kbReaderMode === 'pane' && kbWidthMode === 'rail' && level === 'read' && vw < 1100);
+    $('kb-up').classList.toggle('show', !river && level !== 'rail' && !!stacked);
     var typing = document.activeElement && document.activeElement.id === 'kb-new' ? document.activeElement.value : null;
     var eb = $('kb-edit-box'), ekeep = null;
     if (eb && K.edit) { K.edit.draft = eb.value; if (document.activeElement === eb) ekeep = [eb.selectionStart, eb.selectionEnd, eb.scrollTop]; }
     $('kb-rail').innerHTML = kbRailHtml();
     kbMountTrees();
+    kbPlusSync();
     $('kb-list').innerHTML = kbListHtml();
     var cmFocus = document.activeElement && document.activeElement.hasAttribute && document.activeElement.hasAttribute('data-rk-box') ? [document.activeElement.getAttribute('data-rk-box'), document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     // #574\uFF1A\u65B0\u589E\u7B46\u8A18\uFF1D\u7DE8\u8F2F\u5668\u4F54\u6EFF\u95B1\u8B80\u5340\uFF08\u624B\u6A5F\u9810\u8A2D\u5168\u87A2\u5E55\uFF0C\u684C\u6A5F\u5728\u5167\u5BB9\u6B04\u88E1\uFF09\uFF1B\u5168\u87A2\u5E55\u9215\u5728\u7DE8\u8F2F\u5668\u81EA\u5DF1\u8EAB\u4E0A
     $('kb-read').innerHTML = edNew ? kbEditHtml(null) : (river ? kbRiverHtml() : kbReadHtml());
+    kbReaderChrome();
     if (RK()) RK().afterRender($('kb-read'));
     kbBackfillNo();
     if (cmFocus && !edNew) { var cb = document.querySelector('#kb-read [data-rk-box="' + String(cmFocus[0]).replace(/"/g, '') + '"]'); if (cb) { cb.focus(); try { cb.setSelectionRange(cmFocus[1], cmFocus[2]); } catch (e) { /* \u6C92\u6E38\u6A19\u4F4D\u7F6E\u5C31\u7B97\u4E86 */ } } }
@@ -32379,8 +32720,7 @@ var init_kb = __esm({
       if (window.confirm('\u79FB\u9664\u300C' + nm + '\u300D' + ' \u689D\u6587\u6703\u5F9E\u58D3\u5E73\u7684\u90A3\u4E00\u672C\u62FF\u6389' + '\uFF08repo \u4E0D\u53D7\u5F71\u97FF \u53EF\u518D\u639B\u56DE\uFF09')) kbSrcAct('del', sid);
       return;
     }
-    var rt = ev.target.closest('[data-kb-rtog]');
-    if (rt) { var rk0 = rt.getAttribute('data-kb-rtog'); K.open[rk0] = kbRuleOpen(rk0) ? 0 : 1; kbRender(); return; }
+    if (ev.target.closest('[data-kb-rdclose]')) { location.hash = K.sel.note ? kbHref(['nf'].concat(kbNfolder())) : (K.sel.card ? kbHref(['d', K.sel.lib].concat(kbSelFolder())) : kbHref(K.sel.notes ? ['n'] : [])); return; }
     var up = ev.target.closest('#kb-up');
     if (up) {
       if (K.sel.rule) location.hash = kbHref([]);
@@ -32588,7 +32928,8 @@ var init_kb = __esm({
       }).join('') + '</div>';
     }
     out += '</span>';
-    return out + '</div>' + kbNotePanelHtml(n);
+    var daOn = K.sel.note === n.record_id; // \u6587\u4EF6\u52D5\u4F5C\u53EA\u639B\u5728\u300C\u6253\u958B\u7684\u9019\u4E00\u7BC7\u300D\uFF08\u6CB3\u9053\u4E0A\u4E00\u6B21\u5F88\u591A\u7BC7\uFF0C\u4E0D\u9010\u7BC7\u554F\uFF09
+    return out + (daOn ? kbDaButtonsHtml() : '') + '</div>' + (daOn ? kbDaPanelHtml() : '') + kbNotePanelHtml(n);
   }
   function kbNotePanelHtml(n) {
     var M = K.menu; if (!M || M.id !== n.record_id || M.kind === 'menu') return '';
@@ -32874,7 +33215,7 @@ var init_kb = __esm({
   // \u77E5\u8B58\u5361\u7684\u7559\u8A00\u662F\u300C\u5EFA\u8B70\u300D\uFF08#344\uFF0C\u53E6\u4E00\u689D\u8DEF\uFF0C\u898B\u4E0A\u9762\u62BD\u5C5C\uFF09\u3002
   function kbRuleTarget(app, sec) { return 'rule:' + app + ':' + sec; }
   function kbCmTarget() {
-    if (K.sel.rule && K.sel.rule.sec && K.sel.rule.sec !== '_log' && K.sel.rule.sec !== '_upstream') return kbRuleTarget(K.sel.rule.app, K.sel.rule.sec);
+    if (K.sel.rule && K.sel.rule.app !== '_grp' && K.sel.rule.sec && K.sel.rule.sec !== '_log' && K.sel.rule.sec !== '_upstream') return kbRuleTarget(K.sel.rule.app, K.sel.rule.sec);
     if (K.sel.notes && K.sel.note) return K.sel.note;
     return '';
   }
@@ -33003,121 +33344,126 @@ var init_kb = __esm({
       if (tk === K.token) kbRender();
     }).catch(function (e) { if (K.sug.key === key) { K.sug.loading = false; K.sug.items = []; K.sug.loadErr = friendlyErr(e); if (tk === K.token) kbRender(); } });
   }
-  // \u2500\u2500 \u767C\u4F48\uFF1A\u628A\u9019\u5F35\u5361\u51CD\u6210\u514D\u767B\u5165\u552F\u8B80\u7DB2\u5740\uFF08inkstone/Arcrun#522\uFF09\u2500\u2500
-  // \u767C\u4F48\uFF1D\u5B58\u4E00\u4EFD\u5FEB\u7167\uFF0C\u516C\u958B\u7DB2\u5740\u53EA\u8B80\u90A3\u4EFD\u5FEB\u7167\uFF1B\u539F\u5361\u4E4B\u5F8C\u6539\u4E86\u4E0D\u6703\u81EA\u52D5\u8DDF\u8457\u6539\uFF0C\u8981\u6309\u300C\u66F4\u65B0\u767C\u4F48\u300D\uFF08\u540C\u4E00\u500B\u7DB2\u5740\u63DB\u5167\u5BB9\uFF09\u3002
-  function kbPubLoad(force) {
-    if (K.pub.loading) return K.pub.loading;
-    if (K.pub.pages && !force) return Promise.resolve();
-    K.pub.loading = Promise.all([kbGet('/portal/data/publish'), kbGet('/portal/data/publish/policy')]).then(function (rs) {
-      if (guard401(rs[0].status)) return;
-      K.pub.pages = rs[0].ok && Array.isArray(rs[0].d.pages) ? rs[0].d.pages : [];
-      K.pub.err = rs[0].ok ? '' : ((rs[0].d && rs[0].d.error) || '\u8B80\u4E0D\u5230\u767C\u4F48\u6E05\u55AE');
-      K.pub.policy = rs[1].ok ? rs[1].d : null;
-    }).catch(function (e) { K.pub.pages = K.pub.pages || []; K.pub.err = friendlyErr(e); })
-      .then(function () { K.pub.loading = null; });
-    return K.pub.loading;
+  // \u2500\u2500 \u6587\u4EF6\u52D5\u4F5C\uFF1A\u5DF2\u88DD\u7684 App \u5728\u5BA3\u544A\u88E1\u639B\u5728\u6587\u4EF6\u4E0A\u7684\u6309\u9215\uFF08inkstone/Arcrun#644\uFF09\u2500\u2500
+  // \u9019\u88E1\u4E0D\u8A8D\u5F97\u4EFB\u4F55\u4E00\u500B App\uFF1A\u6309\u9215\u53EB\u4EC0\u9EBC\u3001\u639B\u5728\u7B46\u8A18\u9084\u662F\u77E5\u8B58\u5361\u3001\u8981\u4E0D\u8981\u51FA\u73FE\uFF0C\u5168\u7531\u300C\u5DF2\u88DD\u7684 App \u5BA3\u544A\u4E86\u4EC0\u9EBC\u300D\u6C7A\u5B9A
+  // \uFF08\u5F8C\u7AEF GET /portal/data/doc-actions\uFF09\uFF1B\u6C92\u88DD\u5BA3\u544A\u9019\u7A2E\u52D5\u4F5C\u7684 App \uFF1D \u76EE\u9304\u662F\u7A7A\u7684 \uFF1D \u6587\u4EF6\u4E0A\u6C92\u6709\u6309\u9215\u3002
+  // \u505A\u7684\u4E8B\uFF08\u767C\u4F48\uFF0F\u53D6\u6D88\u767C\u4F48\uFF09\u5728\u5F8C\u7AEF\uFF0C\u9019\u88E1\u53EA\u8CA0\u8CAC\u756B\u6309\u9215\u8207\u4E00\u500B\u5C0F\u9762\u677F\uFF08\u4F60\u60F3\u8AAA\u7684\u8A71\u3001\u641C\u5C0B\u6A19\u984C\uFF0F\u63CF\u8FF0\uFF09\u3002
+  function kbDaDoc() {
+    if (K.sel.note) return { kind: 'note', record_id: K.sel.note };
+    if (K.sel.lib && K.sel.card) return { kind: 'card', library: K.sel.lib, page_name: K.sel.card };
+    return null;
   }
-  function kbPubFor(lib, page) {
-    return (K.pub.pages || []).filter(function (p) { return p.library === lib && p.page_name === page; })[0] || null;
+  function kbDaKey(d) { return d.kind === 'note' ? 'n:' + d.record_id : 'c:' + d.library + '\\u0000' + d.page_name; }
+  function kbDaQuery(d) {
+    return '?kind=' + d.kind + (d.kind === 'note' ? '&record_id=' + encodeURIComponent(d.record_id) : '&library=' + encodeURIComponent(d.library) + '&page_name=' + encodeURIComponent(d.page_name));
   }
-  function kbPubAllowed() { return !K.pub.policy || K.pub.policy.allowed !== false; }
-  function kbPubButtonHtml() {
-    if (!kbPubAllowed()) return '';
-    var pg = kbPubFor(K.sel.lib, K.sel.card), live = pg && !pg.revoked;
-    return '<button type="button" class="btn3" data-kb-act="pub" aria-expanded="' + (K.pub.panel === kbCardKey() ? 'true' : 'false') + '">' + (live ? '\u5DF2\u767C\u4F48 \xB7 \u7BA1\u7406' : '\u767C\u4F48\u2026') + '</button>';
-  }
-  function kbPubUrlRow(pg) {
-    return '<div class="row"><input type="text" readonly value="' + esc(pg.url) + '" aria-label="\u516C\u958B\u7DB2\u5740" style="flex:1;min-width:0" onfocus="this.select()">' +
-      '<button type="button" class="btn3" data-kb-act="pub-copy" data-url="' + esc(pg.url) + '">\u8907\u88FD</button></div>';
-  }
-  function kbPubPanelHtml() {
-    if (K.pub.panel !== kbCardKey()) return '';
-    var pg = kbPubFor(K.sel.lib, K.sel.card), live = pg && !pg.revoked, b = K.pub.busy;
-    var out = '<div class="kb-panel">';
-    if (live) {
-      out += '<div><b title="\u62FF\u5230\u7DB2\u5740\u7684\u4EBA\u4E0D\u7528\u767B\u5165\u5C31\u770B\u5F97\u5230">\u5DF2\u767C\u4F48</b></div>' + kbPubUrlRow(pg) +
-        '<div class="row"><textarea id="kb-pub-comment" maxlength="2000" rows="3" style="width:100%" placeholder="\u4F60\u60F3\u5C0D\u770B\u7684\u4EBA\u8AAA\u4EC0\u9EBC\uFF08\u53EF\u4E0D\u586B\uFF09"' + (b ? ' disabled' : '') + '>' + esc((pg && pg.note) || '') + '</textarea></div>' +
-        (pg.home_url ? '<div class="kb-note">\u4F60\u7684\u516C\u958B\u9801\u9762\uFF1A<a href="' + esc(pg.home_url) + '" target="_blank" rel="noopener">' + esc(pg.home_url) + '</a></div>' : '') + '<div class="kb-note" title="\u539F\u5361\u4E4B\u5F8C\u6539\u4E86 \u8981\u6309\u66F4\u65B0\u767C\u4F48\u624D\u6703\u8DDF\u8457\u6539">\u5FEB\u7167 ' + esc(fmtDate(pg.updated_at)) + '</div>' +
-        '<div class="row"><button type="button" class="btn" data-kb-act="pub-go"' + (b ? ' disabled' : '') + '>' + (b === 'go' ? '\u66F4\u65B0\u4E2D\u2026' : '\u66F4\u65B0\u767C\u4F48') + '</button>' +
-        '<button type="button" class="btn3" data-kb-act="pub-revoke" data-code="' + esc(pg.code) + '"' + (b ? ' disabled' : '') + '>' + (b === 'revoke' ? '\u6536\u56DE\u4E2D\u2026' : '\u6536\u56DE\u7DB2\u5740') + '</button>' +
-        '<button type="button" class="btn3 ds-text" data-kb-act="pub-close" style="margin-left:auto">\u95DC\u9589</button></div>';
-    } else {
-      out += '<div><b title="\u7522\u751F\u514D\u767B\u5165\u552F\u8B80\u7DB2\u5740 \u53EA\u6709\u9019\u5F35\u5361\u73FE\u5728\u7684\u5167\u5BB9\u6703\u88AB\u770B\u5230 \u96A8\u6642\u53EF\u6536\u56DE">\u767C\u4F48\u9019\u5F35\u5361</b></div>' +
-        '<div class="row"><textarea id="kb-pub-comment" maxlength="2000" rows="3" style="width:100%" placeholder="\u4F60\u60F3\u5C0D\u770B\u7684\u4EBA\u8AAA\u4EC0\u9EBC\uFF08\u53EF\u4E0D\u586B\uFF09"' + (b ? ' disabled' : '') + '>' + esc((pg && pg.note) || '') + '</textarea></div>' +
-        '<div class="row"><button type="button" class="btn" data-kb-act="pub-go"' + (b ? ' disabled' : '') + '>' + (b === 'go' ? '\u767C\u4F48\u4E2D\u2026' : (pg ? '\u91CD\u65B0\u767C\u4F48\uFF08\u6CBF\u7528\u539F\u7DB2\u5740\uFF09' : '\u767C\u4F48')) + '</button>' +
-        '<button type="button" class="btn3 ds-text" data-kb-act="pub-close">\u5148\u4E0D\u8981</button></div>';
+  // \u76EE\u9304\uFF08\u9019\u7A2E\u6587\u4EF6\u4E0A\u6709\u54EA\u4E9B\u52D5\u4F5C\uFF09\uFF1A\u6574\u500B\u756B\u9762\u4E00\u7A2E\u6587\u4EF6\u53EA\u8B80\u4E00\u6B21\uFF1B\u7A7A\uFF1D\u6C92\u6709\u6309\u9215\uFF0C\u4E5F\u5C31\u4E0D\u5FC5\u518D\u554F\u9019\u4EFD\u6587\u4EF6\u7684\u72C0\u614B\u3002
+  function kbDaCat(kind) {
+    var c = K.da.cat[kind];
+    if (c === undefined) {
+      K.da.cat[kind] = null;
+      kbGet('/portal/data/doc-actions?kind=' + kind).then(function (x) {
+        if (guard401(x.status)) return;
+        K.da.cat[kind] = x.ok && x.d && Array.isArray(x.d.actions) ? x.d.actions : [];
+        if (K.da.cat[kind].length) kbRender();
+      }).catch(function () { K.da.cat[kind] = []; });
+      return null;
     }
-    if (K.pub.msg) out += '<div class="kb-note">' + esc(K.pub.msg) + '</div>';
+    return c;
+  }
+  function kbDaState(d, force) {
+    var key = kbDaKey(d);
+    if (K.da.loading[key]) return K.da.loading[key];
+    if (K.da.docs[key] && !force) return Promise.resolve();
+    K.da.loading[key] = kbGet('/portal/data/doc-actions' + kbDaQuery(d)).then(function (x) {
+      if (guard401(x.status)) return;
+      K.da.docs[key] = x.ok && x.d && Array.isArray(x.d.actions) ? x.d.actions : [];
+    }).catch(function () { K.da.docs[key] = K.da.docs[key] || []; }).then(function () { delete K.da.loading[key]; });
+    return K.da.loading[key];
+  }
+  function kbDaActions(d) {
+    var cat = kbDaCat(d.kind);
+    if (!cat || !cat.length) return [];
+    var st = K.da.docs[kbDaKey(d)];
+    if (!st) { kbDaState(d).then(kbRender); return []; }
+    return st;
+  }
+  function kbDaButtonsHtml() {
+    var d = kbDaDoc(); if (!d) return '';
+    return kbDaActions(d).map(function (a) {
+      var live = a.state && a.state.published, on = K.da.panel === kbDaKey(d) + '|' + a.app + '|' + a.id;
+      return '<button type="button" class="btn3" data-kb-act="da" data-app="' + esc(a.app) + '" data-id="' + esc(a.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(live ? a.done_label : a.label) + '</button>';
+    }).join('');
+  }
+  function kbDaPanelHtml() {
+    var d = kbDaDoc(); if (!d || !K.da.panel) return '';
+    var hit = kbDaActions(d).filter(function (a) { return K.da.panel === kbDaKey(d) + '|' + a.app + '|' + a.id; })[0];
+    if (!hit) return '';
+    var st = hit.state || {}, live = !!st.published, b = K.da.busy;
+    var out = '<div class="kb-panel"><div><b>' + esc(live ? hit.done_label : hit.label) + '</b></div>';
+    if (live) out += '<div class="row"><input type="text" readonly value="' + esc(st.url) + '" aria-label="\u516C\u958B\u7DB2\u5740" style="flex:1;min-width:0" onfocus="this.select()"><button type="button" class="btn3" data-kb-act="da-copy" data-url="' + esc(st.url) + '">\u8907\u88FD</button></div>' +
+      '<div class="kb-note" title="\u516C\u958B\u9801\u505C\u5728\u767C\u4F48\u90A3\u4E00\u523B\uFF1B\u539F\u6587\u4EF6\u4E4B\u5F8C\u6539\u4E86\uFF0C\u8981\u6309\u300C\u66F4\u65B0\u767C\u4F48\u300D\u624D\u6703\u8DDF\u8457\u8B8A">' + esc(fmtDate(st.updated_at)) + '</div>';
+    out += kbDaCoverHtml(d, st, b);
+    out += '<label class="kb-note" for="kb-da-note">\u7559\u8A00</label><textarea id="kb-da-note" maxlength="2000" rows="3" style="width:100%"' + (b ? ' disabled' : '') + '>' + esc(st.note || '') + '</textarea>' +
+      '<label class="kb-note" for="kb-da-seot">\u641C\u5C0B\u6A19\u984C</label><input type="text" id="kb-da-seot" maxlength="70" style="width:100%" value="' + esc(st.seo_title || '') + '"' + (b ? ' disabled' : '') + '>' +
+      '<label class="kb-note" for="kb-da-seod">\u641C\u5C0B\u63CF\u8FF0</label><textarea id="kb-da-seod" maxlength="200" rows="2" style="width:100%"' + (b ? ' disabled' : '') + '>' + esc(st.seo_description || '') + '</textarea>' +
+      '<div class="row"><button type="button" class="btn" data-kb-act="da-go" data-app="' + esc(hit.app) + '" data-id="' + esc(hit.id) + '"' + (b ? ' disabled' : '') + '>' + (b === 'go' ? '\u8655\u7406\u4E2D\u2026' : (live ? '\u66F4\u65B0\u767C\u4F48' : hit.label)) + '</button>';
+    if (live) {
+      out += K.da.confirmUndo === hit.app + '|' + hit.id
+        ? '<button type="button" class="btn3 ds-danger" data-kb-act="da-undo-yes" data-app="' + esc(hit.app) + '" data-id="' + esc(hit.id) + '"' + (b ? ' disabled' : '') + '>' + (b === 'undo' ? '\u53D6\u6D88\u4E2D\u2026' : '\u78BA\u5B9A\u53D6\u6D88\u767C\u4F48') + '</button><button type="button" class="btn3" data-kb-act="da-undo-no">\u5148\u4E0D\u8981</button>'
+        : '<button type="button" class="btn3" data-kb-act="da-undo" data-app="' + esc(hit.app) + '" data-id="' + esc(hit.id) + '"' + (b ? ' disabled' : '') + '>' + esc(hit.undo_label) + '</button>';
+    }
+    out += '<button type="button" class="btn3 ds-text" data-kb-act="da-close" style="margin-left:auto">\u95DC\u9589</button></div>';
+    if (K.da.msg) out += '<div class="kb-note" role="status">' + esc(K.da.msg) + '</div>';
     return out + '</div>';
   }
-  function kbPubGo() {
-    if (K.pub.busy) return;
-    var cm = document.getElementById('kb-pub-comment'), comment = cm ? cm.value : '';
-    K.pub.busy = 'go'; K.pub.msg = ''; kbRender();
-    fetch(API_BASE + '/portal/data/publish', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ library: K.sel.lib, page_name: K.sel.card, comment: comment }) })
-      .then(function (r) { return safeJson(r).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
+  // \u4E3B\u5716\uFF1A\u53EA\u6709\u7B46\u8A18\u6709\u5716\u53EF\u6311\uFF1B\u9078\u9805\uFF1D\u81EA\u52D5\uFF08\u5167\u6587\u7B2C\u4E00\u5F35\uFF09\uFF0F\u9019\u7BC7\u88E1\u7684\u6BCF\u5F35\u5716\uFF0F\u81EA\u5DF1\u4E0A\u50B3\u4E00\u5F35\uFF08\u2264 400 KB\uFF0C\u5148\u7E2E\uFF09\u3002
+  function kbDaCoverSel(d, st) {
+    var key = kbDaKey(d);
+    if (K.da.coverKey !== key) { K.da.coverKey = key; K.da.cover = (st && st.cover_id) || ''; K.da.coverFile = null; }
+    return K.da.cover || '';
+  }
+  function kbDaCoverHtml(d, st, b) {
+    var sel = kbDaCoverSel(d, st);
+    var n = d.kind === 'note' ? kbFindNote(d.record_id) : null;
+    var ids = [], seen = {}, re = /!\\[[^\\]]*\\]\\(kbimg:([A-Za-z0-9_.:-]+)\\)/g, m;
+    while (n && (m = re.exec(String(n.content || '')))) { if (!seen[m[1]]) { seen[m[1]] = 1; ids.push(m[1]); } }
+    var opts = '<label class="kb-cv"><input type="radio" name="kb-da-cover" value=""' + (sel === '' ? ' checked' : '') + (b ? ' disabled' : '') + '> \u81EA\u52D5\uFF08\u7B2C\u4E00\u5F35\u5716\uFF09</label>';
+    ids.forEach(function (id) {
+      opts += '<label class="kb-cv"><input type="radio" name="kb-da-cover" value="' + esc(id) + '"' + (sel === id ? ' checked' : '') + (b ? ' disabled' : '') + '><img class="kb-img kb-cv-th" data-kb-img="' + esc(id) + '" alt="\u9019\u7BC7\u88E1\u7684\u5716" src="' + KB_IMG_PH + '"></label>';
+    });
+    var hasUp = sel === 'upload' || !!K.da.coverFile;
+    opts += '<label class="kb-cv"><input type="radio" name="kb-da-cover" value="upload"' + (hasUp ? ' checked' : '') + (b ? ' disabled' : '') + '> \u81EA\u5DF1\u4E0A\u50B3\u4E00\u5F35<span id="kb-da-covername">' + (K.da.coverFile ? '\uFF1A' + esc(K.da.coverFile.name) : (sel === 'upload' ? '\uFF08\u5DF2\u4E0A\u50B3\uFF09' : '')) + '</span></label>' +
+      '<input type="file" id="kb-da-coverfile" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="\u4E0A\u50B3\u4E3B\u5716"' + (b ? ' disabled' : '') + '>';
+    return '<div class="kb-note">\u4E3B\u5716\uFF08\u5206\u4EAB\u9810\u89BD\u8207\u5217\u8868\u7E2E\u5716\uFF09</div><div class="kb-cvs">' + opts + '</div>';
+  }
+  function kbDaRun(app, id, undo) {
+    var d = kbDaDoc(); if (!d || K.da.busy) return;
+    var note = document.getElementById('kb-da-note'), st = document.getElementById('kb-da-seot'), sd = document.getElementById('kb-da-seod');
+    K.da.busy = undo ? 'undo' : 'go'; K.da.msg = ''; kbRender();
+    var body = { doc: d, undo: !!undo, comment: note ? note.value : '', seo_title: st ? st.value : '', seo_description: sd ? sd.value : '' };
+    var cv = K.da.cover || '';
+    if (K.da.coverFile) body.cover_upload = K.da.coverFile.b64;
+    else if (cv === 'upload') body.cover_keep_upload = true;
+    else if (cv) body.cover_id = cv;
+    fetch(API_BASE + '/portal/data/doc-actions/' + encodeURIComponent(app) + '/' + encodeURIComponent(id), { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) })
+      .then(function (r) { return safeJson(r).then(function (dd) { return { ok: r.ok, status: r.status, d: dd }; }); })
       .then(function (x) {
         if (guard401(x.status)) return;
-        K.pub.busy = '';
-        if (!x.ok) { K.pub.msg = (x.d && x.d.error) || ('\u767C\u4F48\u5931\u6557\uFF08HTTP ' + x.status + '\uFF09'); kbRender(); return; }
-        K.pub.msg = x.d.updated ? '\u5DF2\u66F4\u65B0' : '\u5DF2\u767C\u4F48';
-        return kbPubLoad(true).then(kbRender);
-      }).catch(function (e) { K.pub.busy = ''; K.pub.msg = friendlyErr(e); kbRender(); });
+        K.da.busy = ''; K.da.confirmUndo = ''; if (x.ok && !undo) { K.da.coverFile = null; K.da.coverKey = ''; }
+        K.da.msg = x.ok ? (undo ? '\u5DF2\u53D6\u6D88\u767C\u4F48' : (x.d && x.d.updated ? '\u5DF2\u66F4\u65B0' : '\u5DF2\u767C\u4F48')) : ((x.d && x.d.error) || ((undo ? '\u53D6\u6D88\u767C\u4F48' : '\u767C\u4F48') + '\u5931\u6557\uFF08HTTP ' + x.status + '\uFF09'));
+        return kbDaState(d, true).then(kbRender);
+      }).catch(function (e) { K.da.busy = ''; K.da.msg = friendlyErr(e); kbRender(); });
   }
-  function kbPubRevoke(code) {
-    if (K.pub.busy) return;
-    if (!window.confirm('\u78BA\u5B9A\u6536\u56DE')) return;
-    K.pub.busy = 'revoke'; K.pub.msg = ''; kbRender();
-    fetch(API_BASE + '/portal/data/publish/' + encodeURIComponent(code) + '/revoke', { method: 'POST', headers: authHeaders() })
-      .then(function (r) { return safeJson(r).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
-      .then(function (x) {
-        if (guard401(x.status)) return;
-        K.pub.busy = '';
-        K.pub.msg = x.ok ? '\u5DF2\u6536\u56DE' : ((x.d && x.d.error) || ('\u6536\u56DE\u5931\u6557\uFF08HTTP ' + x.status + '\uFF09'));
-        return kbPubLoad(true).then(kbRender);
-      }).catch(function (e) { K.pub.busy = ''; K.pub.msg = friendlyErr(e); kbRender(); });
-  }
-  function kbPubPolicySet(on) {
-    if (K.pub.busy) return;
-    K.pub.busy = 'policy'; kbRender();
-    fetch(API_BASE + '/portal/admin/publish-policy', { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ enabled: on }) })
-      .then(function (r) { return safeJson(r).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
-      .then(function (x) {
-        if (guard401(x.status)) return;
-        K.pub.busy = '';
-        K.pub.msg = x.ok ? '' : ((x.d && x.d.error) || ('\u8A2D\u5B9A\u5931\u6557\uFF08HTTP ' + x.status + '\uFF09'));
-        return kbPubLoad(true).then(kbRender);
-      }).catch(function (e) { K.pub.busy = ''; K.pub.msg = friendlyErr(e); kbRender(); });
-  }
-  function kbPubCopy(url, btn) {
+  function kbDaCopy(url, btn) {
     var done = function () { if (btn) { btn.textContent = '\u5DF2\u8907\u88FD'; setTimeout(function () { btn.textContent = '\u8907\u88FD'; }, 1500); } };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(done, function () {}); return; } } catch (e) { /* \u9000\u56DE\u624B\u52D5\u9078\u53D6 */ }
     var inp = btn && btn.parentNode && btn.parentNode.querySelector('input'); if (inp) { inp.focus(); inp.select(); }
   }
-  // \u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u9801\uFF1A\u4E00\u773C\u770B\u5230\u767C\u4F48\u904E\u4EC0\u9EBC\u3001\u5404\u81EA\u7DB2\u5740\u3001\u6536\u56DE\uFF1B\u7BA1\u7406\u54E1\u5728\u9019\u88E1\u958B\u95DC\u9019\u53F0\u80FD\u4E0D\u80FD\u767C\u4F48\u3002
-  function kbPubReadHtml() {
-    if (!K.pub.pages) { kbPubLoad(false).then(kbRender); return '<div class="kb-empty">\u8F09\u5165\u4E2D\u2026</div>'; }
-    var pol = K.pub.policy, out = '<h1>\u6211\u767C\u4F48\u904E\u7684</h1><div class="kb-meta"><span title="\u514D\u767B\u5165\u552F\u8B80\u7DB2\u5740 \u767C\u4F48\u7684\u662F\u7576\u6642\u7684\u5FEB\u7167">\u514D\u767B\u5165\u552F\u8B80</span></div>';
-    if (pol && pol.is_admin && pol.multi_user) {
-      out += '<div class="kb-panel"><div><b>' + (pol.allowed ? '\u9019\u53F0\u5DF2\u958B\u653E\u540C\u4EC1\u767C\u4F48' : '\u9019\u53F0\u76EE\u524D\u4E0D\u958B\u653E\u767C\u4F48') + '</b></div>' +
-        '<div class="row"><button type="button" class="btn3" data-kb-act="pub-policy" data-on="' + (pol.allowed ? '0' : '1') + '"' + (K.pub.busy ? ' disabled' : '') + '>' + (pol.allowed ? '\u95DC\u9589\u767C\u4F48' : '\u958B\u653E\u767C\u4F48') + '</button></div></div>';
-    } else if (pol && !pol.allowed) {
-      out += '<div class="kb-panel"><div title="\u8ACB\u7BA1\u7406\u54E1\u958B\u653E">\u9019\u53F0\u4E0D\u958B\u653E\u767C\u4F48</div></div>';
-    }
-    if (K.pub.err) out += '<div class="kb-empty err">' + esc(K.pub.err) + '</div>';
-    if (K.pub.msg) out += '<div class="kb-note">' + esc(K.pub.msg) + '</div>';
-    if (!K.pub.pages.length) return out + '<div class="kb-empty">\u9084\u6C92\u767C\u4F48\u904E</div>';
-    return out + K.pub.pages.map(function (pg) {
-      return '<div class="kb-panel"><div><span class="kb-tg">\u77E5\u8B58\u5361</span> <b>' + esc(pg.title) + '</b>' + (pg.revoked ? ' <span class="kb-note">\uFF08\u5DF2\u6536\u56DE\uFF09</span>' : '') + '</div>' +
-        '<div class="kb-note">' + esc(pg.library) + ' \xB7 \u66F4\u65B0 ' + esc(fmtDate(pg.updated_at)) + '</div>' +
-        (pg.revoked ? '' : kbPubUrlRow(pg) + '<div class="row"><a class="btn3" href="' + esc(kbHref(['c', pg.library, pg.page_name])) + '">\u770B\u539F\u5361</a>' +
-          '<button type="button" class="btn3 ds-danger" data-kb-act="pub-revoke" data-code="' + esc(pg.code) + '"' + (K.pub.busy ? ' disabled' : '') + '>\u6536\u56DE\u7DB2\u5740</button></div>') + '</div>';
-    }).join('');
-  }
   function kbCardActionsHtml() {
     var n = K.sug.items ? kbSugReplies(K.sug.items, '').length : null;
     return '<div data-kb-slot="actions" class="kb-acts"><button type="button" class="btn3" data-kb-act="sug-toggle" aria-expanded="' + (K.sug.open ? 'true' : 'false') + '">\u5EFA\u8B70 <span class="rk-badge">' + (n == null ? '\u2026' : n) + '</span></button>' +
-      '<span class="kb-note" title="\u77E5\u8B58\u5361\u7531 AI \u6574\u7406 \u4E0D\u80FD\u76F4\u63A5\u6539 \u9078\u53D6\u4E00\u6BB5\u6587\u5B57\u5C31\u80FD\u63D0\u5EFA\u8B70">\u9078\u53D6\u6587\u5B57\u63D0\u5EFA\u8B70</span>' + kbPubButtonHtml() + '</div>' + kbPubPanelHtml();
+      '<span class="kb-note" title="\u77E5\u8B58\u5361\u7531 AI \u6574\u7406 \u4E0D\u80FD\u76F4\u63A5\u6539 \u9078\u53D6\u4E00\u6BB5\u6587\u5B57\u5C31\u80FD\u63D0\u5EFA\u8B70">\u9078\u53D6\u6587\u5B57\u63D0\u5EFA\u8B70</span>' + kbDaButtonsHtml() + '</div>' + kbDaPanelHtml();
   }
   function kbCardRaw() { var v = K.cardsCache[kbCardKey()]; return v && v.text ? v.text : ''; }
   function kbDrawerHtml() {
@@ -33248,12 +33594,13 @@ var init_kb = __esm({
       else if (act === 'm-delete') kbMenuOpen('delete');
       else if (act === 'restore') kbRestore(Number(t.getAttribute('data-kb-ver')));
       else if (act === 'del-yes') kbDeleteYes();
-      else if (act === 'pub') { K.pub.panel = K.pub.panel === kbCardKey() ? '' : kbCardKey(); K.pub.msg = ''; kbRender(); }
-      else if (act === 'pub-close') { K.pub.panel = ''; K.pub.msg = ''; kbRender(); }
-      else if (act === 'pub-go') kbPubGo();
-      else if (act === 'pub-revoke') kbPubRevoke(t.getAttribute('data-code'));
-      else if (act === 'pub-copy') kbPubCopy(t.getAttribute('data-url'), t);
-      else if (act === 'pub-policy') kbPubPolicySet(t.getAttribute('data-on') === '1');
+      else if (act === 'da') { var dd0 = kbDaDoc(), pk = dd0 ? kbDaKey(dd0) + '|' + t.getAttribute('data-app') + '|' + t.getAttribute('data-id') : ''; K.da.panel = K.da.panel === pk ? '' : pk; K.da.msg = ''; K.da.confirmUndo = ''; kbRender(); }
+      else if (act === 'da-close') { K.da.panel = ''; K.da.msg = ''; K.da.confirmUndo = ''; kbRender(); }
+      else if (act === 'da-go') kbDaRun(t.getAttribute('data-app'), t.getAttribute('data-id'), false);
+      else if (act === 'da-undo') { K.da.confirmUndo = t.getAttribute('data-app') + '|' + t.getAttribute('data-id'); kbRender(); }
+      else if (act === 'da-undo-no') { K.da.confirmUndo = ''; kbRender(); }
+      else if (act === 'da-undo-yes') kbDaRun(t.getAttribute('data-app'), t.getAttribute('data-id'), true);
+      else if (act === 'da-copy') kbDaCopy(t.getAttribute('data-url'), t);
       else if (act === 'sug-toggle') { K.sug.open = !K.sug.open; if (K.sug.open) kbEnsureKit().then(kbRender); kbRender(); }
       return;
     }
@@ -33293,6 +33640,20 @@ var init_kb = __esm({
   }
   function kbReadChange(ev) {
     var t = ev.target;
+    // \u4E3B\u5716\uFF1A\u9078\u9805\u53EA\u8A18\u4E0B\u9078\u4E86\u8AB0\uFF08\u4E0D\u91CD\u756B\uFF0C\u514D\u5F97\u4F60\u6253\u5230\u4E00\u534A\u7684\u7559\u8A00\u88AB\u6D17\u6389\uFF09\uFF1B\u4E0A\u50B3\uFF1D\u7E2E\u597D\u5F8C\u8A18\u8D77\u4F86\u3001\u53EA\u6539\u6A19\u7C64\u5B57
+    if (t.name === 'kb-da-cover') { K.da.cover = t.value; return; }
+    if (t.id === 'kb-da-coverfile') {
+      var f = t.files && t.files[0], nm = document.getElementById('kb-da-covername');
+      t.value = '';
+      if (!f) return;
+      kbPrepImage(f).then(function (img) {
+        if (img.b64.length * 0.75 > 400000) throw new Error('\u4E3B\u5716\u592A\u5927\uFF08\u4E0A\u9650 400 KB\uFF09\uFF0C\u8ACB\u63DB\u5C0F\u4E00\u9EDE\u7684\u5716');
+        K.da.coverFile = img; K.da.cover = 'upload';
+        var r = document.querySelector('input[name="kb-da-cover"][value="upload"]'); if (r) r.checked = true;
+        if (nm) nm.textContent = '\uFF1A' + img.name;
+      }).catch(function (e) { K.da.msg = (e && e.message) || '\u9019\u5F35\u5716\u7528\u4E0D\u4E86'; kbRender(); });
+      return;
+    }
     if (t.hasAttribute && t.hasAttribute('data-rk-reason')) { K.sug.reason = t.value; kbRender(); var o = document.querySelector('#kb-read [data-rk-other]'); if (o && !o.hidden) o.focus(); }
   }
   function kbReadSubmit(ev) {
@@ -33336,13 +33697,49 @@ var init_kb = __esm({
 
   // \u2500\u2500 \u4E0A\u50B3 .md\uFF0F.txt\uFF08inkstone/Arcrun#623\uFF1A\u539F\u672C\u662F Portal\u300CApp \u958B\u767C\u300D\u9801\u7C64\u88E1\u7684\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\uFF0C\u642C\u9032\u77E5\u8B58\u5EAB\uFF09\u2500\u2500
   // \u9010\u6A94 POST /portal/data/upload\uFF08\u5BA3\u544A\u88E1\u7684 upload_add\uFF09\uFF1B\u4F3A\u670D\u5668\u628A\u6A94\u6848\u6536\u6210\u4E00\u5F35\u77E5\u8B58\u5361\u3001\u8D70\u5C0F\u5E6B\u624B\u540C\u4E00\u500B\u6536\u5361\u5165\u53E3\u3002\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
-  // \u5E33\u865F\u6C92\u6709\u5EAB\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u6309\u9215\u4E0D\u51FA\u73FE\uFF1B\u80FD\u4E0D\u80FD\u5BEB\u9032\u5EAB\u7531\u4F3A\u670D\u5668\u7684\u5EAB\u5BEB\u5165\u6B0A\u9650\u5224\u3002
+  // \u5165\u53E3\u662F\u9802\u5217\u7684\u300C\uFF0B\u300D\uFF08\u8CC7\u6599\u593E\u5C64\u7D1A\u7684\u55AE\u4E00\u52D5\u4F5C\uFF0C#654 \u7B2C\u4E09\u8F2A\uFF09\uFF1A\u5E33\u865F\u6C92\u6709\u5EAB\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u300C\uFF0B\u300D\u88E1\u7684\u4E0A\u50B3\u7070\u6389\u4E0D\u85CF\uFF1B\u80FD\u4E0D\u80FD\u5BEB\u9032\u5EAB\u7531\u4F3A\u670D\u5668\u7684\u5EAB\u5BEB\u5165\u6B0A\u9650\u5224\u3002
+  // \u2500\u2500 \u300C\uFF0B\u300D\uFF1A\u5728\u4F60\u6709\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u88E1\u52A0\u5165\u77E5\u8B58\u6587\u4EF6\uFF08\u5BEB\u65B0\u7B46\u8A18\u3001\u4E0A\u50B3\u662F\u540C\u4E00\u4EF6\u4E8B\u7684\u4E0D\u540C\u9078\u9805\uFF1B\u8CC7\u6599\u593E\u5148\u9078\u5B9A\uFF0C\u5B8C\u6210\u5F8C\u5C31\u986F\u793A\u5728\u90A3\u500B\u8CC7\u6599\u593E\uFF09\u2500\u2500
+  // \u6B0A\u9650\uFF1D\u9019\u4E00\u683C\u80FD\u4E0D\u80FD\u5BEB\uFF1A\u6211\u7684\u7B46\u8A18\uFF08\u81EA\u5DF1\u7684\u539F\u6587\uFF09\u80FD\uFF1BWiki \u662F AI \u5BEB\u7684\u3001\u898F\u7AE0\u662F\u7B2C\u4E09\u65B9 App \u639B\u9032\u4F86\u7684\uFF0C\u4EBA\u5728\u90A3\u88E1\u53EA\u80FD\u63D0\u5EFA\u8B70 \u2192 \u300C\uFF0B\u300D\u7070\u6389\u4E0D\u85CF\uFF0C\u6ED1\u904E\u8AAA\u660E\u70BA\u4EC0\u9EBC\u3002
+  function kbPlusState() {
+    if (K.mode === 'river') return { ok: !!(K.notes && !K.notesErr), why: K.notes ? '' : '\u7B46\u8A18\u9084\u5728\u8F09\u5165' };
+    if (K.sel.notes) return { ok: !!(K.notes && !K.notesErr), why: K.notesErr ? '\u8B80\u4E0D\u5230\u4F60\u7684\u7B46\u8A18' : (K.notes ? '' : '\u7B46\u8A18\u9084\u5728\u8F09\u5165') };
+    if (K.sel.rule || K.sel.rapp) return { ok: false, why: '\u898F\u7AE0\u662F\u7B2C\u4E09\u65B9 App \u639B\u9032\u4F86\u7684\uFF0C\u9019\u88E1\u6C92\u6709\u7DE8\u8F2F\u6B0A\u9650\uFF08\u53EF\u4EE5\u63D0\u5EFA\u8B70\uFF09' };
+    return { ok: false, why: 'Wiki \u662F AI \u5BEB\u7684\uFF0C\u9019\u500B\u8CC7\u6599\u593E\u4F60\u6C92\u6709\u7DE8\u8F2F\u6B0A\u9650\uFF08\u53EF\u4EE5\u63D0\u5EFA\u8B70\uFF09\uFF1B\u5230\u300C\u6211\u7684\u7B46\u8A18\u300D\u8CC7\u6599\u593E\u624D\u80FD\u52A0' };
+  }
+  function kbPlusSync() {
+    var b = $('kb-plus'); if (!b) return;
+    var st = kbPlusState();
+    b.setAttribute('aria-disabled', st.ok ? 'false' : 'true');
+    b.title = st.ok ? '\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6' : st.why;
+    var up = $('kb-plus-up');
+    if (up) { up.setAttribute('aria-disabled', K.upOk ? 'false' : 'true'); up.title = K.upOk ? '' : '\u9019\u500B\u5E33\u865F\u6C92\u6709\u53EF\u4E0A\u50B3\u7684\u5EAB'; }
+    if (!st.ok) kbPlusClose();
+  }
+  function kbPlusClose() { var m = $('kb-plusmenu'), b = $('kb-plus'); if (m) m.classList.add('hide'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('#kb-plus');
+    if (b) {
+      var st = kbPlusState();
+      if (!st.ok) { var nt = $('kb-note'); if (nt) nt.textContent = st.why; return; }
+      var m = $('kb-plusmenu'), open = m.classList.contains('hide');
+      m.classList.toggle('hide', !open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return;
+    }
+    var it = ev.target.closest && ev.target.closest('[data-kb-plus]');
+    if (it) {
+      if (it.getAttribute('aria-disabled') === 'true') return;
+      kbPlusClose();
+      if (it.getAttribute('data-kb-plus') === 'note') { if (K.mode === 'river') { var sb = $('kb-new'); kbNewStart(sb ? sb.value.trim() : ''); } else kbNewStart(''); }
+      else if ($('kb-upfile')) $('kb-upfile').click();
+      return;
+    }
+    if (!(ev.target.closest && ev.target.closest('#kb-plusmenu'))) kbPlusClose();
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { var m = $('kb-plusmenu'); if (m && !m.classList.contains('hide')) { kbPlusClose(); var b = $('kb-plus'); if (b) b.focus(); } } });
   function kbUploadInit() {
-    var btn = $('kb-upbtn'), inp = $('kb-upfile'); if (!btn || !inp) return;
+    var inp = $('kb-upfile'); if (!inp) return;
     fetch(API_BASE + '/portal/session', { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (s) {
-      if (s && s.upload_enabled) btn.classList.remove('hide');
-    }).catch(function () { /* \u8B80\u4E0D\u5230\u5C31\u4E0D\u51FA\u73FE\uFF0C\u4E0D\u64CB\u756B\u9762 */ });
-    btn.addEventListener('click', function () { inp.click(); });
+      K.upOk = !!(s && s.upload_enabled); kbPlusSync();
+    }).catch(function () { /* \u8B80\u4E0D\u5230\u5C31\u7576\u4E0D\u80FD\u4E0A\u50B3\uFF08\uFF0B \u88E1\u7684\u4E0A\u50B3\u7070\u6389\uFF09\uFF0C\u4E0D\u64CB\u756B\u9762 */ });
     inp.addEventListener('change', function () {
       var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
       var note = $('kb-note'), done = 0, fail = 0, left = files.length;
@@ -34824,11 +35221,11 @@ async function ensureTemplate3(io, name) {
   }
   ensured.add(name);
 }
-async function batchGet(io, ids, counter) {
+async function batchGet(io, ids2, counter) {
   const out = /* @__PURE__ */ new Map();
-  for (let i = 0; i < ids.length; i += 200) {
+  for (let i = 0; i < ids2.length; i += 200) {
     counter.reads++;
-    const res = await io.kbdb("/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
+    const res = await io.kbdb("/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids2.slice(i, i + 200) }) });
     if (!res.ok) {
       await res.arrayBuffer().catch(() => void 0);
       throw new Error(`batch-get \u2192 ${res.status}`);
@@ -37932,7 +38329,7 @@ var init_branch_hints = __esm({
   }
 });
 
-// cypher-executor/src/lib/intent-match.ts
+// shared/intent-match/index.ts
 function normalizePhrase(s) {
   return s.toLowerCase().replace(/[\s_\-]+/g, "");
 }
@@ -37971,10 +38368,48 @@ function matchByPhrase(text, entries) {
   if (best.size !== 1) return null;
   return [...best.values()][0];
 }
-var GENERIC_TOKENS;
+function queryTerms(q) {
+  const lower = q.toLowerCase();
+  const ascii = [...new Set((lower.match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 2 && !ASCII_STOP.has(w)))];
+  const cjk = [];
+  for (const run2 of lower.match(/[぀-ヿ一-鿿]+/g) ?? []) {
+    if (run2.length >= 2) cjk.push(run2);
+    for (let i = 0; i + 2 <= run2.length; i++) cjk.push(run2.slice(i, i + 2));
+  }
+  return { ascii, cjk: [...new Set(cjk)] };
+}
+function words(s) {
+  return s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+}
+function scoreEntry(c, query, t = queryTerms(query)) {
+  const id = c.canonical_id.toLowerCase();
+  const q = query.trim().toLowerCase();
+  const aliases = c.aliases ?? [];
+  const strong = `${c.canonical_id} ${c.display_name}`.toLowerCase();
+  const medium = [...aliases, ...c.tags ?? []].join(" ").toLowerCase();
+  const weak = (c.description ?? "").toLowerCase();
+  const strongWords = new Set(words(strong));
+  const mediumWords = new Set(words(medium));
+  const weakWords = new Set(words(weak));
+  let score = 0;
+  if (q && (id === q || c.display_name.toLowerCase() === q)) score += 20;
+  else if (q && (strong.includes(q) || medium.includes(q))) score += 8;
+  for (const w of t.ascii) {
+    if (strongWords.has(w)) score += 4;
+    else if (mediumWords.has(w)) score += 3;
+    else if (weakWords.has(w)) score += 1;
+  }
+  for (const a of aliases) if (a.trim().length >= 2 && phraseIn(query, a)) score += 6;
+  for (const g of t.cjk) {
+    if (strong.includes(g)) score += 3;
+    else if (medium.includes(g)) score += 2;
+    else if (weak.includes(g)) score += 1;
+  }
+  return score;
+}
+var GENERIC_TOKENS, ASCII_STOP;
 var init_intent_match = __esm({
-  "cypher-executor/src/lib/intent-match.ts"() {
-    "use strict";
+  "shared/intent-match/index.ts"() {
     GENERIC_TOKENS = /* @__PURE__ */ new Set([
       "\u9A57\u8B49",
       "\u6AA2\u67E5",
@@ -37997,6 +38432,15 @@ var init_intent_match = __esm({
       "\u7136\u5F8C",
       "\u4E4B\u5F8C"
     ]);
+    ASCII_STOP = /* @__PURE__ */ new Set(["the", "and", "for", "with", "from", "into", "api"]);
+  }
+});
+
+// cypher-executor/src/lib/intent-match.ts
+var init_intent_match2 = __esm({
+  "cypher-executor/src/lib/intent-match.ts"() {
+    "use strict";
+    init_intent_match();
   }
 });
 
@@ -38027,61 +38471,22 @@ function getComponentDeclaration(id) {
   const hint = branchHintFor(c.canonical_id);
   return hint ? { ...c, branch_hint: hint } : c;
 }
-function queryTerms(q) {
-  const lower = q.toLowerCase();
-  const ascii = [...new Set((lower.match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 2 && !ASCII_STOP.has(w)))];
-  const cjk = [];
-  for (const run2 of lower.match(/[぀-ヿ一-鿿]+/g) ?? []) {
-    if (run2.length >= 2) cjk.push(run2);
-    for (let i = 0; i + 2 <= run2.length; i++) cjk.push(run2.slice(i, i + 2));
-  }
-  return { ascii, cjk: [...new Set(cjk)] };
-}
-function words(s) {
-  return s.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-}
-function scoreComponent(c, query, t) {
-  const id = c.canonical_id.toLowerCase();
-  const q = query.trim().toLowerCase();
-  const strong = `${c.canonical_id} ${c.display_name}`.toLowerCase();
-  const medium = [...c.aliases, ...c.tags].join(" ").toLowerCase();
-  const weak = c.description.toLowerCase();
-  const strongWords = new Set(words(strong));
-  const mediumWords = new Set(words(medium));
-  const weakWords = new Set(words(weak));
-  let score = 0;
-  if (q && (id === q || c.display_name.toLowerCase() === q)) score += 20;
-  else if (q && (strong.includes(q) || medium.includes(q))) score += 8;
-  for (const w of t.ascii) {
-    if (strongWords.has(w)) score += 4;
-    else if (mediumWords.has(w)) score += 3;
-    else if (weakWords.has(w)) score += 1;
-  }
-  for (const a of c.aliases) if (a.trim().length >= 2 && phraseIn(query, a)) score += 6;
-  for (const g of t.cjk) {
-    if (strong.includes(g)) score += 3;
-    else if (medium.includes(g)) score += 2;
-    else if (weak.includes(g)) score += 1;
-  }
-  return score;
-}
 function searchComponents(query, limit = 10) {
   const t = queryTerms(query);
-  return CATALOG.components.map((c) => ({ c, s: scoreComponent(c, query, t) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.c.canonical_id.localeCompare(b.c.canonical_id)).slice(0, limit).map(({ c, s }) => {
+  return CATALOG.components.map((c) => ({ c, s: scoreEntry(c, query, t) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.c.canonical_id.localeCompare(b.c.canonical_id)).slice(0, limit).map(({ c, s }) => {
     const hint = branchHintFor(c.canonical_id);
     return { ...summarizeComponent(c), score: s, input_schema: c.input_schema, ...hint ? { branch_hint: hint } : {} };
   });
 }
-var CATALOG, COMPONENT_CATALOG_ID, ASCII_STOP;
+var CATALOG, COMPONENT_CATALOG_ID;
 var init_component_catalog = __esm({
   "cypher-executor/src/lib/component-catalog.ts"() {
     "use strict";
     init_component_catalog_generated();
     init_branch_hints();
-    init_intent_match();
+    init_intent_match2();
     CATALOG = component_catalog_generated_default;
     COMPONENT_CATALOG_ID = CATALOG.catalog_id;
-    ASCII_STOP = /* @__PURE__ */ new Set(["the", "and", "for", "with", "from", "into", "api"]);
   }
 });
 
@@ -38453,7 +38858,7 @@ var init_search_nodes = __esm({
     init_component_loader();
     init_component_catalog();
     init_branch_hints();
-    init_intent_match();
+    init_intent_match2();
     init_triplet_parser();
     init_graph_builder();
     SERVICE_HINTS = [
@@ -39072,7 +39477,7 @@ var init_part_vectors = __esm({
   "cypher-executor/src/lib/part-vectors.ts"() {
     "use strict";
     init_component_catalog();
-    init_intent_match();
+    init_intent_match2();
     EMBED_MODEL = "@cf/baai/bge-m3";
     SEMANTIC_ALONE = 0.62;
     SEMANTIC_FLOOR = 0.5;
@@ -40229,6 +40634,7 @@ async function declarationFromInstalled(env, tenant2, app2, coords) {
     ...app2.rulebook ? { rulebook: app2.rulebook } : {},
     ...app2.entry === "kb" ? { entry: "kb" } : {},
     ...app2.portal_reads?.length ? { portal_reads: app2.portal_reads } : {},
+    ...app2.doc_actions?.length ? { doc_actions: app2.doc_actions } : {},
     actions: app2.actions,
     ...data.length ? { data } : {},
     ...recipes.length || credentials.length ? { requires: { ...recipes.length ? { recipes } : {}, ...credentials.length ? { credentials } : {} } } : {},
@@ -40617,7 +41023,7 @@ function parseMarketIndex(raw2, sourceUrl) {
     const a = r && typeof r === "object" ? r : {};
     const label = typeof a.id === "string" ? a.id : `\u7B2C ${i + 1} \u884C`;
     const id = str2(a.id, 64);
-    if (!id || !ID_RE2.test(id)) {
+    if (!id || !ID_RE3.test(id)) {
       rejected.push(`${label}\uFF1Aid \u4E0D\u5408\u898F\u5247`);
       continue;
     }
@@ -40777,7 +41183,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   }
   return { ok: true, declaration: decl };
 }
-var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE2, str2, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, HEX_RE, SVG_PATH_RE, feedCache;
+var MARKET_INDEX_SCHEMA, INDEX_TTL_MS, FAIL_TTL_MS, FETCH_TIMEOUT_MS, MAX_INDEX_APPS, MAX_INDEX_CHARS, MAX_PACKAGE_BYTES, ID_RE3, str2, INTRO_MAX_BODY, INTRO_MAX_PARAGRAPH, INTRO_MAX_SHOTS, INTRO_MAX_SRC_CHARS, DATA_IMAGE_RE, HEX_RE, SVG_PATH_RE, feedCache;
 var init_app_market = __esm({
   "cypher-executor/src/lib/app-market.ts"() {
     "use strict";
@@ -40791,7 +41197,7 @@ var init_app_market = __esm({
     MAX_INDEX_APPS = 500;
     MAX_INDEX_CHARS = 2e6;
     MAX_PACKAGE_BYTES = 16e6;
-    ID_RE2 = /^[a-z][a-z0-9_-]{0,63}$/;
+    ID_RE3 = /^[a-z][a-z0-9_-]{0,63}$/;
     str2 = (v, max = 2e3) => typeof v === "string" && v.trim() ? v.trim().slice(0, max) : void 0;
     INTRO_MAX_BODY = 8;
     INTRO_MAX_PARAGRAPH = 800;
@@ -40942,16 +41348,16 @@ async function saveSubscription(env, s) {
   await ensureTemplate4(env, T_SUB);
   const k = await sha256Hex9(`${T_SUB}:${s.endpoint}`);
   const values = { ...s, created_at: String(Math.floor(Date.now() / 1e3)), k };
-  const ids = await idsByKey(env, T_SUB, k);
-  const res = ids[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_SUB, values }) });
+  const ids2 = await idsByKey(env, T_SUB, k);
+  const res = ids2[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids2[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_SUB, values }) });
   releaseBody(res);
   if (!res.ok) throw new Error(`push subscription save \u2192 ${res.status}`);
 }
 async function deleteSubscription(env, endpoint) {
   const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
-  const ids = await idsByKey(env, T_SUB, k);
-  for (const id of ids) releaseBody(await kFetch2(env, `/records/${encodeURIComponent(id)}`, { method: "DELETE" }));
-  return ids.length > 0;
+  const ids2 = await idsByKey(env, T_SUB, k);
+  for (const id of ids2) releaseBody(await kFetch2(env, `/records/${encodeURIComponent(id)}`, { method: "DELETE" }));
+  return ids2.length > 0;
 }
 async function hasSubscription(env, endpoint) {
   const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
@@ -40987,8 +41393,8 @@ async function writeNoticeState(env, state) {
   await ensureTemplate4(env, T_STATE);
   const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
   const values = { state: JSON.stringify(state), k };
-  const ids = await idsByKey(env, T_STATE, k);
-  const res = ids[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_STATE, values }) });
+  const ids2 = await idsByKey(env, T_STATE, k);
+  const res = ids2[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids2[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_STATE, values }) });
   releaseBody(res);
   if (!res.ok) throw new Error(`push notice state save \u2192 ${res.status}`);
 }
@@ -41267,18 +41673,49 @@ function sessionTtl(env) {
   const n = Number.parseInt(env.PORTAL_SESSION_TTL ?? "", 10);
   return Number.isFinite(n) && n >= 60 ? n : DEFAULT_SESSION_TTL;
 }
-async function mintPortalSession(env, recordId) {
-  const token = randomHex3(32);
-  const ttl = sessionTtl(env);
+async function writeSession(env, recordId, token, ttl, id) {
   await ephemeralPut(env, {
     template: SESSION_TEMPLATE2,
-    slots: ["record_id"],
+    slots: SESSION_SLOTS,
     hashField: "token_hash",
     rawKey: token,
-    values: { record_id: recordId },
+    values: {
+      record_id: recordId,
+      kind: id.kind,
+      device: cleanDeviceLabel(id.device),
+      device_key: cleanDeviceLabel(id.deviceKey, 80),
+      created_at: (/* @__PURE__ */ new Date()).toISOString()
+    },
     ttlSeconds: ttl,
-    fresh: true
+    fresh: true,
+    growSlots: true
   });
+}
+async function pruneSupersededSessions(env, recordId, keepToken, id) {
+  if (!id.deviceKey) return 0;
+  try {
+    const keepHash = await sha256Hex5(keepToken);
+    const key = cleanDeviceLabel(id.deviceKey, 80);
+    const rows = await ephemeralListBy(env, SESSION_TEMPLATE2, "record_id", recordId, SESSION_LIST_MAX);
+    let n = 0;
+    for (const r of rows) {
+      if (r.values.token_hash === keepHash) continue;
+      if ((r.values.kind ?? "") !== id.kind || (r.values.device_key ?? "") !== key) continue;
+      await ephemeralDeleteById(env, r.record_id);
+      n += 1;
+    }
+    if (n > 0) authCacheClear();
+    return n;
+  } catch (e) {
+    console.warn(`[portal-session] \u6536\u820A\u9023\u7DDA\u5931\u6557\uFF08\u4E0D\u5F71\u97FF\u767B\u5165\uFF09\uFF1A${e instanceof Error ? e.message : String(e)}`);
+    return 0;
+  }
+}
+async function mintPortalSession(env, recordId, identity = { kind: "link", device: "\u5E33\u865F\u9023\u7D50", deviceKey: "" }) {
+  const token = randomHex3(32);
+  const ttl = sessionTtl(env);
+  await writeSession(env, recordId, token, ttl, identity);
+  await pruneSupersededSessions(env, recordId, token, identity);
   return { token, expires_in: ttl };
 }
 function bearerToken(c) {
@@ -41969,8 +42406,16 @@ async function listSessionsFor(env, recordId, currentTokenHash) {
     const exp = Number(r.values.exp);
     const finite = Number.isFinite(exp);
     if (finite && exp < now2) continue;
-    out.push({ id: r.record_id, exp: finite ? exp : null, current: r.values.token_hash === currentTokenHash });
+    out.push({
+      id: r.record_id,
+      exp: finite ? exp : null,
+      current: r.values.token_hash === currentTokenHash,
+      label: r.values.device ?? "",
+      kind: r.values.kind ?? "",
+      created_at: r.values.created_at || null
+    });
   }
+  out.sort((a, b) => Number(b.current) - Number(a.current) || (b.created_at ?? "").localeCompare(a.created_at ?? ""));
   return out;
 }
 async function revokeSessionsFor(env, recordId, exceptTokenHash) {
@@ -42037,11 +42482,23 @@ function propagatingLogin(c) {
     503
   );
 }
-async function sessionLifeFor(c, body2) {
-  if (body2?.purpose !== "mcp") return sessionTtl(c.env);
+function isInternalCaller(c) {
   const expected = c.env.KBDB_INTERNAL_TOKEN ?? "";
   const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
-  if (!expected || !got || !constantTimeEqual(got, expected)) return sessionTtl(c.env);
+  return !!expected && !!got && constantTimeEqual(got, expected);
+}
+function sessionIdentityFor(c, body2) {
+  if (body2?.purpose === "mcp" && isInternalCaller(c)) {
+    const label = deviceFromRedirectHost(typeof body2.client === "string" ? body2.client : "");
+    return { kind: "ai", device: label, deviceKey: label };
+  }
+  const device = deviceFromUserAgent(c.req.header("user-agent"));
+  const id = typeof body2?.device_id === "string" && /^[0-9a-f]{16,64}$/i.test(body2.device_id) ? `id:${body2.device_id.toLowerCase()}` : "";
+  return { kind: "browser", device, deviceKey: id || `ua:${device}` };
+}
+async function sessionLifeFor(c, body2) {
+  if (body2?.purpose !== "mcp") return sessionTtl(c.env);
+  if (!isInternalCaller(c)) return sessionTtl(c.env);
   const ttl = await readMcpTokenTtl(c.env).catch(() => null);
   if (!ttl || ttl.seconds === NEVER_EXPIRES_SECONDS) return null;
   return ttl.seconds;
@@ -42150,6 +42607,16 @@ async function handlePasswordChange(c) {
   if (!ok) return c.json({ error: "\u820A\u5BC6\u78BC\u4E0D\u6B63\u78BA" }, 401);
   const revoked = await writeNewPassword(c.env, auth.user.recordId, next, await sha256Hex5(auth.user.token));
   return c.json({ success: true, via: "current_password", sessions_revoked: revoked });
+}
+function csvResponse(body2, name, unreadable, truncated) {
+  const headers = {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${name}-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.csv"`,
+    "Cache-Control": "no-store"
+  };
+  if (unreadable.length) headers["X-Audit-Unreadable-Days"] = unreadable.join(",");
+  if (truncated.length) headers["X-Audit-Truncated-Days"] = truncated.join(",");
+  return new Response(body2, { status: 200, headers });
 }
 function toPublicLibrary(rec) {
   const v = rec.values;
@@ -42458,7 +42925,7 @@ async function movePortalPasswordsToAuthStore(env, tokenOverride) {
   }
   return { moved, already, cleared };
 }
-var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, HQ_LICENSE_TEMPLATE, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
+var portalRouter, SESSION_TEMPLATE2, LOCKFAIL_TEMPLATE, LOCK_LIMIT, LOCK_TTL_SECONDS, DEFAULT_SESSION_TTL, HQ_LICENSE_TEMPLATE, USER_TEMPLATE, USER_HEAD_TEMPLATE, LIBRARY_TEMPLATE, SESSION_SLOTS, KbdbError, DAEMON_KEY_PORTAL_PATHS, DAEMON_KEY_BLOCKED, aclListCache, callerMemo, LOCKED_MESSAGE, SESSION_LIST_MAX, PWRESET_TEMPLATE, PWRESET_TTL_SECONDS, PWRESET_THROTTLE_TEMPLATE, PWRESET_THROTTLE_SECONDS, RELAY_TICKET_TEMPLATE, RELAY_TICKET_TTL_SECONDS, READ_IMAGE_MAX_BASE64, READ_IMAGE_MIMES, USAGE_TTL_MS, usageCache, BRAKE_COVERS_D1, BRAKE_COVERS_WITH_AI;
 var init_portal = __esm({
   "cypher-executor/src/routes/portal.ts"() {
     "use strict";
@@ -42496,6 +42963,7 @@ var init_portal = __esm({
     init_portal_session_cache();
     init_kbdb_caller();
     init_portal_audit();
+    init_portal_session_device();
     init_account_link();
     init_hq_seats();
     init_hq_license();
@@ -42517,6 +42985,7 @@ var init_portal = __esm({
     USER_TEMPLATE = "portal_user";
     USER_HEAD_TEMPLATE = "portal_user_head";
     LIBRARY_TEMPLATE = "portal_library";
+    SESSION_SLOTS = ["record_id", "kind", "device", "device_key", "created_at"];
     KbdbError = class extends Error {
       /** 訊息尾端「→ 503」這種 KBDB 狀態碼；抓不到（連線失敗等）＝undefined，一律當「忙」。 */
       status;
@@ -42605,18 +43074,19 @@ var init_portal = __esm({
         const t1 = Date.now();
         const token = randomHex3(32);
         const sessionLife = await sessionLifeFor(c, body2);
+        const identity = sessionIdentityFor(c, body2);
         await Promise.all([
           lock.hasFailures ? clearLoginFail(c.env, email) : Promise.resolve(),
-          ephemeralPut(c.env, {
-            template: SESSION_TEMPLATE2,
-            slots: ["record_id"],
-            hashField: "token_hash",
-            rawKey: token,
-            values: { record_id: sessionRecordId },
-            ttlSeconds: sessionLife,
-            fresh: true
-          })
+          writeSession(c.env, sessionRecordId, token, sessionLife, identity)
         ]);
+        {
+          const prune2 = pruneSupersededSessions(c.env, sessionRecordId, token, identity);
+          try {
+            c.executionCtx.waitUntil(prune2);
+          } catch {
+            await prune2;
+          }
+        }
         c.header("Server-Timing", `verify;dur=${tVerify}, session;dur=${Date.now() - t1}`);
         await recordAuditLater(c, {
           action: "login",
@@ -42659,6 +43129,9 @@ var init_portal = __esm({
           sessions: rows.map((r) => ({
             id: r.id,
             current: r.current,
+            label: r.label,
+            kind: r.kind,
+            created_at: r.created_at,
             expires_at: r.exp === null ? null : new Date(r.exp).toISOString(),
             long_lived: r.exp === null || r.exp - now2 > life + 6e4
           })),
@@ -43139,6 +43612,27 @@ var init_portal = __esm({
         const days = Number(c.req.query("days") ?? "7");
         const r = await listAudit(c.env, { days: Number.isFinite(days) ? days : 7, who: c.req.query("who") ?? "", action });
         return c.json({ success: true, ...r, count: r.events.length, actions: AUDIT_ACTIONS });
+      })
+    );
+    portalRouter.get(
+      "/portal/admin/audit.csv",
+      (c) => run(c, async () => {
+        const auth = await requirePortalHq(c);
+        if (!auth.ok) return auth.res;
+        const days = Number(c.req.query("days") ?? "14");
+        const r = await listAudit(c.env, { days: Number.isFinite(days) ? days : 14 });
+        return csvResponse(auditToCsv(r.events), "arcrun-audit", r.unreadable_days, r.truncated_days);
+      })
+    );
+    portalRouter.get(
+      "/portal/me/audit.csv",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const days = Number(c.req.query("days") ?? "14");
+        const r = await listAudit(c.env, { days: Number.isFinite(days) ? days : 14 });
+        const mine = r.events.filter((e) => e.actor_id === auth.user.recordId);
+        return csvResponse(auditToCsv(mine), "arcrun-my-activity", r.unreadable_days, r.truncated_days);
       })
     );
     portalRouter.post(
@@ -44963,12 +45457,12 @@ function scopeDataflowReport(report, scope) {
       const t = other.split(":")[0];
       return isOwn || t === "template" || t === "missing";
     });
-    const ids = new Set(own);
+    const ids2 = new Set(own);
     for (const e of edges) {
-      ids.add(e.from);
-      ids.add(e.to);
+      ids2.add(e.from);
+      ids2.add(e.to);
     }
-    out.graph = { nodes: report.graph.nodes.filter((n) => ids.has(n.id)), edges };
+    out.graph = { nodes: report.graph.nodes.filter((n) => ids2.has(n.id)), edges };
   }
   return out;
 }
@@ -45294,7 +45788,7 @@ var init_app_auto_update = __esm({
   }
 });
 
-// cypher-executor/src/lib/chat-ground.ts
+// shared/training-wheels/ground.ts
 function editDistance2(a, b, limit) {
   if (Math.abs(a.length - b.length) > limit) return limit + 1;
   let prev = Array.from({ length: b.length + 1 }, (_, k) => k);
@@ -45383,97 +45877,51 @@ function groundArgs(schema, args, sources) {
   }
   return { args: out, snapped, ungrounded };
 }
-var PUNCT, LABEL_BEFORE, LABEL_AFTER, MAX_VALUE_CHARS, MAX_SOURCE_CHARS;
-var init_chat_ground = __esm({
-  "cypher-executor/src/lib/chat-ground.ts"() {
-    "use strict";
+function ungroundedNumbers(schema, args, sources) {
+  const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+  const texts = sources.filter((s) => typeof s === "string" && s.length > 0).map((s) => s.replace(/(\d),(?=\d{3}\b)/g, "$1"));
+  const out = [];
+  for (const [k, v] of Object.entries(args)) {
+    const p = props[k];
+    if (!p || Array.isArray(p.enum) && p.enum.length > 0) continue;
+    if ((p.type === "number" || p.type === "integer") && typeof v === "number") {
+      const lit = String(v);
+      const body2 = lit.startsWith("-") ? lit.slice(1) : lit;
+      const found = texts.some((t) => new RegExp(`(^|[^0-9.])${body2.replace(".", "\\.")}(?![0-9]|\\.[0-9])`).test(t));
+      if (!found) out.push(k);
+    }
+  }
+  return out;
+}
+function isPlaceholderValue(v) {
+  const t = v.trim();
+  return t === "" || PLACEHOLDER_RE3.test(t);
+}
+function placeholderArgs(schema, args, toolText = "") {
+  const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+  const out = [];
+  for (const [k, v] of Object.entries(args)) {
+    const p = props[k];
+    if (!p || Array.isArray(p.enum) && p.enum.length > 0) continue;
+    if (p.type !== "string" || typeof v !== "string") continue;
+    const echo = toolText !== "" && v.trim().length >= 2 && v.trim().length <= 8 && toolText.includes(v.trim());
+    if (isPlaceholderValue(v) || echo) out.push(k);
+  }
+  return out;
+}
+var PUNCT, LABEL_BEFORE, LABEL_AFTER, MAX_VALUE_CHARS, MAX_SOURCE_CHARS, PLACEHOLDER_RE3;
+var init_ground = __esm({
+  "shared/training-wheels/ground.ts"() {
     PUNCT = /[\s，,。.；;：:、！!？?「」『』"“”'‘’（）()【】\[\]<>《》\-—~～…]/;
     LABEL_BEFORE = /(標題|主旨|題目|名稱|內文|內容|信件|文字|叫做|叫|為|是|寫|說|：|:)$/;
     LABEL_AFTER = /^(標題|主旨|題目|名稱|內文|內容|信件|文字|然後|並且|並|再|給|寄|傳|到|，|,|。)/;
     MAX_VALUE_CHARS = 200;
     MAX_SOURCE_CHARS = 2e3;
+    PLACEHOLDER_RE3 = /^(某|這|那|哪|任何|任一|隨便|其中|其他|別的|另一|一個|一位|一些|某些|某個|某位|我的|他的|她的|它的|對方|該|此)(個|位|些|筆|張|間|家|人|件|項|款)?(客戶|員工|同事|人|料號|發票|單|號碼|名稱|檔案|服務|會議室|東西|資料|事|項目)?$|^(unknown|n\/a|na|none|null|undefined|tbd|todo|xxx+|placeholder|待定|未知|不明|不詳|無|沒有|略|同上)$|^[<{\[(（【「].*[>}\])）】」]$/i;
   }
 });
 
-// cypher-executor/src/lib/chat-tools.ts
-function chatToolsOf(apps) {
-  const out = [];
-  for (const a of apps) {
-    if (a.status !== void 0 && a.status !== "active") continue;
-    for (const t of a.mcp?.tools ?? []) {
-      if (t.chat !== true) continue;
-      out.push({
-        id: `${a.id}.${t.name}`,
-        app_id: a.id,
-        app_name: a.name,
-        name: t.name,
-        description: t.description,
-        input_schema: t.input_schema,
-        wf_key: t.wf_key,
-        read_only: t.read_only === true,
-        ...t.map ? { map: t.map } : {}
-      });
-    }
-  }
-  out.sort((x, y) => x.id.localeCompare(y.id));
-  return out.slice(0, MAX_CHAT_TOOLS);
-}
-function chatToolOfRecipe(r) {
-  return {
-    id: `${RECIPE_TOOL_APP}.${r.canonical_id}`,
-    app_id: RECIPE_TOOL_APP,
-    app_name: r.chat.group?.trim() || "\u96F6\u4EF6",
-    name: r.canonical_id,
-    description: r.chat.description,
-    input_schema: r.chat.input_schema ?? { type: "object", properties: {} },
-    wf_key: `recipe:${r.canonical_id}`,
-    read_only: r.chat.read_only === true,
-    ...r.chat.workflow ? { workflow: r.chat.workflow } : {},
-    ...r.chat.fixed ? { map: recipeFixedMap(r.chat.input_schema, r.chat.fixed) } : {}
-  };
-}
-function recipeFixedMap(schema, fixed) {
-  const m = {};
-  for (const k of Object.keys(propsOf(schema ?? {}))) m[k] = k;
-  for (const [k, v] of Object.entries(fixed)) m[k] = { const: v };
-  return m;
-}
-function mergeChatTools(appTools, recipeTools) {
-  const out = [...appTools, ...recipeTools];
-  out.sort((x, y) => x.id.localeCompare(y.id));
-  return out.slice(0, MAX_CHAT_TOOLS);
-}
-function recipeToolGraph(tool, input = {}) {
-  const data = {};
-  for (const [k, v] of Object.entries(input)) if (v !== void 0 && !k.startsWith("_")) data[k] = `{{input.${k}}}`;
-  if (tool.workflow) {
-    return {
-      id: `chat_${tool.name}`,
-      name: `chat_${tool.name}`,
-      nodes: [
-        { id: "input", type: "Input", label: "input" },
-        { id: "call", type: "Component", label: "call", componentId: `workflow://${tool.workflow}` }
-      ],
-      edges: [{ from: "input", to: "call", type: "CALLS_SUBFLOW" }]
-    };
-  }
-  return {
-    id: `chat_${tool.name}`,
-    name: `chat_${tool.name}`,
-    nodes: [
-      { id: "input", type: "Input", label: "input" },
-      { id: "call", type: "Component", label: "call", componentId: tool.name, data }
-    ],
-    edges: [{ from: "input", to: "call", type: "ON_SUCCESS" }]
-  };
-}
-async function cachedChatTools(tenant2, load, now2 = Date.now()) {
-  const hit = catalogCache.get(tenant2);
-  if (hit && now2 - hit.at < CATALOG_TTL_MS) return { tools: hit.tools, cached: true };
-  const tools = await load();
-  catalogCache.set(tenant2, { at: now2, tools });
-  return { tools, cached: false };
-}
+// shared/training-wheels/tools.ts
 function propsOf(schema) {
   const p = schema.properties;
   return p && typeof p === "object" && !Array.isArray(p) ? p : {};
@@ -45599,12 +46047,12 @@ function firstJsonObject(text) {
 }
 function parseRouterOutput(text, tools, sources = []) {
   const j = firstJsonObject(text);
-  if (!isObj3(j)) return { kind: "none", reason: "\u56DE\u7B54\u4E0D\u662F JSON \u7269\u4EF6" };
+  if (!isObj3(j)) return { kind: "none", reason: "\u56DE\u7B54\u4E0D\u662F JSON \u7269\u4EF6", cause: "unparseable" };
   const id = j.tool;
-  if (id === null || id === void 0 || id === "" || id === "null") return { kind: "none", reason: "\u6A21\u578B\u5224\u65B7\u4E0D\u9700\u8981\u5DE5\u5177" };
-  if (typeof id !== "string") return { kind: "none", reason: "\u5DE5\u5177\u4EE3\u865F\u683C\u5F0F\u4E0D\u5C0D" };
+  if (id === null || id === void 0 || id === "" || id === "null") return { kind: "none", reason: "\u6A21\u578B\u5224\u65B7\u4E0D\u9700\u8981\u5DE5\u5177", cause: "no_tool" };
+  if (typeof id !== "string") return { kind: "none", reason: "\u5DE5\u5177\u4EE3\u865F\u683C\u5F0F\u4E0D\u5C0D", cause: "unparseable" };
   const tool = tools.find((t) => t.id === id.trim()) ?? tools.find((t) => t.id.toLowerCase() === id.trim().toLowerCase());
-  if (!tool) return { kind: "none", reason: `\u76EE\u9304\u88E1\u6C92\u6709\u300C${id.slice(0, 60)}\u300D` };
+  if (!tool) return { kind: "none", reason: `\u76EE\u9304\u88E1\u6C92\u6709\u300C${id.slice(0, 60)}\u300D`, cause: "unknown_tool" };
   const c = coerceArgs(tool.input_schema, j.args);
   const g = sources.length ? groundArgs(tool.input_schema, c.args, sources) : { args: c.args, ungrounded: [] };
   return { kind: "call", tool, args: g.args, missing: c.missing, dropped: c.dropped, ungrounded: g.ungrounded };
@@ -45626,33 +46074,6 @@ function missingText(tool, missing) {
     return typeof d === "string" && d.trim() ? `${m}\uFF08${d.trim().slice(0, 30)}\uFF09` : m;
   });
   return `\u8981\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\uFF0C\u9084\u9700\u8981\u4F60\u544A\u8A34\u6211\uFF1A${names.join("\u3001")}\u3002\u88DC\u4E0A\u4E4B\u5F8C\u518D\u8AAA\u4E00\u6B21\u5C31\u597D\uFF0C\u9019\u6B21\u6211\u5148\u6C92\u6709\u52D5\u624B\u3002`;
-}
-function parseConfirmReply(question) {
-  const m = CONFIRM_REPLY_RE.exec(question);
-  return m ? { decision: m[1] === CONFIRM_RUN ? "run" : "cancel", code: m[2] } : null;
-}
-function confirmSurface(code, title, body2) {
-  const btn = (id, labelId, decision) => ({
-    id,
-    component: "Button",
-    child: labelId,
-    ...decision === CONFIRM_RUN ? { variant: "primary" } : {},
-    action: { event: { name: "reply", context: { [CONFIRM_DECISION_KEY]: decision, [CONFIRM_CODE_KEY]: code } } }
-  });
-  return {
-    components: [
-      { id: "root", component: "Card", child: "col" },
-      { id: "col", component: "Column", children: ["t", "b", "row"] },
-      { id: "t", component: "Text", text: title.slice(0, 80), variant: "h2" },
-      { id: "b", component: "Text", text: body2.slice(0, 600) },
-      { id: "row", component: "Row", children: ["run", "cancel"] },
-      btn("run", "runl", CONFIRM_RUN),
-      { id: "runl", component: "Text", text: "\u78BA\u8A8D\u57F7\u884C" },
-      btn("cancel", "cancell", CONFIRM_CANCEL),
-      { id: "cancell", component: "Text", text: "\u53D6\u6D88" }
-    ],
-    data: {}
-  };
 }
 function unwrapToolResult(data) {
   let inner = data;
@@ -45684,16 +46105,11 @@ function fallbackAnswer(tool, ok, text) {
   return ok ? `\u5DF2\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u3002\u7D50\u679C\uFF1A
 ${text}` : `\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u6C92\u6709\u6210\u529F\uFF1A${text}`;
 }
-var MAX_CHAT_TOOLS, MAX_DESC_CHARS, RECIPE_TOOL_APP, CATALOG_TTL_MS, catalogCache, ROUTER_SYSTEM, CONFIRM_CODE_KEY, CONFIRM_DECISION_KEY, CONFIRM_RUN, CONFIRM_CANCEL, CONFIRM_REPLY_RE, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
-var init_chat_tools = __esm({
-  "cypher-executor/src/lib/chat-tools.ts"() {
-    "use strict";
-    init_chat_ground();
-    MAX_CHAT_TOOLS = 30;
+var MAX_DESC_CHARS, ROUTER_SYSTEM, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
+var init_tools = __esm({
+  "shared/training-wheels/tools.ts"() {
+    init_ground();
     MAX_DESC_CHARS = 160;
-    RECIPE_TOOL_APP = "recipe";
-    CATALOG_TTL_MS = 6e4;
-    catalogCache = /* @__PURE__ */ new Map();
     ROUTER_SYSTEM = [
       "\u4F60\u662F\u516C\u53F8\u5C0F\u5E6B\u624B\u7684\u300C\u5DE5\u4F5C\u5206\u6D3E\u54E1\u300D\u3002\u54E1\u5DE5\u7528\u4E00\u53E5\u8A71\u8AAA\u8981\u505A\u4EC0\u9EBC\uFF0C\u4F60\u5F9E\u4E0B\u9762\u300C\u53EF\u7528\u5DE5\u5177\u300D\u6311\u51FA**\u4E00\u500B**\u6700\u5C0D\u7684\uFF0C\u4E26\u628A\u54E1\u5DE5\u8A71\u88E1\u7684\u8CC7\u6599\u586B\u9032\u53C3\u6578\u3002",
       "\u898F\u5247\uFF1A",
@@ -45701,19 +46117,390 @@ var init_chat_tools = __esm({
       '2. \u54E1\u5DE5\u662F\u5728\u300C\u554F\u77E5\u8B58\u300D\uFF08\u4EC0\u9EBC\u662F\u3001\u70BA\u4EC0\u9EBC\u3001\u600E\u9EBC\u8FA6\u3001\u898F\u5B9A\u662F\u4EC0\u9EBC\uFF09\u3001\u9592\u804A\u3001\u6216\u8A71\u88E1\u6C92\u6709\u8981\u4F60\u505A\u7684\u4E8B\u6642\uFF0C\u4E0D\u8981\u6311\u5DE5\u5177\uFF0C\u56DE {"tool":null}\u3002',
       '3. \u4E0D\u78BA\u5B9A\u54EA\u4E00\u500B\u3001\u6216\u540C\u6A23\u7684\u8A71\u53EF\u4EE5\u5C0D\u5230\u597D\u5E7E\u500B\u5DE5\u5177\u800C\u5206\u4E0D\u51FA\u4F86\u6642\uFF0C\u4E0D\u8981\u731C\uFF0C\u56DE {"tool":null}\u3002',
       "4. \u53C3\u6578\u53EA\u586B\u54E1\u5DE5\u8A71\u88E1\u660E\u78BA\u8AAA\u4E86\u7684\u503C\uFF1B\u6C92\u8AAA\u7684\u4E0D\u8981\u7DE8\uFF0C\u7559\u7A7A\u4E0D\u586B\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\uFF09\u3002\u54E1\u5DE5\u660E\u78BA\u8981\u505A\u67D0\u4E00\u985E\u4E8B\u3001\u53EA\u662F\u9084\u6C92\u7D66\u8CC7\u6599\u6642\uFF0C\u4ECD\u6311\u90A3\u500B\u5DE5\u5177\u3001args \u7559\u7A7A\uFF08\u4F8B\u5982\u300C\u5E6B\u6211\u67E5\u7279\u4F11\u300D\u2192 \u6311\u67E5\u7279\u4F11\u7684\u5DE5\u5177\uFF0Cargs \u70BA {}\uFF09\uFF1B\u9019\u8DDF\u7B2C 3 \u9EDE\u4E0D\u885D\u7A81\u2014\u2014\u7B2C 3 \u9EDE\u662F\u300C\u5206\u4E0D\u51FA\u662F\u54EA\u500B\u5DE5\u5177\u300D\u3002",
-      '5. \u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF0C\u683C\u5F0F {"tool":"<\u4EE3\u865F>","args":{"<\u53C3\u6578\u540D>":"<\u503C>"}} \u6216 {"tool":null}\uFF0C\u4E0D\u8981\u4EFB\u4F55\u5176\u4ED6\u6587\u5B57\u3002'
+      "5. \u54E1\u5DE5\u53EA\u8AAA\u4E86\u8981\u505A\u54EA\u4E00\u985E\u4E8B\u3001\u5B8C\u5168\u6C92\u7D66\u8CC7\u6599\uFF08\u4F8B\uFF1A\u300C\u6211\u60F3\u8ACB\u5047\u300D\u300C\u5E6B\u6211\u67E5\u5EAB\u5B58\u300D\u300C\u6211\u8981\u8A02\u6703\u8B70\u5BA4\u300D\u300C\u5BC4\u4E00\u5C01\u4FE1\u300D\uFF09\u21D2 \u4E00\u5B9A\u8981\u6311\u5C0D\u61C9\u7684\u5DE5\u5177\u3001args \u586B {}\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\u88DC\u8CC7\u6599\uFF09\uFF0C\u4E0D\u53EF\u4EE5\u56DE null\u3002\u56DE null \u53EA\u7528\u5728\uFF1A\u554F\u77E5\u8B58\u3001\u9592\u804A\u3001\u6216\u6E05\u55AE\u88E1\u771F\u7684\u6C92\u6709\u4EFB\u4F55\u5DE5\u5177\u505A\u5F97\u5230\u3002",
+      '6. \u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF0C\u683C\u5F0F {"tool":"<\u4EE3\u865F>","args":{"<\u53C3\u6578\u540D>":"<\u503C>"}} \u6216 {"tool":null}\uFF0C\u4E0D\u8981\u4EFB\u4F55\u5176\u4ED6\u6587\u5B57\u3002'
     ].join("\n");
-    CONFIRM_CODE_KEY = "\u78BA\u8A8D\u78BC";
-    CONFIRM_DECISION_KEY = "\u6C7A\u5B9A";
-    CONFIRM_RUN = "\u57F7\u884C";
-    CONFIRM_CANCEL = "\u53D6\u6D88";
-    CONFIRM_REPLY_RE = new RegExp(`${CONFIRM_DECISION_KEY}\uFF1A(${CONFIRM_RUN}|${CONFIRM_CANCEL})\uFF1B${CONFIRM_CODE_KEY}\uFF1A(apv_[0-9a-f]{24})`);
     MAX_RESULT_CHARS = 3e3;
     SUMMARY_SYSTEM = [
       "\u4F60\u662F\u516C\u53F8\u5C0F\u5E6B\u624B\uFF0C\u7528\u6B63\u9AD4\u4E2D\u6587\u3001\u767D\u8A71\u56DE\u7B54\u54E1\u5DE5\u3002\u54E1\u5DE5\u8ACB\u4F60\u505A\u4E00\u4EF6\u4E8B\uFF0C\u7CFB\u7D71\u5DF2\u7D93\u57F7\u884C\u5B8C\uFF0C\u4E0B\u9762\u662F\u300C\u57F7\u884C\u7D50\u679C\u300D\u3002",
       "\u898F\u5247\uFF1A\u53EA\u6839\u64DA\u57F7\u884C\u7D50\u679C\u8B1B\uFF0C\u4E0D\u53EF\u4EE5\u88DC\u5145\u7D50\u679C\u88E1\u6C92\u6709\u7684\u4E8B\u3001\u4E0D\u53EF\u4EE5\u731C\uFF1B\u6578\u5B57\u3001\u59D3\u540D\u3001\u65E5\u671F\u3001\u55AE\u865F\u7167\u7D50\u679C\u539F\u6A23\u5BEB\u3002",
       "\u5148\u8B1B\u300C\u505A\u5B8C\u4E86\u4EC0\u9EBC\u300D\u6216\u300C\u67E5\u5230\u4EC0\u9EBC\u300D\uFF0C\u518D\u5217\u91CD\u9EDE\uFF1B\u7D50\u679C\u662F\u7A7A\u7684\u5C31\u8AAA\u5DF2\u7D93\u57F7\u884C\u3001\u6C92\u6709\u56DE\u50B3\u5167\u5BB9\u3002\u56DE\u7B54\u7C21\u77ED\u3002"
     ].join("\n");
+  }
+});
+
+// cypher-executor/src/lib/chat-tools.ts
+function chatToolsOf(apps) {
+  const out = [];
+  for (const a of apps) {
+    if (a.status !== void 0 && a.status !== "active") continue;
+    for (const t of a.mcp?.tools ?? []) {
+      if (t.chat !== true) continue;
+      out.push({
+        id: `${a.id}.${t.name}`,
+        app_id: a.id,
+        app_name: a.name,
+        name: t.name,
+        description: t.description,
+        input_schema: t.input_schema,
+        wf_key: t.wf_key,
+        read_only: t.read_only === true,
+        ...t.map ? { map: t.map } : {}
+      });
+    }
+  }
+  out.sort((x, y) => x.id.localeCompare(y.id));
+  return out.slice(0, MAX_CHAT_TOOLS);
+}
+function chatToolOfRecipe(r) {
+  return {
+    id: `${RECIPE_TOOL_APP}.${r.canonical_id}`,
+    app_id: RECIPE_TOOL_APP,
+    app_name: r.chat.group?.trim() || "\u96F6\u4EF6",
+    name: r.canonical_id,
+    description: r.chat.description,
+    input_schema: r.chat.input_schema ?? { type: "object", properties: {} },
+    wf_key: `recipe:${r.canonical_id}`,
+    read_only: r.chat.read_only === true,
+    ...r.chat.workflow ? { workflow: r.chat.workflow } : {},
+    ...r.chat.fixed ? { map: recipeFixedMap(r.chat.input_schema, r.chat.fixed) } : {}
+  };
+}
+function recipeFixedMap(schema, fixed) {
+  const m = {};
+  for (const k of Object.keys(propsOf(schema ?? {}))) m[k] = k;
+  for (const [k, v] of Object.entries(fixed)) m[k] = { const: v };
+  return m;
+}
+function mergeChatTools(appTools, recipeTools) {
+  const out = [...appTools, ...recipeTools];
+  out.sort((x, y) => x.id.localeCompare(y.id));
+  return out.slice(0, MAX_CHAT_TOOLS);
+}
+function recipeToolGraph(tool, input = {}) {
+  const data = {};
+  for (const [k, v] of Object.entries(input)) if (v !== void 0 && !k.startsWith("_")) data[k] = `{{input.${k}}}`;
+  if (tool.workflow) {
+    return {
+      id: `chat_${tool.name}`,
+      name: `chat_${tool.name}`,
+      nodes: [
+        { id: "input", type: "Input", label: "input" },
+        { id: "call", type: "Component", label: "call", componentId: `workflow://${tool.workflow}` }
+      ],
+      edges: [{ from: "input", to: "call", type: "CALLS_SUBFLOW" }]
+    };
+  }
+  return {
+    id: `chat_${tool.name}`,
+    name: `chat_${tool.name}`,
+    nodes: [
+      { id: "input", type: "Input", label: "input" },
+      { id: "call", type: "Component", label: "call", componentId: tool.name, data }
+    ],
+    edges: [{ from: "input", to: "call", type: "ON_SUCCESS" }]
+  };
+}
+async function cachedChatTools(tenant2, load, now2 = Date.now()) {
+  const hit = catalogCache.get(tenant2);
+  if (hit && now2 - hit.at < CATALOG_TTL_MS) return { tools: hit.tools, cached: true };
+  const tools = await load();
+  catalogCache.set(tenant2, { at: now2, tools });
+  return { tools, cached: false };
+}
+function parseConfirmReply(question) {
+  const m = CONFIRM_REPLY_RE.exec(question);
+  return m ? { decision: m[1] === CONFIRM_RUN ? "run" : "cancel", code: m[2] } : null;
+}
+function confirmSurface(code, title, body2) {
+  const btn = (id, labelId, decision) => ({
+    id,
+    component: "Button",
+    child: labelId,
+    ...decision === CONFIRM_RUN ? { variant: "primary" } : {},
+    action: { event: { name: "reply", context: { [CONFIRM_DECISION_KEY]: decision, [CONFIRM_CODE_KEY]: code } } }
+  });
+  return {
+    components: [
+      { id: "root", component: "Card", child: "col" },
+      { id: "col", component: "Column", children: ["t", "b", "row"] },
+      { id: "t", component: "Text", text: title.slice(0, 80), variant: "h2" },
+      { id: "b", component: "Text", text: body2.slice(0, 600) },
+      { id: "row", component: "Row", children: ["run", "cancel"] },
+      btn("run", "runl", CONFIRM_RUN),
+      { id: "runl", component: "Text", text: "\u78BA\u8A8D\u57F7\u884C" },
+      btn("cancel", "cancell", CONFIRM_CANCEL),
+      { id: "cancell", component: "Text", text: "\u53D6\u6D88" }
+    ],
+    data: {}
+  };
+}
+var MAX_CHAT_TOOLS, RECIPE_TOOL_APP, CATALOG_TTL_MS, catalogCache, CONFIRM_CODE_KEY, CONFIRM_DECISION_KEY, CONFIRM_RUN, CONFIRM_CANCEL, CONFIRM_REPLY_RE;
+var init_chat_tools = __esm({
+  "cypher-executor/src/lib/chat-tools.ts"() {
+    "use strict";
+    init_tools();
+    init_tools();
+    MAX_CHAT_TOOLS = 30;
+    RECIPE_TOOL_APP = "recipe";
+    CATALOG_TTL_MS = 6e4;
+    catalogCache = /* @__PURE__ */ new Map();
+    CONFIRM_CODE_KEY = "\u78BA\u8A8D\u78BC";
+    CONFIRM_DECISION_KEY = "\u6C7A\u5B9A";
+    CONFIRM_RUN = "\u57F7\u884C";
+    CONFIRM_CANCEL = "\u53D6\u6D88";
+    CONFIRM_REPLY_RE = new RegExp(`${CONFIRM_DECISION_KEY}\uFF1A(${CONFIRM_RUN}|${CONFIRM_CANCEL})\uFF1B${CONFIRM_CODE_KEY}\uFF1A(apv_[0-9a-f]{24})`);
+  }
+});
+
+// shared/training-wheels/pick.ts
+function toolEntry(t) {
+  const params = Object.entries(propsOf(t.input_schema)).map(([k, p]) => `${k} ${typeof p.description === "string" ? p.description : ""}`).join(" ");
+  return { canonical_id: t.id, display_name: t.name, aliases: t.app_name ? [t.app_name] : [], tags: [], description: `${t.description} ${params}` };
+}
+function selectCandidates(question, history, tools, cfg = {}) {
+  const k = Math.max(1, Math.floor(cfg.k ?? DEFAULT_PICK_K));
+  if (cfg.enabled === false || tools.length <= k) return { candidates: tools, scores: {}, narrowed: false };
+  const prevText = history.filter((x) => x.role === "user").slice(-3).map((x) => x.content).join(" ");
+  const qt = queryTerms(question);
+  const pt = prevText ? queryTerms(prevText) : void 0;
+  const scores = {};
+  const ranked = tools.map((t) => {
+    const e = toolEntry(t);
+    const s = scoreEntry(e, question, qt) + (pt ? HISTORY_WEIGHT * scoreEntry(e, prevText, pt) : 0);
+    scores[t.id] = Math.round(s * 100) / 100;
+    return { t, s };
+  });
+  ranked.sort((a, b) => b.s - a.s || a.t.id.localeCompare(b.t.id));
+  if (ranked[0].s <= 0) return { candidates: tools, scores, narrowed: false };
+  const candidates = ranked.slice(0, k).map((r) => r.t).sort((a, b) => a.id.localeCompare(b.id));
+  return { candidates, scores, narrowed: true };
+}
+var DEFAULT_PICK_K, HISTORY_WEIGHT;
+var init_pick = __esm({
+  "shared/training-wheels/pick.ts"() {
+    init_tools();
+    init_intent_match();
+    DEFAULT_PICK_K = 5;
+    HISTORY_WEIGHT = 0.4;
+  }
+});
+
+// shared/training-wheels/format.ts
+function valueSchema(p) {
+  if (Array.isArray(p.enum) && p.enum.length > 0) return { enum: p.enum };
+  switch (p.type) {
+    case "string":
+      return { type: "string" };
+    case "integer":
+      return { type: "integer" };
+    case "number":
+      return { type: "number" };
+    case "boolean":
+      return { type: "boolean" };
+    case "array":
+      return { type: "array", items: p.items?.type ? { type: p.items.type } : {}, maxItems: 50 };
+    case "object":
+      return { type: "object" };
+    default:
+      return {};
+  }
+}
+function routerSchema(tools) {
+  const none = {
+    type: "object",
+    properties: { tool: { type: "null" } },
+    required: ["tool"],
+    additionalProperties: false
+  };
+  const calls = tools.map((t) => {
+    const props = propsOf(t.input_schema);
+    const argProps = {};
+    for (const [k, p] of Object.entries(props)) if (!k.startsWith("_")) argProps[k] = valueSchema(p);
+    return {
+      type: "object",
+      properties: {
+        tool: { const: t.id },
+        args: { type: "object", properties: argProps, additionalProperties: false }
+      },
+      required: ["tool", "args"],
+      additionalProperties: false
+    };
+  });
+  return { anyOf: [none, ...calls] };
+}
+function flatRouterSchema(tools) {
+  const argProps = {};
+  for (const t of tools) {
+    for (const [k, p] of Object.entries(propsOf(t.input_schema))) {
+      if (k.startsWith("_") || k in argProps) continue;
+      const v = valueSchema(p);
+      argProps[k] = v;
+    }
+  }
+  return {
+    type: "object",
+    properties: {
+      tool: { type: ["string", "null"], enum: [...tools.map((t) => t.id), null] },
+      args: { type: "object", properties: argProps, additionalProperties: false }
+    },
+    required: ["tool", "args"],
+    additionalProperties: false
+  };
+}
+function routerGbnf(tools) {
+  const q = (s) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  const lines = [];
+  const alts = ["none"];
+  lines.push(`none ::= ${q('{"tool":null}')}`);
+  tools.forEach((t, i) => {
+    const names = Object.keys(propsOf(t.input_schema)).filter((k) => !k.startsWith("_"));
+    const key = names.length ? `(${names.map((n) => q(`"${n}"`)).join(" | ")})` : null;
+    const pair = key ? `${key} ws ":" ws value` : null;
+    const args = pair ? `"{" ws (${pair} (ws "," ws ${pair})*)? ws "}"` : `"{" ws "}"`;
+    lines.push(`t${i} ::= ${q(`{"tool":"${t.id.replace(/"/g, "")}","args":`)} ${args} "}"`);
+    alts.push(`t${i}`);
+  });
+  lines.unshift(`root ::= ${alts.join(" | ")}`);
+  lines.push(
+    "ws ::= [ \\t\\n]*",
+    'value ::= string | number | "true" | "false" | "null" | array | object',
+    'string ::= "\\"" ([^"\\\\] | "\\\\" .)* "\\""',
+    'number ::= "-"? [0-9]+ ("." [0-9]+)?',
+    'array ::= "[" ws (value (ws "," ws value)*)? ws "]"',
+    'object ::= "{" ws (string ws ":" ws value (ws "," ws string ws ":" ws value)*)? ws "}"'
+  );
+  return lines.join("\n");
+}
+function lockedRequestFields(tools, cfg = {}) {
+  const target = cfg.target ?? "workers-ai";
+  if (cfg.enabled === false) return target === "gbnf" ? {} : { response_format: { type: "json_object" } };
+  if (target === "workers-ai") return { response_format: { type: "json_object" } };
+  const schema = routerSchema(tools);
+  if (target === "gbnf") return { grammar: routerGbnf(tools) };
+  if (target === "llama-server") return { response_format: { type: "json_schema", json_schema: { name: "router", strict: true, schema } } };
+  if (target === "workers-ai-schema") return { response_format: { type: "json_schema", json_schema: flatRouterSchema(tools) } };
+  return { response_format: { type: "json_object" } };
+}
+var init_format = __esm({
+  "shared/training-wheels/format.ts"() {
+    init_tools();
+  }
+});
+
+// shared/training-wheels/engine.ts
+async function executeVerified(ports, tool, rawArgs, meta = {}) {
+  const base = { model: meta.model, candidates: meta.candidates ?? [] };
+  const holders = placeholderArgs(tool.input_schema, rawArgs, toolSelfText(tool));
+  const c = coerceArgs(tool.input_schema, Object.fromEntries(Object.entries(rawArgs).filter(([k]) => !holders.includes(k))));
+  if (ports.authorize) {
+    const a = await ports.authorize(tool, c.args);
+    if (!a.ok) return { kind: "denied", tool, reason: a.reason, answer: `\u4F60\u6C92\u6709\u6B0A\u9650\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\uFF08${a.reason}\uFF09\uFF0C\u6211\u6C92\u6709\u52D5\u624B\u3002`, ...base };
+  }
+  if (c.missing.length > 0) return { kind: "missing", tool, missing: c.missing, answer: missingText(tool, c.missing), ...base };
+  let r;
+  try {
+    r = await ports.run(tool, c.args);
+  } catch (e) {
+    r = { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  if (r.ok === true) {
+    const text = resultText(r.value);
+    return { kind: "done", tool, args: c.args, ok: true, value: r.value, text, answer: fallbackAnswer(tool, true, text), duration_ms: r.duration_ms, ...base };
+  }
+  const err3 = typeof r.error === "string" ? r.error : "\u57F7\u884C\u6C92\u6709\u6210\u529F";
+  return { kind: "done", tool, args: c.args, ok: false, error: err3, text: err3, answer: fallbackAnswer(tool, false, err3), duration_ms: r.duration_ms, ...base };
+}
+async function runTurn(ports, input, config = {}) {
+  let candidates = selectCandidates(input.question, input.history, input.tools, config.pick).candidates;
+  if (ports.pick && config.pick?.enabled !== false) {
+    try {
+      const want = await ports.pick(input.question, input.history, input.tools, Math.max(1, Math.floor(config.pick?.k ?? DEFAULT_PICK_K)));
+      const set = new Set(want);
+      const fromPort = input.tools.filter((t) => set.has(t.id));
+      if (fromPort.length > 0) candidates = fromPort.sort((a, b) => a.id.localeCompare(b.id));
+    } catch {
+    }
+  }
+  const cand = ids(candidates);
+  if (candidates.length === 0) return { kind: "pass", reason: "\u6C92\u6709\u53EF\u7528\u5DE5\u5177", cause: "no_candidates", candidates: cand };
+  const fields = lockedRequestFields(candidates, config.lock);
+  const locked = config.lock?.enabled !== false;
+  const ask = (f, lk) => ports.model({
+    system: ROUTER_SYSTEM,
+    prompt: buildRouterPrompt(input.question, input.history, candidates),
+    maxTokens: 300,
+    temperature: 0,
+    fields: f,
+    locked: lk
+  });
+  let r = await ask(fields, locked);
+  if (locked && r.ok && !isObj3(firstJsonObject(r.text))) {
+    const plain = lockedRequestFields(candidates, { ...config.lock, enabled: false });
+    if (JSON.stringify(plain) !== JSON.stringify(fields)) {
+      const retry = await ask(plain, false);
+      if (retry.ok) r = retry;
+    }
+  }
+  if (!r.ok) return { kind: "pass", reason: `\u6A21\u578B\u6C92\u6709\u56DE\u61C9\uFF1A${r.error.slice(0, 120)}`, cause: "model_failed", modelFailed: true, candidates: cand };
+  const sources = [
+    input.question,
+    ...input.history.filter((h) => h.role === "user").map((h) => h.content).reverse(),
+    ...input.extraSources ?? []
+  ];
+  const decision = parseRouterOutput(r.text, candidates, sources);
+  if (decision.kind === "none") return { kind: "pass", reason: decision.reason, cause: decision.cause, model: r.model, candidates: cand };
+  const { tool, args, ungrounded } = decision;
+  const meta = { model: r.model, candidates: cand };
+  const holders = placeholderArgs(tool.input_schema, args, toolSelfText(tool));
+  const given = Object.fromEntries(Object.entries(args).filter(([k]) => !holders.includes(k)));
+  const c = coerceArgs(tool.input_schema, given);
+  if (ports.authorize) {
+    const a = await ports.authorize(tool, c.args);
+    if (!a.ok) return { kind: "denied", tool, reason: a.reason, answer: `\u4F60\u6C92\u6709\u6B0A\u9650\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\uFF08${a.reason}\uFF09\uFF0C\u6211\u6C92\u6709\u52D5\u624B\u3002`, ...meta };
+  }
+  if (c.missing.length > 0) return { kind: "missing", tool, missing: c.missing, answer: missingText(tool, c.missing), ...meta };
+  if (input.doneSteps?.includes(stepSignature(tool.id, c.args))) {
+    return { kind: "pass", reason: "\u91CD\u8907\u540C\u4E00\u6B65\uFF0C\u505C\u6B62", cause: "repeat_step", model: r.model, candidates: cand };
+  }
+  const prior = input.doneCalls ?? [];
+  if (prior.some((p) => p.toolId === tool.id)) {
+    const used = new Set(prior.flatMap((p) => Object.values(p.args).map(valueKey)));
+    const fresh = Object.values(c.args).map(valueKey).filter((v) => v !== "");
+    if (fresh.length > 0 && fresh.every((v) => used.has(v))) {
+      return { kind: "pass", reason: "\u540C\u4E00\u652F\u5DE5\u5177\u53EA\u5E36\u7528\u904E\u7684\u503C\uFF0C\u4E0D\u662F\u65B0\u7684\u4E00\u6B65\uFF0C\u505C\u6B62", cause: "repeat_step", model: r.model, candidates: cand };
+    }
+  }
+  const policy = config.groundPolicy ?? "ask";
+  const badNums = ungroundedNumbers(tool.input_schema, c.args, sources);
+  const ungroundedAll = [...ungrounded, ...badNums];
+  if (policy === "ask" && ungroundedAll.length > 0) {
+    return {
+      kind: "ungrounded",
+      tool,
+      names: ungroundedAll,
+      ...meta,
+      answer: `\u8981\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\uFF0C\u4F46\u300C${ungroundedAll.join("\u3001")}\u300D\u6211\u5728\u4F60\u7684\u8A71\u88E1\u627E\u4E0D\u5230\u6839\u64DA\uFF0C\u4E0D\u6562\u81EA\u5DF1\u586B\u3002\u8ACB\u76F4\u63A5\u544A\u8A34\u6211\u9019\u5E7E\u500B\u503C\uFF0C\u9019\u6B21\u6211\u5148\u6C92\u6709\u52D5\u624B\u3002`
+    };
+  }
+  if (!tool.read_only) {
+    const summary = describeCall(tool, c.args, policy === "note" ? ungroundedAll : []);
+    const handle2 = await ports.approve(tool, c.args, summary);
+    return { kind: "needs_approval", tool, args: c.args, summary, handle: handle2, ...meta };
+  }
+  return executeVerified(ports, tool, c.args, meta);
+}
+var valueKey, stepSignature, toolSelfText, ids;
+var init_engine = __esm({
+  "shared/training-wheels/engine.ts"() {
+    init_tools();
+    init_ground();
+    init_pick();
+    init_format();
+    valueKey = (v) => typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v).trim() : "";
+    stepSignature = (toolId, args) => `${toolId}:${JSON.stringify(args, Object.keys(args).sort())}`;
+    toolSelfText = (t) => `${t.id} ${t.name} ${t.app_name} ${t.description}`;
+    ids = (cs) => cs.map((c) => c.id);
   }
 });
 
@@ -45819,15 +46606,69 @@ async function summarize(input, tool, question, ok, text) {
   }
   return { answer: fallbackAnswer(tool, ok, text), model: "chat-tool" };
 }
+function wheelsConfigOf(config) {
+  const w = config?.wheels;
+  return {
+    pick: { enabled: w?.pick !== false, k: w?.pick_k ?? PORTAL_PICK_K },
+    lock: { enabled: w?.lock !== false, target: "workers-ai" },
+    // Portal：信件內文之類本來就是模型擬的，不擋、只在確認卡註明（#630）
+    groundPolicy: "note"
+  };
+}
+function portalPorts(input, config) {
+  return {
+    async model(req) {
+      if (!config) return { ok: false, error: "\u6C92\u6709\u8A2D\u5B9A AI" };
+      const call = (locked) => runExtractAi(input.env, input.tenant, config, {
+        system: req.system,
+        prompt: req.prompt,
+        maxTokens: req.maxTokens,
+        temperature: req.temperature,
+        jsonObject: true,
+        // 限制解碼只有 Workers AI（binding 型）收得到；OpenAI 相容端點維持 json_object（runExtractAi 只對 binding 套 extra）
+        ...locked ? { extra: req.fields } : {},
+        source: "chat_pick"
+        // #625 稽核
+      }).catch(() => null);
+      let r = await call(req.locked);
+      if (r && !r.ok && req.locked && /schema|response_format|json|grammar|unsupported|invalid|\b400\b/i.test(r.error)) r = await call(false);
+      if (!r?.ok) {
+        markStuck(input.env, "router_failed");
+        return { ok: false, error: r ? r.error : "\u547C\u53EB\u5931\u6557" };
+      }
+      return { ok: true, text: normalizeAiText(r.out).text, model: r.model };
+    },
+    async run(tool, args) {
+      return runChatTool(input.env, input.tenant, input.user, tool, args, input.ctx);
+    },
+    async approve(tool, args, summary) {
+      return persistApproval(input.env.EXEC_CONTEXT, input.tenant, {
+        kind: "chat_tool",
+        login: input.user.login,
+        app_id: tool.app_id,
+        tool_name: tool.name,
+        wf_key: tool.wf_key,
+        args,
+        summary,
+        question: input.question.slice(0, 500)
+      });
+    }
+  };
+}
+async function answerDone(input, o, question) {
+  if (!o.ok) markStuck(input.env, "tool_failed");
+  const s = await summarize(input, o.tool, question, o.ok, o.text);
+  return {
+    handled: true,
+    answer: s.answer,
+    model: s.model,
+    tool: info(o.tool, o.ok ? "ran" : "failed", { duration_ms: o.duration_ms })
+  };
+}
 async function runAndAnswer(input, tool, args, question) {
-  const run2 = await runChatTool(input.env, input.tenant, input.user, tool, args, input.ctx);
-  if (run2.ok) {
-    const s2 = await summarize(input, tool, question, true, resultText(run2.value));
-    return { handled: true, answer: s2.answer, model: s2.model, tool: info(tool, "ran", { duration_ms: run2.duration_ms }) };
-  }
-  markStuck(input.env, "tool_failed");
-  const s = await summarize(input, tool, question, false, run2.error);
-  return { handled: true, answer: s.answer, model: s.model, tool: info(tool, "failed", { duration_ms: run2.duration_ms }) };
+  const o = await executeVerified(portalPorts(input, void 0), tool, args);
+  if (o.kind === "done") return answerDone(input, o, question);
+  return { handled: true, answer: "answer" in o ? o.answer : "\u6C92\u6709\u57F7\u884C\u3002", model: "chat-tool", tool: info(tool, "missing_args") };
 }
 async function chatConfirmTurn(input) {
   const reply = parseConfirmReply(input.question);
@@ -45873,62 +46714,38 @@ async function chatToolTurn(input) {
     tools = (await loadChatTools(input.env, input.tenant)).tools;
   } catch (e) {
     console.warn("[chat-tools] \u8B80\u76EE\u9304\u5931\u6557\uFF0C\u9019\u4E00\u8F2A\u7167\u820A\u8D70\u77E5\u8B58\u5EAB\uFF1A", e instanceof Error ? e.message : e);
-    return { handled: false };
+    return { handled: false, fallback: { cause: "catalog_failed", reason: `\u8B80\u76EE\u9304\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`.slice(0, 200) } };
   }
-  if (tools.length === 0) return { handled: false };
+  if (tools.length === 0) return { handled: false, fallback: { cause: "no_tools", reason: "\u9019\u500B\u79DF\u6236\u6C92\u6709\u958B\u7D66\u5C0D\u8A71\u7684\u5DE5\u5177\uFF08\u76EE\u9304\u662F\u7A7A\u7684\uFF09" } };
   const config = await input.getConfig();
-  if (!config) return { handled: false };
-  const r = await runExtractAi(input.env, input.tenant, config, {
-    system: ROUTER_SYSTEM,
-    prompt: buildRouterPrompt(input.question, input.history, tools),
-    maxTokens: 300,
-    temperature: 0,
-    jsonObject: true,
-    source: "chat_pick"
-    // #625 稽核
-  }).catch(() => null);
-  if (!r?.ok) {
-    markStuck(input.env, "router_failed");
-    return { handled: false };
-  }
-  const decision = parseRouterOutput(
-    normalizeAiText(r.out).text,
-    tools,
-    [input.question, ...input.history.filter((h) => h.role === "user").map((h) => h.content).reverse()]
-  );
-  if (decision.kind === "none") {
-    markStuck(input.env, "no_pick");
-    return { handled: false };
-  }
-  const { tool, args, missing, ungrounded } = decision;
-  if (missing.length > 0) {
-    return { handled: true, answer: missingText(tool, missing), model: r.model, tool: info(tool, "missing_args") };
-  }
-  if (tool.read_only) {
-    const t = await runAndAnswer(input, tool, args, input.question);
-    return t;
-  }
-  const summary = describeCall(tool, args, ungrounded);
-  const code = await persistApproval(input.env.EXEC_CONTEXT, input.tenant, {
-    kind: "chat_tool",
-    login: input.user.login,
-    app_id: tool.app_id,
-    tool_name: tool.name,
-    wf_key: tool.wf_key,
-    args,
-    summary,
-    question: input.question.slice(0, 500)
-  });
-  return {
-    handled: true,
-    answer: `\u6211\u6E96\u5099\u5E6B\u4F60\u57F7\u884C\uFF1A${summary}
+  if (!config) return { handled: false, fallback: { cause: "no_ai_config", reason: "\u8B80\u4E0D\u5230 AI \u8A2D\u5B9A" } };
+  const o = await runTurn(portalPorts(input, config), { question: input.question, history: input.history, tools }, wheelsConfigOf(config));
+  const model = o.model ?? "chat-tool";
+  switch (o.kind) {
+    case "pass":
+      if (!o.modelFailed) markStuck(input.env, "no_pick");
+      if (o.cause !== "no_tool") console.warn(`[chat-tools] \u9000\u56DE\u77E5\u8B58\u5EAB\uFF1A${o.cause}\uFF5C${o.reason}\uFF5C\u5019\u9078 ${o.candidates.join(",")}`);
+      return { handled: false, fallback: { cause: o.cause, reason: o.reason } };
+    case "missing":
+      return { handled: true, answer: o.answer, model, tool: info(o.tool, "missing_args") };
+    case "ungrounded":
+      return { handled: true, answer: o.answer, model, tool: info(o.tool, "missing_args") };
+    case "denied":
+      return { handled: true, answer: o.answer, model, tool: info(o.tool, "not_yours") };
+    case "done":
+      return answerDone(input, o, input.question);
+    case "needs_approval":
+      return {
+        handled: true,
+        answer: `\u6211\u6E96\u5099\u5E6B\u4F60\u57F7\u884C\uFF1A${o.summary}
 \u9019\u500B\u52D5\u4F5C\u6703\u6539\u52D5\u8CC7\u6599\uFF0C\u6240\u4EE5\u6211\u5148\u6C92\u6709\u52D5\u624B\u3002\u78BA\u8A8D\u6C92\u554F\u984C\u8ACB\u6309\u4E0B\u9762\u7684\u300C\u78BA\u8A8D\u57F7\u884C\u300D\uFF0C\u4E0D\u8981\u5C31\u6309\u300C\u53D6\u6D88\u300D\uFF08${APPROVAL_TTL_MS / 6e4} \u5206\u9418\u5167\u6709\u6548\uFF09\u3002`,
-    model: r.model,
-    surface: confirmSurface(code, `\u8981\u57F7\u884C\u300C${tool.name}\u300D\u55CE\uFF1F`, summary),
-    tool: info(tool, "needs_confirm")
-  };
+        model,
+        surface: confirmSurface(String(o.handle), `\u8981\u57F7\u884C\u300C${o.tool.name}\u300D\u55CE\uFF1F`, o.summary),
+        tool: info(o.tool, "needs_confirm")
+      };
+  }
 }
-var info;
+var info, PORTAL_PICK_K;
 var init_chat_tool_turn = __esm({
   "cypher-executor/src/lib/chat-tool-turn.ts"() {
     "use strict";
@@ -45936,9 +46753,11 @@ var init_chat_tool_turn = __esm({
     init_ai_response();
     init_paused_runs();
     init_chat_tools();
+    init_engine();
     init_chat_tools_run();
     init_ai_audit();
     info = (tool, status, extra = {}) => ({ id: tool.id, app: tool.app_name, name: tool.name, status, read_only: tool.read_only, ...extra });
+    PORTAL_PICK_K = 8;
   }
 });
 
@@ -46201,11 +47020,11 @@ async function idsBy(env, template, field, value) {
   const b = await res.json().catch(() => null);
   return b?.record_ids ?? [];
 }
-async function getMany(env, ids) {
-  if (ids.length === 0) return [];
+async function getMany(env, ids2) {
+  if (ids2.length === 0) return [];
   const out = [];
-  for (let i = 0; i < ids.length; i += 200) {
-    const res = await kFetch4(env, "/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids.slice(i, i + 200) }) });
+  for (let i = 0; i < ids2.length; i += 200) {
+    const res = await kFetch4(env, "/records/batch-get", { method: "POST", body: JSON.stringify({ ids: ids2.slice(i, i + 200) }) });
     if (!res.ok) {
       releaseBody(res);
       throw new ProofreadStoreError(`POST /records/batch-get \u2192 ${res.status}`, res.status);
@@ -46238,17 +47057,17 @@ async function patch(env, id, values) {
 async function upsertByKey(env, template, key, values) {
   await ensureTemplate7(env, template);
   const k = await sha256Hex12(`${template}:${key}`);
-  const ids = await idsBy(env, template, "k", k);
-  if (ids[0]) {
-    await patch(env, ids[0], values);
-    return ids[0];
+  const ids2 = await idsBy(env, template, "k", k);
+  if (ids2[0]) {
+    await patch(env, ids2[0], values);
+    return ids2[0];
   }
   return create(env, template, { ...values, k });
 }
 async function getByKey(env, template, key) {
   const k = await sha256Hex12(`${template}:${key}`);
-  const ids = await idsBy(env, template, "k", k);
-  return ids[0] ? getRec(env, ids[0]) : null;
+  const ids2 = await idsBy(env, template, "k", k);
+  return ids2[0] ? getRec(env, ids2[0]) : null;
 }
 function toObjection(r) {
   const v = r.values;
@@ -47748,7 +48567,7 @@ function stripTitleLine(text, title) {
 function inline(escaped, opts) {
   return escaped.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^\\])`([^`]+)`/g, "$1<code>$2</code>").replace(/!\[([^\]]*)\]\(kbimg:([A-Za-z0-9_.:-]+)\)/g, (_m, alt, id) => {
     const uri = opts.images?.get(id);
-    return uri ? `<img src="${uri}" alt="${alt}" loading="lazy">` : alt ? `<span class="muted">\uFF3B\u5716\uFF1A${alt}\uFF3D</span>` : "";
+    return uri ? `<img src="${uri}" alt="${alt}"${opts.coverId === id ? ' data-cover="1"' : ""} loading="lazy">` : alt ? `<span class="muted">\uFF3B\u5716\uFF1A${alt}\uFF3D</span>` : "";
   }).replace(/\[\[([^\]\n]+?)\]\]/g, (_m, nm) => `<span class="ref">${nm.split("|")[0].trim()}</span>`).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener nofollow ugc">$1</a>').replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, "$1<em>$2</em>");
 }
 function renderCardHtml(src, opts = {}) {
@@ -47831,6 +48650,14 @@ function firstDataImage(html) {
   const m = html.match(/<img src="data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)"/);
   return m ? { mime: m[1], b64: m[2] } : null;
 }
+function coverDataImage(html) {
+  const m = html.match(/<img src="data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)"[^>]*data-cover="1"/);
+  return m ? { mime: m[1], b64: m[2] } : null;
+}
+function parseDataUri(uri) {
+  const m = String(uri || "").match(/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+)$/);
+  return m ? { mime: m[1], b64: m[2] } : null;
+}
 function newPublicCode() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   let s = "";
@@ -47842,54 +48669,78 @@ function taipeiDate(iso) {
   if (!Number.isFinite(ms)) return "";
   return new Date(ms + 8 * 36e5).toISOString().slice(0, 10);
 }
+function jsonLd(o) {
+  return JSON.stringify(o).replace(/</g, "\\u003c");
+}
 function renderPublicPage(v) {
+  const isPost = !!v.app;
   const t = escapeHtml(v.title);
-  const sum2 = escapeHtml(v.summary);
+  const seoT = escapeHtml((v.seoTitle ?? "").trim() || v.title);
+  const sum2 = escapeHtml((v.seoDescription ?? "").trim() || v.summary);
   const pub = taipeiDate(v.publishedAt);
   const upd = taipeiDate(v.updatedAt);
   const meta = pub ? `\u767C\u4F48 ${pub}${upd && upd !== pub ? `\u3000\xB7\u3000\u66F4\u65B0 ${upd}` : ""}` : "";
   const og = [
     `<meta property="og:type" content="article">`,
-    `<meta property="og:title" content="${t}">`,
+    `<meta property="og:title" content="${seoT}">`,
     sum2 ? `<meta property="og:description" content="${sum2}">` : "",
     `<meta property="og:url" content="${escapeHtml(v.url)}">`,
     v.ogImage ? `<meta property="og:image" content="${escapeHtml(v.ogImage)}">` : "",
+    pub ? `<meta property="article:published_time" content="${escapeHtml(v.publishedAt)}">` : "",
     `<meta name="twitter:card" content="${v.ogImage ? "summary_large_image" : "summary"}">`,
-    `<meta name="twitter:title" content="${t}">`,
+    `<meta name="twitter:title" content="${seoT}">`,
     sum2 ? `<meta name="twitter:description" content="${sum2}">` : "",
     v.ogImage ? `<meta name="twitter:image" content="${escapeHtml(v.ogImage)}">` : ""
   ].filter(Boolean).join("\n");
+  const ld = isPost ? `<script type="application/ld+json">${jsonLd({
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: (v.seoTitle ?? "").trim() || v.title,
+    description: (v.seoDescription ?? "").trim() || v.summary,
+    url: v.url,
+    datePublished: v.publishedAt || void 0,
+    dateModified: v.updatedAt || void 0,
+    ...v.ogImage ? { image: v.ogImage } : {},
+    ...v.home ? { author: { "@type": "Person", name: v.home.name, url: v.home.url } } : {}
+  })}<\/script>` : "";
   const cta = v.installUrl ? `<div class="cta"><b>\u7528 AR \u505A\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB</b><span>\u4E1F\u9032\u6587\u4EF6\u3001\u5BEB\u7B46\u8A18\uFF0CAI \u5E6B\u4F60\u6574\u7406\u6210\u50CF\u9019\u6A23\u7684\u77E5\u8B58\u5361\u3002</span><a href="${escapeHtml(v.installUrl)}" rel="noopener">\u770B\u770B AR</a></div>` : "";
+  const byline = isPost && v.home ? `<div class="byline"><div class="av" aria-hidden="true">${escapeHtml([...v.home.name][0] ?? "")}</div><div><b><a href="${escapeHtml(v.home.url)}">${escapeHtml(v.home.name)}</a></b>${v.authorBio ? `<p>${escapeHtml(v.authorBio)}</p>` : ""}</div></div>` : "";
+  const more = isPost && v.more && v.more.length ? `<section class="more"><h2>\u66F4\u591A\u6587\u7AE0</h2><div class="list">${itemsHtml(v.more)}</div>${v.home ? `<div class="pager"><span></span><span><a href="${escapeHtml(v.home.url)}">\u770B\u5168\u90E8\u6587\u7AE0 \u2192</a></span></div>` : ""}</section>` : "";
+  const crumb = isPost && v.home ? `<div class="crumb"><a href="${escapeHtml(v.home.url)}">\u2190 ${escapeHtml(v.home.name)} \u7684 blog</a></div>` : "";
   return `<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${t}</title>
+<title>${seoT}</title>
 <meta name="description" content="${sum2}">
-<meta name="robots" content="noindex">
+<meta name="robots" content="${isPost ? "index,follow" : "noindex"}">
 <link rel="canonical" href="${escapeHtml(v.url)}">
 ${og}
+${ld}
 <style>${CSS}</style>
 </head>
 <body>
 <main>
-<span class="tag">\u77E5\u8B58\u5361</span>
+${crumb}
+<span class="tag">${isPost ? "\u6587\u7AE0" : "\u77E5\u8B58\u5361"}</span>
 <h1>${t}</h1>
-<div class="meta">${escapeHtml(meta)}${v.home ? `\u3000\xB7\u3000<a href="${escapeHtml(v.home.url)}">${escapeHtml(v.home.name)} \u7684\u9801\u9762</a>` : ""}</div>
+<div class="meta">${escapeHtml(meta)}${!isPost && v.home ? `\u3000\xB7\u3000<a href="${escapeHtml(v.home.url)}">${escapeHtml(v.home.name)} \u7684\u9801\u9762</a>` : ""}</div>
 ${v.note ? `<div class="note">${noteHtml(v.note)}</div>` : ""}
 <div class="body">${v.html}</div>
+${byline}
+${more}
 </main>
 <footer>
 ${cta}
-<div class="fine">\u9019\u662F\u767C\u4F48\u7576\u4E0B\u7684\u552F\u8B80\u5FEB\u7167\uFF0C\u539F\u5361\u4E4B\u5F8C\u7684\u4FEE\u6539\u4E0D\u6703\u81EA\u52D5\u51FA\u73FE\u5728\u9019\u88E1\u3002</div>
+<div class="fine">${isPost ? "\u9019\u662F\u767C\u4F48\u7576\u4E0B\u7684\u7248\u672C\uFF0C\u539F\u6587\u4EF6\u4E4B\u5F8C\u7684\u4FEE\u6539\u4E0D\u6703\u81EA\u52D5\u51FA\u73FE\u5728\u9019\u88E1\u3002" : "\u9019\u662F\u767C\u4F48\u7576\u4E0B\u7684\u552F\u8B80\u5FEB\u7167\uFF0C\u539F\u5361\u4E4B\u5F8C\u7684\u4FEE\u6539\u4E0D\u6703\u81EA\u52D5\u51FA\u73FE\u5728\u9019\u88E1\u3002"}</div>
 </footer>
 </body>
 </html>`;
 }
 function renderGonePage(revoked) {
-  const msg2 = revoked ? "\u9019\u9801\u5DF2\u6536\u56DE" : "\u627E\u4E0D\u5230\u9019\u4E00\u9801";
-  const sub = revoked ? "\u767C\u4F48\u7684\u4EBA\u5DF2\u7D93\u628A\u9019\u500B\u7DB2\u5740\u6536\u56DE\u4E86\u3002" : "\u9019\u500B\u7DB2\u5740\u4E0D\u5B58\u5728\uFF0C\u6216\u662F\u8F38\u5165\u6642\u5C11\u4E86\u4E00\u6BB5\u3002";
+  const msg2 = revoked ? "\u9019\u9801\u5DF2\u53D6\u6D88\u767C\u4F48" : "\u627E\u4E0D\u5230\u9019\u4E00\u9801";
+  const sub = revoked ? "\u767C\u4F48\u7684\u4EBA\u5DF2\u7D93\u53D6\u6D88\u767C\u4F48\u9019\u4E00\u9801\u3002" : "\u9019\u500B\u7DB2\u5740\u4E0D\u5B58\u5728\uFF0C\u6216\u662F\u8F38\u5165\u6642\u5C11\u4E86\u4E00\u6BB5\u3002";
   return `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${msg2}</title><style>${CSS}</style></head>
 <body><main><h1>${msg2}</h1><p class="muted">${sub}</p></main></body></html>`;
@@ -47903,10 +48754,13 @@ ${tenant2}
 ${email.trim().toLowerCase()}`));
   return [...new Uint8Array(d)].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+function itemsHtml(items) {
+  return items.map((i) => `<a class="item${i.thumb ? " has-th" : ""}" href="${escapeHtml(i.url)}"><div class="tx"><div class="t">${escapeHtml(i.title)}</div>${i.summary ? `<div class="s">${escapeHtml(i.summary)}</div>` : ""}<div class="d">${escapeHtml(i.date)}</div></div>${i.thumb ? `<img class="th" src="${escapeHtml(i.thumb)}" alt="" loading="lazy" width="112" height="84">` : ""}</a>`).join("");
+}
 function renderHomePage(v) {
-  const t = escapeHtml(`${v.name} \u7684\u77E5\u8B58\u9801`);
-  const desc = escapeHtml(`${v.name} \u5728 AR \u4E0A\u767C\u4F48\u7684\u77E5\u8B58\u5361`);
-  const items = v.items.map((i) => `<a class="item" href="${escapeHtml(i.url)}"><div class="t">${escapeHtml(i.title)}</div>${i.summary ? `<div class="s">${escapeHtml(i.summary)}</div>` : ""}<div class="d">${escapeHtml(i.date)}</div></a>`).join("");
+  const t = escapeHtml(v.blog ? `${v.name} \u7684 blog` : `${v.name} \u7684\u77E5\u8B58\u9801`);
+  const desc = escapeHtml((v.bio ?? "").trim() ? plainSummary(String(v.bio)) : v.blog ? `${v.name} \u7684\u6587\u7AE0` : `${v.name} \u5728 AR \u4E0A\u767C\u4F48\u7684\u77E5\u8B58\u5361`);
+  const items = itemsHtml(v.items);
   const pager = v.prevUrl || v.nextUrl ? `<div class="pager"><span>${v.prevUrl ? `<a href="${escapeHtml(v.prevUrl)}">\u2190 \u65B0\u4E00\u9EDE</a>` : ""}</span><span>${v.nextUrl ? `<a href="${escapeHtml(v.nextUrl)}">\u66F4\u65E9 \u2192</a>` : ""}</span></div>` : "";
   const cta = v.installUrl ? `<div class="cta"><b>\u4E5F\u990A\u4E00\u500B\u4F60\u81EA\u5DF1\u7684\u77E5\u8B58\u5EAB</b><span>\u4E1F\u9032\u6587\u4EF6\u3001\u5BEB\u7B46\u8A18\uFF0CAI \u5E6B\u4F60\u6574\u7406\u6210\u77E5\u8B58\u5361\uFF0C\u518D\u6311\u60F3\u5206\u4EAB\u7684\u767C\u4F48\u3002</span><a href="${escapeHtml(v.installUrl)}" rel="noopener">\u770B\u770B AR</a></div>` : "";
   return `<!doctype html>
@@ -47916,7 +48770,8 @@ function renderHomePage(v) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${t}</title>
 <meta name="description" content="${desc}">
-<meta name="robots" content="noindex">
+<meta name="robots" content="${v.blog ? "index,follow" : "noindex"}">
+<link rel="canonical" href="${escapeHtml(v.url)}">
 <meta property="og:type" content="profile">
 <meta property="og:title" content="${t}">
 <meta property="og:description" content="${desc}">
@@ -47926,9 +48781,9 @@ ${v.ogImage ? `<meta property="og:image" content="${escapeHtml(v.ogImage)}">` : 
 </head>
 <body>
 <main>
-<span class="tag">\u77E5\u8B58\u9801</span>
-<h1>${escapeHtml(v.name)}</h1>
-<div class="meta">\u4ED6\u5728 AR \u4E0A\u767C\u4F48\u7684\u77E5\u8B58\u5361\uFF0C\u65B0\u5230\u820A</div>
+<span class="tag">${v.blog ? "blog" : "\u77E5\u8B58\u9801"}</span>
+${v.blog ? `<div class="author"><div class="av" aria-hidden="true">${escapeHtml([...v.name][0] ?? "")}</div><h1>${escapeHtml(v.name)}</h1></div>${v.bio && v.bio.trim() ? `<div class="author-bio">${noteHtml(v.bio)}</div>` : ""}` : `<h1>${escapeHtml(v.name)}</h1>${v.bio && v.bio.trim() ? `<div class="bio">${noteHtml(v.bio)}</div>` : ""}`}
+<div class="meta">${v.blog ? "\u6587\u7AE0\uFF0C\u65B0\u5230\u820A" : "\u4ED6\u5728 AR \u4E0A\u767C\u4F48\u7684\u77E5\u8B58\u5361\uFF0C\u65B0\u5230\u820A"}</div>
 <div class="list">${items || '<p class="muted">\u9084\u6C92\u6709\u767C\u4F48\u4EFB\u4F55\u6771\u897F\u3002</p>'}</div>
 ${pager}
 </main>
@@ -47936,7 +48791,7 @@ ${pager}
 </body>
 </html>`;
 }
-var MAX_SNAPSHOT_BYTES, MAX_CARD_CHARS2, MAX_IMAGES, PUBLIC_CODE_RE, PUBLIC_RECORD_PREFIX, CSS, PUBLIC_PAGE_HEADERS, MAX_NOTE_CHARS, HANDLE_RE;
+var MAX_SNAPSHOT_BYTES, MAX_CARD_CHARS2, MAX_IMAGES, PUBLIC_CODE_RE, PUBLIC_RECORD_PREFIX, CSS, PUBLIC_PAGE_HEADERS, PUBLIC_PAGE_HEADERS_INDEXABLE, MAX_NOTE_CHARS, HANDLE_RE;
 var init_public_page = __esm({
   "cypher-executor/src/lib/public-page.ts"() {
     "use strict";
@@ -47978,6 +48833,21 @@ footer{max-width:720px;margin:28px auto 0;padding:0 16px 40px}
 .list .t{font-weight:600;font-size:17px;overflow-wrap:anywhere}.list .s{color:var(--mut);font-size:14px;margin-top:4px;overflow-wrap:anywhere}.list .d{color:var(--mut);font-size:12px;margin-top:6px}
 .pager{display:flex;justify-content:space-between;margin:18px 0}.pager a{color:var(--acc)}
 .fine{color:var(--mut);font-size:12px;margin-top:14px}
+.byline{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);margin-top:30px;padding-top:18px}
+.byline .av{flex:none;width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px}
+.byline a{color:inherit}.byline b{display:block}.byline p{margin:2px 0 0;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+.bio{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:16px 18px;margin:8px 0 18px}
+.bio p{margin:.4em 0;overflow-wrap:anywhere}
+.list a.item.has-th{display:flex;gap:14px;align-items:flex-start}
+.list .tx{min-width:0;flex:1}
+.list img.th{flex:none;width:112px;height:84px;object-fit:cover;border-radius:8px;background:var(--code)}
+@media (max-width:480px){.list img.th{width:84px;height:64px}}
+.author{display:flex;gap:14px;align-items:center;margin:14px 0 6px}
+.author .av{flex:none;width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:22px}
+.author h1{margin:0}
+.author-bio{margin:4px 0 14px;color:var(--mut)}.author-bio p{margin:.3em 0;overflow-wrap:anywhere}
+.more{margin-top:34px}.more h2{font-size:18px;margin:0 0 6px}
+.crumb{font-size:13px;margin-bottom:10px}.crumb a{color:var(--acc);text-decoration:none}
 `;
     PUBLIC_PAGE_HEADERS = {
       "Content-Type": "text/html; charset=utf-8",
@@ -47986,6 +48856,11 @@ footer{max-width:720px;margin:28px auto 0;padding:0 16px 40px}
       "Referrer-Policy": "no-referrer",
       "X-Robots-Tag": "noindex"
     };
+    PUBLIC_PAGE_HEADERS_INDEXABLE = (() => {
+      const h = { ...PUBLIC_PAGE_HEADERS };
+      delete h["X-Robots-Tag"];
+      return h;
+    })();
     MAX_NOTE_CHARS = 2e3;
     HANDLE_RE = /^[0-9a-f]{12}$/;
   }
@@ -48004,9 +48879,16 @@ var init_og_default_png = __esm({
 var portal_publish_exports = {};
 __export(portal_publish_exports, {
   HOME_PAGE_SIZE: () => HOME_PAGE_SIZE,
+  MAX_BIO_CHARS: () => MAX_BIO_CHARS,
+  MAX_COVER_BYTES: () => MAX_COVER_BYTES,
+  MAX_SEO_DESC: () => MAX_SEO_DESC,
+  MAX_SEO_TITLE: () => MAX_SEO_TITLE,
   POLICY_TEMPLATE: () => POLICY_TEMPLATE,
+  PROFILE_TEMPLATE: () => PROFILE_TEMPLATE,
   PUBLIC_CACHE_S: () => PUBLIC_CACHE_S,
   PUBLIC_PAGE_TEMPLATE: () => PUBLIC_PAGE_TEMPLATE,
+  noteTitleOf: () => noteTitleOf,
+  parseDocRef: () => parseDocRef,
   portalPublishRouter: () => portalPublishRouter,
   publicPageRouter: () => publicPageRouter,
   publishPolicy: () => publishPolicy,
@@ -48014,10 +48896,31 @@ __export(portal_publish_exports, {
 });
 async function ensureTemplates(env) {
   if (ensured5) return;
-  for (const [name, slots] of [[PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS], [POLICY_TEMPLATE, ["enabled", "set_by", "set_at"]]]) {
+  for (const [name, slots] of [[PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS], [POLICY_TEMPLATE, ["enabled", "set_by", "set_at"]], [PROFILE_TEMPLATE, PROFILE_SLOTS]]) {
     const got = await kbdbFetch2(env, `/templates/${name}`);
-    releaseBody(got);
-    if (!got.ok) releaseBody(await kbdbFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name, slots }) }).catch(() => void 0));
+    if (!got.ok) {
+      releaseBody(got);
+      releaseBody(await kbdbFetch2(env, "/templates", { method: "POST", body: JSON.stringify({ name, slots }) }).catch(() => void 0));
+      continue;
+    }
+    const data = await got.json().catch(() => null);
+    const tpl = data?.template;
+    if (!tpl?.id) continue;
+    let cur = [];
+    try {
+      const a = JSON.parse(tpl.slots_json ?? "[]");
+      if (Array.isArray(a)) cur = a.filter((x) => typeof x === "string");
+    } catch {
+    }
+    const missing = slots.filter((x) => !cur.includes(x));
+    if (missing.length) {
+      const r = await kbdbFetch2(env, `/templates/${encodeURIComponent(tpl.id)}`, { method: "PATCH", body: JSON.stringify({ slots: [...cur, ...missing] }) });
+      if (!r.ok) {
+        releaseBody(r);
+        throw new Error(`\u88DC\u8CC7\u6599\u6B04\u4F4D ${name}\uFF08${missing.join("\u3001")}\uFF09\u5931\u6557\uFF1AHTTP ${r.status}`);
+      }
+      releaseBody(r);
+    }
   }
   ensured5 = true;
 }
@@ -48057,10 +48960,14 @@ function publicView(c, r) {
     code,
     url: pageUrl(c, code),
     kind: v.kind ?? "card",
+    app: v.app ?? "",
     title: v.title ?? "",
     note: v.note ?? "",
     library: v.library ?? "",
     page_name: v.page_name ?? "",
+    seo_title: v.seo_title ?? "",
+    seo_description: v.seo_description ?? "",
+    cover_id: v.cover_id ?? "",
     home_url: HANDLE_RE.test(v.owner_handle ?? "") ? `${selfBaseFromRequest(c.env, c.req.url)}/u/${v.owner_handle}` : "",
     published_at: v.published_at ?? "",
     updated_at: v.updated_at ?? "",
@@ -48087,13 +48994,194 @@ function b64ToBytes2(b642) {
     return null;
   }
 }
+function parseDocRef(raw2) {
+  const d = raw2;
+  if (!d || typeof d !== "object") return null;
+  const str6 = (x) => typeof x === "string" ? x.trim() : "";
+  if (d.kind === "note") {
+    const id = str6(d.record_id) || str6(d.page_name);
+    return id && id.length <= 200 ? { kind: "note", library: NOTE_LIB, page_name: id } : null;
+  }
+  if (d.kind === "card" || d.kind === void 0) {
+    const l = str6(d.library), p = str6(d.page_name);
+    return l && p ? { kind: "card", library: l, page_name: p } : null;
+  }
+  return null;
+}
+function noteTitleOf(content) {
+  for (const line of String(content ?? "").split(/\r?\n/)) {
+    const t = line.replace(/!\[[^\]]*\]\(kbimg:[^)]*\)/g, "").replace(/^[\s#>*\-+]+/, "").trim();
+    if (t) return [...t].slice(0, 80).join("");
+  }
+  return "\uFF08\u7121\u6A19\u984C\uFF09";
+}
+async function loadDoc(c, user, doc) {
+  if (doc.kind === "note") {
+    const rec = await getRec2(c.env, doc.page_name).catch(() => null);
+    const v = rec?.values ?? {};
+    const email = String(user.values.email ?? "");
+    const mine = !v.author || v.author === email || v.author === String(user.values.display_name ?? "");
+    const gone = !rec || typeof v.content !== "string" || !!(v.deleted ?? "").trim() || !!(v.parent_id ?? "").trim() || !mine;
+    if (gone) return { fail: c.json({ error: "\u627E\u4E0D\u5230\u9019\u7BC7\u7B46\u8A18" }, 404) };
+    const text2 = String(v.content);
+    if (text2.length > MAX_CARD_CHARS2) return { fail: c.json({ error: "\u9019\u7BC7\u7B46\u8A18\u592A\u9577\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "card_too_large" }, 413) };
+    return { title: noteTitleOf(text2), text: text2 };
+  }
+  if (!canReadLibrary(parseLibraries(user.values.libraries), doc.library)) return { fail: c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5361" }, 404) };
+  const params = new URLSearchParams({ library: doc.library, page_name: doc.page_name, limit: "200", owner_id: String(knowledgeOwner(c.env)) });
+  const er = await kbdbFetch2(c.env, `/entries?${params.toString()}`);
+  if (!er.ok) {
+    releaseBody(er);
+    return { fail: c.json({ error: `\u8B80\u4E0D\u5230\u9019\u5F35\u5361\uFF08HTTP ${er.status}\uFF09` }, 502) };
+  }
+  const eb = await er.json().catch(() => null);
+  const entries = filterDeprecatedEntries(Array.isArray(eb?.entries) ? eb.entries : []);
+  if (entries.length === 0) return { fail: c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5361" }, 404) };
+  const text = cardTextFromEntries(entries);
+  if (text.length > MAX_CARD_CHARS2) return { fail: c.json({ error: "\u9019\u5F35\u5361\u592A\u9577\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "card_too_large" }, 413) };
+  return { title: doc.page_name, text };
+}
+async function freezePublish(c, user, inp) {
+  const policy = await publishPolicy(c.env);
+  if (!policy.allowed) return c.json({ error: "\u9019\u53F0\u76EE\u524D\u6C92\u6709\u958B\u653E\u767C\u4F48\u514D\u767B\u5165\u7DB2\u5740\u2014\u2014\u8ACB\u7BA1\u7406\u54E1\u5230\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u6253\u958B\u3002", code: "publish_disabled" }, 403);
+  const loaded = await loadDoc(c, user, inp.doc);
+  if ("fail" in loaded) return loaded.fail;
+  const { text } = loaded;
+  const pageName = inp.doc.kind === "note" ? loaded.title : inp.doc.page_name;
+  const images = /* @__PURE__ */ new Map();
+  let imgTotal = 0;
+  for (const id of kbimgIds(text).slice(0, MAX_IMAGES)) {
+    const r = await getRec2(c.env, id).catch(() => null);
+    const bytes = r && typeof r.values.data === "string" ? b64ToBytes2(r.values.data) : null;
+    const mime = bytes ? sniffImage(bytes) : null;
+    if (!bytes || !mime) continue;
+    imgTotal += bytes.length;
+    if (imgTotal > MAX_IMAGE_TOTAL) break;
+    images.set(id, `data:${mime};base64,${r.values.data}`);
+  }
+  if ([...inp.comment].length > MAX_NOTE_CHARS) return c.json({ error: `\u4F60\u7684\u8A71\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_NOTE_CHARS} \u5B57\uFF09`, code: "comment_too_long" }, 413);
+  if ([...inp.seoTitle].length > MAX_SEO_TITLE) return c.json({ error: `\u641C\u5C0B\u6A19\u984C\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_SEO_TITLE} \u5B57\uFF09`, code: "seo_title_too_long" }, 413);
+  if ([...inp.seoDescription].length > MAX_SEO_DESC) return c.json({ error: `\u641C\u5C0B\u63CF\u8FF0\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_SEO_DESC} \u5B57\uFF09`, code: "seo_description_too_long" }, 413);
+  const choice = inp.cover ?? { id: "", upload: null, keepUpload: false };
+  let coverUri = "";
+  let coverId = "";
+  if (choice.upload) {
+    const bytes = b64ToBytes2(choice.upload);
+    const mime = bytes ? sniffImage(bytes) : null;
+    if (!bytes || !mime) return c.json({ error: "\u4E3B\u5716\u8981\u662F PNG\u3001JPEG\u3001GIF \u6216 WebP \u5716\u7247", code: "cover_bad_image" }, 400);
+    if (bytes.length > MAX_COVER_BYTES) return c.json({ error: `\u4E3B\u5716\u592A\u5927\u4E86\uFF08\u4E0A\u9650 ${Math.round(MAX_COVER_BYTES / 1e3)} KB\uFF09`, code: "cover_too_large" }, 413);
+    coverUri = `data:${mime};base64,${choice.upload}`;
+    coverId = "upload";
+  } else if (choice.id && choice.id !== "upload") {
+    if (!images.has(choice.id)) return c.json({ error: "\u4E3B\u5716\u8981\u5F9E\u9019\u7BC7\u88E1\u7684\u5716\u6311", code: "cover_not_in_doc" }, 400);
+    coverId = choice.id;
+  }
+  const body2 = stripTitleLine(text, pageName);
+  const html = renderCardHtml(body2, { images, coverId: coverId && coverId !== "upload" ? coverId : "" });
+  if (html.length > MAX_SNAPSHOT_BYTES) return c.json({ error: "\u9019\u4EFD\u5167\u5BB9\u9023\u540C\u5716\u7247\u592A\u5927\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "snapshot_too_large" }, 413);
+  await ensureTemplates(c.env);
+  const email = String(user.values.email ?? "");
+  const now2 = (/* @__PURE__ */ new Date()).toISOString();
+  const mine = await listMine(c.env, email);
+  const existing = mine.find((r) => (r.values.library ?? "") === inp.doc.library && (r.values.page_name ?? "") === inp.doc.page_name);
+  if (!coverUri && choice.keepUpload && existing) {
+    const old = await getRec2(c.env, existing.record_id).catch(() => null);
+    if (old && parseDataUri(old.values.cover ?? "")) {
+      coverUri = old.values.cover;
+      coverId = "upload";
+    }
+  }
+  const hasCover = coverUri || firstDataImage(html) ? "1" : "";
+  const handle2 = await ownerHandle(portalTenant(c.env), email);
+  const ownerName = String(user.values.display_name ?? "").trim().slice(0, 40) || "AR \u4F7F\u7528\u8005";
+  const base = {
+    kind: inp.doc.kind,
+    title: pageName,
+    summary: plainSummary(inp.comment || body2),
+    html,
+    note: inp.comment,
+    owner_handle: handle2,
+    owner_name: ownerName,
+    library: inp.doc.library,
+    page_name: inp.doc.page_name,
+    publisher: email,
+    updated_at: now2,
+    revoked_at: "",
+    app: inp.app,
+    seo_title: inp.seoTitle,
+    seo_description: inp.seoDescription,
+    cover: coverUri,
+    cover_id: coverId,
+    has_cover: hasCover
+  };
+  if (existing) {
+    const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(existing.record_id)}`, { method: "PATCH", body: JSON.stringify({ values: base }) });
+    if (!res.ok) {
+      releaseBody(res);
+      return c.json({ error: `\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
+    }
+    releaseBody(res);
+    const code = existing.record_id.slice(PUBLIC_RECORD_PREFIX.length);
+    await dropCache(c, code, handle2);
+    return c.json({ success: true, updated: true, code, url: pageUrl(c, code) });
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const code = newPublicCode();
+    const res = await kbdbFetch2(c.env, "/records", {
+      method: "POST",
+      body: JSON.stringify({ template: PUBLIC_PAGE_TEMPLATE, record_id: PUBLIC_RECORD_PREFIX + code, create_only: true, owner_id: portalOwner(c.env), values: { ...base, published_at: now2 } })
+    });
+    if (res.status === 409) {
+      releaseBody(res);
+      continue;
+    }
+    if (!res.ok) {
+      releaseBody(res);
+      return c.json({ error: `\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
+    }
+    releaseBody(res);
+    await dropCache(c, code, handle2);
+    return c.json({ success: true, updated: false, code, url: pageUrl(c, code) });
+  }
+  return c.json({ error: "\u7522\u751F\u7DB2\u5740\u5931\u6557\uFF0C\u8ACB\u518D\u8A66\u4E00\u6B21" }, 502);
+}
+async function unpublish(c, user, code) {
+  if (!PUBLIC_CODE_RE.test(code)) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u4E00\u9801" }, 404);
+  const rec = await getRec2(c.env, PUBLIC_RECORD_PREFIX + code);
+  const mine = rec && rec.values.publisher === String(user.values.email ?? "");
+  if (!rec || typeof rec.values.html !== "string" || !mine && (user.values.role ?? "") !== "admin") return c.json({ error: "\u627E\u4E0D\u5230\u9019\u4E00\u9801" }, 404);
+  const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(rec.record_id)}`, { method: "PATCH", body: JSON.stringify({ values: { revoked_at: (/* @__PURE__ */ new Date()).toISOString() } }) });
+  if (!res.ok) {
+    releaseBody(res);
+    return c.json({ error: `\u6C92\u6709\u53D6\u6D88\u6210\u529F\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
+  }
+  releaseBody(res);
+  await dropCache(c, code, rec.values.owner_handle ?? "");
+  return c.json({ success: true, note: `\u5DF2\u53D6\u6D88\u767C\u4F48\uFF1B\u5404\u5730\u7684\u5FEB\u53D6\u6700\u4E45 ${PUBLIC_CACHE_S} \u79D2\u5167\u6703\u9678\u7E8C\u5931\u6548\u3002` });
+}
+function installedDocActions(apps, kind) {
+  const out = [];
+  for (const app2 of apps) {
+    if (app2.removed || !Array.isArray(app2.doc_actions)) continue;
+    for (const act of app2.doc_actions) if (act.kinds.includes(kind) && DOC_ACTION_HANDLERS.includes(act.do)) out.push({ app: app2, act });
+  }
+  return out;
+}
+async function readBio(env, handle2) {
+  if (!HANDLE_RE.test(handle2)) return "";
+  const r = await getRec2(env, PROFILE_PREFIX + handle2).catch(() => null);
+  return typeof r?.values.bio === "string" ? r.values.bio : "";
+}
 function cacheKey(c, code, suffix = "") {
   return new Request(`${new URL(c.req.url).origin}/p/${code}${suffix}`, { method: "GET" });
 }
-async function dropCache(c, code) {
+async function dropCache(c, code, handle2 = "") {
   try {
-    await caches.default.delete(cacheKey(c, code));
-    await caches.default.delete(cacheKey(c, code, "/cover"));
+    if (code) {
+      await caches.default.delete(cacheKey(c, code));
+      await caches.default.delete(cacheKey(c, code, "/cover"));
+    }
+    if (HANDLE_RE.test(handle2)) await caches.default.delete(new Request(`${new URL(c.req.url).origin}/u/${handle2}?page=1`, { method: "GET" }));
   } catch {
   }
 }
@@ -48107,19 +49195,49 @@ async function readSnapshot(env, code) {
   }
   const body2 = await res.json().catch(() => null);
   const rec = body2?.record;
-  if (!rec || rec.record_id !== PUBLIC_RECORD_PREFIX + code || typeof rec.values?.html !== "string" || rec.values.kind !== "card") return { rec: null, rowsRead };
+  if (!rec || rec.record_id !== PUBLIC_RECORD_PREFIX + code || typeof rec.values?.html !== "string" || rec.values.kind !== "card" && rec.values.kind !== "note") return { rec: null, rowsRead };
   return { rec, rowsRead };
 }
-function htmlResponse(body2, status, extra = {}) {
-  return new Response(body2, { status, headers: { ...PUBLIC_PAGE_HEADERS, ...extra } });
+function htmlResponse(body2, status, extra = {}, indexable = false) {
+  return new Response(body2, { status, headers: { ...indexable ? PUBLIC_PAGE_HEADERS_INDEXABLE : PUBLIC_PAGE_HEADERS, ...extra } });
 }
-var portalPublishRouter, publicPageRouter, PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS, LIST_SLOTS, HOME_PAGE_SIZE, POLICY_TEMPLATE, POLICY_ID, PUBLIC_CACHE_S, MAX_IMAGE_TOTAL, ensured5, portalOwner;
+async function moreFromAuthor(c, handle2, exceptCode) {
+  if (!HANDLE_RE.test(handle2)) return [];
+  const q = new URLSearchParams({
+    owner_id: portalOwner(c.env),
+    field: "owner_handle",
+    value: handle2,
+    fields: "title,summary,seo_description,published_at,revoked_at,app,has_cover",
+    limit: "30"
+  });
+  const res = await kbdbFetch2(c.env, `/records/by-template/${PUBLIC_PAGE_TEMPLATE}?${q.toString()}`).catch(() => null);
+  if (!res || !res.ok) {
+    if (res) releaseBody(res);
+    return [];
+  }
+  const body2 = await res.json().catch(() => null);
+  const origin2 = selfBaseFromRequest(c.env, c.req.url);
+  return (body2?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX) && r.record_id !== PUBLIC_RECORD_PREFIX + exceptCode && !(r.values.revoked_at ?? "").trim() && !!(r.values.app ?? "").trim()).sort((a, b) => String(b.values.published_at ?? "").localeCompare(String(a.values.published_at ?? ""))).slice(0, 4).map((r) => homeItemOf(origin2, r));
+}
+function homeItemOf(origin2, r) {
+  const code = r.record_id.slice(PUBLIC_RECORD_PREFIX.length);
+  return {
+    url: `${origin2}/p/${code}`,
+    title: r.values.title ?? "",
+    summary: (r.values.seo_description ?? "").trim() || (r.values.summary ?? ""),
+    date: String(r.values.published_at ?? "").slice(0, 10),
+    ...r.values.has_cover === "1" ? { thumb: `${origin2}/p/${code}/cover` } : {}
+  };
+}
+var portalPublishRouter, publicPageRouter, PUBLIC_PAGE_TEMPLATE, PAGE_SLOTS, LIST_SLOTS, PROFILE_TEMPLATE, PROFILE_SLOTS, PROFILE_PREFIX, MAX_BIO_CHARS, MAX_SEO_TITLE, MAX_SEO_DESC, NOTE_LIB, HOME_PAGE_SIZE, POLICY_TEMPLATE, POLICY_ID, PUBLIC_CACHE_S, MAX_IMAGE_TOTAL, ensured5, portalOwner, MAX_COVER_BYTES, strOf;
 var init_portal_publish = __esm({
   "cypher-executor/src/routes/portal-publish.ts"() {
     "use strict";
     init_dist();
     init_portal();
     init_portal_data();
+    init_app_system();
+    init_app_doc_actions();
     init_tenant();
     init_release_body();
     init_endpoints();
@@ -48129,8 +49247,15 @@ var init_portal_publish = __esm({
     portalPublishRouter = new Hono2();
     publicPageRouter = new Hono2();
     PUBLIC_PAGE_TEMPLATE = "public_page";
-    PAGE_SLOTS = ["kind", "title", "summary", "html", "note", "owner_handle", "owner_name", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at"];
-    LIST_SLOTS = ["kind", "title", "note", "owner_handle", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at"];
+    PAGE_SLOTS = ["kind", "title", "summary", "html", "note", "owner_handle", "owner_name", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at", "app", "seo_title", "seo_description", "cover", "cover_id", "has_cover"];
+    LIST_SLOTS = ["kind", "title", "note", "owner_handle", "library", "page_name", "publisher", "published_at", "updated_at", "revoked_at", "app", "seo_title", "seo_description", "cover_id", "has_cover"];
+    PROFILE_TEMPLATE = "public_profile";
+    PROFILE_SLOTS = ["bio", "name", "set_by", "set_at"];
+    PROFILE_PREFIX = "pubprofile_";
+    MAX_BIO_CHARS = 600;
+    MAX_SEO_TITLE = 70;
+    MAX_SEO_DESC = 200;
+    NOTE_LIB = "_note";
     HOME_PAGE_SIZE = 20;
     POLICY_TEMPLATE = "portal_publish_policy";
     POLICY_ID = "publish_policy";
@@ -48176,84 +49301,17 @@ var init_portal_publish = __esm({
         return c.json({ success: true, pages, count: pages.length });
       })
     );
+    MAX_COVER_BYTES = 4e5;
+    strOf = (x) => typeof x === "string" ? x.trim() : "";
     portalPublishRouter.post(
       "/portal/data/publish",
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        const policy = await publishPolicy(c.env);
-        if (!policy.allowed) {
-          return c.json({ error: "\u9019\u53F0\u76EE\u524D\u6C92\u6709\u958B\u653E\u767C\u4F48\u514D\u767B\u5165\u7DB2\u5740\u2014\u2014\u8ACB\u7BA1\u7406\u54E1\u5230\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u6253\u958B\u3002", code: "publish_disabled" }, 403);
-        }
         const b = await c.req.json().catch(() => null);
-        const library = typeof b?.library === "string" ? b.library.trim() : "";
-        const pageName = typeof b?.page_name === "string" ? b.page_name.trim() : "";
-        if (!library || !pageName) return c.json({ error: "\u7F3A\u5C11 library \u6216 page_name\uFF08\u8981\u767C\u4F48\u54EA\u500B\u5EAB\u7684\u54EA\u5F35\u5361\uFF09" }, 400);
-        if (!canReadLibrary(parseLibraries(auth.user.values.libraries), library)) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5361" }, 404);
-        const params = new URLSearchParams({ library, page_name: pageName, limit: "200", owner_id: String(knowledgeOwner(c.env)) });
-        const er = await kbdbFetch2(c.env, `/entries?${params.toString()}`);
-        if (!er.ok) {
-          releaseBody(er);
-          return c.json({ error: `\u8B80\u4E0D\u5230\u9019\u5F35\u5361\uFF08HTTP ${er.status}\uFF09` }, 502);
-        }
-        const eb = await er.json().catch(() => null);
-        const entries = filterDeprecatedEntries(Array.isArray(eb?.entries) ? eb.entries : []);
-        if (entries.length === 0) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u5F35\u5361" }, 404);
-        const text = cardTextFromEntries(entries);
-        if (text.length > MAX_CARD_CHARS2) return c.json({ error: "\u9019\u5F35\u5361\u592A\u9577\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "card_too_large" }, 413);
-        const images = /* @__PURE__ */ new Map();
-        let imgTotal = 0;
-        for (const id of kbimgIds(text).slice(0, MAX_IMAGES)) {
-          const r = await getRec2(c.env, id).catch(() => null);
-          const bytes = r && typeof r.values.data === "string" ? b64ToBytes2(r.values.data) : null;
-          const mime = bytes ? sniffImage(bytes) : null;
-          if (!bytes || !mime) continue;
-          imgTotal += bytes.length;
-          if (imgTotal > MAX_IMAGE_TOTAL) break;
-          images.set(id, `data:${mime};base64,${r.values.data}`);
-        }
-        const note = typeof b?.comment === "string" ? b.comment.trim() : "";
-        if ([...note].length > MAX_NOTE_CHARS) return c.json({ error: `\u4F60\u7684\u8A71\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_NOTE_CHARS} \u5B57\uFF09`, code: "comment_too_long" }, 413);
-        const body2 = stripTitleLine(text, pageName);
-        const html = renderCardHtml(body2, { images });
-        if (html.length > MAX_SNAPSHOT_BYTES) return c.json({ error: "\u9019\u5F35\u5361\u9023\u540C\u5716\u7247\u592A\u5927\uFF0C\u6C92\u8FA6\u6CD5\u767C\u4F48\u6210\u4E00\u9801", code: "snapshot_too_large" }, 413);
-        await ensureTemplates(c.env);
-        const email = String(auth.user.values.email ?? "");
-        const now2 = (/* @__PURE__ */ new Date()).toISOString();
-        const mine = await listMine(c.env, email);
-        const existing = mine.find((r) => r.values.library === library && r.values.page_name === pageName);
-        const handle2 = await ownerHandle(portalTenant(c.env), email);
-        const ownerName = String(auth.user.values.display_name ?? "").trim().slice(0, 40) || "AR \u4F7F\u7528\u8005";
-        const base = { kind: "card", title: pageName, summary: plainSummary(note || body2), html, note, owner_handle: handle2, owner_name: ownerName, library, page_name: pageName, publisher: email, updated_at: now2, revoked_at: "" };
-        if (existing) {
-          const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(existing.record_id)}`, { method: "PATCH", body: JSON.stringify({ values: base }) });
-          if (!res.ok) {
-            releaseBody(res);
-            return c.json({ error: `\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
-          }
-          releaseBody(res);
-          await dropCache(c, existing.record_id.slice(PUBLIC_RECORD_PREFIX.length));
-          const code = existing.record_id.slice(PUBLIC_RECORD_PREFIX.length);
-          return c.json({ success: true, updated: true, code, url: pageUrl(c, code) });
-        }
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const code = newPublicCode();
-          const res = await kbdbFetch2(c.env, "/records", {
-            method: "POST",
-            body: JSON.stringify({ template: PUBLIC_PAGE_TEMPLATE, record_id: PUBLIC_RECORD_PREFIX + code, create_only: true, owner_id: portalOwner(c.env), values: { ...base, published_at: now2 } })
-          });
-          if (res.status === 409) {
-            releaseBody(res);
-            continue;
-          }
-          if (!res.ok) {
-            releaseBody(res);
-            return c.json({ error: `\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
-          }
-          releaseBody(res);
-          return c.json({ success: true, updated: false, code, url: pageUrl(c, code) });
-        }
-        return c.json({ error: "\u7522\u751F\u7DB2\u5740\u5931\u6557\uFF0C\u8ACB\u518D\u8A66\u4E00\u6B21" }, 502);
+        const doc = parseDocRef({ kind: "card", library: b?.library, page_name: b?.page_name });
+        if (!doc) return c.json({ error: "\u7F3A\u5C11 library \u6216 page_name\uFF08\u8981\u767C\u4F48\u54EA\u500B\u5EAB\u7684\u54EA\u5F35\u5361\uFF09" }, 400);
+        return freezePublish(c, auth.user, { doc, app: "", comment: strOf(b?.comment), seoTitle: "", seoDescription: "" });
       })
     );
     portalPublishRouter.post(
@@ -48261,19 +49319,106 @@ var init_portal_publish = __esm({
       (c) => run(c, async () => {
         const auth = await requirePortalUser(c);
         if (!auth.ok) return auth.res;
-        const code = c.req.param("code");
-        if (!PUBLIC_CODE_RE.test(code)) return c.json({ error: "\u627E\u4E0D\u5230\u9019\u4E00\u9801" }, 404);
-        const rec = await getRec2(c.env, PUBLIC_RECORD_PREFIX + code);
-        const mine = rec && rec.values.publisher === String(auth.user.values.email ?? "");
-        if (!rec || typeof rec.values.html !== "string" || !mine && (auth.user.values.role ?? "") !== "admin") return c.json({ error: "\u627E\u4E0D\u5230\u9019\u4E00\u9801" }, 404);
-        const res = await kbdbFetch2(c.env, `/records/${encodeURIComponent(rec.record_id)}`, { method: "PATCH", body: JSON.stringify({ values: { revoked_at: (/* @__PURE__ */ new Date()).toISOString() } }) });
+        return unpublish(c, auth.user, c.req.param("code"));
+      })
+    );
+    portalPublishRouter.post(
+      "/portal/data/publish/:code/unpublish",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        return unpublish(c, auth.user, c.req.param("code"));
+      })
+    );
+    portalPublishRouter.get(
+      "/portal/data/doc-actions",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const kind = c.req.query("kind") === "note" ? "note" : c.req.query("kind") === "card" || c.req.query("kind") === void 0 ? "card" : null;
+        if (!kind) return c.json({ error: "kind \u53EA\u80FD\u662F note \u6216 card" }, 400);
+        const hasDoc = !!(c.req.query("record_id") || c.req.query("page_name"));
+        const doc = hasDoc ? parseDocRef({ kind, library: c.req.query("library"), page_name: c.req.query("page_name"), record_id: c.req.query("record_id") }) : null;
+        if (hasDoc && !doc) return c.json({ error: "\u6587\u4EF6\u8CC7\u6599\u4E0D\u5B8C\u6574\uFF08\u7B46\u8A18\u8981 record_id\uFF1B\u77E5\u8B58\u5361\u8981 library \u8207 page_name\uFF09" }, 400);
+        const apps = await listInstalledApps(c.env, knowledgeOwner(c.env));
+        const hits = installedDocActions(apps, kind);
+        if (hits.length === 0) return c.json({ success: true, actions: [], allowed: false });
+        const policy = await publishPolicy(c.env);
+        if (!policy.allowed) return c.json({ success: true, actions: [], allowed: false });
+        const mine = doc ? (await listMine(c.env, String(auth.user.values.email ?? ""))).find((r) => (r.values.library ?? "") === doc.library && (r.values.page_name ?? "") === doc.page_name) : void 0;
+        const live = mine && !(mine.values.revoked_at ?? "").trim() ? mine : null;
+        const actions = hits.map(({ app: app2, act }) => ({
+          app: app2.id,
+          app_name: app2.name,
+          icon: app2.icon,
+          id: act.id,
+          label: act.label,
+          done_label: act.done_label ?? act.label,
+          undo_label: act.undo_label ?? "\u53D6\u6D88\u767C\u4F48",
+          do: act.do,
+          state: !doc ? null : live ? { published: true, code: live.record_id.slice(PUBLIC_RECORD_PREFIX.length), url: pageUrl(c, live.record_id.slice(PUBLIC_RECORD_PREFIX.length)), updated_at: live.values.updated_at ?? "", note: live.values.note ?? "", seo_title: live.values.seo_title ?? "", seo_description: live.values.seo_description ?? "", cover_id: live.values.cover_id ?? "" } : { published: false, code: "", url: "", updated_at: "", note: mine?.values.note ?? "", seo_title: mine?.values.seo_title ?? "", seo_description: mine?.values.seo_description ?? "", cover_id: mine?.values.cover_id ?? "" }
+        }));
+        return c.json({ success: true, actions, allowed: true });
+      })
+    );
+    portalPublishRouter.post(
+      "/portal/data/doc-actions/:app/:id",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const b = await c.req.json().catch(() => null);
+        const doc = parseDocRef(b?.doc);
+        if (!doc) return c.json({ error: "\u7F3A\u5C11\u8981\u767C\u4F48\u7684\u6587\u4EF6\uFF08doc\uFF09" }, 400);
+        const apps = await listInstalledApps(c.env, knowledgeOwner(c.env));
+        const hit = installedDocActions(apps, doc.kind).find((h) => h.app.id === c.req.param("app") && h.act.id === c.req.param("id"));
+        if (!hit) return c.json({ error: "\u9019\u500B App \u6C92\u6709\u88DD\uFF0C\u6216\u6C92\u6709\u9019\u500B\u52D5\u4F5C", code: "doc_action_not_installed" }, 404);
+        if (b?.undo === true) {
+          const found = (await listMine(c.env, String(auth.user.values.email ?? ""))).find((r) => (r.values.library ?? "") === doc.library && (r.values.page_name ?? "") === doc.page_name);
+          if (!found) return c.json({ error: "\u9019\u4EFD\u6587\u4EF6\u9084\u6C92\u767C\u4F48\u904E" }, 404);
+          return unpublish(c, auth.user, found.record_id.slice(PUBLIC_RECORD_PREFIX.length));
+        }
+        return freezePublish(c, auth.user, {
+          doc,
+          app: hit.app.id,
+          comment: strOf(b?.comment),
+          seoTitle: strOf(b?.seo_title),
+          seoDescription: strOf(b?.seo_description),
+          cover: { id: strOf(b?.cover_id), upload: typeof b?.cover_upload === "string" && b.cover_upload ? b.cover_upload : null, keepUpload: b?.cover_keep_upload === true }
+        });
+      })
+    );
+    portalPublishRouter.get(
+      "/portal/data/publish/profile",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const handle2 = await ownerHandle(portalTenant(c.env), String(auth.user.values.email ?? ""));
+        return c.json({ success: true, name: String(auth.user.values.display_name ?? "").trim().slice(0, 40) || "AR \u4F7F\u7528\u8005", bio: await readBio(c.env, handle2), home_url: `${selfBaseFromRequest(c.env, c.req.url)}/u/${handle2}`, max_chars: MAX_BIO_CHARS });
+      })
+    );
+    portalPublishRouter.put(
+      "/portal/data/publish/profile",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const b = await c.req.json().catch(() => null);
+        if (typeof b?.bio !== "string") return c.json({ error: "bio \u8981\u662F\u6587\u5B57" }, 400);
+        const bio = b.bio.trim();
+        if ([...bio].length > MAX_BIO_CHARS) return c.json({ error: `\u7C21\u4ECB\u592A\u9577\u4E86\uFF08\u4E0A\u9650 ${MAX_BIO_CHARS} \u5B57\uFF09`, code: "bio_too_long" }, 413);
+        await ensureTemplates(c.env);
+        const email = String(auth.user.values.email ?? "");
+        const handle2 = await ownerHandle(portalTenant(c.env), email);
+        const id = PROFILE_PREFIX + handle2;
+        const values = { bio, name: String(auth.user.values.display_name ?? "").trim().slice(0, 40), set_by: email, set_at: (/* @__PURE__ */ new Date()).toISOString() };
+        const exists = await getRec2(c.env, id);
+        const res = exists ? await kbdbFetch2(c.env, `/records/${id}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kbdbFetch2(c.env, "/records", { method: "POST", body: JSON.stringify({ template: PROFILE_TEMPLATE, record_id: id, owner_id: portalOwner(c.env), values }) });
         if (!res.ok) {
           releaseBody(res);
-          return c.json({ error: `\u6C92\u6709\u6536\u56DE\u6210\u529F\uFF08HTTP ${res.status}\uFF09\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66` }, 502);
+          return c.json({ error: `\u7C21\u4ECB\u6C92\u6709\u5B58\u9032\u77E5\u8B58\u5EAB\uFF08HTTP ${res.status}\uFF09` }, 502);
         }
         releaseBody(res);
-        await dropCache(c, code);
-        return c.json({ success: true, note: `\u7DB2\u5740\u5DF2\u6536\u56DE\uFF1B\u5404\u5730\u7684\u5FEB\u53D6\u6700\u4E45 ${PUBLIC_CACHE_S} \u79D2\u5167\u6703\u9678\u7E8C\u5931\u6548\u3002` });
+        await dropCache(c, "", handle2);
+        return c.json({ success: true, bio });
       })
     );
     publicPageRouter.get("/p/:code", async (c) => {
@@ -48299,9 +49444,11 @@ var init_portal_publish = __esm({
       if (!rec) return htmlResponse(renderGonePage(false), 404, { "Cache-Control": "no-store" });
       const v = rec.values;
       const revoked = !!(v.revoked_at ?? "").trim();
-      if (revoked) return htmlResponse(renderGonePage(true), 410, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS" });
+      if (revoked) return htmlResponse(renderGonePage(true), 404, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS" });
       const origin2 = selfBaseFromRequest(c.env, c.req.url);
-      const hasImg = !!firstDataImage(v.html);
+      const hasImg = !!(v.cover || firstDataImage(v.html));
+      const app2 = (v.app ?? "").trim();
+      const [bio, more] = app2 ? await Promise.all([readBio(c.env, v.owner_handle ?? ""), moreFromAuthor(c, v.owner_handle ?? "", code)]) : ["", []];
       const html = renderPublicPage({
         title: v.title ?? "",
         html: v.html,
@@ -48312,9 +49459,10 @@ var init_portal_publish = __esm({
         updatedAt: v.updated_at ?? "",
         installUrl: installerOrigin(c.env),
         note: v.note ?? "",
-        home: HANDLE_RE.test(v.owner_handle ?? "") ? { url: `${origin2}/u/${v.owner_handle}`, name: v.owner_name || "AR \u4F7F\u7528\u8005" } : null
+        home: HANDLE_RE.test(v.owner_handle ?? "") ? { url: `${origin2}/u/${v.owner_handle}`, name: v.owner_name || "AR \u4F7F\u7528\u8005" } : null,
+        ...app2 ? { app: app2, seoTitle: v.seo_title ?? "", seoDescription: v.seo_description ?? "", authorBio: bio, more } : {}
       });
-      const res = htmlResponse(html, 200, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS", ...rowsRead ? { "X-KBDB-Rows-Read": rowsRead } : {} });
+      const res = htmlResponse(html, 200, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS", ...rowsRead ? { "X-KBDB-Rows-Read": rowsRead } : {} }, !!app2);
       try {
         c.executionCtx.waitUntil(caches.default.put(key, res.clone()));
       } catch {
@@ -48324,6 +49472,16 @@ var init_portal_publish = __esm({
     publicPageRouter.get("/p/:code/cover", async (c) => {
       const code = c.req.param("code");
       if (!PUBLIC_CODE_RE.test(code)) return new Response("not found", { status: 404 });
+      const key = cacheKey(c, code, "/cover");
+      try {
+        const hit = await caches.default.match(key);
+        if (hit) {
+          const h = new Response(hit.body, hit);
+          h.headers.set("X-Arcrun-Cache", "HIT");
+          return h;
+        }
+      } catch {
+      }
       let snap;
       try {
         snap = await readSnapshot(c.env, code);
@@ -48331,13 +49489,18 @@ var init_portal_publish = __esm({
         return new Response("busy", { status: 503, headers: { "Retry-After": "5" } });
       }
       const v = snap.rec?.values;
-      const img = v && !(v.revoked_at ?? "").trim() ? firstDataImage(v.html) : null;
+      const img = v && !(v.revoked_at ?? "").trim() ? parseDataUri(v.cover ?? "") ?? coverDataImage(v.html) ?? firstDataImage(v.html) : null;
       const bytes = img ? b64ToBytes2(img.b64) : null;
       if (!img || !bytes) return new Response("not found", { status: 404 });
-      return new Response(bytes, {
+      const res = new Response(bytes, {
         status: 200,
-        headers: { "Content-Type": img.mime, "Content-Length": String(bytes.length), "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
+        headers: { "Content-Type": img.mime, "Content-Length": String(bytes.length), "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "X-Arcrun-Cache": "MISS" }
       });
+      try {
+        c.executionCtx.waitUntil(caches.default.put(key, res.clone()));
+      } catch {
+      }
+      return res;
     });
     publicPageRouter.get("/u/:handle", async (c) => {
       const handle2 = c.req.param("handle");
@@ -48357,7 +49520,7 @@ var init_portal_publish = __esm({
         owner_id: portalOwner(c.env),
         field: "owner_handle",
         value: handle2,
-        fields: "kind,title,summary,note,owner_name,published_at,updated_at,revoked_at",
+        fields: "kind,title,summary,seo_description,owner_name,published_at,updated_at,revoked_at,app,has_cover",
         limit: String(HOME_PAGE_SIZE),
         offset: String((page - 1) * HOME_PAGE_SIZE)
       });
@@ -48372,22 +49535,21 @@ var init_portal_publish = __esm({
       if (recs.length === 0 && page === 1) return htmlResponse(renderGonePage(false), 404, { "Cache-Control": "no-store" });
       const origin2 = selfBaseFromRequest(c.env, c.req.url);
       const live = recs.filter((r) => !(r.values.revoked_at ?? "").trim()).sort((a, b) => String(b.values.published_at ?? "").localeCompare(String(a.values.published_at ?? "")));
-      const items = live.map((r) => ({
-        url: `${origin2}/p/${r.record_id.slice(PUBLIC_RECORD_PREFIX.length)}`,
-        title: r.values.title ?? "",
-        summary: r.values.summary ?? "",
-        date: String(r.values.published_at ?? "").slice(0, 10)
-      }));
+      const items = live.map((r) => homeItemOf(origin2, r));
+      const blog = live.some((r) => !!(r.values.app ?? "").trim());
+      const bio = blog ? await readBio(c.env, handle2) : "";
       const html = renderHomePage({
         name: recs[0]?.values.owner_name || "AR \u4F7F\u7528\u8005",
         url: `${origin2}/u/${handle2}`,
         items,
         ogImage: `${origin2}/p/_/og.png`,
+        bio,
+        blog,
         installUrl: installerOrigin(c.env),
         prevUrl: page > 1 ? `${origin2}/u/${handle2}?page=${page - 1}` : null,
         nextUrl: recs.length >= HOME_PAGE_SIZE ? `${origin2}/u/${handle2}?page=${page + 1}` : null
       });
-      const out = htmlResponse(html, 200, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS", ...rowsRead ? { "X-KBDB-Rows-Read": rowsRead } : {} });
+      const out = htmlResponse(html, 200, { "Cache-Control": `public, max-age=0, s-maxage=${PUBLIC_CACHE_S}`, "X-Arcrun-Cache": "MISS", ...rowsRead ? { "X-KBDB-Rows-Read": rowsRead } : {} }, blog);
       try {
         c.executionCtx.waitUntil(caches.default.put(key, out.clone()));
       } catch {
@@ -50098,7 +51260,7 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
             const h = new Headers();
             for (const [k, v] of c.req.raw.headers) if (!["content-length", "content-type", "host"].includes(k.toLowerCase())) h.set(k, v);
             if (bodyCheck.body !== void 0) h.set("content-type", "application/json");
-            const router = rel.startsWith("/portal/session") ? portalRouter : rel.startsWith("/portal/data/proofread/") ? (await Promise.resolve().then(() => (init_portal_proofread(), portal_proofread_exports))).portalProofreadRouter : rel.startsWith("/portal/data/note-images") ? (await Promise.resolve().then(() => (init_portal_note_images(), portal_note_images_exports))).portalNoteImagesRouter : rel.startsWith("/portal/data/publish") || rel.startsWith("/portal/admin/publish-policy") ? (await Promise.resolve().then(() => (init_portal_publish(), portal_publish_exports))).portalPublishRouter : portalDataRouter;
+            const router = rel.startsWith("/portal/session") ? portalRouter : rel.startsWith("/portal/data/proofread/") ? (await Promise.resolve().then(() => (init_portal_proofread(), portal_proofread_exports))).portalProofreadRouter : rel.startsWith("/portal/data/note-images") ? (await Promise.resolve().then(() => (init_portal_note_images(), portal_note_images_exports))).portalNoteImagesRouter : rel.startsWith("/portal/data/publish") || rel.startsWith("/portal/data/doc-actions") || rel.startsWith("/portal/admin/publish-policy") ? (await Promise.resolve().then(() => (init_portal_publish(), portal_publish_exports))).portalPublishRouter : portalDataRouter;
             const res = await router.fetch(new Request(new URL(rel, c.req.url).toString(), { method, headers: h, ...bodyCheck.body !== void 0 ? { body: bodyCheck.body } : {} }), c.env, c.executionCtx);
             if (res.ok && portalReadIsBinary(readDecl.path, method)) {
               const buf = new Uint8Array(await res.arrayBuffer());
@@ -50662,6 +51824,8 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
             cards: publicCards(new Set(citedNumbers(ans.answer, cards.length))),
             accounts,
             probe: ov.probe,
+            // 沒走工具的原因（#651）：no_tools／no_tool／model_failed／unparseable… 讓人分得出是哪一種
+            ...turn.fallback ? { tool_fallback: turn.fallback } : {},
             ...ov.unavailable ? { proofread_unavailable: true } : {}
           });
         }
@@ -50831,7 +51995,11 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
         if (!isLoginLink(a.keyId, a.label)) {
           return c.json({ error: "\u9019\u689D\u9023\u7D50\u4E0D\u662F\u7528\u5E33\u865F\u5BC6\u78BC\u9023\u7684\uFF0C\u4E0D\u80FD\u63DB\u767B\u5165\u7968\u2014\u2014\u8ACB\u79FB\u9664\u5F8C\u7528\u5E33\u865F\u5BC6\u78BC\u91CD\u65B0\u9023\u7DDA", code: "link_not_login" }, 403);
         }
-        const s = await mintPortalSession(c.env, a.issuedBy);
+        const s = await mintPortalSession(c.env, a.issuedBy, {
+          kind: "link",
+          device: `\u5E33\u865F\u9023\u7D50\uFF1A${a.label || a.keyId}`,
+          deviceKey: `link:${a.keyId}`
+        });
         await recordAudit(c.env, { actorId: a.issuedBy, actor: a.email, action: "link_session_issue", target: a.keyId });
         return c.json({ token: s.token, expires_in: s.expires_in, account: a.account });
       })
@@ -52064,12 +53232,12 @@ var KbdbAssetStore = class {
     }
     const tpl = ASSET_TEMPLATES.apiRecipe;
     if (ref.derive === "recipe_canonical_list") {
-      const ids2 = await recordIdsBySource(this.env, tpl, "canonical_id", ref.arg, INSTANCE_ASSET_OWNER);
-      const uuids = ids2.map((id) => id.slice("asset:recipe:".length)).filter((k) => k && k !== ref.arg);
+      const ids3 = await recordIdsBySource(this.env, tpl, "canonical_id", ref.arg, INSTANCE_ASSET_OWNER);
+      const uuids = ids3.map((id) => id.slice("asset:recipe:".length)).filter((k) => k && k !== ref.arg);
       return uuids.length > 0 ? JSON.stringify(uuids) : null;
     }
-    const ids = await recordIdsBySource(this.env, tpl, "hash_id", ref.arg, INSTANCE_ASSET_OWNER);
-    for (const id of ids) {
+    const ids2 = await recordIdsBySource(this.env, tpl, "hash_id", ref.arg, INSTANCE_ASSET_OWNER);
+    for (const id of ids2) {
       const rec = await getRecord(this.env, id);
       const canonical = rec?.values?.canonical_id;
       if (canonical) return canonical;
@@ -52139,12 +53307,12 @@ var KbdbAssetStore = class {
       const h = recipeCache2.get(ck);
       return h && now2 - h.at < h.ttl || inflightReads.get(ck)?.gen === gen2;
     })) return;
-    const ids = keys.map((k) => classify(this.store, k).recordId);
+    const ids2 = keys.map((k) => classify(this.store, k).recordId);
     const bundle = (async () => {
       try {
         const res = await kbdbFetch3(this.env, "/records/batch-get", {
           method: "POST",
-          body: JSON.stringify({ ids, follow: [{ from: ids[1], slot: "uuid", prefix: "asset:recipe:" }] })
+          body: JSON.stringify({ ids: ids2, follow: [{ from: ids2[1], slot: "uuid", prefix: "asset:recipe:" }] })
         }, "get");
         if (!res.ok) {
           await res.body?.cancel().catch(() => void 0);
@@ -52159,7 +53327,7 @@ var KbdbAssetStore = class {
           const v = rec?.values?.[ref.valueSlot];
           out.set(key, v === void 0 || v === "" ? null : v);
         };
-        keys.forEach((k, i) => take(k, byId.get(ids[i])));
+        keys.forEach((k, i) => take(k, byId.get(ids2[i])));
         const uuid = out.get(keys[1]);
         if (uuid) {
           const fk = `recipe:${uuid}`;
@@ -55940,7 +57108,7 @@ init_push_run();
 init_push_events();
 init_web_push();
 var portalPushRouter = new Hono2();
-var PUSH_HOST_SUFFIXES = [".googleapis.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com"];
+var PUSH_HOST_SUFFIXES = [".googleapis.com", ".google.com", ".mozilla.com", ".push.apple.com", ".notify.windows.com"];
 function validEndpoint(raw2) {
   if (typeof raw2 !== "string" || raw2.length > 1e3) return null;
   try {

@@ -35205,7 +35205,20 @@ function registerOAuthRoutes(app2) {
             // 讓 cypher 知道這是 MCP 授權、session 要跟著「MCP 連線效期」走（只認帶對服務內部金鑰的呼叫端）。
             ...c.env.KBDB_INTERNAL_TOKEN ? { authorization: `Bearer ${c.env.KBDB_INTERNAL_TOKEN}` } : {}
           },
-          body: JSON.stringify({ email: email2, password, purpose: "mcp" })
+          body: JSON.stringify({
+            email: email2,
+            password,
+            purpose: "mcp",
+            // #655：DCR 無狀態、每次連線都是新的 client_id，認不出「同一個 AI」；回呼網址的主機才穩定
+            // （claude.ai 的每次授權都回同一個主機）。cypher 用它收掉同一個 AI 的舊連線，帳號頁才不會越連越多。
+            client: (() => {
+              try {
+                return new URL(redirectUri).host;
+              } catch {
+                return "";
+              }
+            })()
+          })
         })
       );
       cypherTiming = (res.headers.get("server-timing") ?? "").split(",").map((x) => x.trim()).filter(Boolean).map((x) => `cypher-${x}`).join(", ");
