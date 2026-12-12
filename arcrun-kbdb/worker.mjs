@@ -8103,7 +8103,69 @@ function add(t, sql, meta) {
   if (!t.top || w > t.top.rowsWritten || w === t.top.rowsWritten && r > t.top.rowsRead) {
     t.top = { sql: sql.replace(/\s+/g, " ").trim().slice(0, 200), rowsWritten: w, rowsRead: r };
   }
+  if (r > 0 && (!t.topRead || r > t.topRead.rowsRead)) {
+    t.topRead = { sql: sql.replace(/\s+/g, " ").trim().slice(0, 200), rowsRead: r };
+  }
   if (isOver(t)) t.over = true;
+}
+var HEAVY_READ_ROWS = 1e3;
+var HEAVY_RING_MAX = 200;
+var heavyRing = [];
+var TEMPLATE_AFTER = /* @__PURE__ */ new Set(["by-source", "by-template"]);
+var NAME_RE = /^[\w.\-:@\u4e00-\u9fff]{1,80}$/;
+function describeHeavyRequest(method, path, query) {
+  const segs = path.split("/").filter(Boolean);
+  let template = null;
+  const shape = segs.map((sg, i) => {
+    if (LITERAL_SEGMENTS.has(sg)) return sg;
+    if (i > 0 && TEMPLATE_AFTER.has(segs[i - 1])) {
+      try {
+        template = decodeURIComponent(sg);
+      } catch {
+        template = sg;
+      }
+      return ":template";
+    }
+    return ":id";
+  });
+  const qt = query.get("template");
+  if (!template && qt && NAME_RE.test(qt)) template = qt;
+  if (template && !NAME_RE.test(template)) template = null;
+  const fields = [query.get("field"), ...(query.get("fields") ?? "").split(",")].map((x) => (x ?? "").trim()).filter((x) => x && NAME_RE.test(x)).slice(0, 10);
+  return {
+    op: opKey(method, path),
+    method: method.toUpperCase(),
+    path_shape: `/${shape.join("/")}`,
+    template,
+    fields: [...new Set(fields)],
+    query_keys: [.../* @__PURE__ */ new Set([...query.keys()])].slice(0, 20)
+  };
+}
+function noteHeavyRequest(t, info, caller, status, now = Date.now()) {
+  if (t.rowsRead < HEAVY_READ_ROWS) return null;
+  const rec = {
+    at: new Date(now).toISOString(),
+    ...info,
+    caller,
+    status,
+    rows_read: t.rowsRead,
+    rows_written: t.rowsWritten,
+    statements: t.statements,
+    d1_ms: t.d1Ms ?? 0,
+    d1_calls: t.d1Calls ?? 0,
+    top_read_sql: t.topRead?.sql ?? null,
+    top_read_rows: t.topRead?.rowsRead ?? null
+  };
+  heavyRing.push(rec);
+  if (heavyRing.length > HEAVY_RING_MAX) heavyRing.shift();
+  try {
+    console.warn(`[kbdb heavy-read] ${JSON.stringify(rec)}`);
+  } catch {
+  }
+  return rec;
+}
+function listHeavyRequests(limit = 50) {
+  return heavyRing.slice(-limit).reverse();
 }
 function noteD1(t, t0) {
   t.d1Calls = (t.d1Calls ?? 0) + 1;
@@ -10551,6 +10613,44 @@ entryRoutes.get("/kb-node", async (c) => {
   const node = await nodeExists(dbOf(c.env), id, owner ?? void 0);
   if (!node) return c.json({ success: false, error: `\u6A39\u4E0A\u6C92\u6709\u9019\u500B\u7BC0\u9EDE\uFF08${kbNodeOrigin(library, folder)}\uFF09\uFF1A\u9019\u500B\u5EAB\u9084\u6C92\u4E0A\u50B3\u904E\uFF0C\u6216\u88DC\u5B58\u91CF\uFF08POST /entries/kb-tree-backfill\uFF09\u9084\u6C92\u8DD1`, code: "not_found", id }, 404);
   return c.json({ success: true, id, parent_id: node.parent_id, origin: kbNodeOrigin(library, folder) });
+});
+var NOTES_TREE_LIBRARY = "_notes";
+function noteFolderSegs(raw2) {
+  if (!Array.isArray(raw2) || raw2.length === 0 || raw2.length > 8) return null;
+  const segs = [];
+  for (const s of raw2) {
+    if (typeof s !== "string") return null;
+    const t = s.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    if (!t || t.length > 40 || /[\/\\]/.test(t) || t === "." || t === "..") return null;
+    segs.push(t);
+  }
+  return segs.join("/").length > 80 ? null : segs;
+}
+entryRoutes.post("/kb-folder", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const owner = typeof body.owner_id === "string" && body.owner_id ? body.owner_id : null;
+  const folder = noteFolderSegs(body.folder);
+  if (!folder) return c.json({ success: false, error: "folder \u8981\u662F 1\uFF5E8 \u5C64\u7684\u540D\u5B57\u9663\u5217\uFF0C\u6BCF\u6BB5 1\uFF5E40 \u5B57\u3001\u4E0D\u542B / \u6216 \\\uFF0C\u6574\u4E32 \u2264 80 \u5B57" }, 400);
+  try {
+    const id = await ensureFolderChain(dbOf(c.env), owner, NOTES_TREE_LIBRARY, folder);
+    return c.json({ success: true, id, path: folder.join("/") });
+  } catch (e) {
+    if (isTransientD1Error(e)) throw e;
+    return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+});
+entryRoutes.get("/kb-folders", async (c) => {
+  const owner = c.req.query("owner_id") || null;
+  const root = await kbNodeId(owner, NOTES_TREE_LIBRARY, []);
+  try {
+    const r = await subtreeOf(dbOf(c.env), root, { owner: owner ?? void 0, maxDepth: 8, limit: 2e3, template: false });
+    const prefix = kbNodeOrigin(NOTES_TREE_LIBRARY, []) + "/";
+    const folders = r.data.nodes.filter((n2) => n2.id !== root && typeof n2.origin === "string" && n2.origin.startsWith(prefix)).map((n2) => String(n2.origin).slice(prefix.length));
+    return c.json({ success: true, folders, truncated: r.data.truncated, rows_read: r.rows_read });
+  } catch (err) {
+    if (err instanceof TreeError && err.status === 404) return c.json({ success: true, folders: [], truncated: false, rows_read: 0 });
+    throw err;
+  }
 });
 entryRoutes.post("/kb-tree-backfill", async (c) => {
   const body = await c.req.json().catch(() => ({}));
@@ -14126,6 +14226,13 @@ var speedometer = async (c, next) => {
   }
   setMeterHeaders(c, t);
   try {
+    if (t.rowsRead >= HEAVY_READ_ROWS) {
+      const u = new URL(c.req.url);
+      noteHeavyRequest(t, describeHeavyRequest(c.req.method, u.pathname, u.searchParams), caller, c.res.status);
+    }
+  } catch {
+  }
+  try {
     c.res.headers.append("Server-Timing", `kbdb_gate;dur=${gateMs}, kbdb_d1;dur=${t.d1Ms ?? 0};desc="${t.d1Calls ?? 0} calls"`);
   } catch {
   }
@@ -14149,6 +14256,11 @@ async function monthUsage(db, day, todayWritten, todayRead) {
     exceeded_free_daily: base.exceeded || todayWritten > FREE_TIER_DAILY_ROWS_WRITTEN || todayRead > FREE_TIER_DAILY_ROWS_READ
   };
 }
+usageBrakeRoutes.get("/heavy", (c) => {
+  const limit = boundedInt(c.req.query("limit"), { what: "usage-brakes heavy limit", fallback: 50, min: 1, max: 200, fix: "use limit<=200" });
+  const items = listHeavyRequests(limit);
+  return c.json({ success: true, threshold_rows_read: HEAVY_READ_ROWS, scope: "this_isolate", count: items.length, items });
+});
 usageBrakeRoutes.get("/usage", async (c) => {
   const day = utcDay2();
   const rec = await getRecord(dbOf(c.env), usageDayRecordId(day));

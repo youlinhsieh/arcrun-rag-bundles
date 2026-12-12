@@ -2820,6 +2820,10 @@ var init_app_portal_reads = __esm({
       { path: "/portal/data/note-images", methods: ["POST"] },
       { path: "/portal/data/upload", methods: ["POST"] },
       // 知識庫：上傳 .md／.txt 進收件管線（#623，原本是 Portal 的「資料上傳」頁）
+      { path: "/portal/data/upload/convert", methods: ["POST"] },
+      // 知識庫：上傳的 PDF／Word／Excel 轉成文字，再放進原文區（#656）
+      { path: "/portal/data/note-folders", methods: ["GET", "POST"] },
+      // 知識庫：我的筆記的資料夾（空的也是樹上真的節點，#656）
       { path: "/portal/data/publish", methods: ["GET", "POST"] },
       { path: "/portal/data/publish/policy" },
       { path: "/portal/data/publish/:code/revoke", methods: ["POST"] },
@@ -2833,6 +2837,8 @@ var init_app_portal_reads = __esm({
       // #644：按下去
       { path: "/portal/admin/publish-policy", methods: ["PUT"] },
       { path: "/portal/data/proofread/feedback", methods: ["POST"] },
+      { path: "/portal/data/proofread/decide", methods: ["POST"] },
+      // #657：負責人在留言串底下採納／駁回（只有負責人過得了，後端判）
       { path: "/portal/data/proofread/objection", methods: ["PATCH", "DELETE"] },
       // ── 筆記與大綱：知識庫的「依日期」視圖就是筆記 App 的資料；只放行這個畫面用得到的動作 ──
       {
@@ -8640,16 +8646,16 @@ function addIssueToContext(ctx, issueData) {
   });
   ctx.common.issues.push(issue);
 }
-function __classPrivateFieldGet(receiver, state, kind, f) {
+function __classPrivateFieldGet(receiver, state2, kind, f) {
   if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a getter");
-  if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
-  return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state.get(receiver);
+  if (typeof state2 === "function" ? receiver !== state2 || !f : !state2.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
+  return kind === "m" ? f : kind === "a" ? f.call(receiver) : f ? f.value : state2.get(receiver);
 }
-function __classPrivateFieldSet(receiver, state, value, kind, f) {
+function __classPrivateFieldSet(receiver, state2, value, kind, f) {
   if (kind === "m") throw new TypeError("Private method is not writable");
   if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a setter");
-  if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
-  return kind === "a" ? f.call(receiver, value) : f ? f.value = value : state.set(receiver, value), value;
+  if (typeof state2 === "function" ? receiver !== state2 || !f : !state2.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
+  return kind === "a" ? f.call(receiver, value) : f ? f.value = value : state2.set(receiver, value), value;
 }
 function processCreateParams(params) {
   if (!params)
@@ -12809,21 +12815,21 @@ async function writeIndex(kv, apiKey, entries) {
   const fresh = entries.filter((e) => e.expires_at > now2);
   await kv.put(`${IDX_PREFIX}${apiKey}`, JSON.stringify(fresh), { expirationTtl: TTL_SECONDS });
 }
-async function persistPausedRun(kv, taskId, state) {
-  await kv.put(`${KEY_PREFIX2}${taskId}`, JSON.stringify(state), { expirationTtl: TTL_SECONDS });
-  if (state.api_key) {
-    const idx = await readIndex(kv, state.api_key);
+async function persistPausedRun(kv, taskId, state2) {
+  await kv.put(`${KEY_PREFIX2}${taskId}`, JSON.stringify(state2), { expirationTtl: TTL_SECONDS });
+  if (state2.api_key) {
+    const idx = await readIndex(kv, state2.api_key);
     const filtered = idx.filter((e) => e.task_id !== taskId);
     filtered.unshift({
       task_id: taskId,
-      run_id: state.run_id,
-      paused_node_id: state.paused_node_id,
-      workflow_name: state.graph.name,
-      expires_at: state.expires_at,
+      run_id: state2.run_id,
+      paused_node_id: state2.paused_node_id,
+      workflow_name: state2.graph.name,
+      expires_at: state2.expires_at,
       persisted_at: Date.now(),
-      ...state.gate ? { awaiting: "gate_approval", gate: { phase: state.gate.record.phase, section_id: state.gate.record.section_id, title: state.gate.record.title, reason: state.gate.record.reason } } : {}
+      ...state2.gate ? { awaiting: "gate_approval", gate: { phase: state2.gate.record.phase, section_id: state2.gate.record.section_id, title: state2.gate.record.title, reason: state2.gate.record.reason } } : {}
     });
-    await writeIndex(kv, state.api_key, filtered.slice(0, 100));
+    await writeIndex(kv, state2.api_key, filtered.slice(0, 100));
   }
 }
 async function loadPausedRun(kv, taskId) {
@@ -12841,17 +12847,17 @@ async function listPausedRunsByApiKey(kv, apiKey, limit = 20) {
   return idx.filter((e) => e.expires_at > now2).slice(0, limit);
 }
 async function consumePausedRun(kv, taskId) {
-  const state = await loadPausedRun(kv, taskId);
-  if (!state) return null;
+  const state2 = await loadPausedRun(kv, taskId);
+  if (!state2) return null;
   await kv.delete(`${KEY_PREFIX2}${taskId}`).catch(() => {
   });
-  if (state.api_key) {
-    const idx = await readIndex(kv, state.api_key);
+  if (state2.api_key) {
+    const idx = await readIndex(kv, state2.api_key);
     const filtered = idx.filter((e) => e.task_id !== taskId);
-    await writeIndex(kv, state.api_key, filtered).catch(() => {
+    await writeIndex(kv, state2.api_key, filtered).catch(() => {
     });
   }
-  return state;
+  return state2;
 }
 function newApprovalCode() {
   const b = new Uint8Array(12);
@@ -12874,9 +12880,9 @@ async function persistApproval(kv, tenant2, approval, now2 = Date.now()) {
   return code;
 }
 async function takeApproval(kv, code, login, now2 = Date.now()) {
-  const state = await loadPausedRun(kv, code);
-  if (!state?.approval) return { ok: false, reason: "gone" };
-  if (state.approval.login.trim().toLowerCase() !== login.trim().toLowerCase()) return { ok: false, reason: "not_yours" };
+  const state2 = await loadPausedRun(kv, code);
+  if (!state2?.approval) return { ok: false, reason: "gone" };
+  if (state2.approval.login.trim().toLowerCase() !== login.trim().toLowerCase()) return { ok: false, reason: "not_yours" };
   const taken = await consumePausedRun(kv, code);
   if (!taken?.approval) return { ok: false, reason: "gone" };
   if (taken.expires_at < now2) return { ok: false, reason: "expired" };
@@ -16213,7 +16219,7 @@ async function refreshSource(env, tenant2, id, opts = {}) {
     return { ok: true, upstream_ok: false, state: "unreachable", source: summarizeSource(s2 ?? first) };
   }
   const hash = await contentHash(r.decl);
-  let state = "current";
+  let state2 = "current";
   const s = await mutate(env, tenant2, id, (x) => {
     x.checked_at = at;
     x.fetched_at = at;
@@ -16223,20 +16229,20 @@ async function refreshSource(env, tenant2, id, opts = {}) {
     if (d.counts.total === 0) {
       delete x.pending;
       delete x.rejected_hash;
-      state = "current";
+      state2 = "current";
       return;
     }
     if (x.rejected_hash === hash) {
       delete x.pending;
-      state = "rejected_same";
+      state2 = "rejected_same";
       return;
     }
-    state = "pending";
+    state2 = "pending";
     if (x.pending?.hash === hash) return;
     x.pending = { found_at: at, hash, ...r.upstream ? { upstream: r.upstream } : {}, ...r.decl.title ? { title: r.decl.title } : {}, sections: r.decl.sections, ...r.decl.workflows ? { workflows: r.decl.workflows } : {}, ...r.dropped_guards ? { dropped_guards: r.dropped_guards } : {} };
   });
   if (!s) return err("not_found", "\u627E\u4E0D\u5230\u9019\u500B\u4F86\u6E90", 404);
-  return { ok: true, upstream_ok: true, state, source: summarizeSource(s) };
+  return { ok: true, upstream_ok: true, state: state2, source: summarizeSource(s) };
 }
 async function readUpstream(env, tenant2, id) {
   const s = (await readSources(env, tenant2)).items.find((x) => x.id === id);
@@ -16540,9 +16546,9 @@ function createCloudflareHost(env, apiKey, isOwnKbdbAuthEnabled, opts = {}) {
     get canPersistPausedRun() {
       return !!env?.EXEC_CONTEXT;
     },
-    async persistPausedRun(taskId, state) {
+    async persistPausedRun(taskId, state2) {
       if (!env?.EXEC_CONTEXT) return;
-      await persistPausedRun(env.EXEC_CONTEXT, taskId, state);
+      await persistPausedRun(env.EXEC_CONTEXT, taskId, state2);
     },
     flushNodeSteps(graphName, steps) {
       if (env && steps.length > 0) {
@@ -21994,6 +22000,53 @@ var init_kbdb_trace = __esm({
   }
 });
 
+// cypher-executor/src/lib/field-index-ensure.ts
+async function ensureFieldIndex(env, template, fields) {
+  const want = [...new Set(fields.filter(Boolean))].sort();
+  if (want.length === 0) return;
+  const key = `${template}|${want.join(",")}`;
+  const st = state.get(key);
+  const now2 = Date.now();
+  if (st && (st.ready || now2 < st.nextTry)) return;
+  state.set(key, { ready: false, nextTry: now2 + RETRY_MS });
+  try {
+    const { base, headers } = kbdbBase(env);
+    for (let round = 0; round < MAX_ROUNDS; round += 1) {
+      const res = await fetch(`${base}/records/field-index`, {
+        method: "POST",
+        headers: withEssential(headers),
+        body: JSON.stringify({ template, fields: want })
+      });
+      if (!res.ok) {
+        releaseBody(res);
+        if (res.status === 400 || res.status === 422) state.set(key, { ready: false, nextTry: now2 + GIVE_UP_MS });
+        return;
+      }
+      const body2 = await res.json().catch(() => null);
+      if (body2?.ready === true) {
+        state.set(key, { ready: true, nextTry: 0 });
+        return;
+      }
+      if (!(body2?.backfilled && body2.backfilled > 0)) return;
+    }
+  } catch (e) {
+    console.warn(`[field-index-ensure] ${template} \u958B\u6B04\u4F4D\u503C\u7D22\u5F15\u5931\u6557\uFF08\u4E0D\u5F71\u97FF\u672C\u6B21\u64CD\u4F5C\uFF09\uFF1A${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+var MAX_ROUNDS, RETRY_MS, GIVE_UP_MS, state;
+var init_field_index_ensure = __esm({
+  "cypher-executor/src/lib/field-index-ensure.ts"() {
+    "use strict";
+    init_kbdb_proxy();
+    init_release_body();
+    init_kbdb_caller();
+    MAX_ROUNDS = 2;
+    RETRY_MS = 6e4;
+    GIVE_UP_MS = 60 * 6e4;
+    state = /* @__PURE__ */ new Map();
+  }
+});
+
 // cypher-executor/src/lib/ephemeral-store.ts
 async function kFetch(env, path, init) {
   const { base, headers } = kbdbBase(env);
@@ -22089,6 +22142,7 @@ async function ephemeralPut(env, opts) {
     });
     releaseBody(res2);
     if (!res2.ok) throw new EphemeralStoreError(`PATCH /records(${opts.template}) \u2192 ${res2.status}`, res2.status);
+    await ensureIndexedFields(env, opts.template);
     return;
   }
   const res = await kFetch(env, "/records", {
@@ -22097,6 +22151,11 @@ async function ephemeralPut(env, opts) {
   });
   releaseBody(res);
   if (!res.ok) throw new EphemeralStoreError(`POST /records(${opts.template}) \u2192 ${res.status}`, res.status);
+  await ensureIndexedFields(env, opts.template);
+}
+async function ensureIndexedFields(env, template, extra = []) {
+  const fields = [...EPHEMERAL_INDEXED_FIELDS[template] ?? [], ...extra];
+  if (fields.length > 0) await ensureFieldIndex(env, template, fields);
 }
 async function ephemeralClaimOnce(env, opts) {
   const hash = await sha256Hex2(opts.rawKey);
@@ -22149,26 +22208,17 @@ async function ephemeralDelete(env, opts) {
   if (found) await deleteRecordById(env, found.record_id);
 }
 async function ephemeralListBy(env, template, field, value, max = 50) {
+  if (EPHEMERAL_INDEXED_FIELDS[template]) await ensureIndexedFields(env, template, [field]);
   const res = await kFetch(
     env,
-    `/records/by-source/${encodeURIComponent(template)}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}`
+    `/records/by-template/${encodeURIComponent(template)}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}&limit=${Math.min(Math.max(max, 1), 500)}`
   );
   if (!res.ok) {
     releaseBody(res);
     return [];
   }
   const body2 = await res.json().catch(() => null);
-  const ids2 = (body2?.record_ids ?? []).slice(0, max);
-  const out = [];
-  for (const id of ids2) {
-    const rec = await kFetch(env, `/records/${encodeURIComponent(id)}`);
-    if (!rec.ok) {
-      releaseBody(rec);
-      continue;
-    }
-    const recBody = await rec.json().catch(() => null);
-    if (recBody?.record) out.push(recBody.record);
-  }
+  const out = (body2?.records ?? []).slice(0, max).filter((r) => r && r.record_id && r.values);
   return out;
 }
 async function ephemeralPatchById(env, recordId, values) {
@@ -22193,7 +22243,7 @@ async function ephemeralGetFollow(env, opts) {
   }
   return { values: found.values, followed: found.followed };
 }
-var EphemeralStoreError, ensuredTemplates;
+var EphemeralStoreError, ensuredTemplates, EPHEMERAL_INDEXED_FIELDS;
 var init_ephemeral_store = __esm({
   "cypher-executor/src/lib/ephemeral-store.ts"() {
     "use strict";
@@ -22202,6 +22252,7 @@ var init_ephemeral_store = __esm({
     init_kbdb_caller();
     init_kbdb_trace();
     init_kbdb_transport();
+    init_field_index_ensure();
     EphemeralStoreError = class extends Error {
       constructor(message3, status) {
         super(message3);
@@ -22211,6 +22262,11 @@ var init_ephemeral_store = __esm({
       status;
     };
     ensuredTemplates = /* @__PURE__ */ new Set();
+    EPHEMERAL_INDEXED_FIELDS = {
+      portal_session: ["token_hash", "record_id", "device_key"],
+      portal_link_key: ["key_hash", "issued_by"],
+      portal_account_link: ["link_hash", "user_record_id"]
+    };
   }
 });
 
@@ -24008,13 +24064,13 @@ async function readPageDetail(env, tenant2, app2, sectionId) {
   const cur = await readEffectivePage(env, tenant2, id, layer);
   if (!cur) return null;
   const prop = getProposal(layer, id);
-  const state = summarizeLayer(layer).log.filter((e) => e.kind === "page" && e.id === id && (e.action === "edit" || e.action === "reset" || e.action === "rollback"));
+  const state2 = summarizeLayer(layer).log.filter((e) => e.kind === "page" && e.id === id && (e.action === "edit" || e.action === "reset" || e.action === "rollback"));
   const rb = lastRollbackable(layer, id);
   return {
     page: { ...cur, rev: cur.rev ?? 1, approved_by: cur.approved_by ?? "\u51FA\u5EE0\u7248" },
     edited: !!layer.items[`page:${id}`]?.edited,
     proposal: prop ? { at: prop.at, by: prop.by, instruction: prop.instruction, draft: prop.draft, ai: prop.ai } : null,
-    history: state.map((e) => ({ n: e.n, at: e.at, by: e.by, action: e.action, ...e.approved_by ? { approved_by: e.approved_by } : {}, ...e.undone ? { undone: true } : {}, can_rollback: !!e.can_rollback })),
+    history: state2.map((e) => ({ n: e.n, at: e.at, by: e.by, action: e.action, ...e.approved_by ? { approved_by: e.approved_by } : {}, ...e.undone ? { undone: true } : {}, can_rollback: !!e.can_rollback })),
     can_rollback: !!rb
   };
 }
@@ -30596,8 +30652,8 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.5.0",
-      notes: "1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
+      version: "1.7.2",
+      notes: "1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
       engine_min: "1.4.431",
       portal_reads: [
         {
@@ -30726,6 +30782,11 @@ var init_kb = __esm({
           method: "POST"
         },
         {
+          name: "upload_convert",
+          path: "/portal/data/upload/convert",
+          method: "POST"
+        },
+        {
           name: "doc_action_do",
           path: "/portal/data/doc-actions/:app/:id",
           method: "POST"
@@ -30754,6 +30815,21 @@ var init_kb = __esm({
           name: "ahub_action",
           path: "/portal/data/apps/ahub/action",
           method: "POST"
+        },
+        {
+          name: "proofread_decide",
+          path: "/portal/data/proofread/decide",
+          method: "POST"
+        },
+        {
+          name: "note_folders_list",
+          path: "/portal/data/note-folders",
+          method: "GET"
+        },
+        {
+          name: "note_folders_add",
+          path: "/portal/data/note-folders",
+          method: "POST"
         }
       ],
       ui: {
@@ -30765,7 +30841,7 @@ var init_kb = __esm({
   #v-kb > .pagehead { padding-left: 22px; padding-right: 22px; }
   /* inkstone/Arcrun#654 \u7B2C\u4E09\u8F2A\uFF1A\u4E00\u689D\u56FA\u5B9A\u4E0D\u6372\u8D70\u7684 nav bar\uFF08icon \u70BA\u4E3B\u3001\u5C11\u6587\u5B57\uFF09\uFF1B\u5DE6\u6B04\u7684 sticky \u63A5\u5728\u5B83\u4E0B\u9762 */
   #v-kb { --kb-nav-h: 56px; }
-  .kb-top { display: flex; align-items: center; gap: 10px; padding: 8px 22px; flex-wrap: wrap; position: sticky; top: 0; z-index: 30; background: var(--paper, var(--ds-bg, #fff)); border-bottom: 1px solid rgba(var(--ink-rgb),.1); min-height: var(--kb-nav-h); box-sizing: border-box; }
+  .kb-top { display: flex; align-items: center; gap: 8px; padding: 8px 22px; flex-wrap: nowrap; position: sticky; top: 0; z-index: 30; background: var(--paper-a, #fff); border-bottom: 1px solid rgba(var(--ink-rgb),.1); min-height: var(--kb-nav-h); box-sizing: border-box; }
   .kb-plusw { position: relative; display: inline-flex; }
   .kb-plus { min-width: 44px; min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; }
   .kb-plus[aria-disabled="true"] { opacity: .38; cursor: not-allowed; }
@@ -30773,6 +30849,9 @@ var init_kb = __esm({
   .kb-plusmenu button { display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--ink); font-size: 14px; padding: 0 12px; min-height: 44px; border-radius: 8px; cursor: pointer; text-align: left; }
   .kb-plusmenu button:hover { background: rgba(var(--ink-rgb),.06); }
   .kb-plusmenu button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+  .kb-newfolder { display: flex; gap: 6px; padding: 4px 6px 6px; }
+  .kb-newfolder input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid rgba(var(--ink-rgb),.22); border-radius: 8px; background: var(--paper-a, #fff); color: var(--ink); font-size: 14px; }
+  .kb-newfolder .btn { min-height: 40px; }
   /* \u5728 App \u756B\u5E03\u88E1\uFF08html.arcrun-frame\uFF09\u5DE6\u53F3\u7559\u767D\u7531\u6BBC\u7D71\u4E00\u7D66\uFF08--ds-gutter\uFF09\uFF0C\u9019\u88E1\u4E0D\u518D\u81EA\u5DF1\u52A0\u4E00\u5C64\uFF08inkstone/Arcrun#619\uFF1A\u684C\u9762\u91CF\u5230 46px\u3001\u624B\u6A5F 30px\uFF09\u3002 */
   html.arcrun-frame .kb-top { padding-left: 0; padding-right: 0; }
   .kb-seg { display: flex; border: 1px solid rgba(var(--ink-rgb),.2); border-radius: 10px; padding: 3px; gap: 2px; background: var(--paper-a); }
@@ -30801,7 +30880,6 @@ var init_kb = __esm({
   .kb-sech-sw .tv-sw button { letter-spacing: 0; }
   /* \u5EAB\u8207\u8CC7\u6599\u593E\u7684\u6A39\u4EA4\u7D66\u5E73\u53F0\u6BBC ArcrunTree\uFF08inkstone/Arcrun#557\uFF09\uFF1A\u6A39\u5217\u6CBF\u7528 .kb-tr\uFF0C\u4E09\u89D2\u5F62\u8207\u76F4\u6B04\u7531\u5143\u4EF6\u756B */
   #kb-rail .tv-row { gap: 0; }
-  #kb-rail .tv-tw { width: 26px; height: 32px; font-size: var(--ds-font-m); }
   /* inkstone/Arcrun#654\uFF1A\u5DE6\u6B04\u9802\u5929\u7ACB\u5730\u2014\u2014\u5360\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF08\u4E0D\u662F\u64E0\u5728\u6700\u4E0B\u9762\u4E00\u5C0F\u584A\uFF09\uFF1B\u76F4\u6B04\u5403\u6389\u6A19\u984C\u8207\u641C\u5C0B\u6846\u4EE5\u4E0B\u7684\u5168\u90E8\u9AD8\u5EA6\uFF0C\u6B04\u518D\u591A\u5C31\u5DE6\u53F3\u6ED1 */
   .kb-rail { position: sticky; top: var(--kb-nav-h); align-self: start; }
   .kb-railin { display: flex; flex-direction: column; height: calc(100vh - var(--kb-nav-h) - 48px); min-height: 340px; }
@@ -30815,7 +30893,6 @@ var init_kb = __esm({
   /* \u76F4\u6B04\u8207 AHub \u540C\u4E00\u7A2E\u884C\u70BA\uFF08\u591A\u6B04\u4E26\u6392\u3001\u4E0D\u9010\u5C64\u4E0B\u947D\uFF09\uFF1A\u5DE6\u6B04\u8981\u653E\u5F97\u4E0B\u4E26\u6392\u7684\u6B04\uFF0C\u684C\u6A5F\u4E09\u6B04\u7248\u9762\u5728\u76F4\u6B04\u756B\u6CD5\u6642\u628A\u5DE6\u6B04\u52A0\u5BEC\uFF08\u53EA\u63DB\u5BEC\u5EA6\uFF0C\u4E0D\u63DB\u884C\u70BA\uFF09 */
   @media (min-width: 1100px) {
     /* inkstone/Arcrun#654\uFF1A\u76F4\u6B04\u6642\u5DE6\u6B04\u300C\u76E1\u91CF\u5BEC\u3001\u4F46\u95B1\u8B80\u5668\u81F3\u5C11\u7559 480px\u300D\u2014\u2014\u87A2\u5E55\u5920\u5C31\u591A\u7559\u5E7E\u6B04\uFF0C\u4E0D\u5920\u5C31\u5C11\u7559\uFF1B\u64E0\u51FA\u53BB\u7684\u6B04\u9084\u5728\uFF0C\u53EA\u662F\u8981\u5F80\u5DE6\u6ED1 */
-    .kb:has(#kb-rail .tv-columns) { grid-template-columns: minmax(240px,460px) 300px minmax(480px,1fr); }
     .kb[data-mode="river"]:has(#kb-rail .tv-columns) { grid-template-columns: minmax(240px,460px) minmax(0,1fr); }
   }
   #kb-rail .tv-item .kb-tr { padding-left: 4px; }
@@ -30906,6 +30983,11 @@ var init_kb = __esm({
   .kb-drhead h2 { margin: 0; font-size: 16px; flex: 1; }
   .kb-decision { font-size: 12.5px; margin-top: 6px; padding: 6px 8px; border-radius: 7px; background: rgba(var(--ink-rgb),.05); color: rgba(var(--ink-rgb),.75); }
   .kb-composer { max-width: 720px; margin: 8px 0; }
+  .kb-drawer .kb-composer { max-width: none; margin: 12px 0 0; border-top: 1px solid rgba(var(--ink-rgb),.12); padding-top: 10px; }
+  .kb-ai { font-size: 12.5px; margin-top: 6px; padding: 6px 8px; border-radius: 7px; background: rgba(var(--ink-rgb),.05); color: rgba(var(--ink-rgb),.8); }
+  .kb-ai b { font-weight: 600; }
+  .kb-decide { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .kb-decide input { flex: 1; min-width: 120px; font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(var(--ink-rgb),.2); background: var(--paper-a); color: var(--ink); min-height: 36px; }
   /* inkstone/Arcrun#574\uFF1A\u7DE8\u8F2F\u5668\u672C\u9AD4\u5728\u8A2D\u8A08\u7CFB\u7D71\uFF08.ds-editor\uFF09\uFF1B\u9019\u88E1\u53EA\u7BA1\u5B83\u5728\u77E5\u8B58\u5EAB\u9801\u88E1\u7684\u5BEC\u5EA6 */
   .kb-fsdate { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(var(--ink-rgb),.2); background: var(--paper-a); color: var(--ink); min-height: 40px; }
   /* inkstone/Arcrun#501\uFF1A\u898F\u7AE0\u4F86\u6E90\uFF08\uFF0B\u3001\u5C64\u7D1A\u6A19\u3001\u4F86\u6E90\u6E05\u55AE\u3001\u639B\u8F09\u5C0D\u8A71\u6846\uFF09 */
@@ -30998,46 +31080,37 @@ var init_kb = __esm({
     .kb-read { padding: 16px 16px 40px; }
     .kb-read h1 { font-size: 24px; }
   }
-  /* inkstone/Arcrun#654\uFF1A\u95B1\u8B80\u5668\u300C\u6ED1\u51FA\u300D\u2014\u2014\u5167\u6587\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u5728\u6A39\u8207\u6E05\u55AE\u4E0A\uFF0C\u4E0D\u4F54\u6B04\u4F4D\uFF1B\u300C\u4E26\u6392\u300D\uFF1D\u4E0A\u9762\u7684\u4E09\u6B04\u3002
-     \u5F9E 640px \u8D77\u5C31\u80FD\u7528\uFF08App \u756B\u5E03\u5E38\u5E38\u4E0D\u5230 1100px\uFF0C\u90A3\u6642\u4E26\u6392\u653E\u4E0D\u4E0B\u4E09\u6B04\uFF0C\u53EA\u80FD\u4E00\u6B21\u770B\u4E00\u5C64\uFF1B\u6ED1\u51FA\u53EA\u4F54\u6A39\uFF0B\u6E05\u55AE\u5169\u6B04\u3001\u5167\u6587\u53E6\u5916\u6ED1\u51FA\u4F86\uFF0C\u7A84\u4E00\u9EDE\u4E5F\u770B\u5F97\u5230\u6A39\uFF09\u3002 */
+  /* inkstone/Arcrun#654 \u7B2C\u516D\u8F2A\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\u2014\u2014\u5DE6\u908A\u662F\u6A39\u3001\u6700\u53F3\u6B04\u662F\u8CC7\u6599\u593E\u5217\u8868\uFF0Fmeta\uFF0F\u7DE8\u8F2F\u5668\uFF1B\u5BEC\u7A84\u7531\u7CFB\u7D71\u81EA\u52D5\u5206\u914D\uFF08\u6C92\u6709\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u53EF\u9078\uFF09\u3002
+     data-width\uFF1Afull\uFF1D\u6A39\u4F54\u6EFF\uFF08\u9084\u6C92\u958B\u6587\u4EF6\uFF0C\u6216\u7DE8\u8F2F\u5668\u9078\u300C\u5F48\u51FA\u300D\uFF09\uFF5Crail\uFF1D\u6A39\u88AB\u64E0\u6210\u5DE6\u6B04\uFF08\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u800C\u4E14\u958B\u4E86\u6587\u4EF6\uFF09\uFF0C\u5DE6\u6B04\u5BEC --kb-rail-w\uFF08\u9810\u8A2D 320\uFF0C\u53EF\u62D6\u5206\u9694\u7DDA\uFF0C\u8A18\u4F4F\uFF09\u3002
+     \u7DE8\u8F2F\u5668\u300C\u5F48\u51FA\u300D\uFF1D\u5F9E\u53F3\u908A\u5F48\u51FA\u4F86\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\uFF1B\u624B\u6A5F\uFF08<640\uFF09\u6C92\u6709\u56FA\u5B9A\uFF0C\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\uFF08\u4E0A\u9762 \u22641099 \u90A3\u6BB5\u4E00\u6B21\u4E00\u5C64\uFF09\u3002 */
   .kb-rdclose { display: none; }
+  .kb-vsw { display: inline-flex; flex: none; margin-left: auto; }
+  #kb-note, #kb-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+  #kb-meta { margin-left: 0 !important; }
+  .kb-div { display: none; }
   @media (min-width: 640px) {
-    .kb[data-reader="drawer"][data-mode="dir"] { display: grid; grid-template-columns: minmax(200px,300px) minmax(0,1fr); }
-    .kb[data-reader="drawer"][data-mode="dir"] > .kb-rail, .kb[data-reader="drawer"][data-mode="dir"] > .kb-list { display: block; }
-    .kb[data-reader="drawer"][data-mode="dir"] .kb-up { display: none; }
-    .kb[data-reader="drawer"][data-mode="dir"] > .kb-read { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 30; overflow-y: auto; background: var(--bar-bg, var(--paper-a)); box-shadow: -8px 0 24px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .18s ease-out; padding-top: 52px; }
-    .kb[data-reader="drawer"][data-mode="dir"][data-level="read"] > .kb-read { transform: none; }
-    .kb[data-reader="drawer"][data-mode="dir"] > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; }
-    @media (prefers-reduced-motion: reduce) { .kb[data-reader="drawer"][data-mode="dir"] > .kb-read { transition: none; } }
+    /* \u6700\u53F3\u6B04\u6C38\u9060\u5B58\u5728\uFF08#654 \u7B2C\u4E03\u8F2A\uFF09\uFF1A\u6C92\u958B\u6587\u4EF6\uFF1D\u6A39\u5728\u5DE6\u3001\u6700\u53F3\u6B04\u662F\u8CC7\u6599\u593E\u5217\u8868\uFF0Fmeta\uFF1B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u958B\u4E86\u6587\u4EF6\uFF1D\u6700\u53F3\u6B04\u5C31\u5730\u63DB\u6210\u7DE8\u8F2F\u5668\u3001\u6A39\u64E0\u6210\u5DE6\u6B04\uFF1B\u5F48\u51FA\uFF1D\u6700\u53F3\u6B04\u4E0D\u8B8A\u3001\u7DE8\u8F2F\u5668\u84CB\u5728\u4E0A\u9762\u3002
+       Outline\uFF1A\u5DE6\u6B04\u5BEC --kb-rail-w\uFF08\u9810\u8A2D 320\u3001\u53EF\u62D6\uFF09\uFF1B\u76F4\u6B04\uFF1A\u6A39\uFF08\u591A\u6B04\u4E26\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\uFF09\u5403\u6389\u5269\u4E0B\u7684\u5BEC\u5EA6\uFF0C\u5217\u8868\u662F\u6700\u5F8C\u90A3\u4E00\u6B04\u3002 */
+    #kb.kb:not([data-mode="river"]) { display: grid; position: relative; grid-template-columns: var(--kb-rail-w,320px) minmax(0,1fr); }
+    #kb.kb:not([data-mode="river"]):has(#kb-rail .tv-columns) { grid-template-columns: minmax(0,1fr) minmax(260px,340px); }
+    #kb.kb:not([data-mode="river"]) > .kb-rail, #kb.kb:not([data-mode="river"]):not([data-mode="rules"]) > .kb-list { display: block; }
+    #kb.kb:not([data-mode="river"]) > .kb-read { display: none; }
+    #kb.kb:not([data-mode="river"]) > .kb-div { display: block; left: var(--kb-rail-w,320px); }
+    #kb.kb:not([data-mode="river"]):has(#kb-rail .tv-columns):not([data-width="rail"]) > .kb-div { display: none; }
+    #kb.kb:not([data-mode="river"]) .kb-up { display: none; }
+    /* \u56FA\u5B9A\uFF1A\u6A39\u64E0\u6210\u5DE6\u6B04\uFF0C\u6700\u53F3\u6B04\u63DB\u6210\u7DE8\u8F2F\u5668\uFF08\u5217\u8868\u8B93\u4F4D\uFF09 */
+    #kb.kb[data-width="rail"]:not([data-mode="river"]), #kb.kb[data-width="rail"]:not([data-mode="river"]):has(#kb-rail .tv-columns) { grid-template-columns: var(--kb-rail-w,320px) minmax(0,1fr); }
+    #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-list { display: none; }
+    #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-read { display: block; position: relative; }
+    #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-div { display: block; left: var(--kb-rail-w,320px); }
+    #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; z-index: 2; }
+    /* \u5F48\u51FA\uFF1A\u6700\u53F3\u6B04\uFF08\u5217\u8868\uFF09\u4E0D\u52D5\uFF0C\u7DE8\u8F2F\u5668\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u4E0A\u53BB */
+    #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 30; overflow-y: auto; background: var(--bar-bg, var(--paper-a)); box-shadow: -8px 0 24px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .18s ease-out; padding-top: 52px; }
+    #kb.kb[data-reader="drawer"][data-level="read"]:not([data-mode="river"]) > .kb-read { transform: none; }
+    #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; }
+    @media (prefers-reduced-motion: reduce) { #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read { transition: none; } }
   }
-  @media (min-width: 1100px) {
-    .kb[data-reader="drawer"][data-mode="dir"] { grid-template-columns: minmax(240px,460px) minmax(0,1fr); }
-    .kb[data-reader="drawer"][data-mode="dir"]:not(:has(#kb-rail .tv-columns)) { grid-template-columns: 300px minmax(0,1fr); }
-  }
-  /* inkstone/Arcrun#654\uFF1A\u300C\u8996\u5716\u300D\uFF1D\u6A39\u6B04\u5BEC\u5EA6\uFF08data-width\uFF1Arail \u5DE6\u6B04\uFF5Cfull \u5168\u87A2\u5E55\uFF09\xD7 \u7DE8\u8F2F\u5668\uFF08data-reader\uFF1Apane \u5E38\u99D0\uFF5Cdrawer \u6ED1\u51FA\uFF09\u3002
-     \u65B7\u9EDE\u8B93\u4F4D\u7D66\u7528\u6236\u9078\u7684\u8996\u5716\uFF1AApp \u756B\u5E03\u5E38\u5E38\u4E0D\u5230 1100px\uFF08Portal 1280 \u7684\u8996\u7A97\u88E1\u77E5\u8B58\u5EAB\u7D04 831px\uFF09\uFF0C\u6240\u4EE5\u4E0D\u518D\u53EA\u6709 \u22651100px \u624D\u6709\u4E26\u6392\u2014\u2014
-     640px \u8D77\uFF0C\u5DE6\u6B04\u7684\u6A39\u4E00\u76F4\u5728\u3001\u53F3\u908A\u662F\u6E05\u55AE\u6216\u95B1\u8B80\u5668\uFF1B\u5168\u87A2\u5E55\uFF1D\u6A39\u4F54\u6EFF\uFF0C\u6E05\u55AE\u8B8A\u6210\u76F4\u6B04\u6700\u53F3\u908A\u90A3\u4E00\u6B04\uFF08meta\uFF09\u3002 */
-  .kb-vsw { display: inline-flex; }
-  @media (min-width: 640px) and (max-width: 1099px) {
-    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"] { display: grid; grid-template-columns: minmax(200px,300px) minmax(0,1fr); }
-    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"] > .kb-rail { display: block; }
-    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"][data-level="read"] > .kb-list { display: none; }
-    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"]:not([data-level="read"]) > .kb-list { display: block; }
-    #kb.kb[data-reader="pane"][data-mode="dir"][data-width="rail"][data-level="read"] > .kb-read { display: block; }
-  }
-  @media (min-width: 640px) {
-    /* \u5168\u87A2\u5E55\uFF1A\u6E05\u55AE\uFF08meta\uFF09\u5728\u6A39\u88E1\uFF0C\u9019\u88E1\u4E0D\u518D\u6709\u7B2C\u4E8C\u6B04 */
-    #kb.kb[data-width="full"][data-mode="dir"] { display: grid; grid-template-columns: minmax(0,1fr); }
-    #kb.kb[data-width="full"][data-mode="dir"] > .kb-rail { display: block; }
-    #kb.kb[data-width="full"][data-mode="dir"] > .kb-list { display: none; }
-    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"][data-level="read"] { grid-template-columns: minmax(180px,1fr) minmax(min(440px,55%),560px); }
-    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"][data-level="read"] > .kb-read { display: block; }
-    #kb.kb[data-width="full"][data-reader="pane"][data-mode="dir"]:not([data-level="read"]) > .kb-read { display: none; }
-  }
-  @media (max-width: 639px) {
-    #kb.kb[data-width="full"][data-mode="dir"] > .kb-list { display: none; }
-    #kb.kb[data-width="full"][data-mode="dir"][data-level="list"] > .kb-rail { display: block; }
-  }
+  .kb-div { position: absolute; top: 0; bottom: 0; }
   .hide { display: none !important; }
   #v-kb { max-width: none; padding: 0 0 24px; }
 </style>
@@ -31052,14 +31125,17 @@ var init_kb = __esm({
     <span class="kb-plusw">
       <button type="button" class="btn kb-plus" id="kb-plus" aria-haspopup="menu" aria-expanded="false" aria-label="\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6" title="\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <div class="kb-plusmenu hide" id="kb-plusmenu" role="menu" aria-label="\u52A0\u5165\u77E5\u8B58\u6587\u4EF6">
-        <button type="button" role="menuitem" data-kb-plus="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>\u5BEB\u65B0\u7B46\u8A18</span></button>
-        <button type="button" role="menuitem" data-kb-plus="upload" id="kb-plus-up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>\u4E0A\u50B3\u6A94\u6848\uFF08.md\uFF0F.txt\uFF09</span></button>
+        <button type="button" role="menuitem" data-kb-plus="note"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>\u5BEB\u65B0\u6587\u4EF6</span></button>
+        <button type="button" role="menuitem" data-kb-plus="upload" id="kb-plus-up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>\u4E0A\u50B3\u6A94\u6848\uFF08PDF\uFF0FWord\uFF0FExcel\uFF0Fmd\uFF09</span></button>
+        <button type="button" role="menuitem" data-kb-plus="cloud" id="kb-plus-cloud" aria-disabled="true" title="\u5F9E\u96F2\u7AEF\u786C\u789F\u62C9\u9032\u4F86\u9084\u6C92\u63A5\u4E0A\uFF08Arcrun#658\uFF09"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10a6 6 0 0 0-11.6-1.6A4.5 4.5 0 0 0 7 17h11a3.5 3.5 0 0 0 0-7z"/></svg><span>\u5F9E\u96F2\u7AEF\u62C9\u9032\u4F86</span></button>
+        <button type="button" role="menuitem" data-kb-plus="folder" id="kb-plus-folder"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 11v5M9.5 13.5h5"/></svg><span>\u65B0\u8CC7\u6599\u593E</span></button>
+        <form class="kb-newfolder hide" id="kb-newfolder" autocomplete="off"><input type="text" id="kb-newfolder-in" maxlength="40" placeholder="\u8CC7\u6599\u593E\u540D\u7A31" aria-label="\u65B0\u8CC7\u6599\u593E\u540D\u7A31"><button type="submit" class="btn">\u5EFA\u7ACB</button></form>
       </div>
     </span>
     <span class="kb-note" id="kb-note" role="status"></span>
+    <span class="kb-note" id="kb-meta"></span>
     <span id="kb-tv-sw" class="kb-vsw"></span>
-    <span class="kb-note" id="kb-meta" style="margin-left:auto"></span>
-    <input type="file" id="kb-upfile" accept=".md,.txt" multiple style="display:none">
+    <input type="file" id="kb-upfile" accept=".md,.markdown,.txt,.pdf,.docx,.xlsx,.xlsm,.xlsb,.xls,.et,.odt,.ods,.numbers,.csv,.html,.htm,.xml" multiple style="display:none">
   </div>
   <div class="kb" id="kb" data-mode="dir" data-level="rail">
     <aside class="kb-rail" id="kb-rail" aria-label="\u5EAB\u8207\u8CC7\u6599\u593E"></aside>
@@ -31108,8 +31184,12 @@ var init_kb = __esm({
     ['rules_sec_rollback', 'POST', '/portal/data/rules/:app/:sec/rollback'],
     ['note_image_add', 'POST', '/portal/data/note-images'],
     ['upload_add', 'POST', '/portal/data/upload'],
+    ['upload_convert', 'POST', '/portal/data/upload/convert'],
+    ['note_folders_list', 'GET', '/portal/data/note-folders'],
+    ['note_folders_add', 'POST', '/portal/data/note-folders'],
     ['doc_action_do', 'POST', '/portal/data/doc-actions/:app/:id'],
     ['proofread_feedback', 'POST', '/portal/data/proofread/feedback'],
+    ['proofread_decide', 'POST', '/portal/data/proofread/decide'],
     ['proofread_obj_edit', 'PATCH', '/portal/data/proofread/objection'],
     ['proofread_obj_del', 'DELETE', '/portal/data/proofread/objection'],
     ['notes_action', 'POST', '/portal/data/apps/notes/action'],
@@ -31475,6 +31555,22 @@ var init_kb = __esm({
     }
     return '# ' + t;
   }
+  // \u539F\u6587\u5340\u7684\u8CC7\u6599\u593E\uFF1A\u7B46\u8A18\u7684 folder \u6B04\u9577\u51FA\u6709\u6587\u4EF6\u7684\u8CC7\u6599\u593E\uFF1B\u6C92\u6709\u6587\u4EF6\u7684\u7A7A\u8CC7\u6599\u593E\u662F\u6A39\u4E0A\u771F\u7684\u7BC0\u9EDE\uFF08kb_folder\uFF0CGET\uFF0FPOST /portal/data/note-folders\uFF0C#656\uFF09\uFF0C
+  // \u5B58\u5728\u4F3A\u670D\u5668\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u88DD\u7F6E\u90FD\u770B\u5F97\u5230\uFF08K.emptyFolders \u662F\u5F9E\u4F3A\u670D\u5668\u8B80\u56DE\u4F86\u7684\u90A3\u4EFD\uFF0C\u4E0D\u518D\u5B58\u5728\u9019\u500B\u700F\u89BD\u5668\uFF09\u3002
+  // \u300C\u65E5\u8A8C\u300D\u662F\u56FA\u5B9A\u7684\u9802\u5C64\u8CC7\u6599\u593E\uFF08\u6253\u958B\u5B83\uFF0C\u4ECA\u5929\u90A3\u7BC7\u7A7A\u767D\u7B46\u8A18\u81EA\u52D5\u51FA\u73FE\uFF0C\u6C92\u6709\u6309\u9215\uFF09\u3002
+  var KB_JOURNAL = '\u65E5\u8A8C', KB_EMPTY_KEY = 'arcrun.kb.emptyFolders';
+  function kbExtraFolders() {
+    var out = [[KB_JOURNAL]];
+    (K.emptyFolders || []).forEach(function (p) { var a = String(p).split('/').filter(Boolean); if (a.length) out.push(a); });
+    return out;
+  }
+  function kbEmptyLoad() { return []; }
+  function kbEmptySave() { /* \u7A7A\u8CC7\u6599\u593E\u4F4F\u5728\u4F3A\u670D\u5668\uFF08\u6A39\u4E0A\u7684\u7BC0\u9EDE\uFF09\uFF0C\u4E0D\u518D\u5B58\u672C\u6A5F */ }
+  function kbFoldersLoad() {
+    return kbGet('/portal/data/note-folders').then(function (x) {
+      if (x.ok && x.d && Array.isArray(x.d.folders)) K.emptyFolders = x.d.folders.filter(function (p) { return typeof p === 'string'; }).slice(0, 2000);
+    }, function () { /* \u8B80\u4E0D\u5230\u5C31\u7DAD\u6301\u756B\u9762\u4E0A\u5DF2\u6709\u7684 */ });
+  }
   // \u7B46\u8A18\u7684\u8CC7\u6599\u593E\u6A39\uFF08\u5F62\u72C0\u540C kbTree\uFF0C\u6240\u4EE5 kbNodeAt \u901A\u7528\uFF09\uFF1Anote.folder \u7528 / \u5206\u5C64\uFF0C\u7A7A\uFF1D\u653E\u5728\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\u3002
   function kbNoteFolderOf(n) { return String((n && n.folder) || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean); }
   function kbNoteTree(notes) {
@@ -31487,7 +31583,15 @@ var init_kb = __esm({
       });
       node.notes.push(n);
     });
-    (function sortKids(x) { x.kids.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }); x.kids.forEach(sortKids); })(root);
+    // \u7A7A\u8CC7\u6599\u593E\uFF08\u9084\u6C92\u653E\u4EFB\u4F55\u6587\u4EF6\uFF09\u8207\u56FA\u5B9A\u7684\u300C\u65E5\u8A8C\u300D\u8CC7\u6599\u593E\uFF1A\u6C92\u6709\u7B46\u8A18\u4E5F\u8981\u5728\u6A39\u4E0A\uFF08#654 \u7B2C\u4E94\u8F2A\uFF09
+    kbExtraFolders().forEach(function (path) {
+      var node = root;
+      path.forEach(function (seg) {
+        if (!node.map[seg]) { node.map[seg] = { name: seg, path: node.path.concat([seg]), count: 0, notes: [], kids: [], map: {} }; node.kids.push(node.map[seg]); }
+        node = node.map[seg];
+      });
+    });
+    (function sortKids(x) { x.kids.sort(function (a, b) { var ja = x === root && a.name === KB_JOURNAL ? 0 : 1, jb = x === root && b.name === KB_JOURNAL ? 0 : 1; return ja !== jb ? ja - jb : a.name < b.name ? -1 : a.name > b.name ? 1 : 0; }); x.kids.forEach(sortKids); })(root);
     return root;
   }
   function kbNoteFolderPaths(notes) {
@@ -31539,10 +31643,11 @@ var init_kb = __esm({
     return (objs || []).filter(function (o) { return o && o.status !== 'withdrawn'; }).map(function (o) {
       var pos = flat.indexOf(o.paragraph || '');
       var name = String(o.raised_by || '\uFF08\u672A\u5177\u540D\uFF09');
+      var cm = o.kind === 'comment';   // \u81EA\u7531\u7559\u8A00\uFF1A\u5167\u5BB9\u662F\u7559\u8A00\u539F\u6587\uFF1Bparagraph\uFF0Fclaim_b \u662F AI \u6574\u7406\u51FA\u7684\u5EFA\u8B70\uFF0C\u4E0D\u662F\u5F15\u7528
       return {
         record_id: o.objection_id, author: o.mine ? '\u4F60' : (name === '\u4F60' ? '\u4F60\u200B' : name), mine: !!o.mine,
-        content: o.claim_b || '', created_at: o.raised_at || '', quote: o.paragraph || '', quote_pos: pos < 0 ? 0 : pos,
-        kind: o.suggestion_reason || '', state: o.status === 'adopted' ? 'adopted' : o.status === 'rejected' ? 'rejected' : 'pending',
+        content: cm ? (o.body || '') : (o.claim_b || ''), created_at: o.raised_at || '', quote: cm ? '' : (o.paragraph || ''), quote_pos: cm || pos < 0 ? 0 : pos,
+        kind: o.suggestion_reason && o.suggestion_reason !== '\u7559\u8A00' ? o.suggestion_reason : '', state: o.status === 'adopted' ? 'adopted' : o.status === 'rejected' ? 'rejected' : 'pending',
         supporters: 0, decision: kbDecisionText(o),
       };
     });
@@ -31553,7 +31658,7 @@ var init_kb = __esm({
             sel: { lib: '', folder: [], card: '', note: '', notes: false, nfolder: [], explicit: false }, open: {}, me: '',
             rv: { notes: true, cards: true, month: '' }, busy: {},
             tk: {}, tkP: {}, rules: null, rulesFlat: [], rulesBlocked: [], rulesSources: [], rulesTokenOk: false, rulesAdmin: false, rulePages: {}, ruleAsk: {}, ruleUi: {}, ruleExport: null, ruleExportTarget: 'codex', ruleExportMsg: '',
-            threads: {}, cm: {}, drafts: {},
+            threads: {}, cm: {}, drafts: {}, emptyFolders: kbEmptyLoad(), dailyTried: {},
             da: { cat: {}, docs: {}, loading: {}, panel: '', busy: '', msg: '', cover: null, coverFile: null, coverKey: '' } };
   var KB_DIR_LIMIT = 500, KB_DIR_LIMIT_MAX = 999, KB_RIVER_LIMIT = 100;   // 999\uFF1Dlibrary-cards \u7AEF\u9EDE\u7684\u4E0A\u9650\uFF08\u4E09\u4F4D\u6578\uFF09
   function kbGet(url) {
@@ -31599,7 +31704,8 @@ var init_kb = __esm({
   }
   function kbEnsureNotes(force) {
     if (K.notes && !force) return Promise.resolve();
-    return callAppAction('notes', 'list_notes', {}).then(function (x) {
+    var fl = kbFoldersLoad();
+    return Promise.all([fl, callAppAction('notes', 'list_notes', {})]).then(function (arr) { return arr[1]; }).then(function (x) {
       if (guard401(x.status)) return;
       var r = x.d && x.d.result;
       if (!x.ok || !x.d || x.d.ok !== true || !r || r.success !== true) {
@@ -31631,7 +31737,7 @@ var init_kb = __esm({
       var libs = K.maps || [];
       if (K.mode === 'dir' && !K.sel.explicit && libs.length) K.sel.lib = libs[0];
       kbRender();
-      var jobs = [kbEnsureNotes().then(function () { if (token === K.token) { kbResolveNoteNo(); kbPendingRestore(); } }), kbEnsureRules()];
+      var jobs = [kbEnsureNotes().then(function () { if (token === K.token) { kbResolveNoteNo(); kbPendingRestore(); kbDailyEnsure(); } }), kbEnsureRules()];
       if (K.sel.rule && K.sel.rule.app !== '_grp' && K.sel.rule.sec && K.sel.rule.sec !== '_log' && K.sel.rule.sec !== '_upstream' && K.sel.rule.sec !== '_sync') jobs.push(kbRuleLoad(K.sel.rule.app, K.sel.rule.sec));
       if (K.sel.rule && K.sel.rule.sec === '_log') jobs.push(kbRuleLogLoad(K.sel.rule.app));
       if (K.sel.rule && K.sel.rule.sec === '_upstream') jobs.push(kbRuleUpstreamLoad(K.sel.rule.app));
@@ -31872,7 +31978,7 @@ var init_kb = __esm({
     kbTvAttachList(roots);
     return roots;
   }
-  // \u5168\u87A2\u5E55\u8996\u5716\uFF1A\u4E2D\u6B04\u7684\u6E05\u55AE\uFF08\u5361\u3001\u8CC7\u6599\u593E\u3001\u7B46\u8A18\uFF09\u4E0D\u53E6\u4F54\u4E00\u6B04\uFF0C\u639B\u5728\u9078\u5230\u7684\u90A3\u500B\u7BC0\u9EDE\u4E0A\uFF1D\u76F4\u6B04\u6700\u53F3\u908A\u90A3\u4E00\u6B04\uFF08meta\uFF09\uFF1BOutline \u5C31\u63A5\u5728\u90A3\u500B\u7BC0\u9EDE\u7684\u5B50\u5C64\u5F8C\u9762
+  // \u6E05\u55AE\uFF08\u5361\u3001\u8CC7\u6599\u593E\u3001\u7B46\u8A18\uFF09\uFF1D\u6700\u53F3\u6B04\uFF08#kb-list\uFF09\uFF1B\u53EA\u6709\u624B\u6A5F\uFF08<640\uFF0C\u4E00\u6B21\u4E00\u5C64\uFF09\u624D\u628A\u5B83\u639B\u9032\u9078\u5230\u7684\u7BC0\u9EDE\u5E95\u4E0B
   // \u767B\u8A18\u9032\u4F86\u7684\u53EA\u6709\u8CC7\u6599\uFF1B\u8981\u300C\u756B\u51FA\u4F86\u300D\u7684\u90E8\u5206\uFF08\u932F\u8AA4\u8AAA\u660E\u3001\u88AB\u64CB\u4E0B\u7684\u689D\u6587\u6E05\u55AE\uFF09\u7531\u77E5\u8B58\u5EAB\u9019\u4E00\u4EFD\u88DC\u4E0A
   function kbTvHostPass(list) {
     (list || []).forEach(function (n) {
@@ -31882,7 +31988,7 @@ var init_kb = __esm({
     });
   }
   function kbTvAttachList(roots) {
-    if (kbWidthMode !== 'full' || K.mode === 'river' || K.sel.rule) return;
+    if (kbWidthMode !== 'full' || K.mode === 'river' || K.sel.rule || (window.innerWidth || 0) >= 640) return;   // \u2265640\uFF1A\u5217\u8868\u5728\u6700\u53F3\u6B04\uFF08#kb-list\uFF09\uFF0C\u4E0D\u639B\u9032\u6A39\uFF1B\u624B\u6A5F\u4E00\u6B21\u4E00\u5C64\uFF0C\u7167\u820A
     var path = kbTvPathAll(), list = roots, node = null;
     for (var i = 0; i < path.length; i++) {
       node = null;
@@ -31988,16 +32094,25 @@ var init_kb = __esm({
     });
     return kbSrEl;
   }
+  // \u5DE6\u6B04 sticky \u8981\u8CBC\u5728 nav bar \u5E95\u4E0B\uFF1A\u7528 nav bar \u5BE6\u969B\u9AD8\u5EA6\uFF0C\u4E0D\u5BEB\u6B7B\uFF08nav \u6BD4\u9810\u671F\u9AD8\u6642\uFF0C\u5DE6\u6B04\u7B2C\u4E00\u5217\u6703\u88AB\u84CB\u4F4F\uFF0C\u624B\u6A5F\u770B\u4E0D\u5230\u300C\u6211\u7684\u7B46\u8A18\u300D\u5C31\u662F\u9019\u6A23\uFF09
+  function kbNavMeasure() {
+    var t = $('kb-top'), root = $('v-kb'); if (!t || !root) return;
+    var h = Math.ceil(t.getBoundingClientRect().height); if (h > 0) root.style.setProperty('--kb-nav-h', h + 'px');
+    if (!kbNavMeasure.on) { kbNavMeasure.on = true; try { new ResizeObserver(function () { kbNavMeasure(); }).observe(t); } catch (e) { window.addEventListener('resize', kbNavMeasure); } }
+  }
   function kbMountTrees() {
     kbTvs.forEach(function (t) { t.destroy(); }); kbTvs = []; kbTvLib = null;
     var sw = $('kb-tv-sw');
     if (!window.ArcrunTree) { if ($('kb-tv-libs')) $('kb-tv-libs').innerHTML = '<div class="kb-empty err">\u6A39\u7684\u756B\u9762\u5143\u4EF6\u6C92\u8F09\u5165 \xB7 \u8ACB\u91CD\u6574</div>'; return; }
     if (sw) { sw.replaceChildren(); sw.appendChild(window.ArcrunTree.viewSwitcher({ order: 'kb' })); }
+    kbNavMeasure();
     if (!kbReaderOn) {
       kbReaderOn = true;
-      kbReaderMode = window.ArcrunTree.getReader(); kbWidthMode = window.ArcrunTree.getWidth();   // \u5148\u62FF\u73FE\u5728\u7684\u503C\uFF0C\u4E0B\u9762\u8A02\u95B1\u6642\u7B2C\u4E00\u6B21\u901A\u77E5\u5C31\u4E0D\u7B97\u300C\u63DB\u4E86\u300D
-      window.ArcrunTree.onReader(function (m) { var was = kbReaderMode; kbReaderMode = m; if (was !== m && $('kb')) kbReaderChrome(); });
-      window.ArcrunTree.onWidth(function (m) { var was = kbWidthMode; kbWidthMode = m; if (was !== m && $('kb')) kbRender(); });   // \u6A39\u6B04\u5BEC\u5EA6\u63DB\u4E86\uFF1A\u6E05\u55AE\u639B\u9032\u6A39\u6216\u56DE\u5230\u4E2D\u6B04\uFF0C\u6574\u500B\u756B\u9762\u91CD\u756B
+      var kbRd0 = kbReaderMode; kbReaderMode = window.ArcrunTree.getReader();   // \u5148\u62FF\u73FE\u5728\u7684\u503C\uFF0C\u4E0B\u9762\u8A02\u95B1\u6642\u7B2C\u4E00\u6B21\u901A\u77E5\u5C31\u4E0D\u7B97\u300C\u63DB\u4E86\u300D
+      if (kbRd0 !== kbReaderMode) setTimeout(function () { if ($('kb')) kbRender(); }, 0);   // \u7B2C\u4E00\u6B21\u756B\u7684\u6642\u5019\u9084\u4E0D\u77E5\u9053\u7528\u6236\u9078\u4E86\u54EA\u500B\uFF1A\u88DC\u756B\u4E00\u6B21
+      window.ArcrunTree.onReader(function (m) { var was = kbReaderMode; kbReaderMode = m; if (was !== m && $('kb')) kbRender(); });   // \u7DE8\u8F2F\u5668\u63DB\u4E86\uFF1A\u6A39\u6B04\u5BEC\u5EA6\u8DDF\u8457\u81EA\u52D5\u8B8A\uFF0C\u6574\u500B\u756B\u9762\u91CD\u756B
+      var kbVw = window.innerWidth || 0, kbRzT = 0;
+      window.addEventListener('resize', function () { clearTimeout(kbRzT); kbRzT = setTimeout(function () { var w = window.innerWidth || 0; if (($('kb')) && ((kbVw >= 640) !== (w >= 640))) { kbVw = w; kbRender(); } else kbVw = w; }, 120); });
     }
     var common = { order: 'kb', rowOf: kbTvRowOf, zoomFollow: true, twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
       spin: function () { var d = document.createElement('div'); d.className = 'kb-empty'; d.textContent = '\u8F09\u5165\u4E2D\u2026'; return d; },
@@ -32107,7 +32222,7 @@ var init_kb = __esm({
     }
     return '<span class="kb-tg">\u77E5\u8B58\u5361</span><h1>' + esc(K.sel.card) + '</h1>' +
       '<div class="kb-meta"><span>' + esc([K.sel.lib].concat(folder).join(' / ')) + '</span>' + (row && row.updated_at ? '<span>\u66F4\u65B0 ' + esc(fmtDate(row.updated_at)) + '</span>' : '') + origin + '</div>' +
-      kbCardActionsHtml() + kbComposerHtml() + '<div class="kb-cardwrap"><div class="kb-cardmain"><div class="md" data-rk-doc="' + esc(key) + '">' + html + '</div></div>' + kbDrawerHtml() + '</div>' +
+      kbCardActionsHtml() + '<div class="kb-cardwrap"><div class="kb-cardmain"><div class="md" data-rk-doc="' + esc(key) + '">' + html + '</div></div>' + kbDrawerHtml() + '</div>' +
       (rel.length ? '<div class="kb-rel"><span>\u76F8\u95DC\u7684\u5361\uFF1A</span>' + rel.map(function (nm) {
         var real = byName[esc(nm)];
         return real ? '<a href="' + esc(kbHref(['c', K.sel.lib, real])) + '">' + esc(nm) + '</a>' : '<span>' + esc(nm) + '</span>';
@@ -32618,7 +32733,7 @@ var init_kb = __esm({
     }).catch(function () {});
   }
   // inkstone/Arcrun#654\uFF1A\u95B1\u8B80\u5668\u9078\u64C7\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\uFF1DApp \u81EA\u5DF1\u7684\u756B\u9762\u5C6C\u6027\uFF1B\u9078\u64C7\u7531\u5E73\u53F0\u6BBC\u7684 ArcrunTree \u8A18\uFF0C\u5207\u4E86\u5C31\u91CD\u756B
-  var kbReaderMode = 'pane', kbReaderOn = false, kbWidthMode = 'rail';
+  var kbReaderMode = 'pane', kbReaderOn = false, kbWidthMode = 'full';
   function kbReaderChrome() {
     var kb = $('kb'), rd = $('kb-read'); if (!kb || !rd) return;
     kb.setAttribute('data-reader', kbReaderMode);
@@ -32627,6 +32742,20 @@ var init_kb = __esm({
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn3 kb-rdclose'; b.setAttribute('data-kb-rdclose', '1'); b.setAttribute('aria-label', '\u95DC\u9589\u95B1\u8B80\u5668'); b.setAttribute('title', '\u95DC\u9589\u95B1\u8B80\u5668'); b.innerHTML = '<span class="ds-i ds-i-x" aria-hidden="true"></span>';
       rd.insertBefore(b, rd.firstChild);
     }
+    kbDividerInit();
+  }
+  // inkstone/Arcrun#654 \u7B2C\u516D\u8F2A\uFF1A\u5DE6\u6B04\u5BEC\u5EA6\u2014\u2014\u9810\u8A2D 320\uFF0C\u7528\u6236\u62D6\u5206\u9694\u7DDA\u6539\uFF0C\u8A18\u5728\u5E73\u53F0\u5171\u7528\u7684\u4E00\u683C\uFF08\u77E5\u8B58\u5EAB\u8207 AHub \u540C\u4E00\u4EFD\uFF09
+  function kbRailWSet(px) { var kb = $('kb'); if (kb) kb.style.setProperty('--kb-rail-w', px + 'px'); }
+  function kbDividerInit() {
+    var kb = $('kb'); if (!kb || !window.ArcrunTree || !window.ArcrunTree.divider) return;
+    kbRailWSet(window.ArcrunTree.getRailW());
+    if (kb.querySelector('.kb-div')) return;
+    var d = window.ArcrunTree.divider({
+      getW: function () { return window.ArcrunTree.getRailW(); },
+      max: function () { return Math.max(240, (kb.clientWidth || 800) - 300); },
+      setW: function (px, fin) { kbRailWSet(px); if (fin) window.ArcrunTree.setRailW(px); }
+    });
+    d.classList.add('kb-div'); kb.appendChild(d);
   }
   function kbRender() {
     var kb = $('kb'); if (!kb) return;
@@ -32641,10 +32770,12 @@ var init_kb = __esm({
     var edNew = !!(K.edit && K.edit.isNew);
     var level = river || edNew ? 'read' : (K.sel.card || K.sel.note || K.sel.rule ? 'read' : (K.sel.explicit ? 'list' : 'rail'));
     kb.setAttribute('data-level', level);
+    // \u6A39\u6B04\u5BEC\u5EA6\u5168\u81EA\u52D5\uFF08#654 \u7B2C\u516D\u8F2A\uFF09\uFF1A\u56FA\u5B9A\u7DE8\u8F2F\u5668\uFF0B\u958B\u4E86\u6587\u4EF6\uFF0B\u5920\u5BEC\uFF1D\u6A39\u64E0\u6210\u5DE6\u6B04\uFF1B\u5176\u9918\u6A39\u4F54\u6EFF\uFF08\u6E05\u55AE\u639B\u5728\u6A39\u7684\u6700\u53F3\u6B04\uFF09
+    kbWidthMode = river ? 'full' : (window.ArcrunTree && window.ArcrunTree.widthFor ? window.ArcrunTree.widthFor({ reader: kbReaderMode, open: level === 'read', vw: window.innerWidth || 0 }) : 'full');
     $('kb-m-dir').classList.toggle('on', !river); $('kb-m-dir').setAttribute('aria-selected', String(!river));
     $('kb-m-river').classList.toggle('on', river); $('kb-m-river').setAttribute('aria-selected', String(river));
     // \u300C\u4E0A\u4E00\u5C64\u300D\uFF1A\u4E00\u6B21\u53EA\u770B\u4E00\u5C64\u7684\u756B\u9762\u624D\u9700\u8981\uFF1B\u5BEC\u4E00\u9EDE\uFF08\u2265640\uFF09\u5DE6\u6B04\u7684\u6A39\u4E00\u76F4\u5728\uFF0C\u4E0D\u9700\u8981\u2014\u2014\u53EA\u6709\u300C\u5DE6\u6B04\uFF0B\u5E38\u99D0\u300D\u5728 640\uFF5E1099 \u6642\u95B1\u8B80\u5668\u6703\u84CB\u6389\u6E05\u55AE\uFF0C\u624D\u7559\u7D66\u5B83\u56DE\u6E05\u55AE
-    var vw = window.innerWidth || 0, stacked = vw < 640 || K.sel.rule || (kbReaderMode === 'pane' && kbWidthMode === 'rail' && level === 'read' && vw < 1100);
+    var vw = window.innerWidth || 0, stacked = vw < 640;
     $('kb-up').classList.toggle('show', !river && level !== 'rail' && !!stacked);
     var typing = document.activeElement && document.activeElement.id === 'kb-new' ? document.activeElement.value : null;
     var eb = $('kb-edit-box'), ekeep = null;
@@ -32720,6 +32851,8 @@ var init_kb = __esm({
       if (window.confirm('\u79FB\u9664\u300C' + nm + '\u300D' + ' \u689D\u6587\u6703\u5F9E\u58D3\u5E73\u7684\u90A3\u4E00\u672C\u62FF\u6389' + '\uFF08repo \u4E0D\u53D7\u5F71\u97FF \u53EF\u518D\u639B\u56DE\uFF09')) kbSrcAct('del', sid);
       return;
     }
+    // \u5F48\u51FA\u7DE8\u8F2F\u5668\uFF1A\u9EDE\u5916\u9762\uFF08\u6A39\u6216\u6E05\u55AE\u7684\u7A7A\u767D\u8655\uFF09\u6536\u56DE\uFF1B\u9EDE\u6A39\u4E0A\u7684\u5217\u662F\u63DB\u6587\u4EF6\uFF0F\u63DB\u8CC7\u6599\u593E\uFF0C\u7167\u539F\u672C\u5C0E\u822A
+    if (kbReaderMode === 'drawer' && $('kb') && $('kb').getAttribute('data-level') === 'read' && (window.innerWidth || 0) >= 640 && ev.target.closest && ev.target.closest('#kb-rail, #kb-list') && !ev.target.closest('a,button,input,select,textarea,[role=button],.tv-item,.tv-row,.tv-item-row,.kb-li,.tv-colitem') && !ev.target.closest('#kb-read')) { document.querySelector('[data-kb-rdclose]') && document.querySelector('[data-kb-rdclose]').click(); return; }
     if (ev.target.closest('[data-kb-rdclose]')) { location.hash = K.sel.note ? kbHref(['nf'].concat(kbNfolder())) : (K.sel.card ? kbHref(['d', K.sel.lib].concat(kbSelFolder())) : kbHref(K.sel.notes ? ['n'] : [])); return; }
     var up = ev.target.closest('#kb-up');
     if (up) {
@@ -32923,13 +33056,17 @@ var init_kb = __esm({
     out += (RK() ? RK().iconBtn('data-kb-act="edit"', 'pencil', '\u7DE8\u8F2F', '', 'primary') : '<button type="button" class="btn" data-kb-act="edit">\u7DE8\u8F2F</button>') +
       '<span class="kb-menuwrap">' + (RK() ? RK().iconBtn('data-kb-act="menu" aria-haspopup="menu" aria-expanded="' + (K.menu && K.menu.id === n.record_id ? 'true' : 'false') + '"', 'more', '\u66F4\u591A', '', 'secondary') : '<button type="button" class="btn3" data-kb-act="menu">\u66F4\u591A</button>');
     if (K.menu && K.menu.id === n.record_id && K.menu.kind === 'menu') {
-      out += '<div class="kb-menu" role="menu">' + kbNoteActions().map(function (a) {
+      // \u6587\u4EF6\u52D5\u4F5C\uFF08\u5DF2\u88DD App \u5BA3\u544A\u7684\uFF09\u4E5F\u662F\u9019\u540C\u4E00\u500B\u9078\u55AE\u88E1\u7684\u9805\u76EE\u2014\u2014\u5168\u7AD9\u53EA\u6709\u9019\u4E00\u500B\u4E09\u9EDE\u9078\u55AE\uFF0C\u4E0D\u53E6\u639B\u4E00\u6392\u6309\u9215
+      var daItems = K.sel.note === n.record_id ? kbDaMenuItems() : { html: '' };
+      var rowHtml = function (a) {
         return '<button type="button" role="menuitem"' + (a.warn ? ' class="warn"' : '') + ' data-kb-act="' + esc(a.act) + '"' + (a.ext ? ' data-kb-ext="' + esc(a.ext) + '"' : '') + '>' + esc(a.label) + '</button>';
-      }).join('') + '</div>';
+      };
+      out += '<div class="kb-menu" role="menu">' + kbNoteActions().filter(function (a) { return a.act !== 'm-delete'; }).map(rowHtml).join('') + daItems.html +
+        kbNoteActions().filter(function (a) { return a.act === 'm-delete'; }).map(rowHtml).join('') + '</div>';
     }
     out += '</span>';
     var daOn = K.sel.note === n.record_id; // \u6587\u4EF6\u52D5\u4F5C\u53EA\u639B\u5728\u300C\u6253\u958B\u7684\u9019\u4E00\u7BC7\u300D\uFF08\u6CB3\u9053\u4E0A\u4E00\u6B21\u5F88\u591A\u7BC7\uFF0C\u4E0D\u9010\u7BC7\u554F\uFF09
-    return out + (daOn ? kbDaButtonsHtml() : '') + '</div>' + (daOn ? kbDaPanelHtml() : '') + kbNotePanelHtml(n);
+    return out + '</div>' + (daOn ? kbDaPanelHtml() : '') + kbNotePanelHtml(n);
   }
   function kbNotePanelHtml(n) {
     var M = K.menu; if (!M || M.id !== n.record_id || M.kind === 'menu') return '';
@@ -33324,8 +33461,10 @@ var init_kb = __esm({
     }
   }
 
-  // \u2500\u2500 \u77E5\u8B58\u5361\uFF1A\u9078\u4E00\u6BB5\u5B57 \u2192 \u63D0\u5EFA\u8B70\uFF1B\u53F3\u908A\u62BD\u5C5C\u5217\u5EFA\u8B70\u8207\u6C7A\u5B9A \u2500\u2500
-  function kbNewSug() { return { key: '', items: null, loadErr: '', open: false, quote: null, draft: '', reason: '\u88DC\u5145', other: '', busy: false, err: '', msg: '', editing: '', editDraft: '', confirming: '', busyId: '' }; }
+  // \u2500\u2500 \u77E5\u8B58\u5361\uFF1A\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF08inkstone/Arcrun#657\uFF09\u2014\u2014\u8DDF\u7B46\u8A18\u3001\u898F\u7AE0\u540C\u4E00\u500B\u7559\u8A00\u5143\u4EF6\uFF1B\u5DEE\u5225\u53EA\u5728\u300C\u8AB0\u80FD\u6539\u539F\u6587\u300D\uFF08\u5361\uFF1A\u53EA\u6709 AI\uFF09\u2500\u2500
+  // \u7559\u8A00\u53EF\u4EE5\u76F4\u63A5\u5BEB\uFF08\u4E0D\u5FC5\u5148\u9078\u5B57\uFF09\uFF1B\u9078\u4E00\u6BB5\u5B57\u518D\u5BEB\uFF1D\u5F15\u7528\u90A3\u4E00\u6BB5\u3002AI \u8B80\u5B8C\u6574\u7406\u6210\u300C\u5EFA\u8B70\u4FEE\u6539\u300D\u56DE\u5728\u540C\u4E00\u4E32\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\uFF0F\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002
+  function kbWide() { try { return !!(window.matchMedia && window.matchMedia('(min-width: 1100px)').matches); } catch (e) { return false; } }
+  function kbNewSug() { return { key: '', items: null, loadErr: '', canDecide: false, open: kbWide(), quote: null, draft: '', reason: '\u88DC\u5145', other: '', busy: false, err: '', msg: '', editing: '', editDraft: '', confirming: '', busyId: '' }; }
   K.sug = kbNewSug();
   function kbCardKey() { return K.sel.lib + '\\u0000' + K.sel.card; }
   function kbEnsureSug(force) {
@@ -33340,7 +33479,7 @@ var init_kb = __esm({
       if (K.sug.key !== key) return;
       K.sug.loading = false;
       if (!x.ok || !Array.isArray(x.d.objections)) { K.sug.items = []; K.sug.loadErr = (x.d && x.d.error) || '\u8B80\u4E0D\u5230\u9019\u5F35\u5361\u7684\u5EFA\u8B70'; }
-      else { K.sug.items = x.d.objections; K.sug.loadErr = ''; }
+      else { K.sug.items = x.d.objections; K.sug.loadErr = ''; K.sug.canDecide = !!x.d.can_decide; }
       if (tk === K.token) kbRender();
     }).catch(function (e) { if (K.sug.key === key) { K.sug.loading = false; K.sug.items = []; K.sug.loadErr = friendlyErr(e); if (tk === K.token) kbRender(); } });
   }
@@ -33350,8 +33489,7 @@ var init_kb = __esm({
   // \u505A\u7684\u4E8B\uFF08\u767C\u4F48\uFF0F\u53D6\u6D88\u767C\u4F48\uFF09\u5728\u5F8C\u7AEF\uFF0C\u9019\u88E1\u53EA\u8CA0\u8CAC\u756B\u6309\u9215\u8207\u4E00\u500B\u5C0F\u9762\u677F\uFF08\u4F60\u60F3\u8AAA\u7684\u8A71\u3001\u641C\u5C0B\u6A19\u984C\uFF0F\u63CF\u8FF0\uFF09\u3002
   function kbDaDoc() {
     if (K.sel.note) return { kind: 'note', record_id: K.sel.note };
-    if (K.sel.lib && K.sel.card) return { kind: 'card', library: K.sel.lib, page_name: K.sel.card };
-    return null;
+    return null; // AI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0D\u639B\u6587\u4EF6\u52D5\u4F5C\uFF1A\u53EA\u6709\u4EBA\u5BEB\u7684\u5167\u5BB9\uFF08\u7B46\u8A18\uFF09\u624D\u6709
   }
   function kbDaKey(d) { return d.kind === 'note' ? 'n:' + d.record_id : 'c:' + d.library + '\\u0000' + d.page_name; }
   function kbDaQuery(d) {
@@ -33388,12 +33526,13 @@ var init_kb = __esm({
     if (!st) { kbDaState(d).then(kbRender); return []; }
     return st;
   }
-  function kbDaButtonsHtml() {
-    var d = kbDaDoc(); if (!d) return '';
-    return kbDaActions(d).map(function (a) {
-      var live = a.state && a.state.published, on = K.da.panel === kbDaKey(d) + '|' + a.app + '|' + a.id;
-      return '<button type="button" class="btn3" data-kb-act="da" data-app="' + esc(a.app) + '" data-id="' + esc(a.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '">' + esc(live ? a.done_label : a.label) + '</button>';
-    }).join('');
+  // \u9078\u55AE\u9805\u76EE\uFF1A\u5DF2\u88DD App \u5BA3\u544A\u7684\u6587\u4EF6\u52D5\u4F5C\uFF08\u6C92\u88DD\uFF1D\u76EE\u9304\u662F\u7A7A\u7684\uFF1D\u6C92\u6709\u4EFB\u4F55\u9805\u76EE\uFF09
+  function kbDaMenuItems() {
+    var d = kbDaDoc(); if (!d) return { html: '' };
+    return { html: kbDaActions(d).map(function (a) {
+      var live = a.state && a.state.published;
+      return '<button type="button" role="menuitem" data-kb-act="da" data-app="' + esc(a.app) + '" data-id="' + esc(a.id) + '">' + esc(live ? a.done_label : a.label) + '</button>';
+    }).join('') };
   }
   function kbDaPanelHtml() {
     var d = kbDaDoc(); if (!d || !K.da.panel) return '';
@@ -33462,20 +33601,21 @@ var init_kb = __esm({
   }
   function kbCardActionsHtml() {
     var n = K.sug.items ? kbSugReplies(K.sug.items, '').length : null;
-    return '<div data-kb-slot="actions" class="kb-acts"><button type="button" class="btn3" data-kb-act="sug-toggle" aria-expanded="' + (K.sug.open ? 'true' : 'false') + '">\u5EFA\u8B70 <span class="rk-badge">' + (n == null ? '\u2026' : n) + '</span></button>' +
-      '<span class="kb-note" title="\u77E5\u8B58\u5361\u7531 AI \u6574\u7406 \u4E0D\u80FD\u76F4\u63A5\u6539 \u9078\u53D6\u4E00\u6BB5\u6587\u5B57\u5C31\u80FD\u63D0\u5EFA\u8B70">\u9078\u53D6\u6587\u5B57\u63D0\u5EFA\u8B70</span>' + kbDaButtonsHtml() + '</div>' + kbDaPanelHtml();
+    return '<div data-kb-slot="actions" class="kb-acts"><button type="button" class="btn3" data-kb-act="sug-toggle" aria-expanded="' + (K.sug.open ? 'true' : 'false') + '">\u7559\u8A00 <span class="rk-badge">' + (n == null ? '\u2026' : n) + '</span></button>' +
+      '<span class="kb-note" title="\u77E5\u8B58\u5361\u7531 AI \u6574\u7406 \u4E0D\u80FD\u76F4\u63A5\u6539 \u76F4\u63A5\u7559\u8A00 \u6216\u5148\u9078\u53D6\u4E00\u6BB5\u6587\u5B57\u518D\u7559\u8A00">\u9078\u53D6\u6587\u5B57\u53EF\u5F15\u7528</span></div>';
   }
   function kbCardRaw() { var v = K.cardsCache[kbCardKey()]; return v && v.text ? v.text : ''; }
   function kbDrawerHtml() {
     var S1 = K.sug, r = RK();
     if (!S1.open) return '';
-    var head = '<div class="kb-drhead"><h2>\u5EFA\u8B70 ' + (S1.items ? kbSugReplies(S1.items, '').length : '') + '</h2><button type="button" class="btn3 ds-text" data-kb-act="sug-toggle" aria-label="\u95DC\u9589">\xD7</button></div>';
-    if (!r) return '<aside class="kb-drawer" aria-label="\u9019\u5F35\u5361\u7684\u5EFA\u8B70">' + head + '<div class="kb-note">' + esc(KIT.err || '\u8F09\u5165\u4E2D\u2026') + '</div></aside>';
+    var head = '<div class="kb-drhead"><h2>\u7559\u8A00 ' + (S1.items ? kbSugReplies(S1.items, '').length : '') + '</h2><button type="button" class="btn3 ds-text" data-kb-act="sug-toggle" aria-label="\u95DC\u9589">\xD7</button></div>';
+    if (!r) return '<aside class="kb-drawer" aria-label="\u9019\u5F35\u5361\u7684\u7559\u8A00">' + head + '<div class="kb-note">' + esc(KIT.err || '\u8F09\u5165\u4E2D\u2026') + '</div></aside>';
     if (S1.loadErr) return '<aside class="kb-drawer" aria-label="\u9019\u5F35\u5361\u7684\u5EFA\u8B70">' + head + '<div class="err">' + esc(S1.loadErr) + '</div></aside>';
     if (!S1.items) return '<aside class="kb-drawer" aria-label="\u9019\u5F35\u5361\u7684\u5EFA\u8B70">' + head + '<div class="kb-note">\u8F09\u5165\u4E2D\u2026</div></aside>';
     var replies = kbSugReplies(S1.items, kbCardRaw());
     return '<aside class="kb-drawer" aria-label="\u9019\u5F35\u5361\u7684\u5EFA\u8B70">' + head + '<div id="kb-thread">' +
       r.renderThread({ mode: 'card', me: '\u4F60', replies: replies, editing: S1.editing, confirming: S1.confirming, busyId: S1.busyId, draft: S1.editDraft }) + '</div>' +
+      kbComposerHtml() +
       '<p class="kb-note" title="AI \u7D0D\u5165\u524D\u80FD\u6539\u80FD\u64A4\u56DE \u7D0D\u5165\u6216\u99C1\u56DE\u5F8C\u9396\u5B9A">\u7D0D\u5165\u524D\u80FD\u6539 \u80FD\u64A4\u56DE</p></aside>';
   }
   // \u56DE\u8986\u5143\u4EF6\u53EA\u756B\u4E86\u300C\u5DF2\u7D0D\u5165\u300D\uFF1B\u5F85\u78BA\u8A8D\u3001\u5DF2\u99C1\u56DE\u8207\u6C7A\u5B9A\u7684\u4F9D\u64DA\u88DC\u5728\u5B83\u756B\u597D\u7684\u4E32\u4E0A\u3002
@@ -33489,33 +33629,53 @@ var init_kb = __esm({
         h.insertBefore(pill, h.children[1] || null);
       }
       if (rp.state === 'rejected') { Array.prototype.forEach.call(el.querySelectorAll('.rk-d'), function (b) { b.remove(); }); }
+      var it = (K.sug.items || []).filter(function (x) { return x.objection_id === rp.record_id; })[0];
+      // \u81EA\u7531\u7559\u8A00\uFF1AAI \u8B80\u5B8C\u7684\u56DE\u8986\u8207\u6574\u7406\u51FA\u7684\u300C\u5EFA\u8B70\u4FEE\u6539\u300D\u56DE\u5728\u540C\u4E00\u4E32\uFF08\u63D0\u51FA\u4EBA\u3001\u8CA0\u8CAC\u4EBA\u770B\u5230\u7684\u662F\u540C\u4E00\u4EFD\uFF09
+      if (it && it.kind === 'comment') {
+        var ai = document.createElement('div'); ai.className = 'kb-ai';
+        var sug = it.paragraph && it.claim_b ? '\u5EFA\u8B70\u4FEE\u6539\uFF1A\u300C' + it.paragraph + '\u300D\u6539\u6210\u300C' + it.claim_b + '\u300D' : '';
+        ai.innerHTML = '<b>AI</b> ' + esc(it.ai_note || '\u9084\u6C92\u6709\u56DE\u8986') + (sug ? '<br>' + esc(sug) : '');
+        el.appendChild(ai);
+      }
       if (rp.decision) { var d = document.createElement('div'); d.className = 'kb-decision'; d.textContent = rp.decision; el.appendChild(d); }
+      if (K.sug.canDecide) { Array.prototype.forEach.call(el.querySelectorAll('.rk-note'), function (nn) { nn.remove(); }); } // \u8CA0\u8CAC\u4EBA\u81EA\u5DF1\u5C31\u662F\u88C1\u6C7A\u7684\u4EBA\uFF0C\u4E0D\u5FC5\u518D\u88AB\u544A\u77E5\u300C\u53EA\u6709\u8CA0\u8CAC\u4EBA\u80FD\u88C1\u6C7A\u300D
+      // \u8CA0\u8CAC\u4EBA\uFF1A\u63A1\u7D0D\uFF0F\u99C1\u56DE\u5C31\u5728\u9019\u4E00\u5247\u5E95\u4E0B\uFF08\u63D0\u51FA\u4EBA\u8207\u5225\u4EBA\u770B\u4E0D\u5230\u9019\u5169\u9846\uFF09
+      if (K.sug.canDecide && it && (it.status === 'pending' || it.status === 'held')) {
+        var dc = document.createElement('div'); dc.className = 'kb-decide';
+        dc.innerHTML = '<input type="text" maxlength="500" data-kb-dreason="' + esc(it.objection_id) + '" placeholder="\u4F9D\u64DA\uFF08\u9078\u586B\uFF09" aria-label="\u88C1\u6C7A\u4F9D\u64DA">' +
+          '<button type="button" class="btn" data-kb-act="sug-adopt" data-id="' + esc(it.objection_id) + '">\u63A1\u7D0D</button>' +
+          '<button type="button" class="btn3" data-kb-act="sug-reject" data-id="' + esc(it.objection_id) + '">\u99C1\u56DE</button>';
+        el.appendChild(dc);
+      }
     });
   }
   function kbComposerHtml() {
     var S1 = K.sug, r = RK();
-    if (!r || !S1.quote) return S1.err || S1.msg ? '<div class="kb-sugmsg ' + (S1.err ? 'err' : '') + '" role="status">' + esc(S1.err || S1.msg) + '</div>' : '';
+    if (!r) return '';
+    // \u4E0D\u5FC5\u5148\u9078\u5B57\uFF1A\u6C92\u6709\u5F15\u7528\u5C31\u662F\u5C0D\u6574\u5F35\u5361\u7559\u8A00\uFF1B\u6709\u5F15\u7528\u5C31\u662F\u5C0D\u90A3\u4E00\u6BB5\u7559\u8A00\u3002\u540C\u4E00\u500B\u6846\u3001\u540C\u4E00\u500B\u9001\u51FA\u3002
     return (S1.msg ? '<div class="kb-sugmsg" role="status">' + esc(S1.msg) + '</div>' : '') +
-      '<div class="kb-composer">' + r.renderComposer({ mode: 'card', docId: kbCardKey(), quote: { text: S1.quote.text }, draft: S1.draft, reason: S1.reason, otherText: S1.other, busy: S1.busy, error: S1.err }) + '</div>';
+      '<div class="kb-composer">' + r.renderComposer({ mode: 'card', docId: kbCardKey(), quote: S1.quote ? { text: S1.quote.text } : null, draft: S1.draft, reason: S1.reason, otherText: S1.other, busy: S1.busy, error: S1.err }) + '</div>';
   }
   function kbOnQuote(docId, text, pos) {
     if (!K.sel.card) { kbCmQuote(docId, text, pos); return; } // \u7B46\u8A18\u3001\u898F\u7AE0\uFF1A\u5F15\u7528\u7559\u8A00\uFF08#500\uFF09
     var raw = kbCardRaw(), para = kbMatchSource(text, raw);
     K.sug.msg = '';
     if (!para) { K.sug.quote = null; K.sug.err = '\u9078\u7684\u5B57\u5C0D\u4E0D\u56DE\u539F\u6587 \u8ACB\u53EA\u9078\u540C\u4E00\u6BB5'; kbRender(); return; }
-    K.sug.quote = { text: text, paragraph: para }; K.sug.err = '';
+    K.sug.quote = { text: text, paragraph: para }; K.sug.err = ''; K.sug.open = true; // \u7A84\u87A2\u5E55\u62BD\u5C5C\u662F\u6536\u8D77\u4F86\u7684\uFF1A\u9078\u4E86\u5B57\u5C31\u6253\u958B\uFF0C\u8F38\u5165\u6846\u624D\u770B\u5F97\u5230
     kbRender();
     var ta = document.querySelector('#kb-read [data-rk-box]'); if (ta) { ta.focus(); ta.scrollIntoView({ block: 'nearest' }); }
   }
   function kbSugSend() {
-    var S1 = K.sug, r = RK(); if (!r || !S1.quote || S1.busy) return;
+    var S1 = K.sug, r = RK(); if (!r || S1.busy) return;
     var rs = r.composeReason(S1.reason, S1.other);
     if (!rs.ok) { S1.err = rs.error; kbRender(); return; }
-    if (!S1.draft.trim()) { S1.err = '\u8ACB\u5BEB\u4E0B\u4F60\u8A8D\u70BA\u8A72\u662F\u4EC0\u9EBC'; kbRender(); return; }
+    if (!S1.draft.trim()) { S1.err = S1.quote ? '\u8ACB\u5BEB\u4E0B\u4F60\u8A8D\u70BA\u8A72\u662F\u4EC0\u9EBC' : '\u8ACB\u5148\u8F38\u5165\u7559\u8A00\u5167\u5BB9'; kbRender(); return; }
     S1.busy = true; S1.err = ''; kbRender();
     var key = S1.key;
     fetch(API_BASE + '/portal/data/proofread/feedback', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
-      body: JSON.stringify({ kind: 'wrong', library: K.sel.lib, page_name: K.sel.card, paragraph: S1.quote.paragraph, suggestion: S1.draft.trim(), reason: rs.kind, channel: 'portal' }) })
+      body: JSON.stringify(S1.quote
+        ? { kind: 'wrong', library: K.sel.lib, page_name: K.sel.card, paragraph: S1.quote.paragraph, suggestion: S1.draft.trim(), reason: rs.kind, channel: 'portal' }
+        : { kind: 'comment', library: K.sel.lib, page_name: K.sel.card, text: S1.draft.trim(), reason: rs.kind, channel: 'portal' }) })
       .then(function (rr) { return safeJson(rr).then(function (d) { return { ok: rr.ok, status: rr.status, d: d }; }); })
       .then(function (x) {
         if (guard401(x.status)) return;
@@ -33528,6 +33688,21 @@ var init_kb = __esm({
         S1.msg = (x.d && x.d.reply) || '\u5DF2\u9001\u51FA'; S1.quote = null; S1.draft = ''; S1.other = ''; S1.reason = '\u88DC\u5145'; S1.open = true;
         kbEnsureSugReload();
       }).catch(function (e) { S1.busy = false; S1.err = friendlyErr(e); kbRender(); });
+  }
+  // \u8CA0\u8CAC\u4EBA\u88C1\u6C7A\uFF08\u6CBF\u7528 /portal/data/proofread/decide\uFF09\uFF1A\u63A1\u7D0D\uFF0F\u99C1\u56DE\u4E4B\u5F8C\uFF0C\u63D0\u51FA\u4EBA\u5728\u540C\u4E00\u4E32\u770B\u5230\u7D50\u679C\u8207\u4F9D\u64DA
+  function kbSugDecide(id, decision) {
+    var S1 = K.sug; if (S1.busyId || !id) return;
+    var inp = document.querySelector('#kb-read [data-kb-dreason="' + id.replace(/"/g, '') + '"]');
+    S1.busyId = id; S1.err = ''; kbRender();
+    fetch(API_BASE + '/portal/data/proofread/decide', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ objection_id: id, decision: decision, reason: inp ? inp.value : '' }) })
+      .then(function (rr) { return safeJson(rr).then(function (d) { return { ok: rr.ok, status: rr.status, d: d }; }); })
+      .then(function (x) {
+        if (guard401(x.status)) return;
+        S1.busyId = '';
+        if (!x.ok) { S1.msg = ''; S1.err = (x.d && x.d.error) || ('\u6C92\u88C1\u6C7A\u6210\uFF08HTTP ' + x.status + '\uFF09'); }
+        else { S1.err = ''; S1.msg = decision === 'adopt' ? '\u5DF2\u63A1\u7D0D \u63D0\u51FA\u7684\u4EBA\u6703\u5728\u9019\u4E00\u4E32\u770B\u5230\u7D50\u679C' : '\u5DF2\u99C1\u56DE \u63D0\u51FA\u7684\u4EBA\u6703\u5728\u9019\u4E00\u4E32\u770B\u5230\u7D50\u679C'; }
+        kbEnsureSugReload();
+      }).catch(function (e) { S1.busyId = ''; S1.err = friendlyErr(e); kbRender(); });
   }
   function kbEnsureSugReload() { K.sug.items = null; kbRender(); kbEnsureSug(true); }
   function kbSugEditSave(id) {
@@ -33594,13 +33769,14 @@ var init_kb = __esm({
       else if (act === 'm-delete') kbMenuOpen('delete');
       else if (act === 'restore') kbRestore(Number(t.getAttribute('data-kb-ver')));
       else if (act === 'del-yes') kbDeleteYes();
-      else if (act === 'da') { var dd0 = kbDaDoc(), pk = dd0 ? kbDaKey(dd0) + '|' + t.getAttribute('data-app') + '|' + t.getAttribute('data-id') : ''; K.da.panel = K.da.panel === pk ? '' : pk; K.da.msg = ''; K.da.confirmUndo = ''; kbRender(); }
+      else if (act === 'da') { var dd0 = kbDaDoc(), pk = dd0 ? kbDaKey(dd0) + '|' + t.getAttribute('data-app') + '|' + t.getAttribute('data-id') : ''; K.da.panel = K.da.panel === pk ? '' : pk; K.da.msg = ''; K.da.confirmUndo = ''; K.menu = null; kbRender(); }
       else if (act === 'da-close') { K.da.panel = ''; K.da.msg = ''; K.da.confirmUndo = ''; kbRender(); }
       else if (act === 'da-go') kbDaRun(t.getAttribute('data-app'), t.getAttribute('data-id'), false);
       else if (act === 'da-undo') { K.da.confirmUndo = t.getAttribute('data-app') + '|' + t.getAttribute('data-id'); kbRender(); }
       else if (act === 'da-undo-no') { K.da.confirmUndo = ''; kbRender(); }
       else if (act === 'da-undo-yes') kbDaRun(t.getAttribute('data-app'), t.getAttribute('data-id'), true);
       else if (act === 'da-copy') kbDaCopy(t.getAttribute('data-url'), t);
+      else if (act === 'sug-adopt' || act === 'sug-reject') kbSugDecide(t.getAttribute('data-id'), act === 'sug-adopt' ? 'adopt' : 'reject');
       else if (act === 'sug-toggle') { K.sug.open = !K.sug.open; if (K.sug.open) kbEnsureKit().then(kbRender); kbRender(); }
       return;
     }
@@ -33695,10 +33871,11 @@ var init_kb = __esm({
   })();
 
 
-  // \u2500\u2500 \u4E0A\u50B3 .md\uFF0F.txt\uFF08inkstone/Arcrun#623\uFF1A\u539F\u672C\u662F Portal\u300CApp \u958B\u767C\u300D\u9801\u7C64\u88E1\u7684\u300C\u8CC7\u6599\u4E0A\u50B3\u300D\uFF0C\u642C\u9032\u77E5\u8B58\u5EAB\uFF09\u2500\u2500
-  // \u9010\u6A94 POST /portal/data/upload\uFF08\u5BA3\u544A\u88E1\u7684 upload_add\uFF09\uFF1B\u4F3A\u670D\u5668\u628A\u6A94\u6848\u6536\u6210\u4E00\u5F35\u77E5\u8B58\u5361\u3001\u8D70\u5C0F\u5E6B\u624B\u540C\u4E00\u500B\u6536\u5361\u5165\u53E3\u3002\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
-  // \u5165\u53E3\u662F\u9802\u5217\u7684\u300C\uFF0B\u300D\uFF08\u8CC7\u6599\u593E\u5C64\u7D1A\u7684\u55AE\u4E00\u52D5\u4F5C\uFF0C#654 \u7B2C\u4E09\u8F2A\uFF09\uFF1A\u5E33\u865F\u6C92\u6709\u5EAB\uFF08session.upload_enabled \u4E0D\u662F true\uFF09\u6642\u300C\uFF0B\u300D\u88E1\u7684\u4E0A\u50B3\u7070\u6389\u4E0D\u85CF\uFF1B\u80FD\u4E0D\u80FD\u5BEB\u9032\u5EAB\u7531\u4F3A\u670D\u5668\u7684\u5EAB\u5BEB\u5165\u6B0A\u9650\u5224\u3002
-  // \u2500\u2500 \u300C\uFF0B\u300D\uFF1A\u5728\u4F60\u6709\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u88E1\u52A0\u5165\u77E5\u8B58\u6587\u4EF6\uFF08\u5BEB\u65B0\u7B46\u8A18\u3001\u4E0A\u50B3\u662F\u540C\u4E00\u4EF6\u4E8B\u7684\u4E0D\u540C\u9078\u9805\uFF1B\u8CC7\u6599\u593E\u5148\u9078\u5B9A\uFF0C\u5B8C\u6210\u5F8C\u5C31\u986F\u793A\u5728\u90A3\u500B\u8CC7\u6599\u593E\uFF09\u2500\u2500
+  // \u2500\u2500 \u300C\uFF0B\u300D\uFF1A\u5728\u4F60\u6709\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u88E1\u52A0\u5165\u77E5\u8B58\u6587\u4EF6\uFF08#654 \u7B2C\u4E94\u8F2A\uFF1B#656 \u4E0A\u50B3\uFF1B#658 \u96F2\u7AEF\uFF09\u2500\u2500
+  // \u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u3001\uFF08\u4E4B\u5F8C\uFF09\u5F9E\u96F2\u7AEF\u62C9\u9032\u4F86\u662F\u540C\u4E00\u4EF6\u4E8B\u7684\u4E0D\u540C\u9078\u9805\uFF1A\u8CC7\u6599\u593E\u5148\u9078\u5B9A\uFF0C\u5B8C\u6210\u5F8C\u5C31\u986F\u793A\u5728\u90A3\u500B\u8CC7\u6599\u593E\u3002
+  // \u843D\u9EDE\uFF1D\u4F7F\u7528\u8005\u539F\u6587\u5340\uFF08\u300C\u6211\u7684\u7B46\u8A18\u300D\u5E95\u4E0B\u7684\u8CC7\u6599\u593E\uFF09\uFF1A\u6587\u4EF6\u90FD\u662F\u7B46\u8A18\uFF0C\u6240\u4EE5\u9032\u4F86\u5F8C\u8DDF\u624B\u5BEB\u7684\u4E00\u6A23\u6703\u88AB\u6536\u4EF6\u7BA1\u7DDA\u80CC\u666F\u6574\u7406\u6210 Wiki \u7684\u77E5\u8B58\u5361\u2014\u2014
+  // \u4E0D\u53E6\u505A\u7B2C\u4E8C\u689D ingest\uFF0C\u4E5F\u4E0D\u5BEB\u9032 Wiki \u5340\u3002PDF\uFF0FWord\uFF0FExcel \u5148\u7D93\u4F3A\u670D\u5668\u8F49\u6210\u6587\u5B57\uFF08POST /portal/data/upload/convert\uFF0C\u5E73\u53F0\u7684 toMarkdown\uFF09\uFF0C
+  // \u518D\u7528\u7B46\u8A18 App \u7684 create_note\uFF0Bmove_note \u5BEB\u9032\u9078\u5B9A\u7684\u8CC7\u6599\u593E\uFF08\u540C\u4E00\u689D\u5BEB\u5165\u8DEF\u3001\u540C\u6A23\u7684\u6B0A\u9650\u8207\u4F5C\u8005\uFF09\u3002\u539F\u6A94\u672C\u8EAB\u4E0D\u53E6\u5B58\u3002
   // \u6B0A\u9650\uFF1D\u9019\u4E00\u683C\u80FD\u4E0D\u80FD\u5BEB\uFF1A\u6211\u7684\u7B46\u8A18\uFF08\u81EA\u5DF1\u7684\u539F\u6587\uFF09\u80FD\uFF1BWiki \u662F AI \u5BEB\u7684\u3001\u898F\u7AE0\u662F\u7B2C\u4E09\u65B9 App \u639B\u9032\u4F86\u7684\uFF0C\u4EBA\u5728\u90A3\u88E1\u53EA\u80FD\u63D0\u5EFA\u8B70 \u2192 \u300C\uFF0B\u300D\u7070\u6389\u4E0D\u85CF\uFF0C\u6ED1\u904E\u8AAA\u660E\u70BA\u4EC0\u9EBC\u3002
   function kbPlusState() {
     if (K.mode === 'river') return { ok: !!(K.notes && !K.notesErr), why: K.notes ? '' : '\u7B46\u8A18\u9084\u5728\u8F09\u5165' };
@@ -33706,64 +33883,137 @@ var init_kb = __esm({
     if (K.sel.rule || K.sel.rapp) return { ok: false, why: '\u898F\u7AE0\u662F\u7B2C\u4E09\u65B9 App \u639B\u9032\u4F86\u7684\uFF0C\u9019\u88E1\u6C92\u6709\u7DE8\u8F2F\u6B0A\u9650\uFF08\u53EF\u4EE5\u63D0\u5EFA\u8B70\uFF09' };
     return { ok: false, why: 'Wiki \u662F AI \u5BEB\u7684\uFF0C\u9019\u500B\u8CC7\u6599\u593E\u4F60\u6C92\u6709\u7DE8\u8F2F\u6B0A\u9650\uFF08\u53EF\u4EE5\u63D0\u5EFA\u8B70\uFF09\uFF1B\u5230\u300C\u6211\u7684\u7B46\u8A18\u300D\u8CC7\u6599\u593E\u624D\u80FD\u52A0' };
   }
+  function kbPlusFolder() { return K.mode === 'dir' && K.sel.notes ? kbNfolder() : []; }
   function kbPlusSync() {
     var b = $('kb-plus'); if (!b) return;
     var st = kbPlusState();
     b.setAttribute('aria-disabled', st.ok ? 'false' : 'true');
     b.title = st.ok ? '\u5728\u9019\u500B\u8CC7\u6599\u593E\u52A0\u5165\u77E5\u8B58\u6587\u4EF6' : st.why;
-    var up = $('kb-plus-up');
-    if (up) { up.setAttribute('aria-disabled', K.upOk ? 'false' : 'true'); up.title = K.upOk ? '' : '\u9019\u500B\u5E33\u865F\u6C92\u6709\u53EF\u4E0A\u50B3\u7684\u5EAB'; }
     if (!st.ok) kbPlusClose();
   }
-  function kbPlusClose() { var m = $('kb-plusmenu'), b = $('kb-plus'); if (m) m.classList.add('hide'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  function kbPlusClose() {
+    var m = $('kb-plusmenu'), b = $('kb-plus'), f = $('kb-newfolder');
+    if (m) m.classList.add('hide'); if (b) b.setAttribute('aria-expanded', 'false'); if (f) f.classList.add('hide');
+  }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('#kb-plus');
     if (b) {
       var st = kbPlusState();
       if (!st.ok) { var nt = $('kb-note'); if (nt) nt.textContent = st.why; return; }
       var m = $('kb-plusmenu'), open = m.classList.contains('hide');
-      m.classList.toggle('hide', !open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); return;
+      m.classList.toggle('hide', !open); b.setAttribute('aria-expanded', open ? 'true' : 'false'); if ($('kb-newfolder')) $('kb-newfolder').classList.add('hide'); return;
     }
     var it = ev.target.closest && ev.target.closest('[data-kb-plus]');
     if (it) {
-      if (it.getAttribute('aria-disabled') === 'true') return;
+      var kind = it.getAttribute('data-kb-plus');
+      if (it.getAttribute('aria-disabled') === 'true') { var n2 = $('kb-note'); if (n2 && it.title) n2.textContent = it.title; return; }
+      if (kind === 'folder') {
+        var f = $('kb-newfolder'); if (!f) return;
+        f.classList.remove('hide'); var fi = $('kb-newfolder-in'); if (fi) { fi.value = ''; fi.focus(); }
+        return;
+      }
       kbPlusClose();
-      if (it.getAttribute('data-kb-plus') === 'note') { if (K.mode === 'river') { var sb = $('kb-new'); kbNewStart(sb ? sb.value.trim() : ''); } else kbNewStart(''); }
-      else if ($('kb-upfile')) $('kb-upfile').click();
+      if (kind === 'note') { if (K.mode === 'river') { var sb = $('kb-new'); kbNewStart(sb ? sb.value.trim() : ''); } else kbNewStart(''); }
+      else if (kind === 'upload' && $('kb-upfile')) $('kb-upfile').click();
       return;
     }
     if (!(ev.target.closest && ev.target.closest('#kb-plusmenu'))) kbPlusClose();
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { var m = $('kb-plusmenu'); if (m && !m.classList.contains('hide')) { kbPlusClose(); var b = $('kb-plus'); if (b) b.focus(); } } });
+  // \u65B0\u8CC7\u6599\u593E\uFF1A\u540D\u5B57\u53EA\u5728\u76EE\u524D\u9078\u5230\u7684\u8CC7\u6599\u593E\u5E95\u4E0B\u9577\u51FA\u4E00\u5C64\uFF1B\u7A7A\u7684\u5148\u8A18\u5728\u9019\u500B\u700F\u89BD\u5668\uFF0C\u653E\u9032\u7B2C\u4E00\u4EFD\u6587\u4EF6\u5B83\u5C31\u6210\u4E86\u771F\u7684\u8CC7\u6599\u593E
+  document.addEventListener('submit', function (ev) {
+    if (!(ev.target && ev.target.id === 'kb-newfolder')) return;
+    ev.preventDefault();
+    var inp = $('kb-newfolder-in'), name = inp ? inp.value.trim() : '', note = $('kb-note');
+    if (!name) { if (note) note.textContent = '\u5148\u6253\u8CC7\u6599\u593E\u7684\u540D\u5B57'; return; }
+    if (/[\\/\\\\]/.test(name) || name.length > 40) { if (note) note.textContent = '\u8CC7\u6599\u593E\u540D\u5B57\u4E0D\u80FD\u6709 / \u6216 \\\\\uFF0C\u6700\u9577 40 \u5B57'; return; }
+    var path = kbPlusFolder().concat([name]), key = path.join('/');
+    var have = kbNoteFolderPaths(K.notes).indexOf(key) >= 0 || (K.emptyFolders || []).indexOf(key) >= 0 || (path.length === 1 && name === KB_JOURNAL);
+    if (have) { kbPlusClose(); K.flash = '\u300C' + key + '\u300D\u5DF2\u7D93\u6709\u4E86'; location.hash = kbHref(['nf'].concat(path)); kbRender(); return; }
+    if (note) note.textContent = '\u5EFA\u7ACB\u8CC7\u6599\u593E\u4E2D\u2026';
+    portalCall('POST', '/portal/data/note-folders', { path: key }).then(function (x) {
+      if (!x.ok) { if (note) note.textContent = '\u8CC7\u6599\u593E\u6C92\u5EFA\u6210\uFF1A' + ((x.d && x.d.error) || ('HTTP ' + x.status)); return; }
+      K.emptyFolders = (K.emptyFolders || []).concat([key]);
+      kbPlusClose(); K.flash = '\u5DF2\u5EFA\u597D\u300C' + key + '\u300D'; if (note) note.textContent = '';
+      location.hash = kbHref(['nf'].concat(path));
+      kbRender();
+    }, function (e) { if (note) note.textContent = '\u8CC7\u6599\u593E\u6C92\u5EFA\u6210\uFF1A' + friendlyErr(e); });
+  });
+  // \u4E0A\u50B3\uFF1A\u4E00\u6B21\u53EF\u591A\u6A94\u3002\u6587\u5B57\u6A94\uFF08md\uFF0Ftxt\uFF09\u76F4\u63A5\u8B80\uFF1B\u5176\u9918\uFF08PDF\uFF0FWord\uFF0FExcel\u2026\uFF09\u9001\u53BB\u8F49\u6210\u6587\u5B57\u3002\u6BCF\u4E00\u6A94\u653E\u9032\u9078\u5B9A\u7684\u8CC7\u6599\u593E\uFF1B\u4E00\u6A94\u5931\u6557\u4E0D\u62D6\u7D2F\u5176\u4ED6\u6A94\u3002
+  var KB_UP_MAX = 10 * 1024 * 1024;
+  function kbUpReadB64(f) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onerror = function () { reject(new Error('\u8B80\u4E0D\u5230\u6A94\u6848')); };
+      fr.onload = function () { var i = String(fr.result).indexOf(','); resolve(i >= 0 ? String(fr.result).slice(i + 1) : ''); };
+      fr.readAsDataURL(f);
+    });
+  }
+  function kbUpAddNote(content, folder) {
+    return callAppAction('notes', 'create_note', { content: content }).then(function (x) {
+      if (guard401(x.status)) throw new Error('\u767B\u5165\u904E\u671F');
+      var a = kbActResult(x);
+      if (!a.ok) throw new Error(a.error || '\u6C92\u8A18\u4E0B\u4F86');
+      var id = a.data.record_id;
+      if (!folder || !id) return id;
+      return callAppAction('notes', 'move_note', { record_id: id, folder: folder }).then(function () { return id; }, function () { return id; });
+    });
+  }
+  function kbUpOne(f, folder) {
+    if (f.size > KB_UP_MAX) return Promise.reject(new Error('\u300C' + f.name + '\u300D\u592A\u5927\u4E86\uFF08\u4E0A\u9650 10 MB\uFF09'));
+    return kbUpReadB64(f).then(function (b64) {
+      return fetch(API_BASE + '/portal/data/upload/convert', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ filename: f.name, content_b64: b64 }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); });
+    }).then(function (x) {
+      if (guard401(x.status)) throw new Error('\u767B\u5165\u904E\u671F');
+      if (!x.ok || !x.d || !x.d.parts || !x.d.parts.length) throw new Error('\u300C' + f.name + '\u300D' + ((x.d && x.d.error) || ('\u6536\u4E0D\u4E86\uFF08HTTP ' + x.status + '\uFF09')));
+      var chain = Promise.resolve(); // \u9577\u6A94\u5207\u6210\u5E7E\u5247\u6642\u7167\u9806\u5E8F\u5BEB\uFF0C\u6A39\u4E0A\u9806\u5E8F\u624D\u5C0D
+      x.d.parts.forEach(function (p) { chain = chain.then(function () { return kbUpAddNote(p, folder); }); });
+      return chain.then(function () { return x.d.parts.length; });
+    });
+  }
   function kbUploadInit() {
     var inp = $('kb-upfile'); if (!inp) return;
-    fetch(API_BASE + '/portal/session', { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (s) {
-      K.upOk = !!(s && s.upload_enabled); kbPlusSync();
-    }).catch(function () { /* \u8B80\u4E0D\u5230\u5C31\u7576\u4E0D\u80FD\u4E0A\u50B3\uFF08\uFF0B \u88E1\u7684\u4E0A\u50B3\u7070\u6389\uFF09\uFF0C\u4E0D\u64CB\u756B\u9762 */ });
     inp.addEventListener('change', function () {
       var files = Array.prototype.slice.call(inp.files || []); inp.value = '';
-      var note = $('kb-note'), done = 0, fail = 0, left = files.length;
-      if (!left) return;
-      note.textContent = '\u4E0A\u50B3\u4E2D 0\uFF0F' + left;
+      kbPlusClose();   // \u958B\u59CB\u4E0A\u50B3\uFF1D\u9078\u55AE\u6536\u8D77\u4F86\uFF08\u4E0D\u8AD6\u6A94\u6848\u662F\u5F9E\u9078\u55AE\u9EDE\u9032\u4F86\u7684\uFF0C\u9084\u662F\u5225\u7684\u8DEF\u9001\u9032\u4F86\u7684\uFF09
+      var note = $('kb-note'); if (!files.length) return;
+      var folder = kbPlusFolder(), fkey = folder.join('/'), done = 0, fail = 0, why = '', notes = 0;
+      note.textContent = '\u4E0A\u50B3\u4E2D 0\uFF0F' + files.length;
+      var chain = Promise.resolve();
       files.forEach(function (f) {
-        function fin(ok, why) {
-          if (ok) done++; else { fail++; if (why) note.title = why; }
-          note.textContent = (done + fail < files.length) ? ('\u4E0A\u50B3\u4E2D ' + (done + fail) + '\uFF0F' + files.length) : ('\u5DF2\u6536\u4EF6 ' + done + (fail ? '\uFF0C\u5931\u6557 ' + fail : '') + (fail && why ? '\uFF1A' + why : ''));
-        }
-        if (!/\\.(md|txt)$/i.test(f.name)) return fin(false, '\u53EA\u6536 .md\uFF0F.txt');
-        var fr = new FileReader();
-        fr.onerror = function () { fin(false, '\u8B80\u4E0D\u5230\u6A94\u6848'); };
-        fr.onload = function () {
-          var i = String(fr.result).indexOf(',');
-          fetch(API_BASE + '/portal/data/upload', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ filename: f.name, content_b64: i >= 0 ? String(fr.result).slice(i + 1) : '' }) })
-            .then(function (x) { fin(!!x.ok, x.ok ? '' : ((x.d && x.d.error) || ('HTTP ' + x.status))); })
-            .catch(function (e) { fin(false, friendlyErr(e)); });
-        };
-        fr.readAsDataURL(f);
+        chain = chain.then(function () { return kbUpOne(f, fkey); }).then(function (n) { done++; notes += n; }, function (e) { fail++; why = why || (e && e.message) || friendlyErr(e); })
+          .then(function () { note.textContent = '\u4E0A\u50B3\u4E2D ' + (done + fail) + '\uFF0F' + files.length; });
+      });
+      chain.then(function () {
+        note.textContent = '\u5DF2\u653E\u9032\u300C' + (fkey || '\u6211\u7684\u7B46\u8A18') + '\u300D' + done + ' \u4EFD' + (fail ? '\uFF0C\u5931\u6557 ' + fail + '\uFF1A' + why : '');
+        if (fail) note.title = why;
+        if (!done) return;
+        // \u6A39\u4E0A\u99AC\u4E0A\u770B\u5F97\u5230\uFF1A\u91CD\u8B80\u7B46\u8A18\u3001\u56DE\u5230\u90A3\u500B\u8CC7\u6599\u593E\uFF08\u7A7A\u8CC7\u6599\u593E\u56E0\u70BA\u6709\u6587\u4EF6\u4E86\uFF0C\u4E0D\u7528\u518D\u8A18\u5728\u700F\u89BD\u5668\uFF09
+        return kbEnsureNotes(true).then(function () {
+          K.cardsCache = {}; K.libs = {};
+          var h = kbHref(fkey ? ['nf'].concat(folder) : ['n']);
+          if (K.mode === 'dir' && location.hash !== h) location.hash = h; else kbRender();
+          kbReloadLibs();
+        });
       });
     });
   }
   kbUploadInit();
+  // \u300C\u65E5\u8A8C\u300D\uFF1A\u9802\u5C64\u56FA\u5B9A\u7684\u8CC7\u6599\u593E\uFF0C\u6253\u958B\u5B83\u4ECA\u5929\u90A3\u7BC7\u7A7A\u767D\u7B46\u8A18\u5C31\u81EA\u52D5\u6709\uFF08\u6C92\u6709\u6309\u9215\uFF1B\u540C\u4E00\u5929\u53EA\u5EFA\u4E00\u6B21\uFF09
+  function kbDailyEnsure() {
+    if (!(K.sel.notes && K.mode === 'dir' && K.notes && !K.notesErr) || kbNfolder()[0] !== KB_JOURNAL) return;
+    var today = kbDayKey(Date.now());
+    if (K.dailyTried[today] || K.dailyBusy) return;
+    var has = K.notes.some(function (n) { return kbNoteFolderOf(n)[0] === KB_JOURNAL && !n.parent_id && (n.date === today || (!n.date && kbDayKey(kbNoteMs(n)) === today)); });
+    if (has) { K.dailyTried[today] = true; return; }
+    K.dailyBusy = true; K.dailyTried[today] = true;   // \u5931\u6557\u4E5F\u4E0D\u91CD\u8A66\u5230\u7121\u9650\uFF08\u518D\u958B\u9801\u9762\u624D\u6703\u518D\u8A66\uFF09
+    callAppAction('notes', 'create_note', { content: '# ' + today, date: today }).then(function (x) {
+      var a = kbActResult(x); if (!a.ok || !a.data.record_id) throw new Error(a.error || '\u6C92\u5EFA\u6210');
+      return callAppAction('notes', 'move_note', { record_id: a.data.record_id, folder: KB_JOURNAL });
+    }).catch(function () { /* \u5EFA\u4E0D\u6210\u5C31\u7DAD\u6301\u7A7A\u8CC7\u6599\u593E\uFF0C\u4E0D\u64CB\u756B\u9762 */ })
+      .then(function () { K.dailyBusy = false; return kbEnsureNotes(true); }).then(function () { kbRender(); });
+  }
 
   // \u2500\u2500 \u958B\u5834 \u2500\u2500
   try { if (window.ArcrunTree && window.ArcrunTree.configure) window.ArcrunTree.configure({ store: localStorage }); } catch (e) { /* \u5B58\u4E0D\u4E86\u5C31\u6BCF\u6B21\u56DE\u9810\u8A2D\u756B\u6CD5 */ }
@@ -41272,23 +41522,23 @@ function eventsFromCenter(center) {
 function audienceOf(role) {
   return role === "admin" ? "admin" : "member";
 }
-function planRound(events, state, aud, channel, nowSec) {
+function planRound(events, state2, aud, channel, nowSec) {
   const mine = events.filter((e) => aud === "admin" || !e.admin_only);
   const next = {};
-  for (const [k, v] of Object.entries(state)) if (!k.startsWith(`${aud}|`)) next[k] = v;
+  for (const [k, v] of Object.entries(state2)) if (!k.startsWith(`${aud}|`)) next[k] = v;
   const fresh = [];
   const present = /* @__PURE__ */ new Set();
   for (const e of mine) {
     const sk = `${aud}|${e.key}`;
     present.add(sk);
-    const old = state[sk];
+    const old = state2[sk];
     if (old) next[sk] = { ...old, seen: nowSec };
     else {
       fresh.push(e);
       next[sk] = { sent: nowSec, seen: nowSec, by: channel };
     }
   }
-  for (const [k, v] of Object.entries(state)) {
+  for (const [k, v] of Object.entries(state2)) {
     if (k.startsWith(`${aud}|`) && !present.has(k) && nowSec - v.seen < FORGET_AFTER_SEC) next[k] = v;
   }
   const totalAct = mine.filter((e) => e.level === "act").length;
@@ -41389,10 +41639,10 @@ async function readNoticeState(env) {
     return {};
   }
 }
-async function writeNoticeState(env, state) {
+async function writeNoticeState(env, state2) {
   await ensureTemplate4(env, T_STATE);
   const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
-  const values = { state: JSON.stringify(state), k };
+  const values = { state: JSON.stringify(state2), k };
   const ids2 = await idsByKey(env, T_STATE, k);
   const res = ids2[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids2[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_STATE, values }) });
   releaseBody(res);
@@ -41571,17 +41821,17 @@ async function runPushRound(env, opts = {}) {
   if (subs.length === 0) return empty("no_subscribers");
   lastRun = nowSec;
   const events = await currentEvents(env, nowSec * 1e3);
-  let state = await readNoticeState(env);
+  let state2 = await readNoticeState(env);
   const subject = env.PUBLIC_BASE_URL || "https://arcrun.dev";
   const out = { sent: 0, gone: 0, failed: 0, statuses: [] };
   let changed = false;
   for (const aud of ["admin", "member"]) {
     const group = subs.filter((s) => (s.role === "admin" ? "admin" : "member") === aud);
     if (group.length === 0) continue;
-    const plan = planRound(events, state, aud, opts.channel ?? "web", nowSec);
+    const plan = planRound(events, state2, aud, opts.channel ?? "web", nowSec);
     if (!plan.round) {
-      if (Object.entries(plan.next).some(([k, v]) => state[k] && v.seen - state[k].seen >= 1800)) changed = true;
-      state = plan.next;
+      if (Object.entries(plan.next).some(([k, v]) => state2[k] && v.seen - state2[k].seen >= 1800)) changed = true;
+      state2 = plan.next;
       continue;
     }
     const payload = { title: plan.round.title, body: plan.round.body, url: plan.round.url, tag: plan.round.tag, at: nowSec };
@@ -41598,11 +41848,11 @@ async function runPushRound(env, opts = {}) {
       } else out.failed++;
     }
     if (delivered > 0) {
-      state = plan.next;
+      state2 = plan.next;
       changed = true;
     }
   }
-  if (changed) await writeNoticeState(env, state);
+  if (changed) await writeNoticeState(env, state2);
   if (out.sent === 0 && out.gone === 0 && out.failed === 0) out.skipped = "nothing_new";
   return out;
 }
@@ -45425,6 +45675,129 @@ var init_rule_upstream_hook = __esm({
   }
 });
 
+// cypher-executor/src/lib/upload-convert.ts
+function extOf2(filename) {
+  const m = /\.([A-Za-z0-9]{1,8})$/.exec(filename);
+  return m ? m[1].toLowerCase() : "";
+}
+function titleOf(filenameRaw) {
+  const last = (filenameRaw.split(/[/\\]/).pop() ?? "").trim();
+  const clean2 = last.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\.[A-Za-z0-9]{1,8}$/, "").trim();
+  return clean2.slice(0, 80);
+}
+function splitMarkdown(md, limit = PART_TARGET) {
+  if (md.length <= limit) return [md];
+  const parts = [];
+  let cur = "";
+  const push = () => {
+    if (cur.trim()) parts.push(cur.trim());
+    cur = "";
+  };
+  for (const para of md.split(/\n{2,}/)) {
+    if (para.length > limit) {
+      push();
+      for (let i = 0; i < para.length; i += limit) parts.push(para.slice(i, i + limit));
+      continue;
+    }
+    if (cur.length + para.length + 2 > limit) push();
+    cur += (cur ? "\n\n" : "") + para;
+  }
+  push();
+  return parts;
+}
+function b64ToBytes2(b642) {
+  const bin = atob(b642);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function withTitle(title, text) {
+  return /^#{1,6}\s/m.test(text.slice(0, 400)) ? text : `# ${title}
+
+${text}`;
+}
+async function convertUpload(ai, filenameRaw, contentB64) {
+  const filename = typeof filenameRaw === "string" ? (filenameRaw.split(/[/\\]/).pop() ?? "").trim() : "";
+  if (!filename) return { ok: false, error: "\u6A94\u540D\u662F\u7A7A\u7684\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
+  const ext = extOf2(filename);
+  const title = titleOf(filename);
+  if (!title) return { ok: false, error: "\u6A94\u540D\u4E0D\u80FD\u7528\uFF0C\u8ACB\u6539\u500B\u6A94\u540D\u518D\u50B3", status: 400 };
+  if (ext === "pptx" || ext === "ppt") {
+    return { ok: false, error: "PowerPoint \u7C21\u5831\u66AB\u6642\u8F49\u4E0D\u4E86\uFF1A\u8ACB\u5728 PowerPoint \u53E6\u5B58\u6210 PDF \u518D\u50B3", status: 415 };
+  }
+  if (!ACCEPT_EXTS.includes(ext)) {
+    return { ok: false, error: `\u300C.${ext || "\uFF08\u6C92\u6709\u526F\u6A94\u540D\uFF09"}\u300D\u6536\u4E0D\u4E86\uFF1A\u53EF\u4EE5\u50B3 PDF\u3001Word\u3001Excel\u3001.md\u3001.txt\u3001.csv\u3001.html`, status: 415 };
+  }
+  if (typeof contentB64 !== "string" || !contentB64) return { ok: false, error: "\u6A94\u6848\u662F\u7A7A\u7684", status: 400 };
+  if (contentB64.length > Math.ceil(MAX_UPLOAD_ORIGINAL_BYTES * 4 / 3) + 8) {
+    return { ok: false, error: "\u6A94\u6848\u592A\u5927\u4E86\uFF08\u4E0A\u9650 10 MB\uFF09\uFF0C\u8ACB\u62C6\u6210\u5E7E\u4EFD\u518D\u50B3", status: 413 };
+  }
+  let bytes;
+  try {
+    bytes = b64ToBytes2(contentB64);
+  } catch {
+    return { ok: false, error: "\u6A94\u6848\u5167\u5BB9\u8B80\u4E0D\u51FA\u4F86\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21", status: 400 };
+  }
+  if (!bytes.length) return { ok: false, error: "\u6A94\u6848\u662F\u7A7A\u7684", status: 400 };
+  let text;
+  if (TEXT_EXTS.includes(ext)) {
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return { ok: false, error: "\u9019\u500B\u6A94\u6848\u8B80\u4E0D\u51FA\u6587\u5B57\uFF08\u8981\u662F UTF-8 \u7684 .md \u6216 .txt\uFF09\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
+    }
+  } else {
+    if (!ai || typeof ai.toMarkdown !== "function") return { ok: false, error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u6709\u8F49\u6A94\u80FD\u529B\uFF0C\u66AB\u6642\u53EA\u80FD\u50B3 .md\uFF0F.txt\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1", status: 502 };
+    let res;
+    try {
+      res = await ai.toMarkdown([{ name: filename, blob: new Blob([bytes], { type: MIME[ext] }) }]);
+    } catch (e) {
+      return { ok: false, error: `\u8F49\u6A94\u6C92\u6210\u529F\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\uFF08${e instanceof Error ? e.message : String(e)}\uFF09`, status: 502 };
+    }
+    const r = res && res[0];
+    if (!r || r.format === "error" || typeof r.data !== "string") {
+      return { ok: false, error: `\u9019\u500B\u6A94\u6848\u8F49\u4E0D\u51FA\u6587\u5B57\uFF08${r && r.error || "\u683C\u5F0F\u8B80\u4E0D\u61C2"}\uFF09\u3002\u6383\u63CF\u6A94\uFF0F\u52A0\u5BC6\u6A94\u8ACB\u5148\u8F49\u6210\u53EF\u8907\u88FD\u6587\u5B57\u7684\u7248\u672C`, status: 400 };
+    }
+    text = r.data;
+  }
+  text = text.replace(/^﻿/, "").trim();
+  if (!text) return { ok: false, error: "\u8F49\u51FA\u4F86\u6C92\u6709\u6587\u5B57\uFF1A\u6383\u63CF\u5F71\u50CF\u7684 PDF \u8981\u5148\u505A\u6587\u5B57\u8FA8\u8B58\uFF0C\u6216\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
+  const markdown = withTitle(title, text);
+  const body2 = splitMarkdown(markdown);
+  const parts = body2.length === 1 ? body2 : body2.map((p, i) => i === 0 ? p : `# ${title}\uFF08${i + 1}\uFF0F${body2.length}\uFF09
+
+${p}`);
+  if (body2.length > 1) parts[0] = parts[0].replace(/^# (.*)$/m, (_m, t) => `# ${t}\uFF081\uFF0F${body2.length}\uFF09`);
+  return { ok: true, title, format: ext, markdown, parts, chars: markdown.length };
+}
+var MAX_UPLOAD_ORIGINAL_BYTES, PART_TARGET, TEXT_EXTS, CONVERT_EXTS, ACCEPT_EXTS, MIME;
+var init_upload_convert = __esm({
+  "cypher-executor/src/lib/upload-convert.ts"() {
+    "use strict";
+    MAX_UPLOAD_ORIGINAL_BYTES = 10 * 1024 * 1024;
+    PART_TARGET = 9e4;
+    TEXT_EXTS = ["md", "markdown", "txt"];
+    CONVERT_EXTS = ["pdf", "docx", "xlsx", "xlsm", "xlsb", "xls", "et", "odt", "ods", "numbers", "csv", "html", "htm", "xml"];
+    ACCEPT_EXTS = TEXT_EXTS.concat(CONVERT_EXTS);
+    MIME = {
+      pdf: "application/pdf",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      xlsm: "application/vnd.ms-excel.sheet.macroenabled.12",
+      xlsb: "application/vnd.ms-excel.sheet.binary.macroenabled.12",
+      xls: "application/vnd.ms-excel",
+      et: "application/vnd.ms-excel",
+      odt: "application/vnd.oasis.opendocument.text",
+      ods: "application/vnd.oasis.opendocument.spreadsheet",
+      numbers: "application/vnd.apple.numbers",
+      csv: "text/csv",
+      html: "text/html",
+      htm: "text/html",
+      xml: "application/xml"
+    };
+  }
+});
+
 // cypher-executor/src/lib/studio-scope.ts
 function scopeDataflowReport(report, scope) {
   if (!report.checked) return report;
@@ -45814,8 +46187,11 @@ function snapToSource(value, source) {
   if (v.length < 2 || v.length > MAX_VALUE_CHARS) return null;
   const s = Array.from(source.slice(0, MAX_SOURCE_CHARS));
   const limit = snapLimit(v.length);
-  const startOk = (i) => i === 0 || PUNCT.test(s[i - 1]) || LABEL_BEFORE.test(s.slice(Math.max(0, i - 3), i).join(""));
-  const endOk = (j) => j >= s.length || PUNCT.test(s[j]) || LABEL_AFTER.test(s.slice(j, j + 3).join(""));
+  const aw = (c) => c !== void 0 && ASCII_WORD.test(c);
+  const cutLeft = (i) => aw(s[i - 1]) && aw(s[i]);
+  const cutRight = (j) => aw(s[j - 1]) && (aw(s[j]) || s[j] !== void 0 && JOINER.test(s[j]) && aw(s[j + 1]));
+  const startOk = (i) => !cutLeft(i) && (i === 0 || PUNCT.test(s[i - 1]) || LABEL_BEFORE.test(s.slice(Math.max(0, i - 3), i).join("")));
+  const endOk = (j) => !cutRight(j) && (j >= s.length || PUNCT.test(s[j]) || LABEL_AFTER.test(s.slice(j, j + 3).join("")));
   let best = null;
   for (let len = Math.max(2, v.length - limit); len <= v.length + limit; len++) {
     for (let i = 0; i + len <= s.length; i++) {
@@ -45831,6 +46207,34 @@ function snapToSource(value, source) {
   if (!best || best.d >= v.length) return null;
   return s.slice(best.i, best.j).join("");
 }
+function isFragmentValue(v, source) {
+  const chars = Array.from(v);
+  let from = 0;
+  let sawComplete = false;
+  for (let i = source.indexOf(v, from); i >= 0; i = source.indexOf(v, from)) {
+    from = i + 1;
+    const left = source[i - 1];
+    const right = source[i + v.length];
+    const right2 = source[i + v.length + 1];
+    if (chars.length <= 1) {
+      const embedded = left !== void 0 && !PUNCT.test(left) && right !== void 0 && !PUNCT.test(right);
+      if (!embedded) {
+        sawComplete = true;
+        break;
+      }
+      continue;
+    }
+    const first = chars[0];
+    const last = chars[chars.length - 1];
+    const cutLeft = left !== void 0 && ASCII_WORD.test(first) && ASCII_WORD.test(left);
+    const cutRight = right !== void 0 && ASCII_WORD.test(last) && (ASCII_WORD.test(right) || JOINER.test(right) && right2 !== void 0 && ASCII_WORD.test(right2));
+    if (!cutLeft && !cutRight) {
+      sawComplete = true;
+      break;
+    }
+  }
+  return !sawComplete;
+}
 function trailingPunct(tail) {
   const m = /^[！？!?…]+/.exec(tail)?.[0] ?? "";
   return tail.slice(m.length) === "\u3002" ? `${m}\u3002` : m;
@@ -45841,10 +46245,11 @@ function groundArgs(schema, args, sources) {
   const snapped = [];
   const ungrounded = [];
   const srcs = sources.filter((s) => typeof s === "string" && s.length > 0);
-  const one = (v) => {
+  const one = (v, frag = true) => {
     for (const s of srcs) {
       const i = s.indexOf(v);
       if (i < 0) continue;
+      if (frag && isFragmentValue(v, s)) continue;
       const ext = trailingPunct(s.slice(i + v.length));
       return ext ? { value: v + ext, snapped: v + ext } : { value: v };
     }
@@ -45867,7 +46272,7 @@ function groundArgs(schema, args, sources) {
       let miss = false;
       out[k] = v.map((e, i) => {
         if (typeof e !== "string") return e;
-        const r = one(e);
+        const r = one(e, false);
         if (r.snapped !== void 0) snapped.push({ name: `${k}[${i}]`, from: e, to: r.value });
         if (r.miss) miss = true;
         return r.value;
@@ -45876,6 +46281,10 @@ function groundArgs(schema, args, sources) {
     }
   }
   return { args: out, snapped, ungrounded };
+}
+function adjacentBackward(t, body2) {
+  const n = body2.replace(".", "\\.");
+  return new RegExp(`(\u5F80\u524D|\u5411\u524D|\u63D0\u524D|\u5012\u9000|\u524D\u63A8|\u6E1B|\u6263|\u5C11)\\s*${n}|${n}\\s*(\u5929|\u65E5|\u9031|\u5468|\u500B\u6708|\u6708|\u5E74|\u5C0F\u6642|\u5206\u9418|\u5206|\u79D2)?\\s*(\u4E4B\u524D|\u4EE5\u524D|\u524D)`).test(t);
 }
 function ungroundedNumbers(schema, args, sources) {
   const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
@@ -45887,8 +46296,19 @@ function ungroundedNumbers(schema, args, sources) {
     if ((p.type === "number" || p.type === "integer") && typeof v === "number") {
       const lit = String(v);
       const body2 = lit.startsWith("-") ? lit.slice(1) : lit;
-      const found = texts.some((t) => new RegExp(`(^|[^0-9.])${body2.replace(".", "\\.")}(?![0-9]|\\.[0-9])`).test(t));
-      if (!found) out.push(k);
+      const numRe = new RegExp(`(^|[^0-9.])${body2.replace(".", "\\.")}(?![0-9]|\\.[0-9])`);
+      const hits = texts.filter((t) => numRe.test(t));
+      if (hits.length === 0) {
+        out.push(k);
+        continue;
+      }
+      const back = (t) => BACKWARD_CUE.test(t);
+      if (lit.startsWith("-")) {
+        const explicitMinus = hits.some((t) => new RegExp(`-\\s*${body2.replace(".", "\\.")}`).test(t));
+        if (!explicitMinus && !hits.some(back)) out.push(k);
+      } else if (typeof p.description === "string" && /負/.test(p.description) && hits.some((t) => adjacentBackward(t, body2))) {
+        out.push(k);
+      }
     }
   }
   return out;
@@ -45909,14 +46329,39 @@ function placeholderArgs(schema, args, toolText = "") {
   }
   return out;
 }
-var PUNCT, LABEL_BEFORE, LABEL_AFTER, MAX_VALUE_CHARS, MAX_SOURCE_CHARS, PLACEHOLDER_RE3;
+function swappedDirections(schema, args, sources) {
+  const props = schema.properties && typeof schema.properties === "object" ? schema.properties : {};
+  const enumKeys = Object.keys(props).filter((k) => Array.isArray(props[k].enum) && props[k].enum.length >= 2);
+  const fromK = enumKeys.find((k) => /^(from|src|source|origin)/i.test(k));
+  const toK = enumKeys.find((k) => /^(to|dst|dest|destination|target)/i.test(k));
+  if (!fromK || !toK || fromK === toK) return [];
+  if (JSON.stringify(props[fromK].enum) !== JSON.stringify(props[toK].enum)) return [];
+  const fv = args[fromK], tv = args[toK];
+  if (fv === void 0 || tv === void 0 || String(fv) === String(tv)) return [];
+  const pos = (t, p, v) => {
+    const terms = [String(v), ...p["x-aliases"]?.[String(v)] ?? []].filter((x) => x !== "");
+    const lower = t.toLowerCase();
+    const idx = terms.map((x) => lower.indexOf(x.toLowerCase())).filter((i) => i >= 0);
+    return idx.length ? Math.min(...idx) : -1;
+  };
+  for (const t of sources) {
+    const pf = pos(t, props[fromK], fv);
+    const pt = pos(t, props[toK], tv);
+    if (pf >= 0 && pt >= 0) return pt < pf ? [fromK, toK] : [];
+  }
+  return [];
+}
+var PUNCT, LABEL_BEFORE, LABEL_AFTER, ASCII_WORD, JOINER, MAX_VALUE_CHARS, MAX_SOURCE_CHARS, BACKWARD_CUE, PLACEHOLDER_RE3;
 var init_ground = __esm({
   "shared/training-wheels/ground.ts"() {
     PUNCT = /[\s，,。.；;：:、！!？?「」『』"“”'‘’（）()【】\[\]<>《》\-—~～…]/;
     LABEL_BEFORE = /(標題|主旨|題目|名稱|內文|內容|信件|文字|叫做|叫|為|是|寫|說|：|:)$/;
     LABEL_AFTER = /^(標題|主旨|題目|名稱|內文|內容|信件|文字|然後|並且|並|再|給|寄|傳|到|，|,|。)/;
+    ASCII_WORD = /[A-Za-z0-9]/;
+    JOINER = /[-:./_]/;
     MAX_VALUE_CHARS = 200;
     MAX_SOURCE_CHARS = 2e3;
+    BACKWARD_CUE = /往前|向前|提前|之前|以前|前推|倒退|倒數|退回|回推|減|扣|少|負|早於|[天日週周月年時鐘]前|ago|before|minus|back/i;
     PLACEHOLDER_RE3 = /^(某|這|那|哪|任何|任一|隨便|其中|其他|別的|另一|一個|一位|一些|某些|某個|某位|我的|他的|她的|它的|對方|該|此)(個|位|些|筆|張|間|家|人|件|項|款)?(客戶|員工|同事|人|料號|發票|單|號碼|名稱|檔案|服務|會議室|東西|資料|事|項目)?$|^(unknown|n\/a|na|none|null|undefined|tbd|todo|xxx+|placeholder|待定|未知|不明|不詳|無|沒有|略|同上)$|^[<{\[(（【「].*[>}\])）】」]$/i;
   }
 });
@@ -45995,30 +46440,72 @@ function applyToolMap(map, args) {
   }
   return out;
 }
-function propLine(name, p, required) {
+function propLine(name, p, required, lang = "zh") {
+  if (lang === "en") {
+    const kind2 = Array.isArray(p.enum) && p.enum.length > 0 ? `one of ${p.enum.map(String).join("/")}` : p.type ?? "any";
+    const d = p.description_en ?? p.description;
+    const desc2 = typeof d === "string" && d.trim() ? `: ${d.trim().slice(0, 50)}` : "";
+    return `${name}(${kind2}${required ? ", required" : ""})${desc2}`;
+  }
   const kind = Array.isArray(p.enum) && p.enum.length > 0 ? `\u9650${p.enum.map(String).join("/")}` : p.type ?? "\u4EFB\u610F";
   const desc = typeof p.description === "string" && p.description.trim() ? `\uFF1A${p.description.trim().slice(0, 50)}` : "";
   return `${name}(${kind}${required ? ",\u5FC5\u586B" : ""})${desc}`;
 }
-function toolCatalogText(tools) {
+function toolCatalogText(tools, lang = "zh") {
   return tools.map((t) => {
     const props = propsOf(t.input_schema);
     const req = new Set(requiredOf(t.input_schema));
+    if (lang === "en") {
+      const params2 = Object.keys(props).map((k) => propLine(k, props[k], req.has(k), "en")).join("; ") || "(no parameters)";
+      const desc2 = (t.description_en ?? t.description).replace(/\s+/g, " ").trim().slice(0, MAX_DESC_CHARS);
+      return `- id ${t.id} | ${t.app_name_en ?? t.app_name} | ${desc2} | params: ${params2}`;
+    }
     const params = Object.keys(props).map((k) => propLine(k, props[k], req.has(k))).join("\uFF1B") || "\uFF08\u4E0D\u9700\u8981\u53C3\u6578\uFF09";
     const desc = t.description.replace(/\s+/g, " ").trim().slice(0, MAX_DESC_CHARS);
     return `- \u4EE3\u865F ${t.id}\uFF5C${t.app_name}\uFF5C${desc}\uFF5C\u53C3\u6578\uFF1A${params}`;
   }).join("\n");
 }
-function buildRouterPrompt(question, history, tools) {
+function conversationText(question, history, lang = "zh") {
+  if (lang === "en") {
+    const hist2 = history.length ? `
+
+== Earlier conversation ==
+${history.slice(-4).map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.content.slice(0, 300)}`).join("\n")}` : "";
+    return `${hist2}
+
+== What the user said this time ==
+${question.trim()}`;
+  }
   const hist = history.length ? `
 
 \uFF1D\uFF1D \u5148\u524D\u7684\u5C0D\u8A71 \uFF1D\uFF1D
 ${history.slice(-4).map((t) => `${t.role === "user" ? "\u54E1\u5DE5" : "\u5C0F\u5E6B\u624B"}\uFF1A${t.content.slice(0, 300)}`).join("\n")}` : "";
-  return `\uFF1D\uFF1D \u53EF\u7528\u5DE5\u5177 \uFF1D\uFF1D
-${toolCatalogText(tools)}${hist}
+  return `${hist}
 
 \uFF1D\uFF1D \u54E1\u5DE5\u9019\u6B21\u8AAA\u7684\u8A71 \uFF1D\uFF1D
 ${question.trim()}`;
+}
+function buildRoutePrompt(question, history, tools, lang = "zh") {
+  if (lang === "en") {
+    const lines2 = tools.map((t) => `- ${t.id} | ${t.app_name_en ?? t.app_name} | ${(t.description_en ?? t.description).replace(/\s+/g, " ").trim().slice(0, 80)}`).join("\n");
+    return `== Available tools ==
+${lines2}${conversationText(question, history, "en")}`;
+  }
+  const lines = tools.map((t) => `- ${t.id}\uFF5C${t.app_name}\uFF5C${t.description.replace(/\s+/g, " ").trim().slice(0, 80)}`).join("\n");
+  return `\uFF1D\uFF1D \u53EF\u7528\u5DE5\u5177 \uFF1D\uFF1D
+${lines}${conversationText(question, history)}`;
+}
+function buildArgsPrompt(question, history, tool, lang = "zh") {
+  if (lang === "en") return `== This tool ==
+${toolCatalogText([tool], "en")}${conversationText(question, history, "en")}`;
+  return `\uFF1D\uFF1D \u9019\u652F\u5DE5\u5177 \uFF1D\uFF1D
+${toolCatalogText([tool])}${conversationText(question, history)}`;
+}
+function buildRouterPrompt(question, history, tools, lang = "zh") {
+  if (lang === "en") return `== Available tools ==
+${toolCatalogText(tools, "en")}${conversationText(question, history, "en")}`;
+  return `\uFF1D\uFF1D \u53EF\u7528\u5DE5\u5177 \uFF1D\uFF1D
+${toolCatalogText(tools)}${conversationText(question, history)}`;
 }
 function firstJsonObject(text) {
   const s = text.replace(/```(?:json)?/gi, "");
@@ -46105,7 +46592,7 @@ function fallbackAnswer(tool, ok, text) {
   return ok ? `\u5DF2\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u3002\u7D50\u679C\uFF1A
 ${text}` : `\u57F7\u884C${tool.app_name}\u300C${tool.name}\u300D\u6C92\u6709\u6210\u529F\uFF1A${text}`;
 }
-var MAX_DESC_CHARS, ROUTER_SYSTEM, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
+var MAX_DESC_CHARS, ROUTER_SYSTEM, ROUTER_SYSTEM_EN, ROUTE_SYSTEM_EN, ARGS_SYSTEM_EN, ROUTE_SYSTEM, ARGS_SYSTEM, MAX_RESULT_CHARS, SUMMARY_SYSTEM;
 var init_tools = __esm({
   "shared/training-wheels/tools.ts"() {
     init_ground();
@@ -46119,6 +46606,42 @@ var init_tools = __esm({
       "4. \u53C3\u6578\u53EA\u586B\u54E1\u5DE5\u8A71\u88E1\u660E\u78BA\u8AAA\u4E86\u7684\u503C\uFF1B\u6C92\u8AAA\u7684\u4E0D\u8981\u7DE8\uFF0C\u7559\u7A7A\u4E0D\u586B\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\uFF09\u3002\u54E1\u5DE5\u660E\u78BA\u8981\u505A\u67D0\u4E00\u985E\u4E8B\u3001\u53EA\u662F\u9084\u6C92\u7D66\u8CC7\u6599\u6642\uFF0C\u4ECD\u6311\u90A3\u500B\u5DE5\u5177\u3001args \u7559\u7A7A\uFF08\u4F8B\u5982\u300C\u5E6B\u6211\u67E5\u7279\u4F11\u300D\u2192 \u6311\u67E5\u7279\u4F11\u7684\u5DE5\u5177\uFF0Cargs \u70BA {}\uFF09\uFF1B\u9019\u8DDF\u7B2C 3 \u9EDE\u4E0D\u885D\u7A81\u2014\u2014\u7B2C 3 \u9EDE\u662F\u300C\u5206\u4E0D\u51FA\u662F\u54EA\u500B\u5DE5\u5177\u300D\u3002",
       "5. \u54E1\u5DE5\u53EA\u8AAA\u4E86\u8981\u505A\u54EA\u4E00\u985E\u4E8B\u3001\u5B8C\u5168\u6C92\u7D66\u8CC7\u6599\uFF08\u4F8B\uFF1A\u300C\u6211\u60F3\u8ACB\u5047\u300D\u300C\u5E6B\u6211\u67E5\u5EAB\u5B58\u300D\u300C\u6211\u8981\u8A02\u6703\u8B70\u5BA4\u300D\u300C\u5BC4\u4E00\u5C01\u4FE1\u300D\uFF09\u21D2 \u4E00\u5B9A\u8981\u6311\u5C0D\u61C9\u7684\u5DE5\u5177\u3001args \u586B {}\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\u88DC\u8CC7\u6599\uFF09\uFF0C\u4E0D\u53EF\u4EE5\u56DE null\u3002\u56DE null \u53EA\u7528\u5728\uFF1A\u554F\u77E5\u8B58\u3001\u9592\u804A\u3001\u6216\u6E05\u55AE\u88E1\u771F\u7684\u6C92\u6709\u4EFB\u4F55\u5DE5\u5177\u505A\u5F97\u5230\u3002",
       '6. \u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF0C\u683C\u5F0F {"tool":"<\u4EE3\u865F>","args":{"<\u53C3\u6578\u540D>":"<\u503C>"}} \u6216 {"tool":null}\uFF0C\u4E0D\u8981\u4EFB\u4F55\u5176\u4ED6\u6587\u5B57\u3002'
+    ].join("\n");
+    ROUTER_SYSTEM_EN = [
+      'You are the task router of a company assistant. The user says in one sentence what they want done. Pick exactly ONE best tool from "Available tools" and fill its parameters from what the user said.',
+      "Rules:",
+      "1. Only pick an id that is in the list; only use parameter names from the list. Never invent tools or parameters.",
+      '2. If the user is asking for knowledge (what is, why, how to, what is the policy), chatting, or has not asked you to do anything, pick no tool: {"tool":null}.',
+      '3. If you cannot tell which tool, or the same words fit several tools, do not guess: {"tool":null}.',
+      '4. Fill only values the user explicitly said; never make values up, leave them out (the system will ask the user). If the user clearly wants a kind of action but has not given data yet, still pick that tool with empty args (e.g. "check my leave" -> the leave tool, args {}); this does not conflict with rule 3, which is about not knowing which tool.',
+      '5. If the user only named the kind of action and gave no data at all (e.g. "I want to take leave", "check stock", "book a room", "send an email"), you MUST pick the matching tool with args {}; do not answer null. null is only for knowledge questions, chat, or when no tool in the list can do it.',
+      '6. Output exactly one JSON object, {"tool":"<id>","args":{"<name>":"<value>"}} or {"tool":null}, and no other text.'
+    ].join("\n");
+    ROUTE_SYSTEM_EN = [
+      'You are the task router of a company assistant. The user says in one sentence what they want done; pick exactly ONE best tool id from "Available tools". This step only picks the id, no parameters.',
+      "1. Only pick an id in the list; never invent one.",
+      '2. If the user asks for knowledge (what is, why, what is the policy), chats, or asks for nothing to be done, answer {"tool":null}.',
+      '3. If you cannot tell which one, or no tool in the list can do it, answer {"tool":null}; do not guess.',
+      '4. If the user only named the kind of action and has not given data yet (e.g. "I want to take leave", "send an email"), still pick the matching tool.',
+      '5. Output only {"tool":"<id>"} or {"tool":null}, no other text.'
+    ].join("\n");
+    ARGS_SYSTEM_EN = [
+      "The user wants to use the tool below. Fill the parameters with data the user explicitly said: copy strings exactly as the user wrote them, write numbers as stated.",
+      "Do not make up or fill parameters the user did not state (the system will ask the user). Use only parameter names from the list.",
+      'Output only {"tool":"<id>","args":{"<name>":"<value>"}}, no other text.'
+    ].join("\n");
+    ROUTE_SYSTEM = [
+      "\u4F60\u662F\u516C\u53F8\u5C0F\u5E6B\u624B\u7684\u300C\u5DE5\u4F5C\u5206\u6D3E\u54E1\u300D\u3002\u54E1\u5DE5\u7528\u4E00\u53E5\u8A71\u8AAA\u8981\u505A\u4EC0\u9EBC\uFF0C\u4F60\u5F9E\u300C\u53EF\u7528\u5DE5\u5177\u300D\u6311\u51FA**\u4E00\u500B**\u6700\u5C0D\u7684\u4EE3\u865F\u3002\u9019\u4E00\u6B65\u53EA\u6311\u4EE3\u865F\uFF0C\u4E0D\u586B\u53C3\u6578\u3002",
+      "1. \u53EA\u80FD\u6311\u6E05\u55AE\u88E1\u6709\u7684\u4EE3\u865F\uFF0C\u4E0D\u53EF\u4EE5\u767C\u660E\u3002",
+      '2. \u54E1\u5DE5\u662F\u5728\u554F\u77E5\u8B58\uFF08\u4EC0\u9EBC\u662F\u3001\u70BA\u4EC0\u9EBC\u3001\u898F\u5B9A\u662F\u4EC0\u9EBC\uFF09\u3001\u9592\u804A\u3001\u6216\u8A71\u88E1\u6C92\u6709\u8981\u4F60\u505A\u7684\u4E8B\uFF0C\u56DE {"tool":null}\u3002',
+      '3. \u5206\u4E0D\u51FA\u662F\u54EA\u4E00\u500B\u3001\u6216\u6E05\u55AE\u88E1\u6C92\u6709\u505A\u5F97\u5230\u7684\u5DE5\u5177\uFF0C\u56DE {"tool":null}\uFF0C\u4E0D\u8981\u731C\u3002',
+      "4. \u54E1\u5DE5\u53EA\u8AAA\u4E86\u8981\u505A\u54EA\u4E00\u985E\u4E8B\u3001\u9084\u6C92\u7D66\u8CC7\u6599\uFF08\u4F8B\uFF1A\u300C\u6211\u60F3\u8ACB\u5047\u300D\u300C\u5BC4\u4E00\u5C01\u4FE1\u300D\uFF09\u21D2 \u4ECD\u8981\u6311\u5C0D\u61C9\u7684\u5DE5\u5177\u3002",
+      '5. \u53EA\u8F38\u51FA {"tool":"<\u4EE3\u865F>"} \u6216 {"tool":null}\uFF0C\u4E0D\u8981\u5176\u4ED6\u6587\u5B57\u3002'
+    ].join("\n");
+    ARGS_SYSTEM = [
+      "\u54E1\u5DE5\u8981\u7528\u4E0B\u9762\u9019\u652F\u5DE5\u5177\u3002\u628A\u54E1\u5DE5\u8A71\u88E1\u300C\u660E\u78BA\u8AAA\u4E86\u300D\u7684\u8CC7\u6599\u586B\u9032\u53C3\u6578\uFF1A\u5B57\u4E32\u7167\u539F\u8A71\u6284\u3001\u6578\u5B57\u7167\u539F\u8A71\u5BEB\u3002",
+      "\u6C92\u8AAA\u7684\u53C3\u6578\u4E0D\u8981\u7DE8\u3001\u4E0D\u8981\u586B\uFF08\u7CFB\u7D71\u6703\u518D\u554F\u54E1\u5DE5\uFF09\u3002\u53EA\u80FD\u7528\u6E05\u55AE\u88E1\u7684\u53C3\u6578\u540D\u3002",
+      '\u53EA\u8F38\u51FA {"tool":"<\u4EE3\u865F>","args":{"<\u53C3\u6578\u540D>":"<\u503C>"}}\uFF0C\u4E0D\u8981\u5176\u4ED6\u6587\u5B57\u3002'
     ].join("\n");
     MAX_RESULT_CHARS = 3e3;
     SUMMARY_SYSTEM = [
@@ -46306,7 +46829,7 @@ function valueSchema(p) {
       return {};
   }
 }
-function routerSchema(tools) {
+function routerSchema(tools, opts = {}) {
   const none = {
     type: "object",
     properties: { tool: { type: "null" } },
@@ -46327,9 +46850,9 @@ function routerSchema(tools) {
       additionalProperties: false
     };
   });
-  return { anyOf: [none, ...calls] };
+  return { anyOf: opts.callOnly ? calls : [none, ...calls] };
 }
-function flatRouterSchema(tools) {
+function flatRouterSchema(tools, opts = {}) {
   const argProps = {};
   for (const t of tools) {
     for (const [k, p] of Object.entries(propsOf(t.input_schema))) {
@@ -46341,18 +46864,18 @@ function flatRouterSchema(tools) {
   return {
     type: "object",
     properties: {
-      tool: { type: ["string", "null"], enum: [...tools.map((t) => t.id), null] },
+      tool: opts.callOnly ? { type: "string", enum: tools.map((t) => t.id) } : { type: ["string", "null"], enum: [...tools.map((t) => t.id), null] },
       args: { type: "object", properties: argProps, additionalProperties: false }
     },
     required: ["tool", "args"],
     additionalProperties: false
   };
 }
-function routerGbnf(tools) {
+function routerGbnf(tools, opts = {}) {
   const q = (s) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
   const lines = [];
-  const alts = ["none"];
-  lines.push(`none ::= ${q('{"tool":null}')}`);
+  const alts = opts.callOnly ? [] : ["none"];
+  if (!opts.callOnly) lines.push(`none ::= ${q('{"tool":null}')}`);
   tools.forEach((t, i) => {
     const names = Object.keys(propsOf(t.input_schema)).filter((k) => !k.startsWith("_"));
     const key = names.length ? `(${names.map((n) => q(`"${n}"`)).join(" | ")})` : null;
@@ -46372,19 +46895,50 @@ function routerGbnf(tools) {
   );
   return lines.join("\n");
 }
-function lockedRequestFields(tools, cfg = {}) {
+function lockedRequestFields(tools, cfg = {}, opts = {}) {
   const target = cfg.target ?? "workers-ai";
   if (cfg.enabled === false) return target === "gbnf" ? {} : { response_format: { type: "json_object" } };
   if (target === "workers-ai") return { response_format: { type: "json_object" } };
-  const schema = routerSchema(tools);
-  if (target === "gbnf") return { grammar: routerGbnf(tools) };
+  const schema = routerSchema(tools, opts);
+  if (target === "gbnf") return { grammar: routerGbnf(tools, opts) };
   if (target === "llama-server") return { response_format: { type: "json_schema", json_schema: { name: "router", strict: true, schema } } };
-  if (target === "workers-ai-schema") return { response_format: { type: "json_schema", json_schema: flatRouterSchema(tools) } };
+  if (target === "workers-ai-schema") return { response_format: { type: "json_schema", json_schema: flatRouterSchema(tools, opts) } };
   return { response_format: { type: "json_object" } };
 }
 var init_format = __esm({
   "shared/training-wheels/format.ts"() {
     init_tools();
+  }
+});
+
+// shared/training-wheels/intent.ts
+function relevance(t, question, history) {
+  const e = toolEntry(t);
+  const prev = history.filter((x) => x.role === "user").slice(-3).map((x) => x.content).join(" ");
+  return scoreEntry(e, question, queryTerms(question)) + (prev ? 0.4 * scoreEntry(e, prev, queryTerms(prev)) : 0);
+}
+function checkIntent(tool, tools, question, history = []) {
+  if (!tool.read_only) return { mismatch: false };
+  const q = userPart(question);
+  if (WRITE_CUE.test(q) && !READ_CUE.test(q)) {
+    return { mismatch: true, reason: "\u4F60\u7684\u8A71\u662F\u8981\u6539\u52D5\u8CC7\u6599\uFF0C\u4F46\u6211\u6311\u5230\u7684\u662F\u53EA\u6703\u67E5\u8A62\u7684\u5DE5\u5177" };
+  }
+  const mine = relevance(tool, q, history);
+  if (mine <= 0) {
+    const best = tools.reduce((m, t) => Math.max(m, relevance(t, q, history)), 0);
+    if (best > 0) return { mismatch: true, reason: "\u9019\u652F\u5DE5\u5177\u548C\u4F60\u8AAA\u7684\u8A71\u5C0D\u4E0D\u4E0A" };
+  }
+  return { mismatch: false };
+}
+var TASK_SUFFIX, userPart, WRITE_CUE, READ_CUE;
+var init_intent = __esm({
+  "shared/training-wheels/intent.ts"() {
+    init_pick();
+    init_intent_match();
+    TASK_SUFFIX = /\n\n(?:（已經做完的步驟：|\(Steps already done:)/;
+    userPart = (q) => q.split(TASK_SUFFIX)[0];
+    WRITE_CUE = /改成|改為|改掉|修改|更改|更新|變更|新增|增加|加入|加上|建立|創建|刪除|刪掉|移除|取消|送出|申請|請假|寄出|寄給|寄一封|寄信|發信|傳送|傳給|預約|預訂|訂位|核准|批准|簽核|調整|重啟|重新啟動|提醒我|記下|記錄|登記|填寫|填入|設定為|設為|create|update|delete|remove|add |send|book|approve|restart|change/i;
+    READ_CUE = /查|看看|看一下|看有沒有|列出|列一下|有哪些|多少|幾天|幾個|幾筆|幾點|是什麼|是誰|算一下|算出|換算|等於|顯示|找出|搜尋|空檔|剩多少|還有|check|list|show|lookup|how many|what is/i;
   }
 });
 
@@ -46424,22 +46978,58 @@ async function runTurn(ports, input, config = {}) {
   }
   const cand = ids(candidates);
   if (candidates.length === 0) return { kind: "pass", reason: "\u6C92\u6709\u53EF\u7528\u5DE5\u5177", cause: "no_candidates", candidates: cand };
-  const fields = lockedRequestFields(candidates, config.lock);
   const locked = config.lock?.enabled !== false;
-  const ask = (f, lk) => ports.model({
-    system: ROUTER_SYSTEM,
-    prompt: buildRouterPrompt(input.question, input.history, candidates),
-    maxTokens: 300,
-    temperature: 0,
-    fields: f,
-    locked: lk
-  });
-  let r = await ask(fields, locked);
-  if (locked && r.ok && !isObj3(firstJsonObject(r.text))) {
-    const plain = lockedRequestFields(candidates, { ...config.lock, enabled: false });
-    if (JSON.stringify(plain) !== JSON.stringify(fields)) {
-      const retry = await ask(plain, false);
+  const twoStage = config.route === "two-stage";
+  const lang = config.promptLang === "en" ? "en" : "zh";
+  let r;
+  if (twoStage) {
+    const r1 = await ports.model({
+      system: lang === "en" ? ROUTE_SYSTEM_EN : ROUTE_SYSTEM,
+      prompt: buildRoutePrompt(input.question, input.history, candidates, lang),
+      maxTokens: 40,
+      temperature: 0,
+      fields: lockedRequestFields(candidates, { ...config.lock, enabled: false }),
+      locked: false
+    });
+    if (!r1.ok) return { kind: "pass", reason: `\u6A21\u578B\u6C92\u6709\u56DE\u61C9\uFF1A${r1.error.slice(0, 120)}`, cause: "model_failed", modelFailed: true, candidates: cand };
+    const pick1 = parseRouterOutput(r1.text, candidates);
+    if (pick1.kind === "none") return { kind: "pass", reason: pick1.reason, cause: pick1.cause, model: r1.model, candidates: cand };
+    const one = [pick1.tool];
+    const ask2 = (f, lk) => ports.model({
+      system: lang === "en" ? ARGS_SYSTEM_EN : ARGS_SYSTEM,
+      prompt: buildArgsPrompt(input.question, input.history, pick1.tool, lang),
+      maxTokens: 300,
+      temperature: 0,
+      fields: f,
+      locked: lk
+    });
+    r = await ask2(lockedRequestFields(one, config.lock, { callOnly: true }), locked);
+    if (locked && r.ok && !isObj3(firstJsonObject(r.text))) {
+      const retry = await ask2(lockedRequestFields(one, { ...config.lock, enabled: false }), false);
       if (retry.ok) r = retry;
+    }
+    if (r.ok && !isObj3(firstJsonObject(r.text))) r = { ok: true, text: JSON.stringify({ tool: pick1.tool.id, args: {} }), model: r.model };
+    else if (r.ok) {
+      const j = firstJsonObject(r.text);
+      if (j.tool !== pick1.tool.id) r = { ok: true, text: JSON.stringify({ tool: pick1.tool.id, args: isObj3(j.args) ? j.args : {} }), model: r.model };
+    }
+  } else {
+    const fields = lockedRequestFields(candidates, config.lock);
+    const ask = (f, lk) => ports.model({
+      system: lang === "en" ? ROUTER_SYSTEM_EN : ROUTER_SYSTEM,
+      prompt: buildRouterPrompt(input.question, input.history, candidates, lang),
+      maxTokens: 300,
+      temperature: 0,
+      fields: f,
+      locked: lk
+    });
+    r = await ask(fields, locked);
+    if (locked && r.ok && !isObj3(firstJsonObject(r.text))) {
+      const plain = lockedRequestFields(candidates, { ...config.lock, enabled: false });
+      if (JSON.stringify(plain) !== JSON.stringify(fields)) {
+        const retry = await ask(plain, false);
+        if (retry.ok) r = retry;
+      }
     }
   }
   if (!r.ok) return { kind: "pass", reason: `\u6A21\u578B\u6C92\u6709\u56DE\u61C9\uFF1A${r.error.slice(0, 120)}`, cause: "model_failed", modelFailed: true, candidates: cand };
@@ -46452,6 +47042,16 @@ async function runTurn(ports, input, config = {}) {
   if (decision.kind === "none") return { kind: "pass", reason: decision.reason, cause: decision.cause, model: r.model, candidates: cand };
   const { tool, args, ungrounded } = decision;
   const meta = { model: r.model, candidates: cand };
+  const intent = checkIntent(tool, input.tools, input.question, input.history);
+  if (intent.mismatch) {
+    return {
+      kind: "ungrounded",
+      tool,
+      names: ["\u5DE5\u5177"],
+      ...meta,
+      answer: `${intent.reason}\uFF08\u6211\u6311\u5230\u7684\u662F${tool.app_name}\u300C${tool.name}\u300D\uFF1A${tool.description.replace(/\s+/g, " ").trim().slice(0, 40)}\uFF09\u3002\u6211\u4E0D\u6562\u76F4\u63A5\u57F7\u884C\uFF0C\u9019\u6B21\u5148\u6C92\u6709\u52D5\u624B\u3002\u8ACB\u63DB\u500B\u8AAA\u6CD5\uFF0C\u6216\u76F4\u63A5\u544A\u8A34\u6211\u4F60\u8981\u7528\u54EA\u500B\u529F\u80FD\u3002`
+    };
+  }
   const holders = placeholderArgs(tool.input_schema, args, toolSelfText(tool));
   const given = Object.fromEntries(Object.entries(args).filter(([k]) => !holders.includes(k)));
   const c = coerceArgs(tool.input_schema, given);
@@ -46473,7 +47073,8 @@ async function runTurn(ports, input, config = {}) {
   }
   const policy = config.groundPolicy ?? "ask";
   const badNums = ungroundedNumbers(tool.input_schema, c.args, sources);
-  const ungroundedAll = [...ungrounded, ...badNums];
+  const swapped = swappedDirections(tool.input_schema, c.args, sources);
+  const ungroundedAll = [.../* @__PURE__ */ new Set([...ungrounded, ...badNums, ...swapped])];
   if (policy === "ask" && ungroundedAll.length > 0) {
     return {
       kind: "ungrounded",
@@ -46497,9 +47098,10 @@ var init_engine = __esm({
     init_ground();
     init_pick();
     init_format();
+    init_intent();
     valueKey = (v) => typeof v === "string" || typeof v === "number" || typeof v === "boolean" ? String(v).trim() : "";
     stepSignature = (toolId, args) => `${toolId}:${JSON.stringify(args, Object.keys(args).sort())}`;
-    toolSelfText = (t) => `${t.id} ${t.name} ${t.app_name} ${t.description}`;
+    toolSelfText = (t) => `${t.id} ${t.name} ${t.app_name} ${t.description}${t.description_en ? ` ${t.description_en}` : ""}`;
     ids = (cs) => cs.map((c) => c.id);
   }
 });
@@ -47012,6 +47614,8 @@ async function getRec(env, id) {
   return b?.record ?? null;
 }
 async function idsBy(env, template, field, value) {
+  const idx = INDEXED_FIELDS[template];
+  if (idx?.includes(field)) await ensureFieldIndex(env, template, idx);
   const res = await kFetch4(env, `/records/by-source/${encodeURIComponent(template)}?field=${encodeURIComponent(field)}&value=${encodeURIComponent(value)}`);
   if (!res.ok) {
     releaseBody(res);
@@ -47092,7 +47696,8 @@ function toObjection(r) {
     decided_at: str4(v.decided_at),
     decision_reason: str4(v.decision_reason),
     source_path: str4(v.source_path),
-    machine: str4(v.machine)
+    machine: str4(v.machine),
+    ...v.kind === "comment" ? { kind: "comment", body: str4(v.body), ai_note: str4(v.ai_note) } : {}
   };
 }
 function toVote(r) {
@@ -47159,7 +47764,7 @@ async function writeIndex2(env, library, mutate2) {
   idxCache.delete(library);
 }
 async function loadCardProofs(env, library, pageName, now2 = Date.now()) {
-  const objs = (await listBy(env, T_OBJECTION, "card_key", cardKeyOf(library, pageName))).map(toObjection).filter((o) => o.status !== "withdrawn");
+  const objs = (await listBy(env, T_OBJECTION, "card_key", cardKeyOf(library, pageName))).map(toObjection).filter((o) => o.status !== "withdrawn" && o.kind !== "comment");
   if (objs.length === 0) return [];
   const settings = await getSettings(env, library);
   const votesByObj = /* @__PURE__ */ new Map();
@@ -47237,6 +47842,46 @@ async function createObjection(env, input, now2 = Date.now()) {
   const rec = await getRec(env, id);
   return { kind: "created", objection: toObjection(rec ?? { record_id: id, values: {} }) };
 }
+async function createComment(env, input, now2 = Date.now()) {
+  const iso = new Date(now2).toISOString();
+  const body2 = input.body.trim().slice(0, 2e3);
+  const id = await create(env, T_OBJECTION, {
+    card_key: cardKeyOf(input.library, input.page_name),
+    library: input.library,
+    page_name: input.page_name,
+    paragraph: "",
+    paragraph_id: await shortHash(`comment:${input.actor.id}:${iso}:${body2}`),
+    claim_b: "",
+    source: "",
+    author_id: input.actor.id,
+    author_name: input.actor.name,
+    created_at: iso,
+    status: "pending",
+    card_version: input.card_version,
+    question: "",
+    reason: (input.reason ?? "").slice(0, 200),
+    decided_by: "",
+    decided_at: "",
+    decision_reason: "",
+    source_path: input.source_path,
+    machine: input.machine,
+    kind: "comment",
+    body: body2,
+    ai_note: ""
+  });
+  const rec = await getRec(env, id);
+  return toObjection(rec ?? { record_id: id, values: {} });
+}
+async function setCommentAi(env, id, ai) {
+  await ensureTemplate7(env, T_OBJECTION);
+  await patch(env, id, { paragraph: ai.paragraph, claim_b: ai.suggestion, ai_note: ai.note.slice(0, 600) });
+}
+async function listCardComments(env, library, pageName) {
+  return (await listBy(env, T_OBJECTION, "card_key", cardKeyOf(library, pageName))).map(toObjection).filter((o) => o.kind === "comment" && o.status !== "withdrawn");
+}
+async function listOpenComments(env, library) {
+  return (await listBy(env, T_OBJECTION, "kind", "comment")).map(toObjection).filter((o) => o.library === library && (o.status === "pending" || o.status === "held"));
+}
 async function getTrack(env, voterId) {
   const r = await getByKey(env, T_VOTER, voterId).catch(() => null);
   if (!r) return null;
@@ -47275,6 +47920,12 @@ async function getObjection(env, id) {
   return toObjection({ ...r, values: r.values });
 }
 async function editObjection(env, o, input) {
+  if (o.kind === "comment") {
+    const body2 = input.claim_b.trim().slice(0, 2e3);
+    await ensureTemplate7(env, T_OBJECTION);
+    await patch(env, o.id, { body: body2 });
+    return { ...o, body: body2 };
+  }
   const values = { claim_b: normalizeClaim(input.claim_b) };
   if (typeof input.reason === "string") values.reason = input.reason.slice(0, 200);
   if (typeof input.source === "string") values.source = input.source.trim().slice(0, 500);
@@ -47297,7 +47948,7 @@ async function decide(env, o, by, decision, reason, now2 = Date.now()) {
   const status = decision === "adopt" ? "adopted" : decision === "reject" ? "rejected" : "held";
   await patch(env, o.id, { status, decided_by: `${by.name}\uFF08${by.id}\uFF09`, decided_at: iso, decision_reason: reason.slice(0, 500) });
   let supplementId;
-  if (decision === "adopt") {
+  if (decision === "adopt" && o.paragraph && o.claim_b) {
     supplementId = await create(env, T_SUPP, {
       objection_id: o.id,
       card_key: o.card_key,
@@ -47404,7 +48055,7 @@ async function digestFor(env, library, now2 = Date.now()) {
   const items = [];
   const created = /* @__PURE__ */ new Map();
   for (const key of open) {
-    const objs = (await listBy(env, T_OBJECTION, "card_key", key)).map(toObjection).filter((o) => o.status === "pending" || o.status === "held");
+    const objs = (await listBy(env, T_OBJECTION, "card_key", key)).map(toObjection).filter((o) => (o.status === "pending" || o.status === "held") && o.kind !== "comment");
     const settings = await getSettings(env, library);
     for (const o of objs) {
       const votes = (await listBy(env, T_VOTE, "objection_id", o.id)).map(toVote);
@@ -47421,13 +48072,14 @@ async function digestFor(env, library, now2 = Date.now()) {
 async function recordSignal(env, kind, library, pageName, userId, question, now2 = Date.now()) {
   await create(env, T_SIGNAL, { card_key: cardKeyOf(library, pageName), kind, user_id: userId, question: question.slice(0, 300), created_at: new Date(now2).toISOString() });
 }
-var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS4, ProofreadStoreError, ensured3, str4, idxCache, IDX_TTL_MS;
+var T_OBJECTION, T_VOTE, T_SIGNAL, T_ASSIGN, T_SUPP, T_VOTER, T_INDEX, T_SETTING, T_PROBE, T_PROBE_DAY, SLOTS4, ProofreadStoreError, ensured3, INDEXED_FIELDS, str4, idxCache, IDX_TTL_MS;
 var init_proofread_store = __esm({
   "cypher-executor/src/lib/proofread-store.ts"() {
     "use strict";
     init_kbdb_proxy();
     init_release_body();
     init_tenant();
+    init_field_index_ensure();
     init_proofread();
     T_OBJECTION = "proofread_objection";
     T_VOTE = "proofread_vote";
@@ -47440,7 +48092,7 @@ var init_proofread_store = __esm({
     T_PROBE = "proofread_probe";
     T_PROBE_DAY = "proofread_probe_day";
     SLOTS4 = {
-      [T_OBJECTION]: ["card_key", "library", "page_name", "paragraph", "paragraph_id", "claim_b", "source", "author_id", "author_name", "created_at", "status", "card_version", "question", "reason", "decided_by", "decided_at", "decision_reason", "source_path", "machine"],
+      [T_OBJECTION]: ["card_key", "library", "page_name", "paragraph", "paragraph_id", "claim_b", "source", "author_id", "author_name", "created_at", "status", "card_version", "question", "reason", "decided_by", "decided_at", "decision_reason", "source_path", "machine", "kind", "body", "ai_note"],
       [T_VOTE]: ["objection_id", "voter_id", "voter_name", "choice", "basis", "quote", "channel", "weight", "created_at"],
       [T_SIGNAL]: ["card_key", "kind", "user_id", "question", "created_at"],
       [T_ASSIGN]: ["scope", "library", "owner_id", "owner_name", "active", "assigned_by", "created_at"],
@@ -47460,6 +48112,12 @@ var init_proofread_store = __esm({
       status;
     };
     ensured3 = /* @__PURE__ */ new Set();
+    INDEXED_FIELDS = {
+      [T_OBJECTION]: ["card_key", "kind"],
+      [T_VOTE]: ["objection_id"],
+      [T_ASSIGN]: ["library"],
+      [T_PROBE]: ["objection_id"]
+    };
     str4 = (v) => typeof v === "string" ? v : "";
     idxCache = /* @__PURE__ */ new Map();
     IDX_TTL_MS = 2e4;
@@ -48005,6 +48663,70 @@ var init_form_surface = __esm({
   }
 });
 
+// cypher-executor/src/lib/proofread-comment-ai.ts
+function buildCommentPrompt(cardText, comment) {
+  return `\u3010\u5361\u5168\u6587\u3011
+${cardText.slice(0, 6e3)}
+
+\u3010\u7559\u8A00\u3011
+${comment.slice(0, 2e3)}`;
+}
+function parseOrganized(text, cardText) {
+  let o = null;
+  const m = text.match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      o = JSON.parse(m[0]);
+    } catch {
+      o = null;
+    }
+  }
+  if (!o) return { paragraph: "", suggestion: "", note: NOT_ORGANIZED, ai: false };
+  const str6 = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+  const para = normalizeParagraph(str6(o.paragraph, 2e3));
+  const suggestion = str6(o.suggestion, 1e3);
+  const note = str6(o.note, 600);
+  const flat = cardText.replace(/\s+/g, " ");
+  const found = !!para && !!suggestion && flat.includes(para);
+  return {
+    paragraph: found ? para : "",
+    suggestion: found ? suggestion : "",
+    note: note || (found ? "\u6211\u628A\u5B83\u6574\u7406\u6210\u4E00\u5247\u5EFA\u8B70\u4FEE\u6539\uFF0C\u4EA4\u7D66\u8CA0\u8CAC\u4EBA\u88C1\u6C7A\u3002" : NOT_ORGANIZED),
+    ai: true
+  };
+}
+async function organizeComment(env, tenant2, config, cardText, comment) {
+  if (!config) return { paragraph: "", suggestion: "", note: "\u5DF2\u6536\u5230\u4F60\u7684\u7559\u8A00\uFF0C\u8CA0\u8CAC\u4EBA\u6703\u770B\u5230\u3002\u9019\u53F0\u96F2\u7AEF\u9084\u6C92\u8A2D\u5B9A AI\uFF0C\u6240\u4EE5\u6C92\u6709\u5148\u5E6B\u4F60\u6574\u7406\u6210\u5EFA\u8B70\u3002", ai: false };
+  const r = await runExtractAi(env, tenant2, config, {
+    system: SYSTEM,
+    prompt: buildCommentPrompt(cardText, comment),
+    maxTokens: 700,
+    temperature: 0.1,
+    jsonObject: true,
+    source: "proofread_comment"
+  }).catch(() => null);
+  if (!r || !r.ok) return { paragraph: "", suggestion: "", note: "\u5DF2\u6536\u5230\u4F60\u7684\u7559\u8A00\uFF0C\u8CA0\u8CAC\u4EBA\u6703\u770B\u5230\u3002AI \u9019\u6B21\u6C92\u6709\u56DE\u61C9\uFF0C\u6240\u4EE5\u6C92\u80FD\u5148\u6574\u7406\u6210\u5EFA\u8B70\u3002", ai: false };
+  return parseOrganized(normalizeAiText(r.out).text, cardText);
+}
+var SYSTEM, NOT_ORGANIZED;
+var init_proofread_comment_ai = __esm({
+  "cypher-executor/src/lib/proofread-comment-ai.ts"() {
+    "use strict";
+    init_extract_ai();
+    init_ai_response();
+    init_proofread();
+    SYSTEM = [
+      "\u4F60\u662F\u77E5\u8B58\u5EAB\u7684\u7DE8\u8F2F\u52A9\u7406\u3002\u77E5\u8B58\u5361\u7531 AI \u6574\u7406\u3001\u4EBA\u4E0D\u80FD\u76F4\u63A5\u6539\uFF0C\u53EA\u80FD\u7559\u8A00\u5EFA\u8B70\u3002",
+      "\u4F7F\u7528\u8005\u6703\u7D66\u4F60\u4E00\u5F35\u5361\u7684\u5168\u6587\uFF0C\u548C\u4E00\u5247\u91DD\u5C0D\u9019\u5F35\u5361\u7684\u7559\u8A00\u3002\u8ACB\u5224\u65B7\u7559\u8A00\u60F3\u6539\u7684\u662F\u5361\u88E1\u54EA\u4E00\u6BB5\u3001\u6539\u6210\u4EC0\u9EBC\u3002",
+      '\u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF1A{"paragraph": "...", "suggestion": "...", "note": "..."}\u3002',
+      "paragraph\uFF1A\u5F9E\u5361\u5168\u6587\u9010\u5B57\u8907\u88FD\u7684\u4E00\u53E5\u6216\u4E00\u5C0F\u6BB5\uFF08\u5FC5\u9808\u539F\u6A23\u5B58\u5728\u65BC\u5361\u88E1\uFF0C\u4E0D\u8981\u6539\u5B57\uFF09\uFF1B\u7559\u8A00\u6C92\u6709\u6307\u5230\u5177\u9AD4\u6BB5\u843D\u3001\u6216\u53EA\u662F\u5728\u63D0\u554F\uFF0C\u5C31\u7D66\u7A7A\u5B57\u4E32\u3002",
+      "suggestion\uFF1A\u90A3\u4E00\u6BB5\u61C9\u8A72\u6539\u6210\u7684\u5B8C\u6574\u8AAA\u6CD5\uFF1B\u6C92\u6709\u5177\u9AD4\u4FEE\u6539\u5C31\u7D66\u7A7A\u5B57\u4E32\u3002\u4E0D\u8981\u7DE8\u9020\u7559\u8A00\u88E1\u6C92\u6709\u7684\u4E8B\u5BE6\u3002",
+      "note\uFF1A\u7528\u4E00\u5169\u53E5\u767D\u8A71\u56DE\u8986\u7559\u8A00\u7684\u4EBA\uFF0C\u8AAA\u4F60\u600E\u9EBC\u7406\u89E3\u3001\u6574\u7406\u6210\u4EC0\u9EBC\u5EFA\u8B70\u3001\u63A5\u4E0B\u4F86\u7531\u8CA0\u8CAC\u4EBA\u6C7A\u5B9A\uFF1B\u82E5\u6574\u7406\u4E0D\u51FA\u5177\u9AD4\u4FEE\u6539\uFF0C\u8AAA\u660E\u539F\u56E0\u4E26\u9F13\u52F5\u4ED6\u9078\u53D6\u90A3\u6BB5\u5B57\u518D\u63D0\u3002"
+    ].join("\n");
+    NOT_ORGANIZED = "\u5DF2\u6536\u5230\u4F60\u7684\u7559\u8A00\uFF0C\u8CA0\u8CAC\u4EBA\u6703\u770B\u5230\u3002AI \u9019\u6B21\u6C92\u80FD\u628A\u5B83\u6574\u7406\u6210\u5177\u9AD4\u7684\u4FEE\u6539\u5EFA\u8B70\u3002";
+  }
+});
+
 // cypher-executor/src/routes/portal-proofread.ts
 var portal_proofread_exports = {};
 __export(portal_proofread_exports, {
@@ -48061,6 +48783,8 @@ async function readCard(env, library, pageName) {
 }
 function publicObjection(o, ev, viewerId) {
   return {
+    // 自由留言（#657）：kind／body／ai_note 讓畫面把它畫成一般留言，AI 的話回在同一串
+    ...o.kind === "comment" ? { kind: "comment", body: o.body ?? "", ai_note: o.ai_note ?? "" } : {},
     objection_id: o.id,
     suggestion_reason: o.reason ?? "",
     mine: !!viewerId && o.author_id === viewerId,
@@ -48091,7 +48815,7 @@ function scopeFrom(library, folder, machine) {
   if (machine) return machineScope(machine);
   return library ? libraryScope(library) : null;
 }
-var portalProofreadRouter, notFound3, strField;
+var portalProofreadRouter, notFound3, strField, NO_EVAL;
 var init_portal_proofread = __esm({
   "cypher-executor/src/routes/portal-proofread.ts"() {
     "use strict";
@@ -48101,9 +48825,12 @@ var init_portal_proofread = __esm({
     init_tenant();
     init_proofread();
     init_proofread_store();
+    init_proofread_comment_ai();
+    init_portal();
     portalProofreadRouter = new Hono2();
     notFound3 = (c) => c.json({ error: "\u627E\u4E0D\u5230\u9019\u7B46\u8CC7\u6599" }, 404);
     strField = (b, k, max) => typeof b?.[k] === "string" ? b[k].trim().slice(0, max) : "";
+    NO_EVAL = { state: "raised", reason: "", majority: false, b_people: 0, a_people: 0, unsure: 0 };
     portalProofreadRouter.post(
       "/portal/data/proofread/feedback",
       (c) => run(c, async () => {
@@ -48114,10 +48841,34 @@ var init_portal_proofread = __esm({
         const kind = b?.kind;
         const library = strField(b, "library", 200);
         const pageName = strField(b, "page_name", 300);
-        if (kind !== "like" && kind !== "not_wanted" && kind !== "wrong") return c.json({ error: "kind \u53EA\u80FD\u662F like\uFF0Fnot_wanted\uFF0Fwrong" }, 400);
+        if (kind !== "like" && kind !== "not_wanted" && kind !== "wrong" && kind !== "comment") return c.json({ error: "kind \u53EA\u80FD\u662F like\uFF0Fnot_wanted\uFF0Fwrong\uFF0Fcomment" }, 400);
         if (!library || !pageName) return c.json({ error: "\u7F3A\u5C11 library \u6216 page_name" }, 400);
         if (!canReadLibrary(libraries, library)) return notFound3(c);
         const actor = actorOf2(auth.user, b?.channel);
+        if (kind === "comment") {
+          const text = strField(b, "text", 2e3);
+          if (!text) return c.json({ error: "\u8ACB\u5148\u8F38\u5165\u7559\u8A00\u5167\u5BB9" }, 400);
+          if (actor.channel === "mcp" && !strField(b, "quote", 500)) {
+            return c.json({ error: "\u7D93 MCP \u56DE\u994B\u8981\u9644\u4E0A\u4F7F\u7528\u8005\u7684\u539F\u8A71\uFF08quote\uFF09\u2014\u2014\u53EA\u6536\u4F7F\u7528\u8005\u672C\u4EBA\u7684\u5224\u65B7", code: "quote_required" }, 400);
+          }
+          const card2 = await readCard(c.env, library, pageName);
+          if (!card2) return notFound3(c);
+          const people2 = await loadPeople(c.env);
+          const owner2 = await ownerOf2(c.env, people2, library, card2.source_path, card2.machine);
+          const o2 = await createComment(c.env, { library, page_name: pageName, body: text, reason: strField(b, "reason", 200), card_version: card2.version, source_path: card2.source_path, machine: card2.machine, actor });
+          const org = await organizeComment(c.env, knowledgeOwner(c.env), await readExtractAiConfig(c.env).catch(() => void 0), card2.content, text);
+          await setCommentAi(c.env, o2.id, { paragraph: org.paragraph, suggestion: org.suggestion, note: org.note });
+          return c.json({
+            ok: true,
+            kind: "comment",
+            result: "recorded",
+            objection_id: o2.id,
+            owner: owner2 ? { name: owner2.name, via: owner2.via } : null,
+            organized: !!org.suggestion,
+            ai_note: org.note,
+            reply: `\u5DF2\u6536\u5230\u4F60\u7684\u7559\u8A00\u3002${org.note}${owner2 ? `\u8CA0\u8CAC\u4EBA\u662F ${owner2.name}\uFF0C\u4ED6\u6703\u6536\u5230\u4E26\u6C7A\u5B9A\u8981\u4E0D\u8981\u63A1\u7D0D\uFF1B\u7D50\u679C\u6703\u56DE\u5728\u9019\u4E00\u4E32\u3002` : ""}`
+          });
+        }
         if (kind !== "wrong") {
           await recordSignal(c.env, kind, library, pageName, actor.id, strField(b, "question", 300));
           return c.json({
@@ -48225,11 +48976,19 @@ var init_portal_proofread = __esm({
         if (!library || !pageName) return c.json({ error: "\u7F3A\u5C11 library \u6216 page_name" }, 400);
         if (!canReadLibrary(libraries, library)) return notFound3(c);
         const proofs = await loadCardProofs(c.env, library, pageName);
+        const comments = await listCardComments(c.env, library, pageName);
+        const first = proofs[0]?.objection ?? comments[0];
+        let can_decide = false;
+        if (first) can_decide = (await requireOwnerOf(c.env, auth.user, library, first.source_path, first.machine)).ok;
         return c.json({
           success: true,
           library,
           page_name: pageName,
-          objections: proofs.map((p) => publicObjection(p.objection, p.evaluation, auth.user.recordId)),
+          can_decide,
+          objections: [
+            ...proofs.map((p) => publicObjection(p.objection, p.evaluation, auth.user.recordId)),
+            ...comments.map((o) => publicObjection(o, NO_EVAL, auth.user.recordId))
+          ].sort((x, y) => String(x.raised_at).localeCompare(String(y.raised_at))),
           paragraphs: viewsOf(proofs)
         });
       })
@@ -48247,8 +49006,15 @@ var init_portal_proofread = __esm({
         if (!o || !canReadLibrary(libraries, o.library) || o.status === "withdrawn") return notFound3(c);
         if (o.author_id !== auth.user.recordId) return c.json({ error: "\u53EA\u6709\u63D0\u51FA\u5EFA\u8B70\u7684\u4EBA\u80FD\u6539\u81EA\u5DF1\u7684\u5EFA\u8B70", code: "not_author" }, 403);
         if (o.status === "adopted" || o.status === "rejected") return c.json({ error: "\u9019\u5247\u5EFA\u8B70\u5DF2\u7D93\u88C1\u6C7A\uFF0C\u4E0D\u80FD\u518D\u6539\uFF1B\u8981\u6539\u53E3\u8ACB\u518D\u63D0\u4E00\u5247\u65B0\u5EFA\u8B70", code: "closed", status: o.status }, 409);
-        const suggestion = strField(b, "suggestion", 1e3);
+        const suggestion = strField(b, "suggestion", o.kind === "comment" ? 2e3 : 1e3);
         if (typeof b?.suggestion === "string" && !suggestion) return c.json({ error: "\u5EFA\u8B70\u5167\u5BB9\u4E0D\u80FD\u662F\u7A7A\u7684\uFF1B\u4E0D\u60F3\u8981\u4E86\u8ACB\u7528\u300C\u64A4\u56DE\u300D", code: "empty" }, 400);
+        if (o.kind === "comment") {
+          await editObjection(c.env, o, { claim_b: suggestion || o.body || "" });
+          const card = await readCard(c.env, o.library, o.page_name);
+          const org = await organizeComment(c.env, knowledgeOwner(c.env), await readExtractAiConfig(c.env).catch(() => void 0), card?.content ?? "", suggestion || o.body || "");
+          await setCommentAi(c.env, o.id, { paragraph: org.paragraph, suggestion: org.suggestion, note: org.note });
+          return c.json({ ok: true, objection_id: o.id, suggestion: org.suggestion, suggestion_reason: o.reason ?? "", ai_note: org.note, reply: "\u5DF2\u66F4\u65B0\u4F60\u7684\u7559\u8A00\uFF0CAI \u91CD\u65B0\u8B80\u904E\u4E86\u3002" });
+        }
         const next = await editObjection(c.env, o, {
           claim_b: suggestion || o.claim_b,
           ...typeof b?.reason === "string" ? { reason: strField(b, "reason", 200) } : {},
@@ -48312,7 +49078,8 @@ var init_portal_proofread = __esm({
         const mine = people.root?.id === auth.user.recordId || assignments.some((a) => a.active && a.owner_id === auth.user.recordId && people.active.has(a.owner_id));
         if (!mine) return c.json({ error: "\u53EA\u6709\u9019\u500B\u5EAB\uFF08\u6216\u5176\u4E2D\u8CC7\u6599\u593E\uFF09\u7684\u8CA0\u8CAC\u4EBA\u770B\u5F97\u5230\u5F85\u8655\u7406\u6E05\u55AE", code: "not_owner" }, 403);
         const items = await digestFor(c.env, library);
-        return c.json({ success: true, library, count: items.length, items });
+        const comments = (await listOpenComments(c.env, library)).map((o) => ({ ...publicObjection(o, NO_EVAL, auth.user.recordId), page_name: o.page_name }));
+        return c.json({ success: true, library, count: items.length + comments.length, items, comments });
       })
     );
     portalProofreadRouter.put(
@@ -48984,7 +49751,7 @@ async function listMine(env, email) {
   const body2 = await res.json().catch(() => null);
   return (body2?.records ?? []).filter((r) => r.record_id.startsWith(PUBLIC_RECORD_PREFIX));
 }
-function b64ToBytes2(b642) {
+function b64ToBytes3(b642) {
   try {
     const bin = atob(b642);
     const out = new Uint8Array(bin.length);
@@ -49052,7 +49819,7 @@ async function freezePublish(c, user, inp) {
   let imgTotal = 0;
   for (const id of kbimgIds(text).slice(0, MAX_IMAGES)) {
     const r = await getRec2(c.env, id).catch(() => null);
-    const bytes = r && typeof r.values.data === "string" ? b64ToBytes2(r.values.data) : null;
+    const bytes = r && typeof r.values.data === "string" ? b64ToBytes3(r.values.data) : null;
     const mime = bytes ? sniffImage(bytes) : null;
     if (!bytes || !mime) continue;
     imgTotal += bytes.length;
@@ -49066,7 +49833,7 @@ async function freezePublish(c, user, inp) {
   let coverUri = "";
   let coverId = "";
   if (choice.upload) {
-    const bytes = b64ToBytes2(choice.upload);
+    const bytes = b64ToBytes3(choice.upload);
     const mime = bytes ? sniffImage(bytes) : null;
     if (!bytes || !mime) return c.json({ error: "\u4E3B\u5716\u8981\u662F PNG\u3001JPEG\u3001GIF \u6216 WebP \u5716\u7247", code: "cover_bad_image" }, 400);
     if (bytes.length > MAX_COVER_BYTES) return c.json({ error: `\u4E3B\u5716\u592A\u5927\u4E86\uFF08\u4E0A\u9650 ${Math.round(MAX_COVER_BYTES / 1e3)} KB\uFF09`, code: "cover_too_large" }, 413);
@@ -49490,7 +50257,7 @@ var init_portal_publish = __esm({
       }
       const v = snap.rec?.values;
       const img = v && !(v.revoked_at ?? "").trim() ? parseDataUri(v.cover ?? "") ?? coverDataImage(v.html) ?? firstDataImage(v.html) : null;
-      const bytes = img ? b64ToBytes2(img.b64) : null;
+      const bytes = img ? b64ToBytes3(img.b64) : null;
       if (!img || !bytes) return new Response("not found", { status: 404 });
       const res = new Response(bytes, {
         status: 200,
@@ -50054,6 +50821,7 @@ var init_portal_data = __esm({
     init_app_portal_reads();
     init_dist();
     init_credentials();
+    init_upload_convert();
     init_portal();
     init_update_center();
     init_bundle_consistency();
@@ -50213,6 +50981,35 @@ var init_portal_data = __esm({
         if (res.status === 404) return notFound4(c);
         if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
         return new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } });
+      })
+    );
+    portalDataRouter.get(
+      "/portal/data/note-folders",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const res = await kbdbFetch2(c.env, `/entries/kb-folders?${new URLSearchParams({ owner_id: ownerField(knowledgeOwner(c.env)) }).toString()}`);
+        if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
+        const d = await res.json().catch(() => ({}));
+        return c.json({ folders: Array.isArray(d.folders) ? d.folders.filter((x) => typeof x === "string") : [], truncated: !!d.truncated });
+      })
+    );
+    portalDataRouter.post(
+      "/portal/data/note-folders",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => ({}));
+        const path = typeof body2.path === "string" ? body2.path : "";
+        const res = await kbdbFetch2(c.env, "/entries/kb-folder", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folder: path.split("/"), owner_id: ownerField(knowledgeOwner(c.env)) })
+        });
+        if (res.status === 400) return c.json({ error: "\u8CC7\u6599\u593E\u540D\u7A31\u4E0D\u5408\u898F\uFF1A\u6BCF\u5C64 1\uFF5E40 \u5B57\u3001\u4E0D\u542B \\\uFF0C\u6700\u591A 8 \u5C64\u3001\u6574\u4E32 \u2264 80 \u5B57" }, 400);
+        if (!res.ok) return c.json({ error: `KBDB \u56DE\u932F\uFF08HTTP ${res.status}\uFF09` }, 502);
+        const d = await res.json().catch(() => ({}));
+        return c.json({ ok: true, id: d.id ?? null, path: d.path ?? path });
       })
     );
     portalDataRouter.post(
@@ -50482,6 +51279,17 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
         );
         if (!result.success) return c.json({ error: `\u6C92\u6536\u9032\u53BB\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\uFF08${result.error ?? "\u6536\u5361\u6D41\u7A0B\u5931\u6557"}\uFF09` }, 502);
         return c.json({ success: true, filename: card.path.split("/").pop(), page_name: card.page_name, library });
+      })
+    );
+    portalDataRouter.post(
+      "/portal/data/upload/convert",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const r = await convertUpload(c.env.AI, body2?.filename, body2?.content_b64);
+        if (!r.ok) return c.json({ error: r.error }, r.status);
+        return c.json({ success: true, title: r.title, format: r.format, parts: r.parts, chars: r.chars });
       })
     );
     portalDataRouter.get(
@@ -52708,10 +53516,10 @@ function jsonField(value, ...keys) {
   return "";
 }
 var ANON_WEBHOOK_RE = /^[0-9a-f]{32}$/;
-function gateOfState(state) {
-  if (!state) return {};
+function gateOfState(state2) {
+  if (!state2) return {};
   try {
-    const rec = JSON.parse(state).gate?.record;
+    const rec = JSON.parse(state2).gate?.record;
     if (!rec) return {};
     return { awaiting: "gate_approval", gate: { phase: String(rec.phase ?? ""), section_id: String(rec.section_id ?? ""), title: String(rec.title ?? ""), reason: String(rec.reason ?? "") } };
   } catch {
@@ -54597,7 +55405,7 @@ async function resolveSession(c) {
 authRouter.get("/auth/google/start", async (c) => {
   const clientId = c.env.GOOGLE_CLIENT_ID;
   if (!clientId) return c.json({ error: "Google OAuth not configured" }, 503);
-  const state = randomToken(16);
+  const state2 = randomToken(16);
   const stateRecord = {
     provider: "google",
     redirect_back: c.req.query("redirect") ?? "/dashboard",
@@ -54607,7 +55415,7 @@ authRouter.get("/auth/google/start", async (c) => {
     template: STATE_TEMPLATE,
     slots: ["provider", "redirect_back", "created_at"],
     hashField: "state_hash",
-    rawKey: state,
+    rawKey: state2,
     values: {
       provider: stateRecord.provider,
       redirect_back: stateRecord.redirect_back,
@@ -54621,7 +55429,7 @@ authRouter.get("/auth/google/start", async (c) => {
     redirect_uri: redirectUri,
     response_type: "code",
     scope: "openid profile email",
-    state,
+    state: state2,
     access_type: "offline",
     prompt: "consent"
   });
@@ -54630,7 +55438,7 @@ authRouter.get("/auth/google/start", async (c) => {
 authRouter.get("/auth/github/start", async (c) => {
   const clientId = c.env.GITHUB_CLIENT_ID;
   if (!clientId) return c.json({ error: "GitHub OAuth not configured" }, 503);
-  const state = randomToken(16);
+  const state2 = randomToken(16);
   const stateRecord = {
     provider: "github",
     redirect_back: c.req.query("redirect") ?? "/dashboard",
@@ -54640,7 +55448,7 @@ authRouter.get("/auth/github/start", async (c) => {
     template: STATE_TEMPLATE,
     slots: ["provider", "redirect_back", "created_at"],
     hashField: "state_hash",
-    rawKey: state,
+    rawKey: state2,
     values: {
       provider: stateRecord.provider,
       redirect_back: stateRecord.redirect_back,
@@ -54653,19 +55461,19 @@ authRouter.get("/auth/github/start", async (c) => {
     client_id: clientId,
     redirect_uri: redirectUri,
     scope: "read:user user:email",
-    state
+    state: state2
   });
   return Response.redirect(`https://github.com/login/oauth/authorize?${params}`, 302);
 });
 authRouter.get("/auth/callback", async (c) => {
   const code = c.req.query("code");
-  const state = c.req.query("state");
+  const state2 = c.req.query("state");
   const error = c.req.query("error");
   const landingOrigin = getLandingOrigin(c);
-  if (error || !code || !state) {
+  if (error || !code || !state2) {
     return Response.redirect(`${landingOrigin}/login?error=${encodeURIComponent(error ?? "cancelled")}`, 302);
   }
-  const stateVals = await ephemeralGet(c.env, { template: STATE_TEMPLATE, hashField: "state_hash", rawKey: state, consume: true });
+  const stateVals = await ephemeralGet(c.env, { template: STATE_TEMPLATE, hashField: "state_hash", rawKey: state2, consume: true });
   if (!stateVals) {
     return Response.redirect(`${landingOrigin}/login?error=invalid_state`, 302);
   }
@@ -54911,8 +55719,8 @@ resumeRouter.post("/workflows/resume", async (c) => {
   if (taskId.startsWith(APPROVAL_CODE_PREFIX)) {
     return c.json({ success: false, error: "\u9019\u662F\u7B49\u4EBA\u6838\u51C6\u7684\u66AB\u505C\uFF0C\u4E0D\u80FD\u7528\u56DE\u547C\u7E7C\u7E8C", code: "approval_not_resumable" }, 409);
   }
-  const state = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
-  if (!state) {
+  const state2 = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
+  if (!state2) {
     return c.json({
       success: true,
       noop: true,
@@ -54925,22 +55733,22 @@ resumeRouter.post("/workflows/resume", async (c) => {
     error: body2.error
   };
   const loader = createComponentLoader(c.env);
-  const executor = new GraphExecutor(loader, createWorkflowLoader(c.env, state.api_key), c.env, state.api_key);
+  const executor = new GraphExecutor(loader, createWorkflowLoader(c.env, state2.api_key), c.env, state2.api_key);
   const start = Date.now();
   try {
     const result = await executor.resumeFromPaused({
-      graph: state.graph,
-      paused_node_id: state.paused_node_id,
-      paused_context: state.paused_context,
+      graph: state2.graph,
+      paused_node_id: state2.paused_node_id,
+      paused_context: state2.paused_context,
       callback_result: callbackResult,
-      prior_trace: state.trace_so_far,
+      prior_trace: state2.trace_so_far,
       kvNamespace: createRunScratch(),
       // #98：恢復是新的一趟執行（新 run_id），節點 output 住記憶體
-      recipe_output_format: state.recipe_output_format,
-      recipe_output_required_fields: state.recipe_output_required_fields
+      recipe_output_format: state2.recipe_output_format,
+      recipe_output_required_fields: state2.recipe_output_required_fields
     });
     const duration_ms = Date.now() - start;
-    const verdict = deriveExecutionVerdict(state.graph, result.trace);
+    const verdict = deriveExecutionVerdict(state2.graph, result.trace);
     if (!verdict.success) {
       return c.json({
         success: false,
@@ -54948,7 +55756,7 @@ resumeRouter.post("/workflows/resume", async (c) => {
         error: verdict.error,
         failed_node: verdict.failedNode ?? null,
         task_id: taskId,
-        run_id: state.run_id,
+        run_id: state2.run_id,
         data: result.data,
         trace: result.trace,
         duration_ms
@@ -54958,7 +55766,7 @@ resumeRouter.post("/workflows/resume", async (c) => {
       success: true,
       resumed: true,
       task_id: taskId,
-      run_id: state.run_id,
+      run_id: state2.run_id,
       data: result.data,
       trace: result.trace,
       duration_ms
@@ -54974,7 +55782,7 @@ resumeRouter.post("/workflows/resume", async (c) => {
       });
     }
     const errMsg = err3 instanceof Error ? err3.message : String(err3);
-    return c.json({ success: false, error: errMsg, task_id: taskId, run_id: state.run_id }, 500);
+    return c.json({ success: false, error: errMsg, task_id: taskId, run_id: state2.run_id }, 500);
   }
 });
 resumeRouter.post("/workflows/approve", async (c) => {
@@ -54993,10 +55801,10 @@ resumeRouter.post("/workflows/approve", async (c) => {
   if (!peek?.gate || !tenant2 || peek.api_key !== tenant2) {
     return c.json({ success: false, code: "not_found", error: "\u627E\u4E0D\u5230\u9019\u7B46\u5F85\u6838\u51C6\uFF08\u5DF2\u8655\u7406\u904E\u3001\u5DF2\u904E\u671F\uFF0C\u6216\u4E0D\u662F\u4F60\u7684\uFF09", next_actions: ["\u5230\u5F85\u6838\u51C6\u6E05\u55AE\uFF08GET /executions/paused\uFF09\u78BA\u8A8D\u78BC"] }, 404);
   }
-  const state = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
-  if (!state?.gate) return c.json({ success: true, noop: true, reason: "\u9019\u4E00\u7B46\u5DF2\u88AB\u8655\u7406\u904E" });
-  const rec = state.gate.record;
-  const g = state.graph;
+  const state2 = await consumePausedRun(c.env.EXEC_CONTEXT, taskId);
+  if (!state2?.gate) return c.json({ success: true, noop: true, reason: "\u9019\u4E00\u7B46\u5DF2\u88AB\u8655\u7406\u904E" });
+  const rec = state2.gate.record;
+  const g = state2.graph;
   const logIt = (verdict, ms, message3, failedStep) => {
     const p = writeExecutionVerdict(c.env, g.id, g.nodes, verdict, ms, message3, void 0, tenant2, void 0, failedStep);
     try {
@@ -55006,36 +55814,36 @@ resumeRouter.post("/workflows/approve", async (c) => {
   };
   if (decision === "reject") {
     const msg2 = `\u3010\u898F\u7AE0\u64CB\u4E0B\u3011\u300C${rec.title}\u300D\u8981\u6C42\u6838\u51C6\u7684\u90A3\u4E00\u6B65\u88AB\u7BA1\u7406\u8005\u99C1\u56DE\uFF0C\u9019\u6B21\u57F7\u884C\u6C92\u6709\u505A\u3002`;
-    logIt("failed", 0, msg2, state.paused_node_id);
-    return c.json({ success: true, decision: "reject", task_id: taskId, run_id: state.run_id, message: msg2 });
+    logIt("failed", 0, msg2, state2.paused_node_id);
+    return c.json({ success: true, decision: "reject", task_id: taskId, run_id: state2.run_id, message: msg2 });
   }
-  const executor = new GraphExecutor(createComponentLoader(c.env), createWorkflowLoader(c.env, state.api_key), c.env, state.api_key);
+  const executor = new GraphExecutor(createComponentLoader(c.env), createWorkflowLoader(c.env, state2.api_key), c.env, state2.api_key);
   const start = Date.now();
   try {
     const result = await executor.resumeGated({
-      graph: state.graph,
-      paused_node_id: state.paused_node_id,
-      paused_context: state.paused_context,
-      prior_trace: state.trace_so_far,
+      graph: state2.graph,
+      paused_node_id: state2.paused_node_id,
+      paused_context: state2.paused_context,
+      prior_trace: state2.trace_so_far,
       approved: rec,
-      ai_driven: state.gate.ai_driven,
+      ai_driven: state2.gate.ai_driven,
       kvNamespace: createRunScratch()
     });
     const duration_ms = Date.now() - start;
-    const verdict = deriveExecutionVerdict(state.graph, result.trace);
+    const verdict = deriveExecutionVerdict(state2.graph, result.trace);
     if (!verdict.success) {
       logIt("failed", duration_ms, verdict.error ?? "", verdict.failedNode);
-      return c.json({ success: false, decision: "approve", resumed: true, error: verdict.error, failed_node: verdict.failedNode ?? null, task_id: taskId, run_id: state.run_id, data: result.data, trace: result.trace, duration_ms }, 500);
+      return c.json({ success: false, decision: "approve", resumed: true, error: verdict.error, failed_node: verdict.failedNode ?? null, task_id: taskId, run_id: state2.run_id, data: result.data, trace: result.trace, duration_ms }, 500);
     }
     logIt("success", duration_ms, "");
-    return c.json({ success: true, decision: "approve", resumed: true, task_id: taskId, run_id: state.run_id, data: result.data, trace: result.trace, duration_ms });
+    return c.json({ success: true, decision: "approve", resumed: true, task_id: taskId, run_id: state2.run_id, data: result.data, trace: result.trace, duration_ms });
   } catch (err3) {
     if (err3 instanceof WorkflowPaused) {
       return c.json({ success: true, decision: "approve", paused_again: true, task_id: err3.task_id, run_id: err3.run_id, paused_node_id: err3.paused_node_id });
     }
     const errMsg = err3 instanceof Error ? err3.message : String(err3);
-    logIt("failed", Date.now() - start, errMsg, state.paused_node_id);
-    return c.json({ success: false, decision: "approve", error: errMsg, task_id: taskId, run_id: state.run_id }, 500);
+    logIt("failed", Date.now() - start, errMsg, state2.paused_node_id);
+    return c.json({ success: false, decision: "approve", error: errMsg, task_id: taskId, run_id: state2.run_id }, 500);
   }
 });
 
@@ -55090,7 +55898,7 @@ executionsRouter.get("/executions/pending-big-model", async (c) => {
     }, 401);
   }
   const limit = Math.min(Math.max(parseInt(c.req.query("limit") || "20", 10) || 20, 1), 100);
-  const state = c.req.query("state") === "resolved" ? "resolved" : "pending";
+  const state2 = c.req.query("state") === "resolved" ? "resolved" : "pending";
   const { base, headers } = kbdbBase(c.env);
   let owner;
   try {
@@ -55098,7 +55906,7 @@ executionsRouter.get("/executions/pending-big-model", async (c) => {
   } catch {
     owner = apiKey;
   }
-  const res = await fetch(`${base}/execution-log/handoff?${new URLSearchParams({ owner_id: owner, limit: String(limit), state })}`, { headers });
+  const res = await fetch(`${base}/execution-log/handoff?${new URLSearchParams({ owner_id: owner, limit: String(limit), state: state2 })}`, { headers });
   const body2 = await res.json().catch(() => null);
   if (!res.ok || !body2?.success) {
     return c.json({
@@ -55112,7 +55920,7 @@ executionsRouter.get("/executions/pending-big-model", async (c) => {
   return c.json({
     ok: true,
     data: { count: items.length, executions: items },
-    hints: items.length === 0 ? [state === "resolved" ? "\u9084\u6C92\u6709\u6A19\u904E\u5DF2\u8655\u7406\u7684" : "\u76EE\u524D\u6C92\u6709\u5361\u4F4F\u7684\u4E8B\uFF1A\u5C0F\u6A21\u578B\u90FD\u8655\u7406\u5F97\u4F86"] : state === "resolved" ? ["handoff_result \u662F\u5927\u6A21\u578B\u7576\u6642\u56DE\u586B\u7684\uFF1Awf\uFF1D\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u3001note\uFF1D\u600E\u9EBC\u56DE\u7B54"] : [
+    hints: items.length === 0 ? [state2 === "resolved" ? "\u9084\u6C92\u6709\u6A19\u904E\u5DF2\u8655\u7406\u7684" : "\u76EE\u524D\u6C92\u6709\u5361\u4F4F\u7684\u4E8B\uFF1A\u5C0F\u6A21\u578B\u90FD\u8655\u7406\u5F97\u4F86"] : state2 === "resolved" ? ["handoff_result \u662F\u5927\u6A21\u578B\u7576\u6642\u56DE\u586B\u7684\uFF1Awf\uFF1D\u505A\u6210\u7684\u5DE5\u4F5C\u6D41\u3001note\uFF1D\u600E\u9EBC\u56DE\u7B54"] : [
       "\u6BCF\u7B46\u7684 workflow_id \u662F\u54EA\u4E00\u985E\u5361\u4F4F\uFF08portal:chat\uFF1D\u5C0D\u8A71\uFF09\u3001message \u662F\u5361\u5728\u54EA\u3001ai_calls \u662F\u7576\u6642\u5C0F\u6A21\u578B\u7528\u4E86\u54EA\u500B AI\uFF1B\u554F\u984C\u539F\u6587\u4E0D\u7559\uFF0C\u8ACB\u4F7F\u7528\u8005\u91CD\u8FF0",
       "\u8655\u7406\u5B8C\uFF08\u505A\u6210\u5DE5\u4F5C\u6D41\u6216\u7B54\u8986\u4E86\uFF09\u2192 POST /executions/pending-big-model/<id>/resolve\uFF0C\u5F85\u8655\u7406\u6E05\u55AE\u624D\u6703\u7E2E"
     ]
@@ -55179,9 +55987,9 @@ executionsRouter.get("/executions/:task_id", async (c) => {
       ]
     }, 404);
   }
-  let state;
+  let state2;
   try {
-    state = JSON.parse(raw2);
+    state2 = JSON.parse(raw2);
   } catch {
     return c.json({
       ok: false,
@@ -55190,7 +55998,7 @@ executionsRouter.get("/executions/:task_id", async (c) => {
       next_actions: ["\u544A\u8A34 leo / \u5E73\u53F0\u7DAD\u8B77\u8005"]
     }, 500);
   }
-  if (state.api_key !== apiKey) {
+  if (state2.api_key !== apiKey) {
     return c.json({
       ok: false,
       error_code: "not_found",
@@ -55203,12 +56011,12 @@ executionsRouter.get("/executions/:task_id", async (c) => {
     ok: true,
     data: {
       task_id: taskId,
-      run_id: state.run_id,
-      paused_node_id: state.paused_node_id,
-      paused_context: state.paused_context,
-      paused_pending_result: state.paused_pending_result,
-      trace_so_far: state.trace_so_far,
-      expires_at: state.expires_at
+      run_id: state2.run_id,
+      paused_node_id: state2.paused_node_id,
+      paused_context: state2.paused_context,
+      paused_pending_result: state2.paused_pending_result,
+      trace_so_far: state2.trace_so_far,
+      expires_at: state2.expires_at
     },
     hints: [
       "paused \u72C0\u614B = workflow \u7B49 daemon callback\u3002\u7B49\u5C0D\u61C9 service \u56DE POST /workflows/resume \u5373\u53EF\u7E7C\u7E8C",
@@ -57180,10 +57988,10 @@ portalPushRouter.get(
     const auth = await requirePortalUser(c);
     if (!auth.ok) return auth.res;
     const aud = audienceOf(auth.user.values.role);
-    const [events, state] = await Promise.all([currentEvents(c.env), readNoticeState(c.env)]);
+    const [events, state2] = await Promise.all([currentEvents(c.env), readNoticeState(c.env)]);
     const mine = events.filter((e) => aud === "admin" || !e.admin_only);
     return c.json({
-      notices: mine.map((e) => ({ key: e.key, level: e.level, text: e.text, url: e.url, pushed: Boolean(state[`${aud}|${e.key}`]), pushed_by: state[`${aud}|${e.key}`]?.by ?? null })),
+      notices: mine.map((e) => ({ key: e.key, level: e.level, text: e.text, url: e.url, pushed: Boolean(state2[`${aud}|${e.key}`]), pushed_by: state2[`${aud}|${e.key}`]?.by ?? null })),
       total_act: mine.filter((e) => e.level === "act").length
     });
   })
@@ -57198,7 +58006,7 @@ portalPushRouter.post(
     if (keys.length === 0) return c.json({ error: "\u8981\u5E36 keys\uFF08\u5F9E GET /portal/push/notices \u62FF\u5230\u7684 key\uFF09" }, 400);
     const aud = audienceOf(auth.user.values.role);
     const known = new Set((await currentEvents(c.env)).filter((e) => aud === "admin" || !e.admin_only).map((e) => e.key));
-    const state = await readNoticeState(c.env);
+    const state2 = await readNoticeState(c.env);
     const now2 = Math.floor(Date.now() / 1e3);
     const claimed = [];
     const already = [];
@@ -57208,13 +58016,13 @@ portalPushRouter.post(
         unknown.push(k);
         continue;
       }
-      if (state[`${aud}|${k}`]) already.push(k);
+      if (state2[`${aud}|${k}`]) already.push(k);
       else {
-        state[`${aud}|${k}`] = { sent: now2, seen: now2, by: "daemon" };
+        state2[`${aud}|${k}`] = { sent: now2, seen: now2, by: "daemon" };
         claimed.push(k);
       }
     }
-    if (claimed.length > 0) await writeNoticeState(c.env, state);
+    if (claimed.length > 0) await writeNoticeState(c.env, state2);
     return c.json({ claimed, already, unknown });
   })
 );
@@ -57502,12 +58310,12 @@ portalOauthRouter.post(
       return c.json({ error: `\u9023\u7DDA\u8A2D\u5B9A\u5132\u5B58\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` }, 502);
     }
     const uiOrigin = c.req.header("origin") || selfOrigin(c);
-    const state = randomState();
+    const state2 = randomState();
     await ephemeralPut(c.env, {
       template: OAUTH_STATE_TEMPLATE,
       slots: STATE_SLOTS,
       hashField: "state_hash",
-      rawKey: state,
+      rawKey: state2,
       values: {
         cred_service: credService,
         name,
@@ -57529,7 +58337,7 @@ portalOauthRouter.post(
         clientId,
         redirectUri: callbackUrl(selfOrigin(c)),
         scopes,
-        state,
+        state: state2,
         extra
       })
     });
@@ -57596,23 +58404,23 @@ async function completeConnect(env, origin2, code, stateRaw) {
 }
 portalOauthRouter.get("/portal/oauth/callback", async (c) => {
   const code = c.req.query("code") ?? "";
-  const state = c.req.query("state") ?? "";
+  const state2 = c.req.query("state") ?? "";
   const error = c.req.query("error") ?? "";
   const origin2 = selfOrigin(c);
-  const st = state ? await ephemeralGet(c.env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: state }) : null;
+  const st = state2 ? await ephemeralGet(c.env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: state2 }) : null;
   const ui = st?.ui_origin || origin2;
-  if (error || !code || !state || !st) {
+  if (error || !code || !state2 || !st) {
     const msg2 = error === "access_denied" ? "\u4F60\u53D6\u6D88\u4E86\u6388\u6B0A" : error || "\u9023\u7DDA\u5DF2\u904E\u671F\uFF0C\u8ACB\u91CD\u65B0\u6309\u9023\u7DDA";
     return c.redirect(portalReturnUrl(ui, { oauth: "error", oauth_msg: msg2 }), 302);
   }
   if (canWriteSecrets(c.env)) {
-    const r = await completeConnect(c.env, origin2, code, state);
+    const r = await completeConnect(c.env, origin2, code, state2);
     return c.redirect(
       r.ok ? portalReturnUrl(r.uiOrigin, { oauth: "ok", oauth_name: r.name, oauth_verify: r.verify.status, oauth_vmsg: r.verify.message }) : portalReturnUrl(r.uiOrigin ?? ui, { oauth: "error", oauth_msg: r.error }),
       302
     );
   }
-  return c.redirect(portalReturnUrl(ui, { oauth: "pending", oauth_code: code, oauth_state: state }), 302);
+  return c.redirect(portalReturnUrl(ui, { oauth: "pending", oauth_code: code, oauth_state: state2 }), 302);
 });
 portalOauthRouter.post(
   "/portal/admin/oauth/complete",
@@ -57621,9 +58429,9 @@ portalOauthRouter.post(
     if (!auth.ok) return auth.res;
     const body2 = await c.req.json().catch(() => null);
     const code = typeof body2?.code === "string" ? body2.code : "";
-    const state = typeof body2?.state === "string" ? body2.state : "";
-    if (!code || !state) return c.json({ error: "\u7F3A\u6388\u6B0A\u78BC" }, 400);
-    const r = await completeConnect(c.env, selfOrigin(c), code, state);
+    const state2 = typeof body2?.state === "string" ? body2.state : "";
+    if (!code || !state2) return c.json({ error: "\u7F3A\u6388\u6B0A\u78BC" }, 400);
+    const r = await completeConnect(c.env, selfOrigin(c), code, state2);
     if (!r.ok) return c.json({ error: r.error, ...r.code ? { code: r.code } : {} }, r.status);
     return c.json({ success: true, name: r.name, scopes: r.scopes, verify: r.verify });
   })
