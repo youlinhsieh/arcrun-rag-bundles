@@ -201,10 +201,10 @@ var init_hash = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
 var compose;
 var init_compose = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
     compose = (middleware, onError, onNotFound) => {
       return (context, next) => {
         let index = -1;
@@ -250,21 +250,21 @@ var init_compose = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
 var init_http_exception = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
 async function parseFormData(request, options) {
   const formData = await request.formData();
   if (formData) {
@@ -295,7 +295,7 @@ function convertFormDataToBodyData(formData, options) {
 }
 var parseBody, handleParsingAllValues, handleParsingNestedValues;
 var init_body = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
     init_request();
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
@@ -342,10 +342,10 @@ var init_body = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
 var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
       if (paths[0] === "") {
@@ -551,10 +551,10 @@ var init_url = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
 var tryDecodeURIComponent, HonoRequest;
 var init_request = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
@@ -828,10 +828,10 @@ var init_request = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -875,10 +875,10 @@ var init_html = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -1289,10 +1289,10 @@ var init_context = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
     METHOD_NAME_ALL = "ALL";
     METHOD_NAME_ALL_LOWERCASE = "all";
     METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -1302,18 +1302,18 @@ var init_router = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
     init_compose();
     init_context();
     init_router();
@@ -1691,7 +1691,7 @@ var init_hono_base = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
@@ -1712,13 +1712,13 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
   if (a.length === 1) {
     return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -1740,7 +1740,7 @@ function compareKey(a, b) {
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
     LABEL_REG_EXP_STR = "[^/]+";
     ONLY_WILDCARD_REG_EXP_STR = ".*";
     TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -1831,10 +1831,10 @@ var init_node = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
@@ -1893,7 +1893,7 @@ var init_trie = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
 function buildWildcardRegExp(path) {
   return wildcardRegExpCache[path] ??= new RegExp(
     path === "*" ? "" : `^${path.replace(
@@ -1975,7 +1975,7 @@ function findMiddleware(middleware, path) {
 }
 var nullMatcher, wildcardRegExpCache, RegExpRouter;
 var init_router2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_router();
     init_url();
     init_matcher();
@@ -2082,27 +2082,27 @@ var init_router2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
 var init_prepared_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
     init_router();
     init_matcher();
     init_router2();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
 var init_reg_exp_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
     init_router2();
     init_prepared_router();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2160,17 +2160,17 @@ var init_router3 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
 var init_smart_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
     init_router3();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams, hasChildren, Node2;
 var init_node2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
     init_router();
     init_url();
     emptyParams = /* @__PURE__ */ Object.create(null);
@@ -2349,10 +2349,10 @@ var init_node2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
@@ -2378,17 +2378,17 @@ var init_router4 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
 var Hono2;
 var init_hono = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
     init_hono_base();
     init_reg_exp_router();
     init_smart_router();
@@ -2409,9 +2409,9 @@ var init_hono = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
     init_hono();
   }
 });
@@ -2558,6 +2558,9 @@ async function verifyByTokenExchange(recipe, values, mode, authenticate) {
   }
   if (r.unreachable) return skip(mode, "\u9019\u53F0\u5BE6\u4F8B\u6C92\u6709\u90E8\u7F72\u63DB token \u7684\u96F6\u4EF6\uFF0C\u6E2C\u4E0D\u4E86", "");
   if (r.ok) return { status: "ok", message: "\u9A57\u8B49\u6210\u529F\uFF08\u63DB token \u6210\u529F\uFF09", ...r.token ? { token: r.token } : {} };
+  if (recipe.primitive === "oauth2" && /invalid_grant/i.test(r.error ?? "")) {
+    return { status: "failed", message: `\u6388\u6B0A\u5DF2\u5931\u6548\uFF08\u88AB\u64A4\u92B7\u3001\u904E\u671F\uFF0C\u6216\u63DB\u904E\u7528\u6236\u7AEF\uFF09\uFF0C\u8ACB\u6309\u300C\u91CD\u65B0\u9023\u7DDA\u300D\u5230\u670D\u52D9\u7684\u540C\u610F\u9801\u91CD\u65B0\u6388\u6B0A\u4E00\u6B21\u3002\u539F\u56E0\uFF1A${redact(reasonFrom(r.error ?? ""), values)}` };
+  }
   return { status: "failed", message: `\u9A57\u8B49\u5931\u6557\uFF1A${redact(reasonFrom(r.error ?? "") || "\u5C0D\u65B9\u6C92\u6709\u63A5\u53D7\u9019\u7D44\u91D1\u9470", values)}` };
 }
 function declaredTestKind(recipe) {
@@ -2681,6 +2684,9 @@ var init_builtin_credentials = __esm({
 });
 
 // cypher-executor/src/lib/app-portal-reads.ts
+function portalReadRouterFile(rel) {
+  return ROUTER_BY_PREFIX.find(([prefix]) => rel.startsWith(prefix))?.[1] ?? "portal-data";
+}
 function norm(p) {
   return p.split("/").map((s) => s.startsWith(":") ? ":" : s).join("/");
 }
@@ -2777,7 +2783,7 @@ function buildPortalReadUrl(decl, payload) {
   const qs = q.toString();
   return qs ? `${path}?${qs}` : path;
 }
-var PORTAL_READ_ALLOW, METHODS2;
+var PORTAL_READ_ALLOW, ROUTER_BY_PREFIX, METHODS2;
 var init_app_portal_reads = __esm({
   "cypher-executor/src/lib/app-portal-reads.ts"() {
     "use strict";
@@ -2826,6 +2832,8 @@ var init_app_portal_reads = __esm({
       { path: "/portal/data/note-images", methods: ["POST"] },
       { path: "/portal/data/note-links/relation", methods: ["POST"] },
       // 用戶改連結底下的小字（關係詞）
+      { path: "/portal/data/note-discuss", methods: ["POST"] },
+      // #659：在筆記上叫 AI 討論（回覆存成這篇底下的一則留言；每次 AI 呼叫進執行紀錄）
       { path: "/portal/data/upload", methods: ["POST"] },
       // 知識庫：上傳 .md／.txt 進收件管線（#623，原本是 Portal 的「資料上傳」頁）
       { path: "/portal/data/upload/convert", methods: ["POST"] },
@@ -2857,6 +2865,18 @@ var init_app_portal_reads = __esm({
         bodyActions: ["list_notes", "create_note", "update_note", "delete_note", "move_note", "assign_no", "adopt_note", "list_note_versions", "note_cards"]
       },
       { path: "/portal/data/apps/ahub/action", methods: ["POST"], bodyActions: ["ui_read"], routes: ["outline"] }
+    ];
+    ROUTER_BY_PREFIX = [
+      ["/portal/session", "portal"],
+      ["/portal/data/proofread/", "portal-proofread"],
+      ["/portal/data/note-links", "portal-note-links"],
+      ["/portal/data/note-discuss", "portal-note-links"],
+      ["/portal/data/note-images", "portal-note-images"],
+      ["/portal/data/social/import", "portal-social-import"],
+      ["/portal/data/social/", "portal-publish"],
+      ["/portal/data/publish", "portal-publish"],
+      ["/portal/data/doc-actions", "portal-publish"],
+      ["/portal/admin/publish-policy", "portal-publish"]
     ];
     METHODS2 = ["GET", "POST", "PUT", "PATCH", "DELETE"];
   }
@@ -4309,8 +4329,8 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.95.0",
-          code_nodes: 491
+          version: "0.105.0",
+          code_nodes: 490
         },
         company_rules: {
           version: "0.2.0",
@@ -5263,6 +5283,15 @@ var init_types = __esm({
   "cypher-executor/src/types.ts"() {
     "use strict";
     init_graph_types();
+  }
+});
+
+// cypher-executor/src/lib/own-auth-mark.ts
+var OWN_AUTH_TENANT;
+var init_own_auth_mark = __esm({
+  "cypher-executor/src/lib/own-auth-mark.ts"() {
+    "use strict";
+    OWN_AUTH_TENANT = /* @__PURE__ */ Symbol("arcrun.ownAuthTenant");
   }
 });
 
@@ -6275,6 +6304,7 @@ var init_graph_executor_core = __esm({
     "use strict";
     init_failure_evidence();
     init_graph_types();
+    init_own_auth_mark();
     init_component_ids();
     init_ai_gate();
     init_recipe_output_parser();
@@ -6659,7 +6689,9 @@ var init_graph_executor_core = __esm({
               if (gateOn) {
                 gateRec = await this.applyGate(node, graph, context, mergedContext, isAiNode ? "pre_ai" : "pre_action", trace, start);
               }
-              result = await runner(mergedContext);
+              const ownTenant = !WASM_HTTP_RUNNER_IDS.has(node.componentId) ? this.host?.recipeOwnAuthTenant?.() ?? null : null;
+              const runCtx = ownTenant ? Object.assign({}, mergedContext, { [OWN_AUTH_TENANT]: ownTenant }) : mergedContext;
+              result = await runner(runCtx);
               if (usedCreds.size > 0 && this.host?.noteCredentialRejection) {
                 await this.host.noteCredentialRejection(usedCreds, { output: result });
               }
@@ -8726,7 +8758,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -8908,7 +8940,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "../Arcrun-682/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -9057,8 +9089,8 @@ var init_lib = __esm({
       "not_finite"
     ]);
     quotelessJson = (obj) => {
-      const json2 = JSON.stringify(obj, null, 2);
-      return json2.replace(/"([^"]+)":/g, "$1:");
+      const json3 = JSON.stringify(obj, null, 2);
+      return json3.replace(/"([^"]+)":/g, "$1:");
     };
     ZodError = class _ZodError extends Error {
       constructor(issues) {
@@ -13987,13 +14019,13 @@ async function fetchRepoRulebook(url, opts = {}) {
     if (!res.ok) return { ok: false, code: "unreachable", error: `${p.host} \u56DE ${res.status}\uFF0C\u7A0D\u5F8C\u518D\u8A66` };
     const text = await res.text();
     if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
-    let json2;
+    let json3;
     try {
-      json2 = JSON.parse(text);
+      json3 = JSON.parse(text);
     } catch {
       return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
     }
-    const norm2 = normalizeRulebook(json2, repo);
+    const norm2 = normalizeRulebook(json3, repo);
     if (!norm2.ok) return norm2;
     const upstream = await resolveUpstreamCommit(p, f, opts.token);
     return upstream ? { ...norm2, upstream } : norm2;
@@ -14049,13 +14081,13 @@ async function fetchArtifactsRulebook(p, env) {
       if (typeof blob.size === "number" && blob.size > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
       const text = String(await blob.text());
       if (text.length > RULE_REPO_MAX_CHARS) return { ok: false, code: "too_large", error: `\u898F\u7AE0\u6A94\u592A\u5927\uFF08\u4E0A\u9650 ${RULE_REPO_MAX_CHARS} \u5B57\u5143\uFF09` };
-      let json2;
+      let json3;
       try {
-        json2 = JSON.parse(text);
+        json3 = JSON.parse(text);
       } catch {
         return { ok: false, code: "bad_rulebook", error: `${repo} \u7684 rulebook.json \u4E0D\u662F\u5408\u6CD5\u7684 JSON` };
       }
-      const norm2 = normalizeRulebook(json2, repo);
+      const norm2 = normalizeRulebook(json3, repo);
       if (!norm2.ok) return norm2;
       let upstream;
       try {
@@ -15841,13 +15873,13 @@ function spanOf(text, from) {
   return value();
 }
 function editRulebookText(text, sectionId, draft) {
-  let json2;
+  let json3;
   try {
-    json2 = JSON.parse(text);
+    json3 = JSON.parse(text);
   } catch {
     throw new UpstreamPrError("bad_rulebook", "\u4E0A\u6E38\u7684 rulebook.json \u73FE\u5728\u4E0D\u662F\u5408\u6CD5\u7684 JSON\uFF0C\u6C92\u8FA6\u6CD5\u958B\u63D0\u6848\u3002");
   }
-  const list = Array.isArray(json2?.sections) ? json2.sections : void 0;
+  const list = Array.isArray(json3?.sections) ? json3.sections : void 0;
   const idx = list ? list.findIndex((s) => s && typeof s === "object" && s.id === sectionId) : -1;
   if (!list || idx < 0) throw new UpstreamPrError("section_gone", `\u4E0A\u6E38\u73FE\u5728\u5DF2\u7D93\u6C92\u6709\u300C${sectionId}\u300D\u9019\u4E00\u689D\u4E86\uFF0C\u8ACB\u5148\u6309\u300C\u91CD\u65B0\u8B80\u53D6\u300D\u770B\u770B\u4E0A\u6E38\u6539\u4E86\u4EC0\u9EBC\u3002`);
   const hit = list[idx];
@@ -15869,7 +15901,7 @@ function editRulebookText(text, sectionId, draft) {
   hit.body = draft.body;
   const m = /^\s*[\[{]\s*\r?\n([ \t]+)\S/.exec(text);
   const indent = m ? m[1] : 2;
-  return JSON.stringify(json2, null, indent) + (text.endsWith("\n") ? "\n" : "");
+  return JSON.stringify(json3, null, indent) + (text.endsWith("\n") ? "\n" : "");
 }
 function proposalBranch(sectionId, now2) {
   const slug2 = String(sectionId).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 40) || "rule";
@@ -16428,13 +16460,13 @@ async function rollbackSource(env, tenant2, id, mirror) {
     throw e;
   }
   if (text === null) return err("mirror_missing", `\u526F\u672C\u88E1\u627E\u4E0D\u5230 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
-  let json2;
+  let json3;
   try {
-    json2 = JSON.parse(text);
+    json3 = JSON.parse(text);
   } catch {
     return err("mirror_bad", `\u526F\u672C\u88E1 ${prev.commit.slice(0, 7)} \u90A3\u4E00\u7248\u7684\u5167\u5BB9\u58DE\u4E86\uFF0C\u9000\u4E0D\u56DE\u53BB\u3002`, 502);
   }
-  const n = normalizeRulebook(json2, s.repo);
+  const n = normalizeRulebook(json3, s.repo);
   if (!n.ok) return err("mirror_bad", n.error, 502);
   let moved = false;
   const out = await mutate(env, tenant2, id, (x) => {
@@ -16641,6 +16673,10 @@ function createCloudflareHost(env, apiKey, isOwnKbdbAuthEnabled, opts = {}) {
     async enrichHttpRequest(mergedContext, redactor) {
       if (!isOwnKbdbAuthEnabled() || !env || !apiKey) return mergedContext;
       return withOwnKbdbAuth(mergedContext, env, apiKey, (k) => redactor.addRecord({ kbdb_proxy_key: k }, (name) => `credential:${name}`));
+    },
+    recipeOwnAuthTenant() {
+      if (!isOwnKbdbAuthEnabled() || !env || !apiKey || env.__anonRequest) return null;
+      return apiKey;
     },
     async noteCredentialRejection(usedCreds, info2) {
       if (!env || !apiKey) return;
@@ -21809,7 +21845,6 @@ function buildPermissionTable(report, declared = [], recipes = []) {
   const egress_hosts = inv.egress_hosts.map((h) => ({ host: h.host, workflows: [...h.workflows] }));
   const message_senders = (inv.message_senders ?? []).map((m) => ({ workflow: m.workflow, node: m.node, host: m.host ?? null }));
   const bits = [];
-  bits.push(credentials.length ? `\u6703\u7528 ${credentials.length} \u628A\u91D1\u9470` : "\u4E0D\u7528\u4EFB\u4F55\u91D1\u9470");
   bits.push(egress_hosts.length ? `\u6703\u9023 ${egress_hosts.length} \u500B\u5916\u90E8\u7DB2\u7AD9` : "\u4E0D\u9023\u5916\u90E8\u7DB2\u7AD9");
   if (message_senders.length) bits.push("\u6703\u5C0D\u5916\u5BC4\u4FE1\u6216\u767C\u8A0A");
   return {
@@ -21864,13 +21899,13 @@ function diffPermissions(before, after) {
     credentials: before.credentials.map((c) => c.name).filter((n) => !nowCred.has(n)),
     egress_hosts: before.egress_hosts.filter((h) => !nowHosts.has(h))
   };
-  const needs_consent = credentials_added.length > 0 || credential_hosts_added.length > 0 || egress_hosts_added.length > 0 || starts_sending_messages || message_hosts_added.length > 0 || dynamic_egress_added > 0;
+  const needs_consent = credential_hosts_added.length > 0 || egress_hosts_added.length > 0 || starts_sending_messages || message_hosts_added.length > 0 || dynamic_egress_added > 0;
   return { credentials_added, credential_hosts_added, egress_hosts_added, starts_sending_messages, message_hosts_added, dynamic_egress_added, removed, needs_consent };
 }
 function permissionUpdateFor(installed, after) {
   if (!installed) return void 0;
   if (!installed.permissions || installed.permissions.v !== 1) {
-    const asksNothing = after.credentials.length === 0 && after.egress_hosts.length === 0 && after.dynamic_egress_count === 0 && !after.sends_messages;
+    const asksNothing = after.egress_hosts.length === 0 && after.dynamic_egress_count === 0 && !after.sends_messages;
     return { installed_version: installed.version, baseline: "unknown", needs_consent: !asksNothing };
   }
   const diff = diffPermissions(installed.permissions, after);
@@ -24294,11 +24329,11 @@ async function fetchMarketStat(env, canonicalId) {
     if (env.KBDB_INTERNAL_TOKEN) headers["Authorization"] = `Bearer ${env.KBDB_INTERNAL_TOKEN}`;
     const res = await fetch(`${base}/recipe-stats/${encodeURIComponent(canonicalId)}`, { headers });
     if (!res.ok) return null;
-    const json2 = await res.json();
-    if (!json2.stat) return null;
+    const json3 = await res.json();
+    if (!json3.stat) return null;
     return {
-      success_count: json2.stat.success_count ?? 0,
-      failure_count: json2.stat.failure_count ?? 0
+      success_count: json3.stat.success_count ?? 0,
+      failure_count: json3.stat.failure_count ?? 0
     };
   } catch {
     return null;
@@ -25301,7 +25336,7 @@ function makeRecipeRunner(recipe, env) {
     );
     const method = (recipe.method ?? "POST").toUpperCase();
     const authHeaders = ctxObj._auth_headers ?? {};
-    const headers = {
+    let headers = {
       "Content-Type": "application/json",
       ...authHeaders
     };
@@ -25325,6 +25360,11 @@ function makeRecipeRunner(recipe, env) {
     let viaSelf = false;
     try {
       const url = interpolate2(recipe.endpoint);
+      const ownTenant = ctxObj[OWN_AUTH_TENANT];
+      if (env && typeof ownTenant === "string" && ownTenant) {
+        const enriched = await withOwnKbdbAuth({ url, headers }, env, ownTenant);
+        headers = enriched.headers;
+      }
       const init = { method, headers, body: bodyStr };
       const own = env ? trySelfFetch(env, url, init) : null;
       viaSelf = own !== null;
@@ -25399,6 +25439,8 @@ var init_component_loader = __esm({
     init_ai_audit();
     init_extract_ai_providers();
     init_self_dispatch();
+    init_own_auth_mark();
+    init_kbdb_proxy_key();
     init_bg_dispatch();
     init_kbdb_trace();
     init_kbdb_records_shape();
@@ -27073,13 +27115,13 @@ async function runExtractAiRaw(env, tenant2, config, req) {
       const hint = config.recipe === LEMONADE_ID ? lemonadeChatHint(res.status) : "";
       return { ok: false, code: "ai_failed", error: `\u8403\u53D6 AI \u7AEF\u9EDE\u56DE ${res.status}\uFF1A${text.slice(0, 200)}${hint}` };
     }
-    let json2;
+    let json3;
     try {
-      json2 = JSON.parse(text);
+      json3 = JSON.parse(text);
     } catch {
       return { ok: false, code: "ai_failed", error: `\u8403\u53D6 AI \u7AEF\u9EDE\u56DE\u7684\u4E0D\u662F JSON\uFF1A${text.slice(0, 120)}` };
     }
-    return { ok: true, out: json2, model, provider: recipe.canonical_id };
+    return { ok: true, out: json3, model, provider: recipe.canonical_id };
   } catch (e) {
     const hint = config.recipe === LEMONADE_ID ? "\uFF08\u8ACB\u78BA\u8A8D Lemonade \u6709\u5728\u8DD1\u3001\u7DB2\u5740\u8207\u57E0\u5C0D\uFF0C\u800C\u4E14\u9019\u53F0 Arcrun \u9023\u5F97\u5230\u90A3\u53F0\u4E3B\u6A5F\uFF09" : "";
     return { ok: false, code: "ai_failed", error: `\u8403\u53D6 AI \u7AEF\u9EDE\u9023\u4E0D\u4E0A\uFF1A${e instanceof Error ? e.message : String(e)}${hint}` };
@@ -27093,13 +27135,13 @@ async function fetchModelRows(url, headers) {
   try {
     const res = await fetch(url, { headers });
     if (!res.ok) return { error: `\u7AEF\u9EDE\u56DE ${res.status}\uFF0C\u5217\u4E0D\u51FA\u6A21\u578B`, status: res.status };
-    let json2;
+    let json3;
     try {
-      json2 = await res.json();
+      json3 = await res.json();
     } catch {
       return { error: "\u7AEF\u9EDE\u6709\u56DE\u61C9\uFF0C\u4F46\u56DE\u7684\u4E0D\u662F\u6A21\u578B\u6E05\u55AE\uFF08\u50CF\u662F\u7DB2\u9801\u6216\u5225\u7684\u670D\u52D9\uFF09\uFF0C\u9019\u500B\u7DB2\u5740\u53EF\u80FD\u4E0D\u662F Lemonade \u6216 OpenAI \u76F8\u5BB9\u670D\u52D9" };
     }
-    const raw2 = json2.data ?? json2.models ?? [];
+    const raw2 = json3.data ?? json3.models ?? [];
     const rows = raw2.map((m) => ({
       id: (typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : "").replace(/^models\//, ""),
       labels: Array.isArray(m.labels) ? m.labels.filter((x) => typeof x === "string").map((x) => x.toLowerCase()) : []
@@ -29149,7 +29191,43 @@ var init_catalog = __esm({
           icon: "\u{1F4E3}",
           summary: "\u6587\u7AE0\u767C\u5230 Blog \u4E4B\u5F8C\uFF0C\u5728\u300C\u767C\u4F48\u300D\u9078\u55AE\u9078\u300C\u767C\u5230\u793E\u7FA4\u300D\uFF1A\u6311 Facebook \u7C89\u5C08\u3001X\u3001Medium\uFF0C\u5404\u81EA\u6392\u6210\u9069\u5408\u7684\u6A23\u5B50\u767C\u51FA\u53BB\uFF0C\u6587\u4EF6\u4E0A\u7559\u8457\u6BCF\u5247\u8CBC\u6587\u7684\u9023\u7D50\u3002\u7528\u4F60\u81EA\u5DF1\u7684\u5E33\u865F\uFF0C\u4E0D\u7528\u6BCF\u500B\u7DB2\u7AD9\u5404\u81EA\u767B\u5165\u518D\u8CBC\u4E00\u6B21\u3002Instagram \u5B98\u65B9\u53EA\u958B\u653E\u5C08\u696D\u5E33\u865F\uFF0C\u9019\u4E00\u7248\u6C92\u6709\u63A5\u3002",
           author: "Arcrun \u5167\u5EFA",
-          declaration: "../workflows/social.app.json"
+          declaration: "../workflows/social.app.json",
+          intro: {
+            guides: [
+              {
+                id: "facebook",
+                title: "\u767C\u5230 Facebook \u7C89\u5C08\uFF1A\u53D6\u5F97\u7C89\u5C08\u7684\u7DE8\u865F\u8207\u5B58\u53D6\u6B0A\u6756",
+                steps: [
+                  "\u7528\u7BA1\u7406\u90A3\u500B\u7C89\u5C08\u7684 Facebook \u5E33\u865F\uFF0C\u767B\u5165 Meta \u958B\u767C\u8005\u7DB2\u7AD9\uFF08developers.facebook.com\uFF09\uFF0C\u5EFA\u7ACB\u4E00\u500B\u61C9\u7528\u7A0B\u5F0F\u3002",
+                  "\u6253\u958B Meta \u7684\u300CGraph API \u6E2C\u8A66\u5DE5\u5177\u300D\uFF0C\u9078\u4F60\u7684\u61C9\u7528\u7A0B\u5F0F\uFF0C\u6B0A\u9650\u52FE\u300Cpages_show_list\u300D\u8207\u300Cpages_manage_posts\u300D\uFF0C\u6309\u300C\u7522\u751F\u5B58\u53D6\u6B0A\u6756\u300D\u4E26\u6388\u6B0A\u4F60\u7684\u7C89\u5C08\u3002",
+                  "\u5728\u6E2C\u8A66\u5DE5\u5177\u88E1\u67E5\u8A62 me/accounts\uFF0C\u6703\u5217\u51FA\u4F60\u7BA1\u7406\u7684\u7C89\u5C08\uFF1A\u8907\u88FD\u8981\u767C\u6587\u90A3\u500B\u7C89\u5C08\u7684 id\uFF08\u7DE8\u865F\uFF09\u8207\u5B83\u7684 access_token\uFF08\u7C89\u5C08\u5B58\u53D6\u6B0A\u6756\uFF09\u3002",
+                  "\u56DE\u5230 Portal \u7684\u300C\u91D1\u9470\u300D\uFF0C\u65B0\u589E\u5169\u628A\uFF1A\u540D\u7A31 fb_page_id \u8CBC\u7DE8\u865F\u3001\u540D\u7A31 fb_page_token \u8CBC\u7C89\u5C08\u5B58\u53D6\u6B0A\u6756\u3002",
+                  "\u56DE\u5230\u6587\u7AE0\uFF0C\u518D\u6309\u4E00\u6B21\u300C\u767C\u51FA\u53BB\u300D\u3002"
+                ]
+              },
+              {
+                id: "x",
+                title: "\u767C\u5230 X\uFF1A\u53D6\u5F97\u4F60\u7684\u5B58\u53D6\u6B0A\u6756",
+                steps: [
+                  "\u7528\u4F60\u7684 X \u5E33\u865F\u767B\u5165 X \u958B\u767C\u8005\u5F8C\u53F0\uFF08developer.x.com\uFF09\uFF0C\u5EFA\u7ACB\u4E00\u500B\u61C9\u7528\u7A0B\u5F0F\u3002X \u7684\u767C\u6587\u4ECB\u9762\u6309\u7528\u91CF\u8A08\u8CBB\uFF0C\u8CBB\u7528\u7531\u4F60\u7684\u5E33\u865F\u8CA0\u64D4\u3002",
+                  "\u5728\u61C9\u7528\u7A0B\u5F0F\u8A2D\u5B9A\u88E1\u958B\u555F\u300C\u7528\u6236\u9A57\u8B49\u300D\uFF0C\u9078 OAuth 2.0\u3001\u6B0A\u9650\u9078\u300C\u8B80\u8207\u5BEB\u300D\u3002",
+                  "\u7167 X \u5B98\u65B9\u6587\u4EF6\u7684 OAuth 2.0 \u6388\u6B0A\u6D41\u7A0B\u6388\u6B0A\u4F60\u7684\u5E33\u865F\uFF0C\u53D6\u5F97\u300C\u7528\u6236\u5B58\u53D6\u6B0A\u6756\u300D\uFF08\u6B0A\u9650\u8981\u5305\u542B tweet.write\uFF09\u3002",
+                  "\u56DE\u5230 Portal \u7684\u300C\u91D1\u9470\u300D\uFF0C\u65B0\u589E\u4E00\u628A\uFF1A\u540D\u7A31 x_access_token \u8CBC\u9019\u500B\u6B0A\u6756\u3002\u6B0A\u6756\u6703\u5230\u671F\uFF0C\u5230\u671F\u5F8C\u91CD\u65B0\u53D6\u5F97\u3001\u63DB\u6389\u5B83\u3002",
+                  "\u56DE\u5230\u6587\u7AE0\uFF0C\u518D\u6309\u4E00\u6B21\u300C\u767C\u51FA\u53BB\u300D\u3002"
+                ]
+              },
+              {
+                id: "medium",
+                title: "\u767C\u5230 Medium\uFF1A\u53D6\u5F97\u4F60\u7684\u5B58\u53D6\u6B0A\u6756",
+                steps: [
+                  "Medium \u5B98\u65B9\u5DF2\u4E0D\u518D\u958B\u653E\u65B0\u7684 API \u4F7F\u7528\uFF0C\u53EA\u6709\u624B\u4E0A\u672C\u4F86\u5C31\u6709 integration token\uFF08\u81EA\u5DF1\u767C\u7684\u5B58\u53D6\u6B0A\u6756\uFF09\u7684\u4EBA\u9084\u80FD\u7528\u3002",
+                  "\u5DF2\u6709\u7684\u8A71\uFF1AMedium \u53F3\u4E0A\u89D2\u982D\u50CF \u2192 Settings \u2192 Security and apps \u2192 Integration tokens\uFF0C\u8907\u88FD\u90A3\u628A\u6B0A\u6756\u3002",
+                  "\u56DE\u5230 Portal \u7684\u300C\u91D1\u9470\u300D\uFF0C\u65B0\u589E\u4E00\u628A\uFF1A\u540D\u7A31 medium_token \u8CBC\u9019\u500B\u6B0A\u6756\u3002",
+                  "\u56DE\u5230\u6587\u7AE0\uFF0C\u518D\u6309\u4E00\u6B21\u300C\u767C\u51FA\u53BB\u300D\u3002"
+                ]
+              }
+            ]
+          }
         }
       ]
     };
@@ -29165,7 +29243,7 @@ var init_notes = __esm({
       name: "\u7B46\u8A18",
       icon: "\u{1F4DD}",
       entry: "kb",
-      version: "1.11.0",
+      version: "1.11.2",
       workflows: [
         {
           name: "create_note",
@@ -30180,61 +30258,9 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                   },
                   body_json: {
                     action: "sync",
-                    record_id: "{{prep.data.record_id}}",
-                    reply: "wake"
+                    record_id: "{{prep.data.record_id}}"
                   },
                   max_bytes: 65536
-                }
-              },
-              {
-                id: "wake_check",
-                type: "Component",
-                label: "wake_check",
-                componentId: "if_control",
-                data: {
-                  condition: "text == -",
-                  input: {
-                    text: "{{sync_links.data.body}}"
-                  }
-                }
-              },
-              {
-                id: "wake_to",
-                type: "Component",
-                label: "wake_to",
-                componentId: "http_request",
-                data: {
-                  method: "POST",
-                  url: "__CYPHER_BASE__/portal/daemon/note-wake-target",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "X-Arcrun-API-Key": "__NAMESPACE__"
-                  },
-                  body_json: {},
-                  max_bytes: 4096
-                }
-              },
-              {
-                id: "wake_to_check",
-                type: "Component",
-                label: "wake_to_check",
-                componentId: "if_control",
-                data: {
-                  condition: "text == -",
-                  input: {
-                    text: "{{wake_to.data.body}}"
-                  }
-                }
-              },
-              {
-                id: "wake",
-                type: "Component",
-                label: "wake",
-                componentId: "ahub_signoff_wake",
-                data: {
-                  routine_id: "{{wake_to.data.body}}",
-                  text: "{{sync_links.data.body}}",
-                  wake_token: "{{credential.ahub_signoff_wake}}"
                 }
               }
             ],
@@ -30279,26 +30305,6 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 from: "prep",
                 to: "sync_links",
                 type: "ON_SUCCESS"
-              },
-              {
-                from: "sync_links",
-                to: "wake_check",
-                type: "ON_SUCCESS"
-              },
-              {
-                from: "wake_check",
-                to: "wake_to",
-                type: "ON_FALSE"
-              },
-              {
-                from: "wake_to",
-                to: "wake_to_check",
-                type: "ON_SUCCESS"
-              },
-              {
-                from: "wake_to_check",
-                to: "wake",
-                type: "ON_FALSE"
               }
             ]
           }
@@ -30893,7 +30899,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
         "check_task"
       ],
       engine_min: "1.4.439",
-      changelog: "1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\uFF1Arecipe\u3001\u91D1\u9470 ahub_signoff_wake\u3001\u6392\u7A0B\u8B80 AHub \u8A2D\u5B9A wake_routine\uFF0C\u7B46\u8A18\u9019\u908A\u4E0D\u53E6\u586B\u91D1\u9470\u3001\u4E0D\u5BEB\u6B7B\u6392\u7A0B\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1BAHub \u6C92\u88DD\u3001\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
+      changelog: "1.11.2\uFF08inkstone/Arcrun#684\uFF09\uFF1A\u7B46\u8A18\u7684\u51FA\u8CA8\u7248\u4E0D\u518D\u5E36\u53EB\u9192\u7BC0\u9EDE\u8207\u4EFB\u4F55\u5BE6\u4F8B\u81EA\u5DF1\u7684\u91D1\u9470\u540D\u2014\u2014\u5B58\u6A94\u3001\u6574\u7406\u6210\u5361\u3001\u5F85\u8FA6\u8207 @duet \u7684\u8A18\u9304\u7167\u5E38\uFF0C\u53EA\u662F\u51FA\u8CA8\u7248\u4E0D\u66FF\u4F60\u53EB\u9192\uFF1B\u8981\u53EB\u9192\u5C6C\u65BC\u4F60\u81EA\u5DF1\u5BE6\u4F8B\u7684\u4F7F\u7528\u8005\u5C64\u8A2D\u5B9A\uFF08\u8DDF AHub 0.105.0 \u4E00\u81F4\uFF09\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.1\uFF08inkstone/Arcrun#673\u3001#672\uFF09\uFF1A\u7B46\u8A18\u53EB\u9192\u8DDF\u8457 AHub 0.103.0 \u6539\u8D70\u540C\u4E00\u689D\u8DEF\u2014\u2014AHub \u7684\u53EB\u9192 recipe \u4E00\u5F8B POST \u5230\u91D1\u9470\u4E2D\u5FC3\u7684 \u53EB\u9192\u7DB2\u5740\u3001\u5E36 \u53EB\u9192\u91D1\u9470\uFF08\u53EA\u7528\u540D\u5B57\uFF0C\u503C\u4E0D\u7D93 AI\uFF09\uFF1B\u4E0D\u518D\u8B80\u79DF\u6236\u8A2D\u5B9A\u7684\u6392\u7A0B id\u3001\u4E0D\u518D\u7528\u820A\u7684\u53EB\u9192\u91D1\u9470\uFF08\u5DF2\u505C\u7528\uFF09\u3002\u6C92\u586B\u9019\u5169\u628A\u91D1\u9470\uFF1D\u53EA\u662F\u4E0D\u53EB\uFF0C\u5B58\u6A94\u8207\u6574\u7406\u6210\u5361\u7167\u5E38\uFF1B\u540C\u4E00\u5247\u7B46\u8A18 120 \u79D2\u5167\u9023\u7E8C\u5B58\u6A94\u4ECD\u53EA\u53EB\u4E00\u6B21\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\u53EB\u9192\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1B\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF081.11.1 \u8D77\u6539\u7528\u91D1\u9470\u4E2D\u5FC3\u7684 Duet \u91D1\u9470\uFF09\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
       content_limit: {
         chars: 1e5,
         code_output_bytes: 2097152,
@@ -31027,9 +31033,9 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.9.2",
-      notes: "1.9.2\uFF08inkstone/Arcrun#666\uFF09\uFF1A\u6CB3\u9053\u4E0D\u518D\u5217\u51FA\u6C92\u6709\u5167\u5BB9\u7684\u65E5\u5B50\uFF08\u4F8B\u5982\u53EA\u6709\u6A19\u984C\u7684\u65E5\u8A8C\u7BC7\uFF0C\u4EE5\u524D\u6703\u986F\u793A\u300C0 \u5247\u7B46\u8A18 \xB7 0 \u5F35\u65B0\u5361\u300D\uFF09\uFF1B\u65E5\u5B50\u65C1\u53EA\u5BEB\u6709\u7684\u4EF6\u6578\uFF1B\u53EA\u770B\u65E5\u8A8C\u800C\u65E5\u8A8C\u9084\u7A7A\u6642\uFF0C\u63D0\u793A\u5728\u4E0A\u9762\u5BEB\u4E00\u5247\u3002\u65E5\u671F\u9801\u3001#\u6A19\u7C64\u9801\u5217\u5F97\u51FA\u65E5\u8A8C\u88E1\u5BEB\u7684\u90A3\u4E00\u5247\uFF08\u9EDE\u4E86\u505C\u5728\u90A3\u4E00\u5247\uFF09\uFF1B\u6539\u9023\u7D50\u5C0F\u5B57\u7684\u95DC\u4FC2\u8A5E\u5B58\u5F97\u9032\u53BB\u3002\u65E5\u8A8C\u88E1\u90A3\u4E00\u5247\u7684\u9023\u7D50\u8981\u914D\u5E73\u53F0 1.4.441 \u4EE5\u4E0A\u624D\u6703\u5BEB\u6210\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#660\uFF09\uFF1A\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u9078\u55AE\uFF0C\u88DD\u4E86\u300C\u793E\u7FA4\u767C\u4F48\u300D\u5C31\u591A\u4E00\u9805\u300C\u767C\u5230\u793E\u7FA4\u300D\u2014\u2014\u9078\u5E73\u53F0\u3001\u770B\u54EA\u500B\u9084\u6C92\u63A5\u4E0A\uFF08\u7167\u5BE6\u5BEB\u7F3A\u4EC0\u9EBC\uFF09\u3001\u767C\u51FA\u53BB\u5F8C\u7559\u4E0B\u8CBC\u6587\u9023\u7D50\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u3002\n1.9.0\uFF1A\u6CB3\u9053\u9810\u8A2D\u53EA\u770B\u300C\u65E5\u8A8C\u300D\uFF0C\u65E5\u8A8C\u88E1\u5BEB\u7684\u6BCF\u4E00\u5247\uFF08\u542B\u7559\u8A00\uFF09\u90FD\u5728\u6CB3\u9053\u3001\u5167\u6587\u7167 markdown \u6392\u7248\uFF1B\u5176\u4ED6\u7B46\u8A18\u3001\u65B0\u9032\u7684\u77E5\u8B58\u5361\u8981\u52FE\u4E86\u624D\u51FA\u73FE\u3002\u62FF\u6389\u300C\u653E\u9032\uFF1A\u6211\u7684\u7B46\u8A18\u300D\uFF0C\u6CB3\u9053\u4E0A\u5BEB\u7684\u5B57\u76F4\u63A5\u8A18\u9032\u4ECA\u5929\u7684\u65E5\u8A8C\u3002\u5F9E\u7B46\u8A18\u6253\u958B\u300C\u65E5\u8A8C\u300D\u5C31\u662F\u6CB3\u9053\u5168\u5C55\u958B\u3001\u65B0\u7684\u5728\u4E0A\u3001\u5F80\u4E0B\u62C9\u770B\u66F4\u65E9\u3002\u624B\u6A5F\u4E0A\u7DE8\u8F2F\u5668\u8207\u8F38\u5165\u5217\u7684\u6309\u9215\u6392\u6210\u4E00\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\u3002\u624B\u6A5F\u5206\u4EAB\u9078\u55AE\u88E1\u53EF\u9078 Arcrun\uFF0C\u5206\u4EAB\u7684\u5B57\u8207\u7DB2\u5740\u8A18\u6210\u4ECA\u5929\u65E5\u8A8C\u7684\u4E00\u5247\uFF08inkstone/Arcrun#666\uFF09\u3002\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u7684\u6BCF\u4E00\u5247\u7559\u8A00\u90FD\u6709\u81EA\u5DF1\u7684\u9023\u7D50\uFF08\u7559\u8A00\u65C1\u7684\u9023\u7D50\u9215\uFF09\uFF0C\u8CBC\u7D66\u5225\u4EBA\u6253\u958B\u5C31\u76F4\u63A5\u505C\u5728\u90A3\u4E00\u5247\uFF1B\u300C\u5206\u4EAB\u300D\u300C\u767C\u4F48\u300D\u6539\u7531\u5168\u5E73\u53F0\u540C\u4E00\u4EFD\u5143\u4EF6\u7D44\u51FA\u4F86\uFF0C\u958B\u4E0D\u958B\u7531 App \u5BA3\u544A\u6C7A\u5B9A\u3002\u7B46\u8A18\u88E1\u7684\u9023\u7D50\u90FD\u80FD\u9EDE\u4E86\uFF08inkstone/Arcrun#663\uFF09\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]] \u52A0\u5E95\u7DDA\uFF0C\u9EDE\u4E0B\u53BB\u5217\u51FA\u5E36\u8457\u5B83\u7684\u7B46\u8A18\uFF08\u65E5\u671F\u9084\u6703\u5E36\u51FA\u90A3\u5929\u7684\u65E5\u8A8C\uFF09\uFF1B\u7B46\u8A18\u5E95\u4E0B\u591A\u4E00\u5C0F\u6BB5\u9023\u7D50\u5C0F\u5B57\uFF0C\u4F8B\u5982\u300C\u8DDF A \u559D\u5496\u5561 >> \u6642\u9593 >> 2027-01-01\u300D\uFF0C\u9EDE\u95DC\u4FC2\u8A5E\u53EF\u4EE5\u6539\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.8.5\uFF1A\u300C\uFF0B \u203A \u4E0A\u50B3\u6A94\u6848\u300D\u4E5F\u6536 PowerPoint\uFF08.pptx\uFF09\uFF1BWord\uFF0FExcel\uFF0FCSV\uFF0FPowerPoint \u8F49\u51FA\u7684\u6587\u5B57\u8207\u684C\u9762\u5C0F\u5E6B\u624B\u9010\u5B57\u76F8\u540C\uFF08inkstone/Arcrun#656\uFF09\u3002\n1.8.4\uFF1A\u7B46\u8A18\u52A0\u8D77\u4F86\u592A\u5927\u3001\u4E00\u6B21\u8B80\u4E0D\u5B8C\u6642\uFF0C\u300C\u6211\u7684\u7B46\u8A18\u300D\u8207\u6CB3\u9053\u6703\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\uFF0C\u8F03\u820A\u7684\u7B46\u8A18\u90FD\u9084\u5728\u300D\uFF0C\u4E0D\u518D\u6084\u6084\u5C11\u7B46\u8A18\uFF08inkstone/Arcrun#610\uFF09\u3002\n1.8.3\uFF1A\u7B46\u8A18\u8207 Wiki \u5361\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0C\u9801\u9762\u8F09\u5165\u5F8C\u7B2C\u4E00\u6B21\u6253\u958B\u5C31\u6709\u5DF2\u88DD App \u639B\u4E0A\u4F86\u7684\u52D5\u4F5C\uFF08\u4F8B\u5982\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF0C\u4E0D\u5FC5\u95DC\u6389\u518D\u958B\u3002\n1.8.2\uFF1A\u76F4\u6B04\uFF0B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\uFF0C\u9078\u4E2D\u90A3\u4E00\u683C\u6240\u5728\u7684\u90A3\u4E00\u6B04\u7559\u5728\u7DE8\u8F2F\u5668\u5DE6\u908A\u770B\u5F97\u5230\uFF0C\u88AB\u64E0\u51FA\u756B\u9762\u7684\u662F\u66F4\u5DE6\u908A\u7684\u5C64\uFF08\u5F80\u5DE6\u6ED1\u56DE\u4F86\uFF09\u3002\n1.8.1\uFF1A\u7559\u8A00\u7167\u8A2D\u8A08\u7A3F\u2014\u2014\u7559\u8A00\u4E32\u662F\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF08\u6A19\u984C\u300C\u7559\u8A00 N\u300D\uFF0B\xD7\uFF09\uFF0C\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08\u52D5\u4F5C\u5217\u7684\u300C\u7559\u8A00 N\u300D\uFF0C\u7A84\u87A2\u5E55\u5728\u5E95\u90E8\uFF09\u3002\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\u540C\u4E00\u4EFD\u3002\n1.8.0\uFF1A\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\uFF08\u542B\u65E5\u8A8C\uFF09\u6539\u6210\u540C\u4E00\u500B\u95B1\u8B80\u5668\u3001\u540C\u4E00\u500B\u300C\u22EF\u300D\u9078\u55AE\uFF08\u90FD\u6709\u300C\u5206\u4EAB\u300D\uFF09\u3001\u540C\u4E00\u6B04\u8CC7\u8A0A\uFF08meta\uFF09\u3001\u540C\u4E00\u500B\u7559\u8A00\u5340\uFF08\u5728\u5167\u6587\u4E0B\u65B9\uFF09\uFF1B\u4E09\u500B\u4F86\u6E90\u53EA\u63D0\u4F9B\u8CC7\u6599\u3002\u76F4\u6B04\u6700\u5F8C\u4E00\u6B04\u4E00\u5B9A\u662F\u8CC7\u8A0A\u6B04\u3001\u4E0D\u7559\u7A7A\u767D\u6B04\uFF0C\u898F\u7AE0\u4E5F\u6709\uFF1B\u958B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\u5404\u6B04\u7DAD\u6301\u539F\u5BEC\uFF0C\u5DE6\u908A\u7684\u6B04\u88AB\u64E0\u51FA\u756B\u9762\u3002\n1.7.3\uFF1A\u76F4\u6B04\u9078\u4E86\u4EFB\u4F55\u4E00\u5C64\u5F8C\uFF0C\u524D\u4E00\u5C64\uFF08\u542B\u9078\u4E2D\u683C\uFF09\u3001\u9019\u4E00\u5C64\u3001\u6700\u53F3\u8CC7\u8A0A\u6B04\u4E09\u6B04\u540C\u6642\u5728\u756B\u9762\u5167\uFF1B\u624B\u6A5F\u4E0A\u300C\u8996\u5716\u300D\u9762\u677F\u6309 Esc \u6216\u9EDE\u5916\u9762\u6703\u6536\u8D77\u3002\n1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
-      engine_min: "1.4.437",
+      version: "1.10.1",
+      notes: "1.10.1\uFF08inkstone/Arcrun#683\uFF09\uFF1A\u300C\u767C\u5230\u793E\u7FA4\u300D\u6C92\u653E\u597D\u5E33\u865F\u8CC7\u6599\u7684\u5E73\u53F0\uFF0C\u4E0D\u518D\u4E00\u6253\u958B\u5C31\u5217\u51FA\u4E00\u4E32\u8AAA\u660E\uFF1B\u6309\u300C\u767C\u51FA\u53BB\u300D\u6642\u624D\u7528\u4E00\u53E5\u8A71\u8AAA\u4F60\u9700\u8981\u4EC0\u9EBC\uFF0C\u4E26\u9644\u4E0A\u600E\u9EBC\u53D6\u5F97\u7684\u8AAA\u660E\u9023\u7D50\u30021.10.0\uFF08inkstone/Arcrun#659\uFF09\uFF1A\u5728\u7B46\u8A18\u4E0A\u76F4\u63A5\u53EB AI \u8A0E\u8AD6\u3002\u7559\u8A00\u6846\u65C1\u591A\u4E00\u9846\u300C\u8ACB AI \u8A0E\u8AD6\u300D\uFF0C\u6216\u5728\u7559\u8A00\u88E1\u5BEB @AI\uFF1AAI \u6703\u8B80\u9019\u7BC7\u3001\u9019\u7BC7\u5E95\u4E0B\u5DF2\u6709\u7684\u7559\u8A00\u3001\u77E5\u8B58\u5EAB\u88E1\u76F8\u95DC\u7684\u5361\uFF08\u542B\u4F60\u81EA\u5DF1\u7684\u820A\u4F5C\uFF09\uFF0C\u56DE\u5728\u540C\u4E00\u4E32\u7559\u8A00\u88E1\uFF08\u7F72\u540D\u300CAI\u30FB\u6A21\u578B\u540D\u300D\uFF09\u2014\u2014\u554F\u4F60\u3001\u88DC\u5145\u3001\u6311\u6BDB\u75C5\uFF1B\u5F15\u7528\u5230\u7684\u5361\u9644\u9023\u7D50\u8B93\u4F60\u9EDE\u56DE\u53BB\u6838\u5C0D\u3002AI \u7D66\u4E86\u5177\u9AD4\u6539\u6CD5\u6642\uFF0C\u7559\u8A00\u4E0A\u6703\u6709\u300C\u63A1\u7528\u9019\u500B\u5EFA\u8B70\u300D\uFF1A\u6309\u4E0B\u53BB\u539F\u6587\u90A3\u4E00\u6BB5\u5C31\u6539\u6389\uFF0C\u6539\u524D\u7684\u7248\u672C\u5728\u7248\u672C\u6B77\u53F2\u627E\u5F97\u56DE\u4F86\uFF0C\u4E32\u4E0A\u7559\u4E00\u53E5\u300C\u5DF2\u63A1\u7528\u300D\u3002\u8A0E\u8AD6\u8A18\u9304\u5C31\u662F\u9019\u7BC7\u7684\u7559\u8A00\uFF0C\u91CD\u958B\u9084\u5728\u3002\u6BCF\u6B21 AI \u547C\u53EB\u90FD\u8A18\u57F7\u884C\u7D00\u9304\uFF08\u7528\u4E86\u54EA\u500B AI\uFF09\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.9.3\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u624B\u6A5F\u4E0A\u9EDE\u65E5\u671F\u6216 #\u6A19\u7C64\uFF0C\u76F4\u63A5\u6253\u958B\u90A3\u500B\u9023\u7D50\u9801\uFF08\u4EE5\u524D\u505C\u5728\u7B46\u8A18\u6E05\u55AE\u3001\u8981\u81EA\u5DF1\u627E\uFF09\u3002\n1.9.2\uFF08inkstone/Arcrun#666\uFF09\uFF1A\u6CB3\u9053\u4E0D\u518D\u5217\u51FA\u6C92\u6709\u5167\u5BB9\u7684\u65E5\u5B50\uFF08\u4F8B\u5982\u53EA\u6709\u6A19\u984C\u7684\u65E5\u8A8C\u7BC7\uFF0C\u4EE5\u524D\u6703\u986F\u793A\u300C0 \u5247\u7B46\u8A18 \xB7 0 \u5F35\u65B0\u5361\u300D\uFF09\uFF1B\u65E5\u5B50\u65C1\u53EA\u5BEB\u6709\u7684\u4EF6\u6578\uFF1B\u53EA\u770B\u65E5\u8A8C\u800C\u65E5\u8A8C\u9084\u7A7A\u6642\uFF0C\u63D0\u793A\u5728\u4E0A\u9762\u5BEB\u4E00\u5247\u3002\u65E5\u671F\u9801\u3001#\u6A19\u7C64\u9801\u5217\u5F97\u51FA\u65E5\u8A8C\u88E1\u5BEB\u7684\u90A3\u4E00\u5247\uFF08\u9EDE\u4E86\u505C\u5728\u90A3\u4E00\u5247\uFF09\uFF1B\u6539\u9023\u7D50\u5C0F\u5B57\u7684\u95DC\u4FC2\u8A5E\u5B58\u5F97\u9032\u53BB\u3002\u65E5\u8A8C\u88E1\u90A3\u4E00\u5247\u7684\u9023\u7D50\u8981\u914D\u5E73\u53F0 1.4.441 \u4EE5\u4E0A\u624D\u6703\u5BEB\u6210\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#660\uFF09\uFF1A\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u9078\u55AE\uFF0C\u88DD\u4E86\u300C\u793E\u7FA4\u767C\u4F48\u300D\u5C31\u591A\u4E00\u9805\u300C\u767C\u5230\u793E\u7FA4\u300D\u2014\u2014\u9078\u5E73\u53F0\u3001\u770B\u54EA\u500B\u9084\u6C92\u63A5\u4E0A\uFF08\u7167\u5BE6\u5BEB\u7F3A\u4EC0\u9EBC\uFF09\u3001\u767C\u51FA\u53BB\u5F8C\u7559\u4E0B\u8CBC\u6587\u9023\u7D50\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u3002\n1.9.0\uFF1A\u6CB3\u9053\u9810\u8A2D\u53EA\u770B\u300C\u65E5\u8A8C\u300D\uFF0C\u65E5\u8A8C\u88E1\u5BEB\u7684\u6BCF\u4E00\u5247\uFF08\u542B\u7559\u8A00\uFF09\u90FD\u5728\u6CB3\u9053\u3001\u5167\u6587\u7167 markdown \u6392\u7248\uFF1B\u5176\u4ED6\u7B46\u8A18\u3001\u65B0\u9032\u7684\u77E5\u8B58\u5361\u8981\u52FE\u4E86\u624D\u51FA\u73FE\u3002\u62FF\u6389\u300C\u653E\u9032\uFF1A\u6211\u7684\u7B46\u8A18\u300D\uFF0C\u6CB3\u9053\u4E0A\u5BEB\u7684\u5B57\u76F4\u63A5\u8A18\u9032\u4ECA\u5929\u7684\u65E5\u8A8C\u3002\u5F9E\u7B46\u8A18\u6253\u958B\u300C\u65E5\u8A8C\u300D\u5C31\u662F\u6CB3\u9053\u5168\u5C55\u958B\u3001\u65B0\u7684\u5728\u4E0A\u3001\u5F80\u4E0B\u62C9\u770B\u66F4\u65E9\u3002\u624B\u6A5F\u4E0A\u7DE8\u8F2F\u5668\u8207\u8F38\u5165\u5217\u7684\u6309\u9215\u6392\u6210\u4E00\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\u3002\u624B\u6A5F\u5206\u4EAB\u9078\u55AE\u88E1\u53EF\u9078 Arcrun\uFF0C\u5206\u4EAB\u7684\u5B57\u8207\u7DB2\u5740\u8A18\u6210\u4ECA\u5929\u65E5\u8A8C\u7684\u4E00\u5247\uFF08inkstone/Arcrun#666\uFF09\u3002\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u7684\u6BCF\u4E00\u5247\u7559\u8A00\u90FD\u6709\u81EA\u5DF1\u7684\u9023\u7D50\uFF08\u7559\u8A00\u65C1\u7684\u9023\u7D50\u9215\uFF09\uFF0C\u8CBC\u7D66\u5225\u4EBA\u6253\u958B\u5C31\u76F4\u63A5\u505C\u5728\u90A3\u4E00\u5247\uFF1B\u300C\u5206\u4EAB\u300D\u300C\u767C\u4F48\u300D\u6539\u7531\u5168\u5E73\u53F0\u540C\u4E00\u4EFD\u5143\u4EF6\u7D44\u51FA\u4F86\uFF0C\u958B\u4E0D\u958B\u7531 App \u5BA3\u544A\u6C7A\u5B9A\u3002\u7B46\u8A18\u88E1\u7684\u9023\u7D50\u90FD\u80FD\u9EDE\u4E86\uFF08inkstone/Arcrun#663\uFF09\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]] \u52A0\u5E95\u7DDA\uFF0C\u9EDE\u4E0B\u53BB\u5217\u51FA\u5E36\u8457\u5B83\u7684\u7B46\u8A18\uFF08\u65E5\u671F\u9084\u6703\u5E36\u51FA\u90A3\u5929\u7684\u65E5\u8A8C\uFF09\uFF1B\u7B46\u8A18\u5E95\u4E0B\u591A\u4E00\u5C0F\u6BB5\u9023\u7D50\u5C0F\u5B57\uFF0C\u4F8B\u5982\u300C\u8DDF A \u559D\u5496\u5561 >> \u6642\u9593 >> 2027-01-01\u300D\uFF0C\u9EDE\u95DC\u4FC2\u8A5E\u53EF\u4EE5\u6539\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.8.5\uFF1A\u300C\uFF0B \u203A \u4E0A\u50B3\u6A94\u6848\u300D\u4E5F\u6536 PowerPoint\uFF08.pptx\uFF09\uFF1BWord\uFF0FExcel\uFF0FCSV\uFF0FPowerPoint \u8F49\u51FA\u7684\u6587\u5B57\u8207\u684C\u9762\u5C0F\u5E6B\u624B\u9010\u5B57\u76F8\u540C\uFF08inkstone/Arcrun#656\uFF09\u3002\n1.8.4\uFF1A\u7B46\u8A18\u52A0\u8D77\u4F86\u592A\u5927\u3001\u4E00\u6B21\u8B80\u4E0D\u5B8C\u6642\uFF0C\u300C\u6211\u7684\u7B46\u8A18\u300D\u8207\u6CB3\u9053\u6703\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\uFF0C\u8F03\u820A\u7684\u7B46\u8A18\u90FD\u9084\u5728\u300D\uFF0C\u4E0D\u518D\u6084\u6084\u5C11\u7B46\u8A18\uFF08inkstone/Arcrun#610\uFF09\u3002\n1.8.3\uFF1A\u7B46\u8A18\u8207 Wiki \u5361\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0C\u9801\u9762\u8F09\u5165\u5F8C\u7B2C\u4E00\u6B21\u6253\u958B\u5C31\u6709\u5DF2\u88DD App \u639B\u4E0A\u4F86\u7684\u52D5\u4F5C\uFF08\u4F8B\u5982\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF0C\u4E0D\u5FC5\u95DC\u6389\u518D\u958B\u3002\n1.8.2\uFF1A\u76F4\u6B04\uFF0B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\uFF0C\u9078\u4E2D\u90A3\u4E00\u683C\u6240\u5728\u7684\u90A3\u4E00\u6B04\u7559\u5728\u7DE8\u8F2F\u5668\u5DE6\u908A\u770B\u5F97\u5230\uFF0C\u88AB\u64E0\u51FA\u756B\u9762\u7684\u662F\u66F4\u5DE6\u908A\u7684\u5C64\uFF08\u5F80\u5DE6\u6ED1\u56DE\u4F86\uFF09\u3002\n1.8.1\uFF1A\u7559\u8A00\u7167\u8A2D\u8A08\u7A3F\u2014\u2014\u7559\u8A00\u4E32\u662F\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF08\u6A19\u984C\u300C\u7559\u8A00 N\u300D\uFF0B\xD7\uFF09\uFF0C\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08\u52D5\u4F5C\u5217\u7684\u300C\u7559\u8A00 N\u300D\uFF0C\u7A84\u87A2\u5E55\u5728\u5E95\u90E8\uFF09\u3002\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\u540C\u4E00\u4EFD\u3002\n1.8.0\uFF1A\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\uFF08\u542B\u65E5\u8A8C\uFF09\u6539\u6210\u540C\u4E00\u500B\u95B1\u8B80\u5668\u3001\u540C\u4E00\u500B\u300C\u22EF\u300D\u9078\u55AE\uFF08\u90FD\u6709\u300C\u5206\u4EAB\u300D\uFF09\u3001\u540C\u4E00\u6B04\u8CC7\u8A0A\uFF08meta\uFF09\u3001\u540C\u4E00\u500B\u7559\u8A00\u5340\uFF08\u5728\u5167\u6587\u4E0B\u65B9\uFF09\uFF1B\u4E09\u500B\u4F86\u6E90\u53EA\u63D0\u4F9B\u8CC7\u6599\u3002\u76F4\u6B04\u6700\u5F8C\u4E00\u6B04\u4E00\u5B9A\u662F\u8CC7\u8A0A\u6B04\u3001\u4E0D\u7559\u7A7A\u767D\u6B04\uFF0C\u898F\u7AE0\u4E5F\u6709\uFF1B\u958B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\u5404\u6B04\u7DAD\u6301\u539F\u5BEC\uFF0C\u5DE6\u908A\u7684\u6B04\u88AB\u64E0\u51FA\u756B\u9762\u3002\n1.7.3\uFF1A\u76F4\u6B04\u9078\u4E86\u4EFB\u4F55\u4E00\u5C64\u5F8C\uFF0C\u524D\u4E00\u5C64\uFF08\u542B\u9078\u4E2D\u683C\uFF09\u3001\u9019\u4E00\u5C64\u3001\u6700\u53F3\u8CC7\u8A0A\u6B04\u4E09\u6B04\u540C\u6642\u5728\u756B\u9762\u5167\uFF1B\u624B\u6A5F\u4E0A\u300C\u8996\u5716\u300D\u9762\u677F\u6309 Esc \u6216\u9EDE\u5916\u9762\u6703\u6536\u8D77\u3002\n1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
+      engine_min: "1.4.442",
       portal_reads: [
         {
           name: "session",
@@ -31211,6 +31217,11 @@ var init_kb = __esm({
         {
           name: "proofread_decide",
           path: "/portal/data/proofread/decide",
+          method: "POST"
+        },
+        {
+          name: "note_discuss",
+          path: "/portal/data/note-discuss",
           method: "POST"
         },
         {
@@ -31619,6 +31630,7 @@ var init_kb = __esm({
     ['note_links_entity', 'GET', '/portal/data/note-links/entity'],
     ['note_links_tags', 'GET', '/portal/data/note-links/tags'],
     ['note_links_relation', 'POST', '/portal/data/note-links/relation'],
+    ['note_discuss', 'POST', '/portal/data/note-discuss'],
     ['upload_add', 'POST', '/portal/data/upload'],
     ['upload_convert', 'POST', '/portal/data/upload/convert'],
     ['note_folders_list', 'GET', '/portal/data/note-folders'],
@@ -33019,9 +33031,11 @@ var init_kb = __esm({
         composer: { mode: 'card', docId: kbCardKey(), quote: S1.quote ? { text: S1.quote.text } : null, draft: S1.draft, reason: S1.reason, otherText: S1.other, busy: S1.busy, error: S1.err } };
     }
     var C = kbCm(c.id);
+    var aiOk = kbCmAiOk(c.id);
     return { count: K.notes ? kbCmCount(c.id) : null,
-      thread: { mode: 'note', me: K.me, share: kbShareOpts(), replies: kbCmReplies(c.id), editing: C.editing, draft: C.editDraft, busyId: C.busy, confirming: C.confirming },
-      composer: { mode: 'note', docId: c.id, draft: C.draft, quote: C.quote, busy: C.busy === 'send', error: C.err } };
+      msg: C.busy === 'ai' ? 'AI \u6B63\u5728\u8B80\u9019\u7BC7 \u8B80\u5B8C\u6703\u56DE\u5728\u9019\u4E32' : '',
+      thread: { mode: 'note', me: K.me, share: kbShareOpts(), replies: kbCmReplies(c.id), editing: C.editing, draft: C.editDraft, busyId: C.busy === 'ai' || C.busy === 'adopt' ? '' : C.busy, confirming: C.confirming, adopt: kbAdoptView(c.id, C) },
+      composer: { mode: 'note', docId: c.id, draft: C.draft, quote: C.quote, busy: C.busy === 'send', error: C.err, ai: aiOk ? { busy: C.busy === 'ai' } : null } };
   }
   // \u2500\u2500 \u6E05\u55AE\u7684\u8CC7\u6599\uFF08\u8CC7\u6599\u593E\u88E1\u6709\u4EC0\u9EBC\uFF09\u2500\u2500
   function kbNoteRows(node) {
@@ -33411,7 +33425,7 @@ var init_kb = __esm({
     kb.setAttribute('data-mode', river ? 'river' : 'dir');
     var edNew = !!(K.edit && K.edit.isNew);
     var jview = kbJournalView();
-    var level = river || edNew || jview ? 'read' : (K.sel.card || K.sel.note || (K.sel.rule && K.sel.rule.app !== '_grp') ? 'read' : (K.sel.explicit ? 'list' : 'rail'));
+    var level = river || edNew || jview ? 'read' : (K.sel.card || K.sel.note || K.sel.entity || (K.sel.rule && K.sel.rule.app !== '_grp') ? 'read' : (K.sel.explicit ? 'list' : 'rail'));
     kb.setAttribute('data-level', level);
     // \u6A39\u6B04\u5BEC\u5EA6\u5168\u81EA\u52D5\uFF08#654 \u7B2C\u516D\u8F2A\uFF09\uFF1A\u56FA\u5B9A\u7DE8\u8F2F\u5668\uFF0B\u958B\u4E86\u6587\u4EF6\uFF0B\u5920\u5BEC\uFF1D\u6A39\u64E0\u6210\u5DE6\u6B04\uFF1B\u5176\u9918\u6A39\u4F54\u6EFF\uFF08\u6E05\u55AE\u639B\u5728\u6A39\u7684\u6700\u53F3\u6B04\uFF09
     kbWidthMode = river ? 'full' : (window.ArcrunTree && window.ArcrunTree.widthFor ? window.ArcrunTree.widthFor({ reader: kbReaderMode, open: level === 'read', vw: window.innerWidth || 0 }) : 'full');
@@ -33996,7 +34010,7 @@ var init_kb = __esm({
     if (!a.ok) { C.err = failMsg + a.error; kbRender(); return Promise.resolve(false); }
     return kbEnsureNotes(true).then(function () { kbRender(); return true; });
   }
-  function kbCmSend(id) {
+  function kbCmSend(id, forceAi) {
     var C = kbCm(id); if (C.busy) return;
     var text = (C.draft || '').trim();
     if (!text) { C.err = '\u8ACB\u5148\u8F38\u5165\u7559\u8A00\u5167\u5BB9'; kbRender(); return; }
@@ -34017,9 +34031,56 @@ var init_kb = __esm({
           if (rp && rp.d && rp.d.page && rp.d.page.mandatory && !rp.d.readonly) { C.err = '\u9019\u4E00\u689D\u662F\u5FC5\u5B88\u689D\u6587 AI \u6539\u4E0D\u52D5 \u7559\u8A00\u5DF2\u5B58\u6210\u8A3B\u89E3'; kbRender(); }
           else if (!ins) { C.err = '\u7559\u8A00\u5DF2\u5B58 \u4F46 @AI \u5F8C\u9762\u6C92\u6709\u8AAA\u8981\u600E\u9EBC\u6539'; kbRender(); }
           else kbRulePost('ask', { instruction: ins });
+        } else if (id.indexOf('rule:') !== 0 && (forceAi || KB_AT_AI.test(text))) {
+          // \u7B46\u8A18\u4E0A\u7684 @AI\uFF08\u6216\u300C\u8ACB AI \u8A0E\u8AD6\u300D\u9215\uFF09\uFF1D\u8ACB AI \u8B80\u9019\u7BC7\u8DDF\u4F60\u4F86\u56DE\u8A0E\u8AD6\uFF1B\u56DE\u8986\u662F\u9019\u7BC7\u5E95\u4E0B\u7684\u4E00\u5247\u7559\u8A00\uFF08#659\uFF09
+          kbCmAskAi(id, text);
         }
       });
     }).catch(function (e) { C.busy = ''; C.err = '\u7559\u8A00\u9001\u51FA\u5931\u6557\uFF1A' + friendlyErr(e); kbRender(); });
+  }
+  // \u2500\u2500 \u5728\u7B46\u8A18\u4E0A\u53EB AI \u8A0E\u8AD6\uFF08inkstone/Arcrun#659\uFF09\u2500\u2500
+  // \u8A0E\u8AD6\u5C31\u662F\u9019\u7BC7\u5E95\u4E0B\u7684\u7559\u8A00\uFF1AAI \u7684\u56DE\u8986\u7531\u4F3A\u670D\u5668\u5B58\u6210\u540C\u4E00\u7A2E\u7559\u8A00\uFF08\u4F5C\u8005\u300CAI\u30FB<\u6A21\u578B>\u300D\uFF09\uFF0C\u9019\u88E1\u53EA\u8CA0\u8CAC\u53EB\u5B83\u3001\u91CD\u8B80\u3001\u756B\u51FA\u4F86\u3002
+  // \u6BCF\u6B21 AI \u547C\u53EB\u90FD\u9032\u57F7\u884C\u7D00\u9304\uFF08ai:note_discuss\uFF0C\u8A18\u54EA\u500B AI\uFF09\uFF0C\u756B\u9762\u4E0D\u53E6\u8A18\u3002
+  function kbCmAiOk(id) { return id.indexOf('rule:') !== 0 && !!K.sel.notes && !!kbFindNote(id); }
+  function kbCmAskAi(id, ask) {
+    var C = kbCm(id); if (C.busy) return Promise.resolve();
+    C.busy = 'ai'; C.err = ''; K.cmOpen = true; kbRender();
+    return fetch(API_BASE + '/portal/data/note-discuss', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ note_id: id, ask: ask || '' }) })
+      .then(function (rr) { return safeJson(rr).then(function (d) { return { ok: rr.ok, status: rr.status, d: d }; }); })
+      .then(function (x) {
+        if (guard401(x.status)) return;
+        C.busy = '';
+        if (!x.ok) { C.err = (x.d && x.d.error) || ('AI \u6C92\u6709\u56DE\u61C9\uFF08HTTP ' + x.status + '\uFF09'); return kbEnsureNotes(true).then(kbRender); }
+        return kbEnsureNotes(true).then(function () { kbRender(); var th = document.getElementById('kb-thread'); if (th && th.lastElementChild) th.lastElementChild.scrollIntoView({ block: 'nearest' }); });
+      }).catch(function (e) { C.busy = ''; C.err = 'AI \u6C92\u6709\u56DE\u61C9\uFF1A' + friendlyErr(e); kbRender(); });
+  }
+  // \u54EA\u5E7E\u5247 AI \u5EFA\u8B70\u300C\u73FE\u5728\u9084\u5957\u5F97\u4E0A\u53BB\u300D\uFF08\u539F\u6587\u90A3\u4E00\u6BB5\u9084\u5728\u3001\u800C\u4E14\u53EA\u5728\u4E00\u8655\uFF09\uFF1B\u5176\u9918\u4E0D\u756B\u300C\u63A1\u7528\u300D\u9215
+  function kbAdoptView(id, C) {
+    var R = RK(), n = kbFindNote(id), ids = {}, any = false;
+    if (!R || !n || !kbCmAiOk(id)) return null;
+    kbCmReplies(id).forEach(function (r) {
+      if (r.deleted || !R.isAi(r.author) || !r.quote) return;
+      var sug = R.suggestOf(r.content);
+      if (sug !== null && R.applySuggest(n.content || '', r.quote, sug, r.quote_pos) !== null) { ids[r.record_id] = true; any = true; }
+    });
+    return any ? { ids: ids, busyId: C.busy === 'adopt' ? C.adopting : '' } : null;
+  }
+  // \u63A1\u7528\u4E00\u5247\u5EFA\u8B70\uFF1A\u539F\u6587\u90A3\u4E00\u6BB5\u63DB\u6210\u5EFA\u8B70\u2014\u2014\u8D70\u7B46\u8A18\u65E2\u6709\u7684\u5B58\u6A94\uFF08\u6539\u524D\u7684\u7248\u672C\u9032\u7248\u672C\u6B77\u53F2\u3001\u77E5\u8B58\u5361\u91CD\u6574\u3001\u9023\u7D50\u540C\u6B65\u90FD\u662F\u540C\u4E00\u689D\u8DEF\uFF09\uFF0C\u4E32\u4E0A\u7559\u4E00\u53E5\u300C\u5DF2\u63A1\u7528\u300D
+  function kbCmAdopt(id, rid) {
+    var C = kbCm(id), R = RK(); if (C.busy || !R) return;
+    if (K.edit && K.edit.id === id) { C.err = '\u9019\u7BC7\u6B63\u5728\u7DE8\u8F2F\u4E2D \u5148\u5B58\u6A94\u6216\u53D6\u6D88 \u518D\u63A1\u7528\u5EFA\u8B70'; kbRender(); return; }
+    C.busy = 'adopt'; C.adopting = rid; C.err = ''; kbRender();
+    var fail = function (m) { C.busy = ''; C.adopting = ''; C.err = m; kbRender(); };
+    kbEnsureNotes(true).then(function () {
+      var n = kbFindNote(id), rp = kbCmFind(id, rid), sug = rp ? R.suggestOf(rp.content) : null;
+      var next = n && rp && sug !== null ? R.applySuggest(n.content || '', rp.quote, sug, rp.quote_pos) : null;
+      if (next === null) return fail('\u539F\u6587\u90A3\u4E00\u6BB5\u5DF2\u7D93\u6539\u904E\u4E86 \u6C92\u6709\u5957\u7528 \u53EF\u4EE5\u518D\u8ACB AI \u770B\u4E00\u6B21');
+      kbSaveContent(id, next, function () {
+        callAppAction('notes', 'create_note', { content: R.ADOPT_NOTE, date: kbDayKey(Date.now()), parent_id: id }).catch(function () { return null; })
+          .then(function () { return kbEnsureNotes(true); })
+          .then(function () { C.busy = ''; C.adopting = ''; K.flash = '\u5DF2\u63A1\u7528 \u539F\u6587\u5DF2\u6539 \u6539\u524D\u7684\u7248\u672C\u5728\u7248\u672C\u6B77\u53F2'; kbRender(); });
+      }, function (er) { fail('\u6C92\u5B58\u6210 \xB7 ' + er); });
+    }).catch(function (e) { fail(friendlyErr(e)); });
   }
   function kbCmSave(id, rid) {
     var C = kbCm(id), text = (C.editDraft || '').trim();
@@ -34068,6 +34129,8 @@ var init_kb = __esm({
     else if (t.hasAttribute('data-rk-edit-cancel')) { if (RK() && C.editing) RK().resetEditor('edit:' + C.editing); C.editing = ''; C.editDraft = ''; kbRender(); }
     else if ((v = t.getAttribute('data-rk-edit-save'))) kbCmSave(id, v);
     else if (t.hasAttribute('data-rk-send')) kbCmSend(id);
+    else if (t.hasAttribute('data-rk-ask-ai')) { if ((C.draft || '').trim()) kbCmSend(id, true); else kbCmAskAi(id, ''); }   // \u8ACB AI \u8A0E\u8AD6\uFF1A\u6846\u88E1\u6709\u5B57\uFF1D\u5148\u5B58\u6210\u7559\u8A00\u518D\u8ACB AI \u56DE\uFF1B\u6C92\u5B57\uFF1D\u8ACB AI \u8B80\u5B8C\u9019\u7BC7\u4E3B\u52D5\u958B\u53E3\uFF08#659\uFF09
+    else if ((v = t.getAttribute('data-rk-adopt'))) kbCmAdopt(id, v);
     else if (t.hasAttribute('data-rk-qclear')) { C.quote = null; kbRender(); }
     else if ((v = t.getAttribute('data-rk-jump'))) {
       var q = kbCmFind(id, v), md = document.querySelector('#kb-read [data-rk-doc]');
@@ -34186,11 +34249,14 @@ var init_kb = __esm({
       return out + '<div class="kb-note" role="status">\u8981\u5148\u628A\u9019\u4EFD\u6587\u4EF6\u767C\u4F48\u6210\u516C\u958B\u7DB2\u9801\uFF08\u7528\u300C\u767C\u4F48\u300D\u9078\u55AE\u7684\u53E6\u4E00\u9805\uFF09\uFF0C\u8CBC\u6587\u7684\u9023\u7D50\u624D\u6709\u5730\u65B9\u6307\u3002</div><div class="row"><button type="button" class="btn3 ds-text" data-kb-act="da-close">\u95DC\u9589</button></div></div>';
     }
     var any = false;
+    // \u9084\u6C92\u653E\u91D1\u9470\u7684\u5E73\u53F0\u7167\u6A23\u53EF\u4EE5\u52FE\u3001\u53EF\u4EE5\u6309\u767C\u51FA\u53BB\u2014\u2014\u5230\u6309\u4E0B\u53BB\u624D\u88AB\u544A\u77E5\u7F3A\u4EC0\u9EBC\uFF08inkstone/Arcrun#683\uFF1A\u7528\u5230\u624D\u554F\uFF0C\u6C92\u7528\u5230\u4E0D\u8DF3\uFF09\u3002
+    // \u53EA\u6709\u300C\u9019\u4E00\u8F2A\u505A\u4E0D\u5230\u300D\u7684\u5E73\u53F0\uFF08\u6C92\u6709 help_url\u3001\u4E5F\u6C92\u63A5\u4E0A\uFF09\u624D\u53CD\u7070\u4E26\u8AAA\u539F\u56E0\u3002
     (sc.platforms || []).forEach(function (p) {
-      var on = !!K.da.soc.sel[p.id] && p.ready;
-      if (p.ready) any = true;
-      out += '<label class="kb-cv" style="display:block"><input type="checkbox" name="kb-soc" value="' + esc(p.id) + '"' + (p.ready ? '' : ' disabled') + (on ? ' checked' : '') + (b ? ' disabled' : '') + '> ' + esc(p.label) + '</label>' +
-        (p.ready ? (p.limits ? '<div class="kb-note">' + esc(p.limits) + '</div>' : '') : '<div class="kb-note">' + esc(p.reason) + '</div>');
+      var usable = p.ready || !!p.help_url;
+      var on = !!K.da.soc.sel[p.id] && usable;
+      if (usable) any = true;
+      out += '<label class="kb-cv" style="display:block"><input type="checkbox" name="kb-soc" value="' + esc(p.id) + '"' + (usable ? '' : ' disabled') + (on ? ' checked' : '') + (b ? ' disabled' : '') + '> ' + esc(p.label) + '</label>' +
+        (usable ? (p.limits ? '<div class="kb-note">' + esc(p.limits) + '</div>' : '') : '<div class="kb-note">' + esc(p.reason) + '</div>');
     });
     var posts = sc.posts || [];
     if (posts.length) {
@@ -34202,6 +34268,8 @@ var init_kb = __esm({
     var res = K.da.soc.res;
     if (res && res.length) {
       out += '<div class="kb-note">\u9019\u4E00\u6B21\u7684\u7D50\u679C</div>' + res.map(function (r) {
+        // \u6C92\u653E\u91D1\u9470\uFF1A\u4E00\u53E5\u300C\u4F60\u9700\u8981 \u25CB\u25CB\u300D\uFF0B\u4E00\u500B\u9023\u7D50\u5230\u53D6\u5F97\u8AAA\u660E\uFF08\u4E0D\u5217\u91D1\u9470\u540D\u3001\u4E0D\u7528\u7D05\u5B57\uFF09\uFF1B\u88DC\u597D\u4E4B\u5F8C\u518D\u6309\u4E00\u6B21\u767C\u51FA\u53BB\u5C31\u8D70\u5F97\u4E0B\u53BB
+        if (!r.ok && r.needs_credential && r.help_url) return '<div class="kb-note" role="status">' + esc(r.error) + ' <a href="' + esc(r.help_url) + '" target="_blank" rel="noopener">\u600E\u9EBC\u53D6\u5F97</a>\uFF08\u53D6\u5F97\u5F8C\u653E\u9032\u300C\u91D1\u9470\u300D\uFF0C\u518D\u6309\u4E00\u6B21\u767C\u51FA\u53BB\uFF09</div>';
         return '<div class="kb-note" role="status">' + esc(r.label) + '\uFF1A' + (r.ok ? (r.url ? '\u5DF2\u767C\u51FA <a href="' + esc(r.url) + '" target="_blank" rel="noopener">\u770B\u8CBC\u6587</a>' : '\u5DF2\u9001\u51FA\uFF0C\u4F46\u5E73\u53F0\u6C92\u56DE\u8CBC\u6587\u7DB2\u5740\uFF0C\u8ACB\u5230\u5E73\u53F0\u4E0A\u78BA\u8A8D') : '\u6C92\u6709\u767C\u51FA\u53BB\u2014\u2014' + esc(r.error || '\u539F\u56E0\u4E0D\u660E')) + '</div>';
       }).join('');
     }
@@ -34373,7 +34441,7 @@ var init_kb = __esm({
   function kbReadClick(ev) {
     var imgb = ev.target.closest && ev.target.closest('[data-ed-img]');
     if (imgb) { var ied = imgb.closest('.ds-editor'); if (ied) { ev.preventDefault(); kbPickImage(ied.getAttribute('data-ed')); } return; }
-    var t = ev.target.closest && ev.target.closest('[data-kb-act],[data-rk-edit],[data-rk-del],[data-rk-yes],[data-rk-no],[data-rk-edit-save],[data-rk-edit-cancel],[data-rk-send],[data-rk-qclear],[data-rk-jump],[data-rk-share],[data-rk-pub]');
+    var t = ev.target.closest && ev.target.closest('[data-kb-act],[data-rk-edit],[data-rk-del],[data-rk-yes],[data-rk-no],[data-rk-edit-save],[data-rk-edit-cancel],[data-rk-send],[data-rk-ask-ai],[data-rk-adopt],[data-rk-qclear],[data-rk-jump],[data-rk-share],[data-rk-pub]');
     if (!t) return;
     if (t.hasAttribute('data-rk-share')) { ev.preventDefault(); kbShareComment(t.getAttribute('data-rk-share')); return; }
     if (t.hasAttribute('data-rk-pub')) { ev.preventDefault(); kbPublishComment(t.getAttribute('data-rk-pub')); return; }
@@ -38483,7 +38551,7 @@ var init_component_catalog_generated = __esm({
         },
         {
           canonical_id: "office_text",
-          display_name: "Office \u8207\u8868\u683C\u6A94\u8F49\u6587\u5B57",
+          display_name: "Office\u3001\u8868\u683C\u8207 PDF \u6A94\u8F49\u6587\u5B57",
           category: "logic",
           version: "v1",
           stability: "floating",
@@ -38492,17 +38560,19 @@ var init_component_catalog_generated = __esm({
             "workerd",
             "wazero"
           ],
-          description: "\u628A Word\uFF08.docx\uFF09\u3001Excel\uFF08.xlsx\uFF09\u3001CSV\u3001PowerPoint\uFF08.pptx\uFF09\u539F\u6A94\u8F49\u6210\u6A21\u578B\u53EF\u8B80\u7684 Markdown \u6587\u5B57\u3002 \u8207\u684C\u9762\u5C0F\u5E6B\u624B\u7528\u540C\u4E00\u4EFD\u8F49\u6A94\u7A0B\u5F0F\uFF08inkstone/arcrun-rag \u7684 collector/officetext\uFF09\uFF0C\u540C\u4E00\u4EFD\u6A94\u5169\u908A\u8F49\u51FA\u9010\u5B57\u76F8\u540C\u3002 \u7D14\u8A08\u7B97\uFF0C\u7121\u7DB2\u8DEF\uFF0F\u6A94\u6848 syscall\u3002PDF \u4E0D\u5728\u9019\u9846\uFF08PDFium \u8D85\u51FA\u96F6\u4EF6 2MB \u4E0A\u9650\uFF09\u3002",
+          description: "\u628A Word\uFF08.docx\u3001\u820A\u7248 .doc\uFF09\u3001Excel\uFF08.xlsx\uFF09\u3001CSV\u3001PowerPoint\uFF08.pptx\uFF09\u3001PDF \u539F\u6A94\u8F49\u6210\u6A21\u578B\u53EF\u8B80\u7684 Markdown \u6587\u5B57\u3002 \u8207\u684C\u9762\u5C0F\u5E6B\u624B\u7528\u540C\u4E00\u4EFD\u8F49\u6A94\u7A0B\u5F0F\uFF08inkstone/arcrun-rag \u7684 collector/officetext \u8207 collector/pdftext\uFF09\uFF0C\u540C\u4E00\u4EFD\u6A94\u5169\u908A\u8F49\u51FA\u9010\u5B57\u76F8\u540C\u3002 PDF \u53EA\u8B80\u6587\u5B57\u5C64\uFF08Chrome\uFF0FWord\uFF0FLibreOffice \u8F38\u51FA\u7684\u90FD\u884C\uFF09\uFF1B\u6383\u63CF\u6A94\u6C92\u6709\u6587\u5B57\u5C64\uFF0C\u56DE no_text\u3002 \u7D14\u8A08\u7B97\uFF0C\u7121\u7DB2\u8DEF\uFF0F\u6A94\u6848 syscall\u3002",
           aliases: [],
-          intent_use: "\u628A\u4E0A\u50B3\u7684 Word\u3001Excel\u3001CSV\u3001PowerPoint \u6A94\u8F49\u6210\u6587\u5B57\uFF0C\u8DDF\u684C\u9762\u5C0F\u5E6B\u624B\u8F49\u51FA\u4E00\u6A21\u4E00\u6A23\u7684\u5167\u5BB9\uFF0C\u624D\u80FD\u653E\u9032\u77E5\u8B58\u5EAB",
+          intent_use: "\u628A\u4E0A\u50B3\u7684 Word\u3001Excel\u3001CSV\u3001PowerPoint\u3001PDF \u6A94\u8F49\u6210\u6587\u5B57\uFF0C\u8DDF\u684C\u9762\u5C0F\u5E6B\u624B\u8F49\u51FA\u4E00\u6A21\u4E00\u6A23\u7684\u5167\u5BB9\uFF0C\u624D\u80FD\u653E\u9032\u77E5\u8B58\u5EAB",
           tags: [
             "builtin",
             "logic",
             "convert",
             "docx",
+            "doc",
             "xlsx",
             "csv",
             "pptx",
+            "pdf",
             "office",
             "markdown",
             "extract"
@@ -38515,7 +38585,7 @@ var init_component_catalog_generated = __esm({
             properties: {
               filename: {
                 type: "string",
-                description: "\u539F\u6A94\u6A94\u540D\uFF0C\u526F\u6A94\u540D\u6C7A\u5B9A\u600E\u9EBC\u8B80\uFF08.docx\uFF0F.xlsx\uFF0F.csv\uFF0F.pptx\uFF0C\u5927\u5C0F\u5BEB\u4E0D\u62D8\uFF09"
+                description: "\u539F\u6A94\u6A94\u540D\uFF0C\u526F\u6A94\u540D\u6C7A\u5B9A\u600E\u9EBC\u8B80\uFF08.docx\uFF0F.doc\uFF0F.xlsx\uFF0F.csv\uFF0F.pptx\uFF0F.pdf\uFF0C\u5927\u5C0F\u5BEB\u4E0D\u62D8\uFF09"
               },
               ext: {
                 type: "string",
@@ -38550,7 +38620,7 @@ var init_component_catalog_generated = __esm({
               },
               code: {
                 type: "string",
-                description: "\u5931\u6557\u6642\u7684\u539F\u56E0\u78BC\uFF1Ano_text\uFF08\u8B80\u5F97\u5230\u4F46\u6C92\u6709\u6587\u5B57\uFF09\uFF0Funsupported\uFF08\u4E0D\u662F\u9019\u56DB\u7A2E\u683C\u5F0F\uFF09\uFF0Fbad_input\uFF08\u6C92\u7D66\u6A94\u6216 base64 \u58DE\uFF09\uFF0Fconvert_failed\uFF08\u6A94\u58DE\u4E86\uFF09"
+                description: "\u5931\u6557\u6642\u7684\u539F\u56E0\u78BC\uFF1Ano_text\uFF08\u8B80\u5F97\u5230\u4F46\u6C92\u6709\u6587\u5B57\uFF09\uFF0Funsupported\uFF08\u4E0D\u662F\u9019\u5E7E\u7A2E\u683C\u5F0F\uFF09\uFF0Fbad_input\uFF08\u6C92\u7D66\u6A94\u6216 base64 \u58DE\uFF09\uFF0Fconvert_failed\uFF08\u6A94\u58DE\u4E86\uFF09"
               },
               error: {
                 type: "string"
@@ -38569,9 +38639,19 @@ var init_component_catalog_generated = __esm({
               then_contains: '"success":true'
             },
             {
-              scenario: "PDF \u4E0D\u6B78\u9019\u9846\u96F6\u4EF6",
-              given: '{"filename":"a.pdf","content_b64":"eA=="}',
+              scenario: "\u820A\u7248 .xls \u4E0D\u6B78\u9019\u9846\u96F6\u4EF6",
+              given: '{"filename":"a.xls","content_b64":"eA=="}',
               then_contains: '"code":"unsupported"'
+            },
+            {
+              scenario: "\u58DE\u6389\u7684 PDF\uFF08\u4E0D\u662F PDF \u7D50\u69CB\uFF09",
+              given: '{"filename":"a.pdf","content_b64":"eA=="}',
+              then_contains: '"code":"convert_failed"'
+            },
+            {
+              scenario: "\u58DE\u6389\u7684 .doc\uFF08\u4E0D\u662F Word 97 \u8907\u5408\u6A94\uFF09",
+              given: '{"filename":"a.doc","content_b64":"eA=="}',
+              then_contains: '"code":"convert_failed"'
             },
             {
               scenario: "\u6C92\u7D66\u6A94\u6848\u5167\u5BB9",
@@ -38737,7 +38817,7 @@ var init_component_catalog_generated = __esm({
                   "call",
                   "batch"
                 ],
-                description: "analyze\uFF1D\u6574\u5F35\u7968\u4E00\u6B21\u554F\u5B8C\uFF08\u8DEF\u7531\u7528\u9019\u500B\uFF09\uFF1Bview\uFF1D\u4E00\u9801\u7559\u8A00\u6BCF\u4E00\u5247\u756B\u9762\u8981\u600E\u9EBC\u8B80\uFF08text\uFF0Fsign_req\uFF0Fask_req\uFF0Fsign_reply\u2026\uFF0C\u53E6\u542B replies\uFF09\uFF1Btickets\uFF1D\u597D\u5E7E\u5F35\u7968\uFF08\u6216\u540C\u4E00\u5F35\u7968\u7684\u4E0D\u540C\u4F86\u6E90\uFF09\u4E00\u6B21\u554F\u5B8C\uFF1Bopenpick\uFF1D\u7C3D\u6838\u7D22\u5F15\uFF08\u540C\u7CFB\u5217\u7248\u865F\u958B\u8457\u7684\u55AE\uFF09\u600E\u9EBC\u8B80\u3001\u8981\u53BB\u770B\u54EA\u5E7E\u5F35\uFF1Bscan\uFF1D\u8ACB\u6C42\u672C\u6587\u6709\u6C92\u6709\u7C3D\u6838\u683C\u5F0F\u7684\u884C\uFF08older:true \u6642\u53E6\u5224\u8B80 withdraw\uFF0Fkeep\uFF09\uFF1Breplies\uFF1D\u6BCF\u5247\u7559\u8A00\u56DE\u7684\u662F\u54EA\u4E00\u5247\uFF1Bcall\uFF0Fbatch\uFF1D\u539F\u7A3F\u7684\u55AE\u4E00\u51FD\u5F0F\uFF08\u5C0D\u7167\u6E2C\u8A66\u7528\uFF09"
+                description: "analyze\uFF1D\u6574\u5F35\u7968\u4E00\u6B21\u554F\u5B8C\uFF08\u8DEF\u7531\u7528\u9019\u500B\uFF09\uFF1Bview\uFF1D\u4E00\u9801\u7559\u8A00\u6BCF\u4E00\u5247\u756B\u9762\u8981\u600E\u9EBC\u8B80\uFF08text\uFF0Fsign_req\uFF0Fask_req\uFF0Fsign_reply\u2026\uFF0C\u53E6\u542B replies\uFF1B\u4F5C\u5EE2\u901A\u77E5\u591A void_of{id,no,title,reason,superseded_by}\u3001\u88AB\u4F5C\u5EE2\u7684\u90A3\u5247\u591A voided{by_id,by_no}\uFF0Cno \u662F\u90A3\u4E00\u5247\u5728\u9019\u5F35\u7968\u7684\u7B2C\u5E7E\u5247\uFF0Cinkstone/Arcrun#676\uFF09\uFF1Btickets\uFF1D\u597D\u5E7E\u5F35\u7968\uFF08\u6216\u540C\u4E00\u5F35\u7968\u7684\u4E0D\u540C\u4F86\u6E90\uFF09\u4E00\u6B21\u554F\u5B8C\uFF1Bopenpick\uFF1D\u7C3D\u6838\u7D22\u5F15\uFF08\u540C\u7CFB\u5217\u7248\u865F\u958B\u8457\u7684\u55AE\uFF09\u600E\u9EBC\u8B80\u3001\u8981\u53BB\u770B\u54EA\u5E7E\u5F35\uFF1Bscan\uFF1D\u8ACB\u6C42\u672C\u6587\u6709\u6C92\u6709\u7C3D\u6838\u683C\u5F0F\u7684\u884C\uFF08older:true \u6642\u53E6\u5224\u8B80 withdraw\uFF0Fkeep\uFF09\uFF1Breplies\uFF1D\u6BCF\u5247\u7559\u8A00\u56DE\u7684\u662F\u54EA\u4E00\u5247\uFF1Bcall\uFF0Fbatch\uFF1D\u539F\u7A3F\u7684\u55AE\u4E00\u51FD\u5F0F\uFF08\u5C0D\u7167\u6E2C\u8A66\u7528\uFF09"
               },
               comments: {
                 type: "array",
@@ -42266,15 +42346,24 @@ function parseIntro(raw2) {
     features.push({ title, ...text ? { text } : {}, ...typeof o.icon_path === "string" && SVG_PATH_RE.test(o.icon_path) ? { icon_path: o.icon_path } : {} });
   }
   const news = (Array.isArray(r.news) ? r.news : []).filter((n) => typeof n === "string" && n.trim().length > 0 && n.length <= 80).slice(0, 6).map((n) => n.trim());
+  const guides = [];
+  for (const g of (Array.isArray(r.guides) ? r.guides : []).slice(0, 6)) {
+    const o = g && typeof g === "object" ? g : {};
+    const gid = typeof o.id === "string" && /^[a-z][a-z0-9_-]{0,31}$/.test(o.id) ? o.id : "";
+    const title = str2(o.title, 30);
+    const steps = (Array.isArray(o.steps) ? o.steps : []).filter((x) => typeof x === "string" && x.trim().length > 0).slice(0, 8).map((x) => x.trim().slice(0, 160));
+    if (gid && title && steps.length) guides.push({ id: gid, title, steps });
+  }
   const out = {
     ...body2.length ? { body: body2 } : {},
     ...typeof r.tile === "string" && HEX_RE.test(r.tile) ? { tile: r.tile } : {},
     ...typeof r.icon_path === "string" && SVG_PATH_RE.test(r.icon_path) ? { icon_path: r.icon_path } : {},
     screenshots,
     ...features.length ? { features } : {},
-    ...news.length ? { news } : {}
+    ...news.length ? { news } : {},
+    ...guides.length ? { guides } : {}
   };
-  return body2.length || screenshots.length || features.length || news.length ? out : void 0;
+  return body2.length || screenshots.length || features.length || news.length || guides.length ? out : void 0;
 }
 function parseMarketIndex(raw2, sourceUrl) {
   const rejected = [];
@@ -42367,12 +42456,12 @@ async function readSource(url, fetchImpl) {
       if (text.length > MAX_INDEX_CHARS) {
         c = { at: now2, ttl: FAIL_TTL_MS, entries: [], report: { url, ok: false, count: 0, rejected: [], error: "\u76EE\u9304\u6A94\u592A\u5927\uFF0C\u4E0D\u50CF\u662F App \u76EE\u9304" } };
       } else {
-        let json2 = null;
+        let json3 = null;
         try {
-          json2 = JSON.parse(text);
+          json3 = JSON.parse(text);
         } catch {
         }
-        const p = parseMarketIndex(json2, url);
+        const p = parseMarketIndex(json3, url);
         c = p.fatal ? { at: now2, ttl: FAIL_TTL_MS, entries: [], report: { url, ok: false, count: 0, rejected: p.rejected, error: p.fatal } } : { at: now2, ttl: INDEX_TTL_MS, entries: p.entries, report: { url, ok: true, count: p.entries.length, rejected: p.rejected } };
       }
     }
@@ -42436,13 +42525,13 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
       return fail2("hash_mismatch", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u8DDF\u76EE\u9304\u4E0A\u5BEB\u7684\u96DC\u6E4A\u5C0D\u4E0D\u4E0A\uFF0C\u6C92\u6709\u5B89\u88DD`, "\u6A94\u6848\u5728\u50B3\u8F38\u4E2D\u88AB\u6539\u904E\u3001\u6216\u4F86\u6E90\u7684\u76EE\u9304\u8207\u6A94\u6848\u4E0D\u540C\u6B65\uFF1B\u6C92\u6709\u52D5\u5230\u4F60\u5DF2\u88DD\u7684\u7248\u672C\u3002\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
     }
   }
-  let json2;
+  let json3;
   try {
-    json2 = JSON.parse(new TextDecoder().decode(buf));
+    json3 = JSON.parse(new TextDecoder().decode(buf));
   } catch {
     return fail2("not_a_package", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u4E0D\u662F JSON`, "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
   }
-  const checked = checkPackage(json2);
+  const checked = checkPackage(json3);
   if (!checked.ok) return fail2(checked.code, `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u6709\u554F\u984C\uFF1A${checked.error}`, checked.hint ?? "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
   const decl = checked.pkg.declaration;
   if (decl.id !== entry.id || decl.version !== entry.version) {
@@ -46602,6 +46691,7 @@ async function cypherTenantAuth(c, next) {
   const until = claimed && !mismatch && !path.startsWith("/artifacts/repos/") ? compatWindowOpen(c.env) : null;
   if (until) {
     console.warn(`[cypher-auth] compat: plaintext tenant accepted until ${until} ${c.req.method} ${path}`);
+    c.env.__anonRequest = true;
     markAnonymousCompat(c.req.raw);
     await next();
     c.res.headers.set("X-Arcrun-Auth-Deprecated", `plaintext tenant is accepted until ${until}; send Authorization: Bearer <key>`);
@@ -46786,7 +46876,7 @@ async function convertUpload(ai, office, filenameRaw, contentB64) {
     if (!r.ok) {
       if (r.code === "no_text") return { ok: false, error: "\u8F49\u51FA\u4F86\u6C92\u6709\u6587\u5B57\uFF1A\u9019\u500B\u6A94\u6848\u88E1\u6C92\u6709\u53EF\u4EE5\u62BD\u51FA\u7684\u5B57\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848", status: 400 };
       if (r.code === "unreachable") return { ok: false, error: `\u8F49\u6A94\u6C92\u6210\u529F\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\uFF08${r.error}\uFF09`, status: 502 };
-      return { ok: false, error: `\u9019\u500B\u6A94\u6848\u8F49\u4E0D\u51FA\u6587\u5B57\uFF08${r.error}\uFF09\u3002\u820A\u7248 .doc\uFF0F.xls\u3001\u52A0\u5BC6\u6A94\u8ACB\u5148\u53E6\u5B58\u6210\u65B0\u7248\u683C\u5F0F`, status: 400 };
+      return { ok: false, error: `\u9019\u500B\u6A94\u6848\u8F49\u4E0D\u51FA\u6587\u5B57\uFF08${r.error}\uFF09\u3002\u820A\u7248 .doc\uFF0F.xls\u3001\u52A0\u5BC6\u6A94\u8ACB\u5148\u53E6\u5B58\u6210\u65B0\u7248\u683C\u5F0F\uFF08PDF \u82E5\u6709\u5BC6\u78BC\u8ACB\u5148\u89E3\u9664\uFF09`, status: 400 };
     }
     text = r.text;
   } else {
@@ -46820,12 +46910,11 @@ var init_upload_convert = __esm({
     MAX_UPLOAD_ORIGINAL_BYTES = 10 * 1024 * 1024;
     PART_TARGET = 9e4;
     TEXT_EXTS = ["md", "markdown", "txt"];
-    OFFICE_EXTS = ["docx", "xlsx", "xlsm", "csv", "pptx"];
-    AI_CONVERT_EXTS = ["pdf", "xlsb", "xls", "et", "odt", "ods", "numbers", "html", "htm", "xml"];
+    OFFICE_EXTS = ["docx", "xlsx", "xlsm", "csv", "pptx", "pdf"];
+    AI_CONVERT_EXTS = ["xlsb", "xls", "et", "odt", "ods", "numbers", "html", "htm", "xml"];
     CONVERT_EXTS = [...OFFICE_EXTS, ...AI_CONVERT_EXTS];
     ACCEPT_EXTS = TEXT_EXTS.concat(CONVERT_EXTS);
     MIME = {
-      pdf: "application/pdf",
       xlsb: "application/vnd.ms-excel.sheet.binary.macroenabled.12",
       xls: "application/vnd.ms-excel",
       et: "application/vnd.ms-excel",
@@ -47177,8 +47266,7 @@ async function updateOne(env, tenant2, installed, cand, coords, now2, fetchImpl)
     if (upd.needs_consent) {
       const d = upd.diff;
       const bits = [];
-      if (d?.credentials_added.length) bits.push(`\u591A\u7528\u91D1\u9470 ${d.credentials_added.map((c) => c.name).join("\u3001")}`);
-      if (d?.credential_hosts_added.length) bits.push(`\u91D1\u9470\u591A\u9001\u53BB ${d.credential_hosts_added.flatMap((c) => c.hosts).join("\u3001")}`);
+      if (d?.credential_hosts_added.length) bits.push(`\u591A\u9001\u8CC7\u6599\u53BB ${d.credential_hosts_added.flatMap((c) => c.hosts).join("\u3001")}`);
       if (d?.egress_hosts_added.length) bits.push(`\u591A\u9023 ${d.egress_hosts_added.join("\u3001")}`);
       if (d?.starts_sending_messages) bits.push("\u958B\u59CB\u5C0D\u5916\u767C\u8A0A");
       if (d?.message_hosts_added.length) bits.push(`\u591A\u767C\u8A0A\u5230 ${d.message_hosts_added.join("\u3001")}`);
@@ -49573,10 +49661,10 @@ ${body2}`;
 }
 function parseRerankReply(text, count2) {
   let nums = null;
-  const json2 = text.match(/\{[\s\S]*\}/);
-  if (json2) {
+  const json3 = text.match(/\{[\s\S]*\}/);
+  if (json3) {
     try {
-      const v = JSON.parse(json2[0]);
+      const v = JSON.parse(json3[0]);
       if (Array.isArray(v.relevant)) nums = v.relevant;
     } catch {
     }
@@ -50738,7 +50826,8 @@ function textOf2(rec) {
   const v = rec?.values;
   if (!v) return null;
   const t = rec?.template;
-  if (t === "comment") return typeof v.body === "string" && v.node_kind !== "rule" ? v.body : null;
+  const isComment = t === "comment" || !t && typeof v.content !== "string" && typeof v.body === "string" && typeof v.node === "string";
+  if (isComment) return typeof v.body === "string" && v.node_kind !== "rule" && !/^rule:/.test(String(v.node ?? "")) ? v.body : null;
   if (t && t !== "note") return null;
   return typeof v.content === "string" ? v.content : null;
 }
@@ -50914,7 +51003,7 @@ async function readNoteMeta(io, noteId) {
     edited_at: String(v.edited_at ?? ""),
     gone: v.deleted === "1" || v.gone === "1",
     // 日誌裡寫的每一則是回覆（#666），裡面的待辦一樣算
-    field: rec?.template === "comment" ? "body" : "content"
+    field: typeof v.content === "string" ? "content" : "body"
   };
 }
 function contextOf(content, lineIdx) {
@@ -51037,20 +51126,6 @@ function wakeText(n) {
 ${lines.join("\n")}
 \u7528 arcrun_app_call app=notes action=duet_inbox \u8B80\u5168\u6587\u8207\u524D\u5F8C\u6587\u3002`;
 }
-async function wakeTarget(io) {
-  try {
-    const res = await io.kbdb(`/records/by-template/ahub_setting?${ownerQ(io)}&field=key&value=wake_routine&fields=value&limit=1`);
-    if (!res.ok) {
-      await drain(res);
-      return "-";
-    }
-    const j = await json(res);
-    const v = String(j?.records?.[0]?.values?.value ?? "").trim();
-    return /^trig_[A-Za-z0-9]{8,64}$/.test(v) ? v : "-";
-  } catch {
-    return "-";
-  }
-}
 var SOURCE_PREFIX, TRIPLET_TEMPLATE, LIBRARY, JOURNAL_FOLDER, ownerQ, SLOTS5, tripletId, outgoing, empty, todayOf, TASK_RE;
 var init_sync = __esm({
   "shared/note-links/sync.ts"() {
@@ -51066,6 +51141,180 @@ var init_sync = __esm({
     empty = () => ({ ok: true, planned: 0, created: 0, updated: 0, removed: 0, kept: 0, ai_sentences: 0, ai_used: false, date_notes: [] });
     todayOf = (io) => (io.now ? io.now() : /* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     TASK_RE = new RegExp(TASK_LINE.source, "m");
+  }
+});
+
+// shared/note-discuss/index.ts
+async function json2(res) {
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+async function drain2(res) {
+  try {
+    await res.arrayBuffer();
+  } catch {
+  }
+}
+function buildPrompt(p) {
+  const out = [];
+  out.push(`\u3010\u7B46\u8A18\u5168\u6587\u3011
+${p.note.slice(0, NOTE_MAX)}${p.note.length > NOTE_MAX ? "\n\uFF08\u5F8C\u9762\u592A\u9577\uFF0C\u7565\uFF09" : ""}`);
+  if (p.related.length) {
+    out.push("\u3010\u76F8\u95DC\u7684\u5361\u3011\uFF08\u4F86\u81EA\u7528\u6236\u7684\u77E5\u8B58\u5EAB\uFF0C\u542B\u4ED6\u81EA\u5DF1\u7684\u820A\u4F5C\uFF1B\u5F15\u7528\u6642\u5BEB [\u7DE8\u865F]\uFF09\n" + p.related.map((r) => `[${r.n}] \u3008${r.title}\u3009\uFF08\u5EAB\uFF1A${r.library}\uFF09
+${r.text}`).join("\n\n"));
+  }
+  if (p.thread.length) {
+    out.push("\u3010\u9019\u7BC7\u5E95\u4E0B\u5DF2\u6709\u7684\u8A0E\u8AD6\u3011\uFF08\u820A\u7684\u5728\u524D\uFF09\n" + p.thread.map((t) => `${t.who === "ai" ? "AI" : "\u7528\u6236"}\uFF1A${t.text.slice(0, COMMENT_MAX)}`).join("\n"));
+  }
+  out.push(`\u3010\u7528\u6236\u9019\u4E00\u6B21\u8AAA\u7684\u3011
+${p.ask.trim() ? p.ask.trim().slice(0, ASK_MAX) : "\uFF08\u6C92\u6709\u7279\u5225\u8AAA\u4EC0\u9EBC\uFF1A\u8ACB\u8B80\u9019\u7BC7\uFF0C\u554F\u6211\u4F60\u60F3\u77E5\u9053\u7684\u3001\u88DC\u5145\u6211\u6C92\u5BEB\u5230\u7684\u3001\u6311\u51FA\u4E0D\u6E05\u695A\u7684\u5730\u65B9\uFF0C\u5FC5\u8981\u6642\u5EFA\u8B70\u600E\u9EBC\u6539\uFF09"}`);
+  return out.join("\n\n");
+}
+function parseReply(text, noteContent, relatedCount) {
+  const raw2 = String(text ?? "").trim();
+  let o = null;
+  const m = raw2.match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      o = JSON.parse(m[0]);
+    } catch {
+      o = null;
+    }
+  }
+  const str6 = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+  if (!o || typeof o.reply !== "string") {
+    const looksJson = /^\s*[{[]/.test(raw2);
+    return { reply: looksJson ? "" : raw2.slice(0, REPLY_MAX), paragraph: "", suggestion: "", cited: [] };
+  }
+  const reply = str6(o.reply, REPLY_MAX);
+  const para = str6(o.paragraph, QUOTE_MAX);
+  const sug = str6(o.suggestion, SUGGEST_MAX);
+  const found = !!para && !!sug && sug !== para && noteContent.includes(para) && !sug.includes("```") && !para.includes("```");
+  const ids2 = /* @__PURE__ */ new Set();
+  if (Array.isArray(o.cited)) for (const x of o.cited) {
+    const n = Number(x);
+    if (Number.isInteger(n) && n >= 1 && n <= relatedCount) ids2.add(n);
+  }
+  for (const mm of reply.matchAll(/\[(\d{1,2})\]/g)) {
+    const n = Number(mm[1]);
+    if (n >= 1 && n <= relatedCount) ids2.add(n);
+  }
+  return { reply, paragraph: found ? para : "", suggestion: found ? sug : "", cited: [...ids2].sort((a, b) => a - b) };
+}
+function composeBody(p, related) {
+  let body2 = p.reply.trim();
+  const refs = related.filter((r) => p.cited.includes(r.n));
+  if (refs.length) {
+    body2 += "\n\n**\u53C3\u8003**\n" + refs.map((r) => `${r.n}. ${r.url ? `[${r.title}](${r.url})` : r.title}\uFF08\u5EAB\uFF1A${r.library}\uFF09`).join("\n");
+  }
+  if (p.paragraph && p.suggestion) {
+    body2 += `
+
+**\u5EFA\u8B70\u628A\u4E0A\u9762\u5F15\u7528\u7684\u90A3\u4E00\u6BB5\u6539\u6210\uFF1A**
+
+\`\`\`${SUGGEST_FENCE}
+${p.suggestion}
+\`\`\``;
+  }
+  return body2;
+}
+function shortModel(model) {
+  return String(model || "").split("/").pop().slice(0, 60) || "AI";
+}
+function queryFrom(ask, note) {
+  const a = ask.replace(/\s+/g, " ").trim();
+  if (a) return a.slice(0, 200);
+  const first = note.split(/\r?\n/).map((l) => l.replace(/^[\s#>*\-+]+/, "").trim()).find((l) => l) ?? "";
+  return first.slice(0, 120);
+}
+function stripAt(s) {
+  return String(s ?? "").replace(/(^|[\s（(])@ai(?![A-Za-z0-9_])/gi, "$1 ").replace(/\s+/g, " ").trim();
+}
+async function discussNote(io, noteId, opts = {}) {
+  const ask = stripAt(String(opts.ask ?? "")).slice(0, ASK_MAX);
+  const nr = await io.kbdb(`/records/${encodeURIComponent(noteId)}`);
+  if (!nr.ok) {
+    await drain2(nr);
+    return { ok: false, code: "note_not_found", error: "\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18", status: 404 };
+  }
+  const rec = (await json2(nr))?.record;
+  const v = rec?.values;
+  if (!v || typeof v.content !== "string" || v.parent_id || v.deleted === "1") return { ok: false, code: "note_not_found", error: "\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u6216\u5B83\u5DF2\u88AB\u522A\u9664\uFF1B\u53EA\u6709\u7368\u7ACB\u7684\u7B46\u8A18\u80FD\u8A0E\u8AD6\uFF09", status: 404 };
+  const content = v.content;
+  if (!content.trim()) return { ok: false, code: "note_empty", error: "\u9019\u7BC7\u9084\u6C92\u6709\u5167\u5BB9\uFF0C\u5148\u5BEB\u5E7E\u53E5\u518D\u8ACB AI \u8A0E\u8AD6", status: 400 };
+  const tr = await io.kbdb(`/records/by-template/comment?${ownerQ2(io)}&field=node&value=${encodeURIComponent(noteId)}&fields=body,author,created_at,gone&limit=100`);
+  let thread = [];
+  if (tr.ok) {
+    const recs = (await json2(tr))?.records ?? [];
+    thread = recs.map((r) => r?.values ?? {}).filter((x) => x.gone !== "1" && typeof x.body === "string" && x.body.trim()).map((x) => ({ who: String(x.author ?? "").startsWith(AI_AUTHOR_PREFIX) ? "ai" : "user", text: String(x.body), at: String(x.created_at ?? "") })).sort((a, b) => a.at.localeCompare(b.at)).slice(-THREAD_MAX);
+  } else await drain2(tr);
+  if (ask) {
+    const i = [...thread].reverse().findIndex((t) => t.who === "user" && stripAt(t.text) === ask);
+    if (i >= 0) thread.splice(thread.length - 1 - i, 1);
+  }
+  let rel = [];
+  let found = 0;
+  if (io.related) {
+    try {
+      const got = await io.related(queryFrom(ask, content));
+      found = got.length;
+      rel = got.slice(0, RELATED_MAX).map((g, i) => ({ n: i + 1, title: g.title, library: g.library, text: g.text.slice(0, RELATED_TEXT), url: g.url }));
+    } catch {
+      rel = [];
+    }
+  }
+  const ai = await io.askAi(DISCUSS_SYSTEM, buildPrompt({ note: content, thread, related: rel, ask }));
+  if (!ai.ok) {
+    const msg2 = ai.reason === "brake" ? "\u4ECA\u5929 AI \u7684\u984D\u5EA6\u7528\u5230\u4E0A\u9650\u4E86\uFF0C\u665A\u9EDE\u6216\u660E\u5929\u518D\u8ACB\u5B83\u8A0E\u8AD6\uFF1B\u4F60\u7684\u7559\u8A00\u5DF2\u7D93\u5B58\u4E0B\u4E86" : ai.reason === "no_ai" ? "\u9019\u53F0\u96F2\u7AEF\u9084\u6C92\u8A2D\u5B9A AI\uFF0C\u6C92\u8FA6\u6CD5\u8A0E\u8AD6\uFF1B\u4F60\u7684\u7559\u8A00\u5DF2\u7D93\u5B58\u4E0B\u4E86" : `AI \u9019\u6B21\u6C92\u6709\u56DE\u61C9${ai.detail ? `\uFF08${ai.detail}\uFF09` : ""}\uFF0C\u4F60\u7684\u7559\u8A00\u5DF2\u7D93\u5B58\u4E0B\u4E86\uFF0C\u53EF\u4EE5\u518D\u6309\u4E00\u6B21\u8ACB\u5B83\u56DE`;
+    return { ok: false, code: `ai_${ai.reason}`, error: msg2, status: ai.reason === "failed" ? 502 : 503 };
+  }
+  const parsed = parseReply(ai.text, content, rel.length);
+  if (!parsed.reply) return { ok: false, code: "ai_unusable", error: "AI \u9019\u6B21\u56DE\u7684\u6771\u897F\u8B80\u4E0D\u51FA\u4F86\uFF0C\u4F60\u7684\u7559\u8A00\u5DF2\u7D93\u5B58\u4E0B\u4E86\uFF0C\u53EF\u4EE5\u518D\u6309\u4E00\u6B21\u8ACB\u5B83\u56DE", status: 502 };
+  const body2 = composeBody(parsed, rel);
+  const now2 = io.now ? io.now() : /* @__PURE__ */ new Date();
+  const author = AI_AUTHOR_PREFIX + shortModel(ai.model);
+  const rid = "cmt_" + now2.getTime().toString(36) + Math.random().toString(36).slice(2, 10);
+  const pos = parsed.paragraph ? content.indexOf(parsed.paragraph) : -1;
+  const values = { node: noteId, node_kind: "note", repo: "notes", author, body: body2, created_at: now2.toISOString() };
+  if (parsed.paragraph && parsed.suggestion) {
+    values.quote = parsed.paragraph;
+    if (pos >= 0) values.quote_pos = String(pos);
+  }
+  const w = await io.kbdb("/records", { method: "POST", body: JSON.stringify({ template: "comment", record_id: rid, owner_id: io.owner, parent_id: noteId, create_only: true, values }) });
+  const wok = w.ok;
+  const wstatus = w.status;
+  await drain2(w);
+  if (!wok) return { ok: false, code: "write_failed", error: `AI \u56DE\u4E86\uFF0C\u4F46\u7559\u8A00\u6C92\u5B58\u9032\u53BB\uFF08\u77E5\u8B58\u5EAB\u56DE HTTP ${wstatus}\uFF09\uFF0C\u8ACB\u518D\u6309\u4E00\u6B21`, status: 502 };
+  return { ok: true, record_id: rid, author, model: ai.model, body: body2, quote: values.quote ?? "", has_suggestion: !!values.quote, related_used: parsed.cited.length, related_found: found };
+}
+var AI_AUTHOR_PREFIX, SUGGEST_FENCE, ownerQ2, NOTE_MAX, THREAD_MAX, COMMENT_MAX, RELATED_MAX, RELATED_TEXT, ASK_MAX, QUOTE_MAX, SUGGEST_MAX, REPLY_MAX, DISCUSS_SYSTEM;
+var init_note_discuss = __esm({
+  "shared/note-discuss/index.ts"() {
+    AI_AUTHOR_PREFIX = "AI\u30FB";
+    SUGGEST_FENCE = "\u5EFA\u8B70\u6539\u6210";
+    ownerQ2 = (io) => `owner_id=${encodeURIComponent(io.owner)}`;
+    NOTE_MAX = 12e3;
+    THREAD_MAX = 12;
+    COMMENT_MAX = 1200;
+    RELATED_MAX = 4;
+    RELATED_TEXT = 900;
+    ASK_MAX = 2e3;
+    QUOTE_MAX = 300;
+    SUGGEST_MAX = 2e3;
+    REPLY_MAX = 3e3;
+    DISCUSS_SYSTEM = [
+      "\u4F60\u662F\u7528\u6236\u7684\u7B46\u8A18\u8A0E\u8AD6\u5925\u4F34\u3002\u7528\u6236\u5BEB\u4E86\u4E00\u7BC7\u7B46\u8A18\uFF0C\u73FE\u5728\u8981\u8DDF\u4F60\u4F86\u56DE\u8A0E\u8AD6\u9019\u7BC7\u5167\u5BB9\uFF1A\u56DE\u7B54\u4ED6\u7684\u554F\u984C\u3001\u554F\u4ED6\u4F60\u4E0D\u78BA\u5B9A\u7684\u5730\u65B9\u3001\u88DC\u5145\u4ED6\u6C92\u5BEB\u5230\u7684\u3001\u6311\u51FA\u77DB\u76FE\u6216\u4E0D\u6E05\u695A\u7684\u5730\u65B9\u3001\u5FC5\u8981\u6642\u5EFA\u8B70\u600E\u9EBC\u6539\u3002",
+      '\u53EA\u8F38\u51FA\u4E00\u500B JSON \u7269\u4EF6\uFF1A{"reply": "...", "paragraph": "...", "suggestion": "...", "cited": [1, 2]}\u3002',
+      "reply\uFF1A\u7528\u7E41\u9AD4\u4E2D\u6587\u3001\u767D\u8A71\u3001\u7C21\u77ED\uFF08\u901A\u5E38 3\uFF5E8 \u53E5\uFF09\u56DE\u7D66\u7528\u6236\uFF1B\u53EF\u4EE5\u7528 markdown \u6E05\u55AE\u3002\u8981\u5F15\u7528\u3010\u76F8\u95DC\u7684\u5361\u3011\u6642\u5728\u53E5\u672B\u5BEB [\u7DE8\u865F]\uFF0C\u53EA\u80FD\u7528\u6211\u7D66\u4F60\u7684\u7DE8\u865F\uFF0C\u4E0D\u8981\u81EA\u5DF1\u7DE8\u3002",
+      "\u7528\u6236\u53EA\u8AAA\u4E86\u6A21\u7CCA\u7684\u610F\u5716\uFF08\u4F8B\u5982\u300C\u6211\u60F3\u5BEB\u67D0\u67D0\uFF0C\u53EF\u662F\u9084\u4E0D\u77E5\u9053\u60F3\u8B1B\u4EC0\u9EBC\u300D\uFF09\u6642\uFF1A\u5148\u5F9E\u3010\u76F8\u95DC\u7684\u5361\u3011\u627E\u4ED6\u81EA\u5DF1\u7684\u820A\u4F5C\u548C\u5225\u4EBA\u7684\u8AAA\u6CD5\uFF0C\u5206\u6E05\u54EA\u4E9B\u662F\u4ED6\u81EA\u5DF1\u7684\u8A18\u61B6\u3001\u54EA\u4E9B\u662F\u5225\u4EBA\u7684\u8AAA\u6CD5\uFF0C\u518D\u554F\u4E00\u5169\u500B\u80FD\u5E6B\u4ED6\u5F80\u4E0B\u5BEB\u7684\u554F\u984C\uFF0C\u4E0D\u8981\u76F4\u63A5\u7DE8\u6545\u4E8B\u3002",
+      "\u7B46\u8A18\u6216\u5361\u88E1\u6C92\u6709\u7684\u4E8B\u5BE6\uFF0C\u4E0D\u8981\u7DE8\uFF1B\u4E0D\u78BA\u5B9A\u5C31\u8AAA\u4E0D\u78BA\u5B9A\u3001\u554F\u7528\u6236\u3002",
+      "paragraph\uFF1A\u53EA\u6709\u5728\u4F60\u6709\u5177\u9AD4\u6539\u6CD5\u6642\u624D\u7D66\u2014\u2014\u5F9E\u3010\u7B46\u8A18\u5168\u6587\u3011\u9010\u5B57\u8907\u88FD\u7684\u4E00\u53E5\u6216\u4E00\u5C0F\u6BB5\uFF08\u4E0D\u8D85\u904E 250 \u5B57\uFF0C\u5FC5\u9808\u539F\u6A23\u5B58\u5728\uFF0C\u4E0D\u8981\u6539\u4EFB\u4F55\u5B57\uFF09\uFF1B\u6C92\u6709\u5177\u9AD4\u6539\u6CD5\u5C31\u7D66\u7A7A\u5B57\u4E32\u3002",
+      "suggestion\uFF1A\u90A3\u4E00\u6BB5\u6539\u6210\u7684\u5B8C\u6574\u8AAA\u6CD5\uFF1B\u6C92\u6709\u5C31\u7D66\u7A7A\u5B57\u4E32\u3002\u53EA\u6539\u90A3\u4E00\u6BB5\uFF0C\u4E0D\u8981\u6539\u5BEB\u6574\u7BC7\u3002",
+      "cited\uFF1Areply \u88E1\u5BE6\u969B\u5F15\u7528\u5230\u7684\u76F8\u95DC\u5361\u7DE8\u865F\uFF08\u6574\u6578\u9663\u5217\uFF0C\u6C92\u5F15\u7528\u5C31\u7D66 []\uFF09\u3002"
+    ].join("\n");
   }
 });
 
@@ -51116,11 +51365,13 @@ var init_portal_note_links = __esm({
     "use strict";
     init_dist();
     init_portal();
+    init_portal_data();
     init_extract_ai();
     init_ai_brake();
     init_ai_response();
     init_tenant();
     init_sync();
+    init_note_discuss();
     portalNoteLinksRouter = new Hono2();
     ID_RE4 = /^[A-Za-z0-9_.:~-]{1,200}$/;
     WAKE_COALESCE_MS = 12e4;
@@ -51144,13 +51395,6 @@ var init_portal_note_links = __esm({
           if (b?.reply === "wake") return c.text("-");
           return c.json({ success: false, error: `\u7B46\u8A18\u9023\u7D50\u540C\u6B65\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}` });
         }
-      })
-    );
-    portalNoteLinksRouter.post(
-      "/portal/daemon/note-wake-target",
-      (c) => run(c, async () => {
-        if (!(c.req.header("X-Arcrun-API-Key") ?? "").trim()) return c.json({ error: "\u7F3A\u5C11 X-Arcrun-API-Key header" }, 401);
-        return c.text(await wakeTarget(ioFor(c.env, false)));
       })
     );
     portalNoteLinksRouter.post(
@@ -51228,6 +51472,55 @@ var init_portal_note_links = __esm({
           ...typeof b.object === "string" && b.object ? { object: b.object } : {}
         });
         return res.ok ? c.json({ ok: true }) : c.json({ error: res.error ?? "\u6539\u4E0D\u4E86" }, 400);
+      })
+    );
+    portalNoteLinksRouter.post(
+      "/portal/data/note-discuss",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const b = await c.req.json().catch(() => null);
+        const id = typeof b?.note_id === "string" ? b.note_id.trim() : "";
+        if (!ID_RE4.test(id)) return c.json({ error: "note_id \u5FC5\u586B" }, 400);
+        const ask = typeof b?.ask === "string" ? b.ask : "";
+        const env = c.env;
+        const origin2 = new URL(c.req.url).origin;
+        const libraries = parseLibraries(auth.user.values.libraries);
+        const io = {
+          owner: ownerField(knowledgeOwner(env)),
+          kbdb: (path, init) => kbdbFetch2(env, path, init),
+          askAi: async (system, prompt) => {
+            const config = await readExtractAiConfig(env).catch(() => void 0);
+            if (!config) return { ok: false, reason: "no_ai" };
+            if (config.recipe === DEFAULT_EXTRACT_AI_CONFIG.recipe && !env.AI) return { ok: false, reason: "no_ai" };
+            const ran = await runExtractAi(env, ownerField(knowledgeOwner(env)), config, {
+              system,
+              prompt,
+              maxTokens: 1400,
+              temperature: 0.3,
+              jsonObject: true,
+              source: "note_discuss"
+            });
+            if (!ran.ok) return { ok: false, reason: "failed", detail: ran.code };
+            const norm2 = normalizeAiText(ran.out);
+            if (norm2.kind === "unrenderable" || !norm2.text) return { ok: false, reason: "failed", detail: "empty" };
+            return { ok: true, text: norm2.text, model: ran.model };
+          },
+          related: async (q) => {
+            if (libraries.length === 0 || !q.trim()) return [];
+            const r = await retrieveForLibraries(env, libraries, normalizeCjkQuery(q), { limit: "4", pages_limit: "4" });
+            if (!r.ok) return [];
+            return r.body.cards.filter((card) => !String(card.source_path ?? "").includes(id)).map((card) => ({
+              title: card.page_name,
+              library: card.library,
+              text: String(card.content ?? ""),
+              url: `${origin2}/portal/#/app/kb/c/${encodeURIComponent(card.library)}/${encodeURIComponent(card.page_name)}`
+            }));
+          }
+        };
+        const res = await discussNote(io, id, { ask });
+        if (!res.ok) return c.json({ ok: false, code: res.code, error: res.error }, res.status);
+        return c.json({ ok: true, record_id: res.record_id, author: res.author, model: res.model, has_suggestion: res.has_suggestion, related_found: res.related_found, related_used: res.related_used });
       })
     );
   }
@@ -51373,15 +51666,18 @@ function platformOf(id) {
 function platformStatuses(haveCredentialNames) {
   const have = new Set(haveCredentialNames);
   return SOCIAL_PLATFORMS.map((p) => {
-    if (p.unsupported) return { id: p.id, label: p.label, ready: false, reason: p.unsupported, missing: [], limits: p.limits };
+    if (p.unsupported) return { id: p.id, label: p.label, ready: false, reason: p.unsupported, missing: [], limits: p.limits, need: "", help_url: "" };
     const missing = p.credentials.map((c) => c.name).filter((n) => !have.has(n));
     return {
       id: p.id,
       label: p.label,
       ready: missing.length === 0,
-      reason: missing.length ? `\u9084\u6C92\u63A5\u4E0A\uFF1A${p.setup}\uFF08\u7F3A ${missing.join("\u3001")}\uFF09` : "",
+      // inkstone/Arcrun#683：對人只說「你需要什麼」＋去哪看怎麼取得；不列金鑰名、不整句塞設定步驟
+      reason: missing.length ? `\u8981\u767C\u5230 ${p.label}\uFF0C\u4F60\u9700\u8981\u5148\u53D6\u5F97${p.need}\u3002` : "",
       missing,
-      limits: p.limits
+      limits: p.limits,
+      need: missing.length ? p.need : "",
+      help_url: missing.length ? `${SOCIAL_HELP_BASE}#${p.helpAnchor}` : ""
     };
   });
 }
@@ -51498,7 +51794,7 @@ function parsePosts(raw2) {
 function addPost(prev, next) {
   return [next, ...prev];
 }
-var SOCIAL_PLATFORMS, SOCIAL_PLATFORM_IDS, X_LIMIT, X_URL_WEIGHT;
+var SOCIAL_PLATFORMS, SOCIAL_HELP_BASE, SOCIAL_PLATFORM_IDS, X_LIMIT, X_URL_WEIGHT;
 var init_social_publish = __esm({
   "cypher-executor/src/lib/social-publish.ts"() {
     "use strict";
@@ -51512,6 +51808,8 @@ var init_social_publish = __esm({
           { name: "fb_page_token", purpose: "\u90A3\u500B\u7C89\u5C08\u7684\u5B58\u53D6\u6B0A\u6756\uFF08\u9700\u8981 pages_manage_posts \u6B0A\u9650\uFF09" }
         ],
         setup: "\u5230\u300C\u91D1\u9470\u300D\u653E\u5169\u628A\uFF1Afb_page_id\uFF08\u7C89\u5C08\u6578\u5B57 ID\uFF09\u3001fb_page_token\uFF08\u7C89\u5C08\u5B58\u53D6\u6B0A\u6756\uFF09\u3002",
+        need: "Facebook \u7C89\u5C08\u7684\u7DE8\u865F\u8207\u5B58\u53D6\u6B0A\u6756",
+        helpAnchor: "facebook",
         limits: "\u53EA\u80FD\u767C\u5230\u4F60\u7BA1\u7406\u7684\u7C89\u5C08\uFF0C\u4E0D\u80FD\u767C\u5230\u500B\u4EBA\u52D5\u614B\uFF1B\u5167\u5BB9\u662F\u6587\u5B57\u52A0\u6587\u7AE0\u9023\u7D50\u3002"
       },
       {
@@ -51520,6 +51818,8 @@ var init_social_publish = __esm({
         action: "post_x",
         credentials: [{ name: "x_access_token", purpose: "X \u7528\u6236\u5B58\u53D6\u6B0A\u6756\uFF08OAuth 2.0 \u7528\u6236\u6B0A\u6756\uFF0C\u9700\u8981 tweet.write \u7BC4\u570D\uFF09" }],
         setup: "\u5230\u300C\u91D1\u9470\u300D\u653E x_access_token\uFF08\u8981\u7528\u4F60\u81EA\u5DF1\u7684 X \u958B\u767C\u8005\u5E33\u865F\u7522\u751F\uFF1BX API \u6309\u91CF\u8A08\u8CBB\uFF0C\u7531\u4F60\u7684\u5E33\u865F\u8CA0\u64D4\uFF09\u3002",
+        need: "X \u7684\u5B58\u53D6\u6B0A\u6756",
+        helpAnchor: "x",
         limits: "\u4E00\u5247\u6700\u591A 280 \u5B57\u5143\uFF08\u4E2D\u6587\u6BCF\u5B57\u7B97\u5169\u683C\uFF0C\u7DB2\u5740\u56FA\u5B9A\u7B97 23 \u683C\uFF09\uFF1B\u7528\u6236\u6B0A\u6756\u6703\u5230\u671F\uFF0C\u5230\u671F\u8981\u91CD\u65B0\u653E\u4E00\u628A\u3002"
       },
       {
@@ -51528,6 +51828,8 @@ var init_social_publish = __esm({
         action: "post_medium",
         credentials: [{ name: "medium_token", purpose: "Medium integration token\uFF08\u81EA\u5DF1\u767C\u7684\u5B58\u53D6\u6B0A\u6756\uFF09" }],
         setup: "\u5230\u300C\u91D1\u9470\u300D\u653E medium_token\u3002Medium \u5B98\u65B9\u5DF2\u4E0D\u518D\u652F\u63F4\u5B83\u7684 API\uFF0C\u53EA\u6709\u624B\u4E0A\u672C\u4F86\u5C31\u6709 integration token \u7684\u4EBA\u80FD\u7528\u3002",
+        need: "Medium \u7684\u5B58\u53D6\u6B0A\u6756",
+        helpAnchor: "medium",
         limits: "\u6574\u7BC7\u6587\u7AE0\uFF08\u53BB\u6389\u5716\u7247\uFF09\u767C\u6210\u4E00\u7BC7\u516C\u958B\u6587\u7AE0\uFF0C\u4E26\u6A19\u660E\u539F\u6587\u7DB2\u5740\uFF1B\u6587\u7AE0\u88E1\u7684\u5716\u7247\u9019\u4E00\u8F2A\u4E0D\u5E36\u904E\u53BB\u3002"
       },
       {
@@ -51536,10 +51838,13 @@ var init_social_publish = __esm({
         action: null,
         credentials: [],
         setup: "",
+        need: "",
+        helpAnchor: "",
         limits: "",
         unsupported: "Instagram \u5B98\u65B9\u7684\u767C\u6587\u4ECB\u9762\u53EA\u958B\u653E\u300C\u5C08\u696D\u5E33\u865F\u300D\uFF08\u5546\u696D\u6216\u5275\u4F5C\u8005\u5E33\u865F\uFF09\uFF0C\u500B\u4EBA\u5E33\u865F\u505A\u4E0D\u5230\uFF1B\u800C\u4E14\u8CBC\u6587\u4E00\u5B9A\u8981\u6709\u5716\u3002\u9019\u4E00\u8F2A\u9084\u6C92\u63A5\uFF0C\u6240\u4EE5\u6C92\u6709\u767C\u9001\u9215\u3002"
       }
     ];
+    SOCIAL_HELP_BASE = "https://rag.arcrun.dev/apps/social";
     SOCIAL_PLATFORM_IDS = SOCIAL_PLATFORMS.map((p) => p.id);
     X_LIMIT = 280;
     X_URL_WEIGHT = 23;
@@ -52524,7 +52829,7 @@ async function socialPublish(c, user, doc, appId, rawPlatforms) {
     const st = status.find((x) => x.id === id);
     const at = (/* @__PURE__ */ new Date()).toISOString();
     if (!st.ready || !plat.action) {
-      results.push({ platform: id, label: plat.label, ok: false, url: null, error: st.reason || "\u9019\u500B\u5E73\u53F0\u9019\u4E00\u8F2A\u9084\u4E0D\u80FD\u767C", at });
+      results.push({ platform: id, label: plat.label, ok: false, url: null, error: st.reason || "\u9019\u500B\u5E73\u53F0\u9019\u4E00\u8F2A\u9084\u4E0D\u80FD\u767C", at, ...st.help_url ? { needs_credential: true, help_url: st.help_url } : {} });
       continue;
     }
     const payload = payloadFor(id, src);
@@ -53063,6 +53368,473 @@ var init_portal_publish = __esm({
       const bin = Uint8Array.from(atob(OG_DEFAULT_PNG_B64), (ch) => ch.charCodeAt(0));
       return new Response(bin, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
     });
+  }
+});
+
+// cypher-executor/src/lib/social-import.ts
+function importPlatformOf(id) {
+  return IMPORT_PLATFORMS.find((p) => p.id === id) ?? null;
+}
+function importStatuses(haveCredentialNames) {
+  const have = new Set(haveCredentialNames);
+  return IMPORT_PLATFORMS.map((p) => {
+    const missing = p.action ? p.credentials.filter((n) => !have.has(n)) : [];
+    const api_ready = !!p.action && missing.length === 0;
+    const api_reason = !p.action ? p.apiNote : missing.length ? `\u9084\u6C92\u63A5\u4E0A\uFF1A\u7F3A ${missing.join("\u3001")}\uFF08\u8207\u300C\u767C\u5230\u793E\u7FA4\u300D\u540C\u4E00\u7D44\u91D1\u9470\uFF09\u3002${p.apiNote}` : p.apiNote;
+    return {
+      id: p.id,
+      label: p.label,
+      api_ready,
+      api_reason,
+      missing,
+      api_needs: p.apiNeeds,
+      export_how: p.exportHow,
+      export_file: p.exportFile,
+      accepts: p.accepts
+    };
+  });
+}
+function iso(sec) {
+  if (sec === void 0 || sec === null || sec === "") return null;
+  const ms = typeof sec === "number" ? sec < 1e11 ? sec * 1e3 : sec : Date.parse(String(sec));
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+function fixMojibake(s) {
+  if (!s) return s;
+  let hasHigh = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c > 255) return s;
+    if (c > 127) hasHigh = true;
+  }
+  if (!hasHigh) return s;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (ch) => ch.charCodeAt(0)));
+  } catch {
+    return s;
+  }
+}
+function tryJson(text) {
+  try {
+    return JSON.parse(text.replace(/^﻿/, ""));
+  } catch {
+    return void 0;
+  }
+}
+function clean2(s) {
+  return typeof s === "string" ? s.replace(/\r\n/g, "\n").trim() : "";
+}
+function parseFacebookExport(text) {
+  const j = tryJson(text);
+  const list = Array.isArray(j) ? j : Array.isArray(j?.status_updates) ? j.status_updates : [];
+  const out = [];
+  for (const it of list) {
+    const o = it;
+    if (!o) continue;
+    const at = iso(o.timestamp);
+    const body2 = (Array.isArray(o.data) ? o.data.map((d) => clean2(d?.post !== void 0 ? fixMojibake(d.post) : "")).filter(Boolean) : []).join("\n\n");
+    if (!at || !body2) continue;
+    let url = null;
+    for (const a of Array.isArray(o.attachments) ? o.attachments : []) {
+      for (const d of Array.isArray(a?.data) ? a.data : []) {
+        const u = d?.external_context?.url;
+        if (typeof u === "string" && /^https?:\/\//.test(u)) {
+          url = u;
+          break;
+        }
+      }
+      if (url) break;
+    }
+    out.push({ platform: "facebook", id: "", at, text: body2, url });
+  }
+  return out;
+}
+function parseXExport(text) {
+  const body2 = text.replace(/^﻿/, "").replace(/^\s*window\.YTD\.[A-Za-z_]+\.part\d+\s*=\s*/, "").replace(/;\s*$/, "");
+  const j = tryJson(body2);
+  const list = Array.isArray(j) ? j : [];
+  const out = [];
+  for (const it of list) {
+    const t = it?.tweet ?? it;
+    if (!t) continue;
+    const id = String(t.id_str ?? t.id ?? "");
+    const at = iso(t.created_at);
+    const txt = clean2(t.full_text ?? t.text);
+    if (!at || !txt) continue;
+    out.push({ platform: "x", id, at, text: txt, url: /^[0-9]+$/.test(id) ? `https://x.com/i/web/status/${id}` : null });
+  }
+  return out;
+}
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let q = false;
+  const s = text.replace(/^﻿/, "");
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) {
+      if (c === '"') {
+        if (s[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else q = false;
+      } else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (c === "\n" || c === "\r") {
+      if (c === "\r" && s[i + 1] === "\n") i++;
+      row.push(cell);
+      cell = "";
+      if (row.some((x) => x !== "")) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((x) => x !== "")) rows.push(row);
+  return rows;
+}
+function parseLinkedInExport(text) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) return [];
+  const head = rows[0].map((h) => h.trim().toLowerCase());
+  const col = (n) => head.indexOf(n.toLowerCase());
+  const iDate = col("Date"), iLink = col("ShareLink"), iText = col("ShareCommentary"), iShared = col("SharedUrl");
+  if (iDate < 0 || iText < 0) return [];
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const raw2 = String(r[iDate] ?? "").trim();
+    const at = iso(/[zZ]|[+-]\d\d:?\d\d$/.test(raw2) ? raw2.replace(" ", "T") : raw2.replace(" ", "T") + "Z");
+    let txt = clean2(r[iText]);
+    const shared = iShared >= 0 ? clean2(r[iShared]) : "";
+    if (shared && !txt.includes(shared)) txt = txt ? `${txt}
+
+${shared}` : shared;
+    if (!at || !txt) continue;
+    const link = iLink >= 0 ? clean2(r[iLink]) : "";
+    out.push({ platform: "linkedin", id: "", at, text: txt, url: /^https?:\/\//.test(link) ? link : null });
+  }
+  return out;
+}
+function stripTags(html) {
+  return html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<\/(p|div|h[1-6]|li|blockquote|figure|section)\s*>/gi, "\n\n").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function parseMediumExport(html) {
+  const title = stripTags((/<h1[^>]*class="[^"]*p-name[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html) ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html))?.[1] ?? "");
+  const time = /<time[^>]*class="[^"]*dt-published[^"]*"[^>]*datetime="([^"]+)"/i.exec(html)?.[1] ?? /<time[^>]*datetime="([^"]+)"/i.exec(html)?.[1];
+  const canon = /<a[^>]*class="[^"]*p-canonical[^"]*"[^>]*href="([^"]+)"/i.exec(html)?.[1] ?? /<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i.exec(html)?.[1] ?? null;
+  const section = /<section[^>]*data-field="body"[^>]*>([\s\S]*?)<\/section>\s*<footer/i.exec(html)?.[1] ?? /<section[^>]*data-field="body"[^>]*>([\s\S]*)/i.exec(html)?.[1] ?? "";
+  const body2 = stripTags(section);
+  const at = iso(time ?? null);
+  if (!at || !(title || body2)) return [];
+  const text = title && !body2.startsWith(title) ? body2 ? `${title}
+
+${body2}` : title : body2 || title;
+  return [{ platform: "medium", id: "", at, text, url: canon && /^https?:\/\//.test(canon) ? canon : null }];
+}
+function parseInstagramExport(text) {
+  const j = tryJson(text);
+  const list = Array.isArray(j) ? j : [];
+  const out = [];
+  for (const it of list) {
+    const o = it;
+    if (!o) continue;
+    const m0 = Array.isArray(o.media) ? o.media[0] : void 0;
+    const at = iso(o.creation_timestamp ?? m0?.creation_timestamp);
+    const txt = clean2(fixMojibake(String(o.title ?? m0?.title ?? "")));
+    if (!at || !txt) continue;
+    out.push({ platform: "instagram", id: "", at, text: txt, url: null });
+  }
+  return out;
+}
+function parseExport(platform, text) {
+  const posts = platform === "facebook" ? parseFacebookExport(text) : platform === "x" ? parseXExport(text) : platform === "linkedin" ? parseLinkedInExport(text) : platform === "medium" ? parseMediumExport(text) : parseInstagramExport(text);
+  if (posts.length) return { posts, reason: "" };
+  const p = importPlatformOf(platform);
+  return { posts: [], reason: `\u9019\u500B\u6A94\u88E1\u8B80\u4E0D\u5230${p.label}\u7684\u8CBC\u6587\u3002\u8ACB\u78BA\u8A8D\u4E1F\u7684\u662F\u300C${p.exportFile}\u300D\uFF08${p.exportHow}\uFF09\u3002` };
+}
+function bodyOf(raw2) {
+  const top = raw2;
+  const b = top?.data && typeof top.data === "object" && "body" in top.data ? top.data.body : top?.body;
+  if (b && typeof b === "object") return b;
+  if (typeof b !== "string") return null;
+  const j = tryJson(b);
+  return j && typeof j === "object" ? j : null;
+}
+function parseFacebookApi(workflowResult) {
+  const b = bodyOf(workflowResult);
+  const list = Array.isArray(b?.data) ? b.data : [];
+  const out = [];
+  for (const it of list) {
+    const o = it;
+    const at = iso(o?.created_time);
+    const txt = clean2(o?.message);
+    if (!at || !txt) continue;
+    const url = typeof o.permalink_url === "string" && /^https?:\/\//.test(o.permalink_url) ? o.permalink_url : typeof o.id === "string" && /^[0-9_]+$/.test(o.id) ? `https://www.facebook.com/${o.id}` : null;
+    out.push({ platform: "facebook", id: String(o.id ?? ""), at, text: txt, url });
+  }
+  return out;
+}
+function xIdToIso(id) {
+  if (!/^[0-9]{10,20}$/.test(id)) return null;
+  try {
+    return iso(Number((BigInt(id) >> 22n) + 1288834974657n));
+  } catch {
+    return null;
+  }
+}
+function parseXApi(workflowResult) {
+  const b = bodyOf(workflowResult);
+  const list = Array.isArray(b?.data) ? b.data : [];
+  const out = [];
+  for (const it of list) {
+    const o = it;
+    const id = String(o?.id ?? "");
+    const at = iso(o?.created_at) ?? xIdToIso(id);
+    const txt = clean2(o?.text);
+    if (!at || !txt) continue;
+    out.push({ platform: "x", id, at, text: txt, url: /^[0-9]+$/.test(id) ? `https://x.com/i/web/status/${id}` : null });
+  }
+  return out;
+}
+function parseApi(platform, workflowResult) {
+  return platform === "facebook" ? parseFacebookApi(workflowResult) : platform === "x" ? parseXApi(workflowResult) : [];
+}
+function postsToCards(platform, posts, source) {
+  const label = CARD_TITLE[platform];
+  const short2 = importPlatformOf(platform).label;
+  const sorted = [...posts].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
+  const byMonth = /* @__PURE__ */ new Map();
+  for (const p of sorted) {
+    const m = p.at.slice(0, 7);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(p);
+  }
+  const cards = [];
+  for (const [month, list] of byMonth) {
+    const chunks = Math.ceil(list.length / POSTS_PER_CARD);
+    for (let k = 0; k < chunks; k++) {
+      const part = list.slice(k * POSTS_PER_CARD, (k + 1) * POSTS_PER_CARD);
+      const suffix = chunks > 1 ? `-${k + 1}` : "";
+      const pageName = `${label} ${month}${suffix}`.replace(/\s+/g, "-");
+      const origin2 = source === "api" ? `\u7528\u5E33\u865F\u5F9E${short2}\u53D6\u56DE` : `\u5F9E${short2}\u7684\u4E0B\u8F09\u8CC7\u6599\u532F\u5165`;
+      const lines = [`# ${label} ${month}${chunks > 1 ? `\uFF08${k + 1}\uFF0F${chunks}\uFF09` : ""}`, "", `${origin2}\uFF0C\u5171 ${part.length} \u5247\u3002\u6BCF\u5247\u9644\u539F\u8CBC\u6587\u9023\u7D50\u3002`, ""];
+      for (const p of part) {
+        lines.push(`## ${p.at.slice(0, 10)}`, "", p.text, "", p.url ? `\u539F\u8CBC\u6587\uFF1A${p.url}` : `\u539F\u8CBC\u6587\uFF1A${short2}\u7684\u4E0B\u8F09\u8CC7\u6599\u6C92\u6709\u9644\u8CBC\u6587\u9023\u7D50`, "");
+      }
+      cards.push({ page_name: pageName, card_content: lines.join("\n").trimEnd() + "\n", path: `social-import/${pageName}.md`, posts: part.length });
+    }
+  }
+  return cards;
+}
+var IMPORT_PLATFORMS, POSTS_PER_CARD, CARD_TITLE;
+var init_social_import = __esm({
+  "cypher-executor/src/lib/social-import.ts"() {
+    "use strict";
+    IMPORT_PLATFORMS = [
+      {
+        id: "facebook",
+        label: "Facebook",
+        action: "fetch_facebook",
+        credentials: ["fb_page_id", "fb_page_token"],
+        apiNeeds: "\u7C89\u5C08\u5B58\u53D6\u6B0A\u6756\u8981\u53E6\u5916\u6709 pages_read_engagement \u8207 pages_read_user_content \u6B0A\u9650\uFF08\u767C\u6587\u53EA\u8981 pages_manage_posts\uFF09",
+        apiNote: "\u53EA\u80FD\u53D6\u56DE\u4F60\u7BA1\u7406\u7684\u300C\u7C89\u5C08\u300D\uFF0C\u6700\u8FD1 100 \u5247\uFF1B\u500B\u4EBA\u52D5\u614B\u5B98\u65B9\u6C92\u6709\u8B80\u53D6\u4ECB\u9762\uFF0C\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
+        exportHow: "\u5230 Facebook\u300C\u8A2D\u5B9A \u2192 \u4F60\u7684 Facebook \u8CC7\u8A0A \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u8A0A\u300D\uFF0C\u683C\u5F0F\u9078 JSON\u3001\u53EA\u52FE\u300C\u8CBC\u6587\u300D\u3002",
+        exportFile: "\u89E3\u58D3\u5F8C posts \u8CC7\u6599\u593E\u88E1\u7684 your_posts_1.json",
+        accepts: [".json"]
+      },
+      {
+        id: "x",
+        label: "X",
+        action: "fetch_x",
+        credentials: ["x_access_token"],
+        apiNeeds: "\u7528\u6236\u6B0A\u6756\u8981\u53E6\u5916\u6709 tweet.read \u8207 users.read \u7BC4\u570D\uFF08\u767C\u6587\u53EA\u8981 tweet.write\uFF09\uFF1B\u8B80\u53D6\u540C\u6A23\u6309\u91CF\u8A08\u8CBB\uFF0C\u7531\u4F60\u81EA\u5DF1\u7684 X \u958B\u767C\u8005\u5E33\u865F\u8CA0\u64D4",
+        apiNote: "\u53D6\u56DE\u6700\u8FD1 100 \u5247\uFF1B\u8981\u5168\u90E8\u6B77\u53F2\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
+        exportHow: "\u5230 X\u300C\u8A2D\u5B9A \u2192 \u4F60\u7684\u5E33\u865F \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u6599\u5B58\u6A94\u300D\u3002",
+        exportFile: "\u89E3\u58D3\u5F8C data \u8CC7\u6599\u593E\u88E1\u7684 tweets.js\uFF08\u820A\u7248\u53EB tweet.js\uFF1B\u5927\u5B58\u6A94\u6703\u62C6\u6210 tweets-part1.js \u7B49\uFF0C\u4E00\u500B\u4E00\u500B\u4E1F\uFF09",
+        accepts: [".js", ".json"]
+      },
+      {
+        id: "linkedin",
+        label: "LinkedIn",
+        action: null,
+        credentials: [],
+        apiNeeds: "",
+        apiNote: "LinkedIn \u9019\u4E00\u8F2A\u6C92\u6709\u63A5\u5B98\u65B9\u8B80\u53D6\u4ECB\u9762\uFF0C\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
+        exportHow: "\u5230 LinkedIn\u300C\u6211 \u2192 \u8A2D\u5B9A\u8207\u96B1\u79C1 \u2192 \u8CC7\u6599\u96B1\u79C1 \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u6599\u300D\uFF0C\u52FE\u300CShares\u300D\uFF0C\u6309\u300C\u7533\u8ACB\u5C01\u5B58\u6A94\u300D\uFF0C\u7B49\u5BC4\u4FE1\uFF08\u7D04 10 \u5206\u9418\u5230 48 \u5C0F\u6642\uFF09\u3002",
+        exportFile: "\u89E3\u58D3\u5F8C\u7684 Shares.csv",
+        accepts: [".csv"]
+      },
+      {
+        id: "medium",
+        label: "Medium",
+        action: null,
+        credentials: [],
+        apiNeeds: "",
+        apiNote: "Medium \u5B98\u65B9 API \u53EA\u6709\u767C\u6587\u3001\u6C92\u6709\u8B80\u81EA\u5DF1\u6587\u7AE0\u7684\u4ECB\u9762\uFF0C\u4E5F\u5DF2\u4E0D\u518D\u652F\u63F4\uFF0C\u6240\u4EE5\u53EA\u80FD\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
+        exportHow: "\u5230 Medium\u300CSettings \u2192 Security and apps \u2192 Download your information\u300D\uFF0C\u4FE1\u88E1\u7684\u9023\u7D50\u4E0B\u8F09 .zip\u3002",
+        exportFile: "\u89E3\u58D3\u5F8C posts \u8CC7\u6599\u593E\u88E1\u7684\u6587\u7AE0 .html\uFF08\u4E00\u7BC7\u4E00\u500B\u6A94\uFF09",
+        accepts: [".html", ".htm"]
+      },
+      {
+        id: "instagram",
+        label: "Instagram",
+        action: null,
+        credentials: [],
+        apiNeeds: "",
+        apiNote: "Instagram \u5B98\u65B9\u8B80\u53D6\u4ECB\u9762\u53EA\u958B\u653E\u5C08\u696D\u5E33\u865F\uFF08\u5546\u696D\u6216\u5275\u4F5C\u8005\uFF09\uFF0C\u500B\u4EBA\u5E33\u865F\u505A\u4E0D\u5230\uFF0C\u9019\u4E00\u8F2A\u53EA\u6536\u4E0B\u8F09\u8CC7\u6599\u3002",
+        exportHow: "\u5230 Instagram\u300C\u5E33\u865F\u4E2D\u5FC3 \u2192 \u4F60\u7684\u8CC7\u8A0A\u548C\u6B0A\u9650 \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u8A0A\u300D\uFF0C\u683C\u5F0F\u9078 JSON\u3001\u53EA\u52FE\u300C\u8CBC\u6587\u300D\u3002",
+        exportFile: "\u89E3\u58D3\u5F8C your_instagram_activity/media \u88E1\u7684 posts_1.json",
+        accepts: [".json"]
+      }
+    ];
+    POSTS_PER_CARD = 60;
+    CARD_TITLE = {
+      facebook: "Facebook \u8CBC\u6587",
+      instagram: "Instagram \u8CBC\u6587",
+      x: "X \u8CBC\u6587",
+      medium: "Medium \u6587\u7AE0",
+      linkedin: "LinkedIn \u8CBC\u6587"
+    };
+  }
+});
+
+// cypher-executor/src/routes/portal-social-import.ts
+var portal_social_import_exports = {};
+__export(portal_social_import_exports, {
+  MAX_CARDS_PER_REQUEST: () => MAX_CARDS_PER_REQUEST,
+  portalSocialImportRouter: () => portalSocialImportRouter
+});
+async function socialAppInstalled(env) {
+  const apps = await listInstalledApps(env, knowledgeOwner(env)).catch(() => []);
+  return apps.some((a) => a.id === SOCIAL_APP_ID && a.status === "active");
+}
+function decodeText(b642) {
+  try {
+    const bin = atob(b642);
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+}
+var portalSocialImportRouter, SOCIAL_APP_ID, MAX_IMPORT_BYTES, MAX_IMPORT_B64_CHARS, MAX_CARDS_PER_REQUEST;
+var init_portal_social_import = __esm({
+  "cypher-executor/src/routes/portal-social-import.ts"() {
+    "use strict";
+    init_dist();
+    init_portal();
+    init_portal_data();
+    init_app_system();
+    init_credentials();
+    init_webhook_handlers();
+    init_tenant();
+    init_social_import();
+    portalSocialImportRouter = new Hono2();
+    SOCIAL_APP_ID = "social";
+    MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+    MAX_IMPORT_B64_CHARS = Math.ceil(MAX_IMPORT_BYTES * 4 / 3) + 8;
+    MAX_CARDS_PER_REQUEST = 24;
+    portalSocialImportRouter.get(
+      "/portal/data/social/import/platforms",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const names = (await listCredentialRows(c.env, String(knowledgeOwner(c.env))).catch(() => [])).map((r) => r.name);
+        const installed = await socialAppInstalled(c.env);
+        const platforms = importStatuses(names).map((p) => !installed && (p.api_ready || p.missing.length > 0) ? { ...p, api_ready: false, api_reason: "\u8981\u5148\u88DD\u300C\u793E\u7FA4\u767C\u4F48\u300DApp\uFF0C\u624D\u80FD\u7528\u5E33\u865F\u53D6\u56DE\u3002" } : p);
+        return c.json({ success: true, app_installed: installed, platforms });
+      })
+    );
+    portalSocialImportRouter.post(
+      "/portal/data/social/import",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        const plat = importPlatformOf(body2?.platform);
+        if (!plat) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u5E73\u53F0", code: "bad_platform" }, 400);
+        if (body2?.source !== "api" && body2?.source !== "export") return c.json({ error: "\u8ACB\u9078\u300C\u7528\u5E33\u865F\u53D6\u56DE\u300D\u6216\u300C\u4E1F\u4E0B\u8F09\u8CC7\u6599\u7684\u6A94\u300D", code: "bad_source" }, 400);
+        const source = body2.source;
+        const libraries = parseLibraries(auth.user.values.libraries);
+        if (libraries.length === 0) return c.json({ error: "\u9019\u500B\u5E33\u865F\u9084\u6C92\u6709\u53EF\u4EE5\u653E\u8CC7\u6599\u7684\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 403);
+        const asked = typeof body2.library === "string" ? body2.library.trim() : "";
+        if (asked && !/^[A-Za-z0-9_-]{1,64}$/.test(asked)) return c.json({ error: "\u5EAB\u540D\u4E0D\u80FD\u7528" }, 400);
+        const library = asked || libraries.find((l) => l !== "*") || "general";
+        if (!canReadLibrary(libraries, library)) return c.json({ error: `\u4F60\u6C92\u6709\u300C${library}\u300D\u9019\u500B\u5EAB\u7684\u6B0A\u9650\uFF0C\u4E0D\u80FD\u653E\u8CC7\u6599\u9032\u53BB` }, 403);
+        const denied = await checkLibraryWrite(c.env, auth.user, library);
+        if (denied) return c.json(denied.body, denied.status);
+        let posts;
+        if (source === "api") {
+          if (!plat.action) return c.json({ error: plat.apiNote, code: "api_unsupported" }, 409);
+          const tenant3 = knowledgeOwner(c.env);
+          const names = (await listCredentialRows(c.env, String(tenant3)).catch(() => [])).map((r2) => r2.name);
+          const st = importStatuses(names).find((x) => x.id === plat.id);
+          if (!await socialAppInstalled(c.env)) return c.json({ error: "\u8981\u5148\u88DD\u300C\u793E\u7FA4\u767C\u4F48\u300DApp\uFF0C\u624D\u80FD\u7528\u5E33\u865F\u53D6\u56DE\u3002", code: "app_missing" }, 409);
+          if (!st.api_ready) return c.json({ error: st.api_reason, code: "not_ready", missing: st.missing }, 409);
+          const r = await runAppAction(c.env, tenant3, SOCIAL_APP_ID, plat.action, {}, c.executionCtx).catch((e) => ({ ok: false, status: 500, error: String(e?.message ?? e) }));
+          if (!r.ok) return c.json({ error: `${plat.label}\u56DE\u5831\u5931\u6557\uFF1A${String(r.error ?? "").slice(0, 300)}\u3002${plat.apiNeeds ? `\u5E38\u898B\u539F\u56E0\uFF1A${plat.apiNeeds}\u3002` : ""}`, code: "platform_error" }, 502);
+          posts = parseApi(plat.id, r.result);
+          if (posts.length === 0) return c.json({ error: `${plat.label}\u56DE\u4F86\u4E86\uFF0C\u4F46\u6C92\u6709\u53EF\u4EE5\u6574\u7406\u7684\u8CBC\u6587\uFF08\u6C92\u6709\u6587\u5B57\u7684\u8CBC\u6587\u4E0D\u6536\uFF09\u3002`, code: "empty" }, 404);
+        } else {
+          const name = typeof body2.filename === "string" ? (body2.filename.split(/[/\\]/).pop() ?? "").trim() : "";
+          if (!name) return c.json({ error: "\u6A94\u540D\u662F\u7A7A\u7684\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848" }, 400);
+          const ext = (/\.[A-Za-z0-9]+$/.exec(name)?.[0] ?? "").toLowerCase();
+          if (!plat.accepts.includes(ext)) return c.json({ error: `${plat.label}\u8ACB\u4E1F\u300C${plat.exportFile}\u300D\uFF08\u6536 ${plat.accepts.join("\u3001")}\uFF09\u3002${plat.exportHow}` }, 400);
+          if (typeof body2.content_b64 !== "string" || !body2.content_b64) return c.json({ error: "\u6A94\u6848\u662F\u7A7A\u7684" }, 400);
+          if (body2.content_b64.length > MAX_IMPORT_B64_CHARS) return c.json({ error: "\u6A94\u6848\u592A\u5927\u4E86\uFF08\u4E0A\u9650\u7D04 8 MB\uFF09\uFF0C\u8ACB\u62C6\u6210\u5E7E\u4EFD\u518D\u50B3" }, 413);
+          const text = decodeText(body2.content_b64);
+          if (text === null) return c.json({ error: "\u9019\u500B\u6A94\u6848\u8B80\u4E0D\u51FA\u6587\u5B57\uFF08\u8981\u662F UTF-8 \u7684\u6587\u5B57\u6A94\uFF09\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848" }, 400);
+          const parsed = parseExport(plat.id, text);
+          if (parsed.posts.length === 0) return c.json({ error: parsed.reason, code: "unreadable" }, 400);
+          posts = parsed.posts;
+        }
+        const cards = postsToCards(plat.id, posts, source);
+        const startRaw = Number(body2.start ?? 0);
+        const start = Number.isInteger(startRaw) && startRaw >= 0 ? Math.min(startRaw, cards.length) : 0;
+        const batch = cards.slice(start, start + MAX_CARDS_PER_REQUEST);
+        const graph = await getTenantWorkflowGraph(c.env, "rag_ingest_card");
+        if (!graph) return c.json({ error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u88DD\u597D\u6536\u8CC7\u6599\u7684\u6D41\u7A0B\uFF0C\u66AB\u6642\u6536\u4E0D\u4E86\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 404);
+        const tenant2 = knowledgeOwner(c.env);
+        const written = [];
+        for (const card of batch) {
+          const result = await executeWebhookGraph(
+            c.env,
+            graph,
+            { page_name: card.page_name, card_content: card.card_content, path: card.path, library, machine: "portal", machine_label: `\u793E\u7FA4\u53D6\u56DE\uFF08${plat.label}\uFF09` },
+            "rag_ingest_card",
+            tenant2,
+            c.executionCtx
+          );
+          if (!result.success) {
+            return c.json({
+              error: `\u53EA\u6536\u9032 ${written.length} \u5F35\u5361\u5C31\u4E2D\u65B7\u4E86\uFF08${result.error ?? "\u6536\u5361\u6D41\u7A0B\u5931\u6557"}\uFF09\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\u540C\u4E00\u500B\u6A94\uFF0C\u6703\u5F9E\u4E2D\u65B7\u7684\u5730\u65B9\u63A5\u8457\u6536\u3002`,
+              code: "ingest_failed",
+              cards_written: written.length,
+              next_start: start + written.length,
+              library
+            }, 502);
+          }
+          written.push(card.page_name);
+        }
+        const next = start + batch.length;
+        return c.json({
+          success: true,
+          platform: plat.id,
+          source,
+          library,
+          posts: posts.length,
+          cards_total: cards.length,
+          cards_written: written.length,
+          pages: written,
+          next_start: next < cards.length ? next : null,
+          note: next < cards.length ? `\u9019\u4EFD\u6A94\u5171 ${cards.length} \u5F35\u5361\uFF0C\u9019\u6B21\u6536\u4E86 ${written.length} \u5F35\uFF1B\u518D\u50B3\u540C\u4E00\u500B\u6A94\uFF08start=${next}\uFF09\u6536\u5269\u4E0B\u7684\u3002` : ""
+        });
+      })
+    );
   }
 });
 
@@ -54805,7 +55577,8 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
             const h = new Headers();
             for (const [k, v] of c.req.raw.headers) if (!["content-length", "content-type", "host"].includes(k.toLowerCase())) h.set(k, v);
             if (bodyCheck.body !== void 0) h.set("content-type", "application/json");
-            const router = rel.startsWith("/portal/session") ? portalRouter : rel.startsWith("/portal/data/proofread/") ? (await Promise.resolve().then(() => (init_portal_proofread(), portal_proofread_exports))).portalProofreadRouter : rel.startsWith("/portal/data/note-links") ? (await Promise.resolve().then(() => (init_portal_note_links(), portal_note_links_exports))).portalNoteLinksRouter : rel.startsWith("/portal/data/note-images") ? (await Promise.resolve().then(() => (init_portal_note_images(), portal_note_images_exports))).portalNoteImagesRouter : rel.startsWith("/portal/data/publish") || rel.startsWith("/portal/data/doc-actions") || rel.startsWith("/portal/admin/publish-policy") ? (await Promise.resolve().then(() => (init_portal_publish(), portal_publish_exports))).portalPublishRouter : portalDataRouter;
+            const file = portalReadRouterFile(rel);
+            const router = file === "portal" ? portalRouter : file === "portal-proofread" ? (await Promise.resolve().then(() => (init_portal_proofread(), portal_proofread_exports))).portalProofreadRouter : file === "portal-note-links" ? (await Promise.resolve().then(() => (init_portal_note_links(), portal_note_links_exports))).portalNoteLinksRouter : file === "portal-note-images" ? (await Promise.resolve().then(() => (init_portal_note_images(), portal_note_images_exports))).portalNoteImagesRouter : file === "portal-publish" ? (await Promise.resolve().then(() => (init_portal_publish(), portal_publish_exports))).portalPublishRouter : file === "portal-social-import" ? (await Promise.resolve().then(() => (init_portal_social_import(), portal_social_import_exports))).portalSocialImportRouter : portalDataRouter;
             const res = await router.fetch(new Request(new URL(rel, c.req.url).toString(), { method, headers: h, ...bodyCheck.body !== void 0 ? { body: bodyCheck.body } : {} }), c.env, c.executionCtx);
             if (res.ok && portalReadIsBinary(readDecl.path, method)) {
               const buf = new Uint8Array(await res.arrayBuffer());
@@ -55834,7 +56607,7 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
   const defaults = {
     origin: "*",
@@ -59603,6 +60376,30 @@ var AUTH_RECIPE_SEEDS = [
     created_at: now,
     updated_at: now
   },
+  // Google Stitch（inkstone/Arcrun#677）：API key 放 header X-Goog-Api-Key。
+  // 測法拿 v1/projects?pageSize=1（唯讀、好金鑰 200）；/mcp 好壞金鑰都回 405／400，不能拿來測。
+  // 欄名 Stitch_API_KEY 與 leo21c 已存的金鑰同名（比對 required_secrets 是大小寫精確的）。
+  {
+    kind: "auth_recipe",
+    service: "googlestitch",
+    version: 1,
+    primitive: "static_key",
+    base_url: "https://stitch.googleapis.com",
+    display_name: "GoogleStitch",
+    description: "Google Stitch \u2014 \u756B\u9762\u8A2D\u8A08\uFF08API key \u653E X-Goog-Api-Key\uFF09",
+    required_secrets: [
+      {
+        key: "Stitch_API_KEY",
+        label: "Stitch API Key",
+        help: "\u5728 Google Stitch \u8A2D\u5B9A\u9801\u5EFA\u7ACB API key",
+        help_url: "https://stitch.withgoogle.com"
+      }
+    ],
+    inject: { header: { "X-Goog-Api-Key": "{{secret.Stitch_API_KEY}}" } },
+    verify: { method: "GET", url: "/v1/projects?pageSize=1" },
+    created_at: now,
+    updated_at: now
+  },
   // 通用 Google 服務帳號：用來確認「這兩格（client_email＋private_key）是不是一把有效的服務帳號」——
   // 換 token 換得到才算通（被停用／刪除／私鑰換新都會失敗，並帶原因）。scope 取最寬的 cloud-platform 只為換 token，
   // 本身不打任何 API；實際呼叫哪個 Google 服務，用上面各 *_sa recipe（scope 較窄）。與它們共用同一組兩格。
@@ -60783,6 +61580,7 @@ init_dist();
 init_portal();
 init_credentials();
 init_tenant();
+init_endpoints();
 init_ephemeral_store();
 init_secret_backend();
 init_auth_dispatcher();
@@ -60955,6 +61753,19 @@ function randomState() {
   crypto.getRandomValues(a);
   return Array.from(a).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+async function previousClientId(env, name) {
+  try {
+    const raw2 = await env.RECIPES.get(`auth_recipe:${name}`);
+    if (!raw2) return "";
+    const r = JSON.parse(raw2);
+    return typeof r.oauth2?.client_id === "string" ? r.oauth2.client_id.trim() : "";
+  } catch {
+    return "";
+  }
+}
+function clientChanged(prev, next) {
+  return !!prev && !!next && prev !== next;
+}
 async function env_putRecipe(env, name, recipe) {
   await env.RECIPES.put(
     // kv-ok: RECIPES 是 KBDB record 撐腰的資產儲存（kbdb-asset-store.ts, #98），不是 KV；與 POST /auth-recipes 同一條寫入路徑
@@ -60971,7 +61782,7 @@ function canWriteSecrets(env) {
 }
 var NEED_GRANT = { error: "\u9700 Cloudflare \u6388\u6B0A", code: SECRETS_NOT_READY_CODE };
 function selfOrigin(c) {
-  return c.env.SELF_ORIGIN || new URL(c.req.url).origin;
+  return selfBaseFromRequest(c.env, c.req.url);
 }
 portalOauthRouter.get(
   "/portal/admin/oauth/setup",
@@ -61035,6 +61846,10 @@ portalOauthRouter.post(
       }
     } else if (!await hasCredential(c.env, owner, secretName)) {
       return c.json({ error: "\u7528\u6236\u7AEF\u5BC6\u9470\u5FC5\u586B" }, 400);
+    }
+    if (clientChanged(await previousClientId(c.env, name), clientId)) {
+      const del = await deleteCredentialByName(c.env, owner, refreshTokenName(name));
+      if (!del.ok && del.status !== 404) return c.json({ error: `\u63DB\u4E86\u7528\u6236\u7AEF\uFF0C\u4F46\u820A\u6388\u6B0A\u6E05\u4E0D\u6389\uFF1A${del.error}` }, 502);
     }
     try {
       await env_putRecipe(c.env, name, buildOauthRecipe({
@@ -61262,457 +62077,7 @@ init_portal_proofread();
 init_portal_note_images();
 init_portal_note_links();
 init_portal_publish();
-
-// cypher-executor/src/routes/portal-social-import.ts
-init_dist();
-init_portal();
-init_portal_data();
-init_app_system();
-init_credentials();
-init_webhook_handlers();
-init_tenant();
-
-// cypher-executor/src/lib/social-import.ts
-var IMPORT_PLATFORMS = [
-  {
-    id: "facebook",
-    label: "Facebook",
-    action: "fetch_facebook",
-    credentials: ["fb_page_id", "fb_page_token"],
-    apiNeeds: "\u7C89\u5C08\u5B58\u53D6\u6B0A\u6756\u8981\u53E6\u5916\u6709 pages_read_engagement \u8207 pages_read_user_content \u6B0A\u9650\uFF08\u767C\u6587\u53EA\u8981 pages_manage_posts\uFF09",
-    apiNote: "\u53EA\u80FD\u53D6\u56DE\u4F60\u7BA1\u7406\u7684\u300C\u7C89\u5C08\u300D\uFF0C\u6700\u8FD1 100 \u5247\uFF1B\u500B\u4EBA\u52D5\u614B\u5B98\u65B9\u6C92\u6709\u8B80\u53D6\u4ECB\u9762\uFF0C\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
-    exportHow: "\u5230 Facebook\u300C\u8A2D\u5B9A \u2192 \u4F60\u7684 Facebook \u8CC7\u8A0A \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u8A0A\u300D\uFF0C\u683C\u5F0F\u9078 JSON\u3001\u53EA\u52FE\u300C\u8CBC\u6587\u300D\u3002",
-    exportFile: "\u89E3\u58D3\u5F8C posts \u8CC7\u6599\u593E\u88E1\u7684 your_posts_1.json",
-    accepts: [".json"]
-  },
-  {
-    id: "x",
-    label: "X",
-    action: "fetch_x",
-    credentials: ["x_access_token"],
-    apiNeeds: "\u7528\u6236\u6B0A\u6756\u8981\u53E6\u5916\u6709 tweet.read \u8207 users.read \u7BC4\u570D\uFF08\u767C\u6587\u53EA\u8981 tweet.write\uFF09\uFF1B\u8B80\u53D6\u540C\u6A23\u6309\u91CF\u8A08\u8CBB\uFF0C\u7531\u4F60\u81EA\u5DF1\u7684 X \u958B\u767C\u8005\u5E33\u865F\u8CA0\u64D4",
-    apiNote: "\u53D6\u56DE\u6700\u8FD1 100 \u5247\uFF1B\u8981\u5168\u90E8\u6B77\u53F2\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
-    exportHow: "\u5230 X\u300C\u8A2D\u5B9A \u2192 \u4F60\u7684\u5E33\u865F \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u6599\u5B58\u6A94\u300D\u3002",
-    exportFile: "\u89E3\u58D3\u5F8C data \u8CC7\u6599\u593E\u88E1\u7684 tweets.js\uFF08\u820A\u7248\u53EB tweet.js\uFF1B\u5927\u5B58\u6A94\u6703\u62C6\u6210 tweets-part1.js \u7B49\uFF0C\u4E00\u500B\u4E00\u500B\u4E1F\uFF09",
-    accepts: [".js", ".json"]
-  },
-  {
-    id: "linkedin",
-    label: "LinkedIn",
-    action: null,
-    credentials: [],
-    apiNeeds: "",
-    apiNote: "LinkedIn \u9019\u4E00\u8F2A\u6C92\u6709\u63A5\u5B98\u65B9\u8B80\u53D6\u4ECB\u9762\uFF0C\u8ACB\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
-    exportHow: "\u5230 LinkedIn\u300C\u6211 \u2192 \u8A2D\u5B9A\u8207\u96B1\u79C1 \u2192 \u8CC7\u6599\u96B1\u79C1 \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u6599\u300D\uFF0C\u52FE\u300CShares\u300D\uFF0C\u6309\u300C\u7533\u8ACB\u5C01\u5B58\u6A94\u300D\uFF0C\u7B49\u5BC4\u4FE1\uFF08\u7D04 10 \u5206\u9418\u5230 48 \u5C0F\u6642\uFF09\u3002",
-    exportFile: "\u89E3\u58D3\u5F8C\u7684 Shares.csv",
-    accepts: [".csv"]
-  },
-  {
-    id: "medium",
-    label: "Medium",
-    action: null,
-    credentials: [],
-    apiNeeds: "",
-    apiNote: "Medium \u5B98\u65B9 API \u53EA\u6709\u767C\u6587\u3001\u6C92\u6709\u8B80\u81EA\u5DF1\u6587\u7AE0\u7684\u4ECB\u9762\uFF0C\u4E5F\u5DF2\u4E0D\u518D\u652F\u63F4\uFF0C\u6240\u4EE5\u53EA\u80FD\u7528\u4E0B\u8F09\u8CC7\u6599\u3002",
-    exportHow: "\u5230 Medium\u300CSettings \u2192 Security and apps \u2192 Download your information\u300D\uFF0C\u4FE1\u88E1\u7684\u9023\u7D50\u4E0B\u8F09 .zip\u3002",
-    exportFile: "\u89E3\u58D3\u5F8C posts \u8CC7\u6599\u593E\u88E1\u7684\u6587\u7AE0 .html\uFF08\u4E00\u7BC7\u4E00\u500B\u6A94\uFF09",
-    accepts: [".html", ".htm"]
-  },
-  {
-    id: "instagram",
-    label: "Instagram",
-    action: null,
-    credentials: [],
-    apiNeeds: "",
-    apiNote: "Instagram \u5B98\u65B9\u8B80\u53D6\u4ECB\u9762\u53EA\u958B\u653E\u5C08\u696D\u5E33\u865F\uFF08\u5546\u696D\u6216\u5275\u4F5C\u8005\uFF09\uFF0C\u500B\u4EBA\u5E33\u865F\u505A\u4E0D\u5230\uFF0C\u9019\u4E00\u8F2A\u53EA\u6536\u4E0B\u8F09\u8CC7\u6599\u3002",
-    exportHow: "\u5230 Instagram\u300C\u5E33\u865F\u4E2D\u5FC3 \u2192 \u4F60\u7684\u8CC7\u8A0A\u548C\u6B0A\u9650 \u2192 \u4E0B\u8F09\u4F60\u7684\u8CC7\u8A0A\u300D\uFF0C\u683C\u5F0F\u9078 JSON\u3001\u53EA\u52FE\u300C\u8CBC\u6587\u300D\u3002",
-    exportFile: "\u89E3\u58D3\u5F8C your_instagram_activity/media \u88E1\u7684 posts_1.json",
-    accepts: [".json"]
-  }
-];
-function importPlatformOf(id) {
-  return IMPORT_PLATFORMS.find((p) => p.id === id) ?? null;
-}
-function importStatuses(haveCredentialNames) {
-  const have = new Set(haveCredentialNames);
-  return IMPORT_PLATFORMS.map((p) => {
-    const missing = p.action ? p.credentials.filter((n) => !have.has(n)) : [];
-    const api_ready = !!p.action && missing.length === 0;
-    const api_reason = !p.action ? p.apiNote : missing.length ? `\u9084\u6C92\u63A5\u4E0A\uFF1A\u7F3A ${missing.join("\u3001")}\uFF08\u8207\u300C\u767C\u5230\u793E\u7FA4\u300D\u540C\u4E00\u7D44\u91D1\u9470\uFF09\u3002${p.apiNote}` : p.apiNote;
-    return {
-      id: p.id,
-      label: p.label,
-      api_ready,
-      api_reason,
-      missing,
-      api_needs: p.apiNeeds,
-      export_how: p.exportHow,
-      export_file: p.exportFile,
-      accepts: p.accepts
-    };
-  });
-}
-function iso(sec) {
-  if (sec === void 0 || sec === null || sec === "") return null;
-  const ms = typeof sec === "number" ? sec < 1e11 ? sec * 1e3 : sec : Date.parse(String(sec));
-  if (!Number.isFinite(ms)) return null;
-  const d = new Date(ms);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
-function fixMojibake(s) {
-  if (!s) return s;
-  let hasHigh = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c > 255) return s;
-    if (c > 127) hasHigh = true;
-  }
-  if (!hasHigh) return s;
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (ch) => ch.charCodeAt(0)));
-  } catch {
-    return s;
-  }
-}
-function tryJson(text) {
-  try {
-    return JSON.parse(text.replace(/^﻿/, ""));
-  } catch {
-    return void 0;
-  }
-}
-function clean2(s) {
-  return typeof s === "string" ? s.replace(/\r\n/g, "\n").trim() : "";
-}
-function parseFacebookExport(text) {
-  const j = tryJson(text);
-  const list = Array.isArray(j) ? j : Array.isArray(j?.status_updates) ? j.status_updates : [];
-  const out = [];
-  for (const it of list) {
-    const o = it;
-    if (!o) continue;
-    const at = iso(o.timestamp);
-    const body2 = (Array.isArray(o.data) ? o.data.map((d) => clean2(d?.post !== void 0 ? fixMojibake(d.post) : "")).filter(Boolean) : []).join("\n\n");
-    if (!at || !body2) continue;
-    let url = null;
-    for (const a of Array.isArray(o.attachments) ? o.attachments : []) {
-      for (const d of Array.isArray(a?.data) ? a.data : []) {
-        const u = d?.external_context?.url;
-        if (typeof u === "string" && /^https?:\/\//.test(u)) {
-          url = u;
-          break;
-        }
-      }
-      if (url) break;
-    }
-    out.push({ platform: "facebook", id: "", at, text: body2, url });
-  }
-  return out;
-}
-function parseXExport(text) {
-  const body2 = text.replace(/^﻿/, "").replace(/^\s*window\.YTD\.[A-Za-z_]+\.part\d+\s*=\s*/, "").replace(/;\s*$/, "");
-  const j = tryJson(body2);
-  const list = Array.isArray(j) ? j : [];
-  const out = [];
-  for (const it of list) {
-    const t = it?.tweet ?? it;
-    if (!t) continue;
-    const id = String(t.id_str ?? t.id ?? "");
-    const at = iso(t.created_at);
-    const txt = clean2(t.full_text ?? t.text);
-    if (!at || !txt) continue;
-    out.push({ platform: "x", id, at, text: txt, url: /^[0-9]+$/.test(id) ? `https://x.com/i/web/status/${id}` : null });
-  }
-  return out;
-}
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let cell = "";
-  let q = false;
-  const s = text.replace(/^﻿/, "");
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) {
-      if (c === '"') {
-        if (s[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else q = false;
-      } else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell);
-      cell = "";
-      if (row.some((x) => x !== "")) rows.push(row);
-      row = [];
-    } else cell += c;
-  }
-  row.push(cell);
-  if (row.some((x) => x !== "")) rows.push(row);
-  return rows;
-}
-function parseLinkedInExport(text) {
-  const rows = parseCsv(text);
-  if (rows.length < 2) return [];
-  const head = rows[0].map((h) => h.trim().toLowerCase());
-  const col = (n) => head.indexOf(n.toLowerCase());
-  const iDate = col("Date"), iLink = col("ShareLink"), iText = col("ShareCommentary"), iShared = col("SharedUrl");
-  if (iDate < 0 || iText < 0) return [];
-  const out = [];
-  for (const r of rows.slice(1)) {
-    const raw2 = String(r[iDate] ?? "").trim();
-    const at = iso(/[zZ]|[+-]\d\d:?\d\d$/.test(raw2) ? raw2.replace(" ", "T") : raw2.replace(" ", "T") + "Z");
-    let txt = clean2(r[iText]);
-    const shared = iShared >= 0 ? clean2(r[iShared]) : "";
-    if (shared && !txt.includes(shared)) txt = txt ? `${txt}
-
-${shared}` : shared;
-    if (!at || !txt) continue;
-    const link = iLink >= 0 ? clean2(r[iLink]) : "";
-    out.push({ platform: "linkedin", id: "", at, text: txt, url: /^https?:\/\//.test(link) ? link : null });
-  }
-  return out;
-}
-function stripTags(html) {
-  return html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "").replace(/<\/(p|div|h[1-6]|li|blockquote|figure|section)\s*>/gi, "\n\n").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-}
-function parseMediumExport(html) {
-  const title = stripTags((/<h1[^>]*class="[^"]*p-name[^"]*"[^>]*>([\s\S]*?)<\/h1>/i.exec(html) ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html))?.[1] ?? "");
-  const time = /<time[^>]*class="[^"]*dt-published[^"]*"[^>]*datetime="([^"]+)"/i.exec(html)?.[1] ?? /<time[^>]*datetime="([^"]+)"/i.exec(html)?.[1];
-  const canon = /<a[^>]*class="[^"]*p-canonical[^"]*"[^>]*href="([^"]+)"/i.exec(html)?.[1] ?? /<link[^>]*rel="canonical"[^>]*href="([^"]+)"/i.exec(html)?.[1] ?? null;
-  const section = /<section[^>]*data-field="body"[^>]*>([\s\S]*?)<\/section>\s*<footer/i.exec(html)?.[1] ?? /<section[^>]*data-field="body"[^>]*>([\s\S]*)/i.exec(html)?.[1] ?? "";
-  const body2 = stripTags(section);
-  const at = iso(time ?? null);
-  if (!at || !(title || body2)) return [];
-  const text = title && !body2.startsWith(title) ? body2 ? `${title}
-
-${body2}` : title : body2 || title;
-  return [{ platform: "medium", id: "", at, text, url: canon && /^https?:\/\//.test(canon) ? canon : null }];
-}
-function parseInstagramExport(text) {
-  const j = tryJson(text);
-  const list = Array.isArray(j) ? j : [];
-  const out = [];
-  for (const it of list) {
-    const o = it;
-    if (!o) continue;
-    const m0 = Array.isArray(o.media) ? o.media[0] : void 0;
-    const at = iso(o.creation_timestamp ?? m0?.creation_timestamp);
-    const txt = clean2(fixMojibake(String(o.title ?? m0?.title ?? "")));
-    if (!at || !txt) continue;
-    out.push({ platform: "instagram", id: "", at, text: txt, url: null });
-  }
-  return out;
-}
-function parseExport(platform, text) {
-  const posts = platform === "facebook" ? parseFacebookExport(text) : platform === "x" ? parseXExport(text) : platform === "linkedin" ? parseLinkedInExport(text) : platform === "medium" ? parseMediumExport(text) : parseInstagramExport(text);
-  if (posts.length) return { posts, reason: "" };
-  const p = importPlatformOf(platform);
-  return { posts: [], reason: `\u9019\u500B\u6A94\u88E1\u8B80\u4E0D\u5230${p.label}\u7684\u8CBC\u6587\u3002\u8ACB\u78BA\u8A8D\u4E1F\u7684\u662F\u300C${p.exportFile}\u300D\uFF08${p.exportHow}\uFF09\u3002` };
-}
-function bodyOf(raw2) {
-  const top = raw2;
-  const b = top?.data && typeof top.data === "object" && "body" in top.data ? top.data.body : top?.body;
-  if (b && typeof b === "object") return b;
-  if (typeof b !== "string") return null;
-  const j = tryJson(b);
-  return j && typeof j === "object" ? j : null;
-}
-function parseFacebookApi(workflowResult) {
-  const b = bodyOf(workflowResult);
-  const list = Array.isArray(b?.data) ? b.data : [];
-  const out = [];
-  for (const it of list) {
-    const o = it;
-    const at = iso(o?.created_time);
-    const txt = clean2(o?.message);
-    if (!at || !txt) continue;
-    const url = typeof o.permalink_url === "string" && /^https?:\/\//.test(o.permalink_url) ? o.permalink_url : typeof o.id === "string" && /^[0-9_]+$/.test(o.id) ? `https://www.facebook.com/${o.id}` : null;
-    out.push({ platform: "facebook", id: String(o.id ?? ""), at, text: txt, url });
-  }
-  return out;
-}
-function xIdToIso(id) {
-  if (!/^[0-9]{10,20}$/.test(id)) return null;
-  try {
-    return iso(Number((BigInt(id) >> 22n) + 1288834974657n));
-  } catch {
-    return null;
-  }
-}
-function parseXApi(workflowResult) {
-  const b = bodyOf(workflowResult);
-  const list = Array.isArray(b?.data) ? b.data : [];
-  const out = [];
-  for (const it of list) {
-    const o = it;
-    const id = String(o?.id ?? "");
-    const at = iso(o?.created_at) ?? xIdToIso(id);
-    const txt = clean2(o?.text);
-    if (!at || !txt) continue;
-    out.push({ platform: "x", id, at, text: txt, url: /^[0-9]+$/.test(id) ? `https://x.com/i/web/status/${id}` : null });
-  }
-  return out;
-}
-function parseApi(platform, workflowResult) {
-  return platform === "facebook" ? parseFacebookApi(workflowResult) : platform === "x" ? parseXApi(workflowResult) : [];
-}
-var POSTS_PER_CARD = 60;
-var CARD_TITLE = {
-  facebook: "Facebook \u8CBC\u6587",
-  instagram: "Instagram \u8CBC\u6587",
-  x: "X \u8CBC\u6587",
-  medium: "Medium \u6587\u7AE0",
-  linkedin: "LinkedIn \u8CBC\u6587"
-};
-function postsToCards(platform, posts, source) {
-  const label = CARD_TITLE[platform];
-  const short2 = importPlatformOf(platform).label;
-  const sorted = [...posts].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0);
-  const byMonth = /* @__PURE__ */ new Map();
-  for (const p of sorted) {
-    const m = p.at.slice(0, 7);
-    if (!byMonth.has(m)) byMonth.set(m, []);
-    byMonth.get(m).push(p);
-  }
-  const cards = [];
-  for (const [month, list] of byMonth) {
-    const chunks = Math.ceil(list.length / POSTS_PER_CARD);
-    for (let k = 0; k < chunks; k++) {
-      const part = list.slice(k * POSTS_PER_CARD, (k + 1) * POSTS_PER_CARD);
-      const suffix = chunks > 1 ? `-${k + 1}` : "";
-      const pageName = `${label} ${month}${suffix}`.replace(/\s+/g, "-");
-      const origin2 = source === "api" ? `\u7528\u5E33\u865F\u5F9E${short2}\u53D6\u56DE` : `\u5F9E${short2}\u7684\u4E0B\u8F09\u8CC7\u6599\u532F\u5165`;
-      const lines = [`# ${label} ${month}${chunks > 1 ? `\uFF08${k + 1}\uFF0F${chunks}\uFF09` : ""}`, "", `${origin2}\uFF0C\u5171 ${part.length} \u5247\u3002\u6BCF\u5247\u9644\u539F\u8CBC\u6587\u9023\u7D50\u3002`, ""];
-      for (const p of part) {
-        lines.push(`## ${p.at.slice(0, 10)}`, "", p.text, "", p.url ? `\u539F\u8CBC\u6587\uFF1A${p.url}` : `\u539F\u8CBC\u6587\uFF1A${short2}\u7684\u4E0B\u8F09\u8CC7\u6599\u6C92\u6709\u9644\u8CBC\u6587\u9023\u7D50`, "");
-      }
-      cards.push({ page_name: pageName, card_content: lines.join("\n").trimEnd() + "\n", path: `social-import/${pageName}.md`, posts: part.length });
-    }
-  }
-  return cards;
-}
-
-// cypher-executor/src/routes/portal-social-import.ts
-var portalSocialImportRouter = new Hono2();
-var SOCIAL_APP_ID = "social";
-var MAX_IMPORT_BYTES = 8 * 1024 * 1024;
-var MAX_IMPORT_B64_CHARS = Math.ceil(MAX_IMPORT_BYTES * 4 / 3) + 8;
-var MAX_CARDS_PER_REQUEST = 24;
-async function socialAppInstalled(env) {
-  const apps = await listInstalledApps(env, knowledgeOwner(env)).catch(() => []);
-  return apps.some((a) => a.id === SOCIAL_APP_ID && a.status === "active");
-}
-portalSocialImportRouter.get(
-  "/portal/data/social/import/platforms",
-  (c) => run(c, async () => {
-    const auth = await requirePortalUser(c);
-    if (!auth.ok) return auth.res;
-    const names = (await listCredentialRows(c.env, String(knowledgeOwner(c.env))).catch(() => [])).map((r) => r.name);
-    const installed = await socialAppInstalled(c.env);
-    const platforms = importStatuses(names).map((p) => !installed && (p.api_ready || p.missing.length > 0) ? { ...p, api_ready: false, api_reason: "\u8981\u5148\u88DD\u300C\u793E\u7FA4\u767C\u4F48\u300DApp\uFF0C\u624D\u80FD\u7528\u5E33\u865F\u53D6\u56DE\u3002" } : p);
-    return c.json({ success: true, app_installed: installed, platforms });
-  })
-);
-function decodeText(b642) {
-  try {
-    const bin = atob(b642);
-    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
-  } catch {
-    return null;
-  }
-}
-portalSocialImportRouter.post(
-  "/portal/data/social/import",
-  (c) => run(c, async () => {
-    const auth = await requirePortalUser(c);
-    if (!auth.ok) return auth.res;
-    const body2 = await c.req.json().catch(() => null);
-    const plat = importPlatformOf(body2?.platform);
-    if (!plat) return c.json({ error: "\u4E0D\u8A8D\u5F97\u9019\u500B\u5E73\u53F0", code: "bad_platform" }, 400);
-    if (body2?.source !== "api" && body2?.source !== "export") return c.json({ error: "\u8ACB\u9078\u300C\u7528\u5E33\u865F\u53D6\u56DE\u300D\u6216\u300C\u4E1F\u4E0B\u8F09\u8CC7\u6599\u7684\u6A94\u300D", code: "bad_source" }, 400);
-    const source = body2.source;
-    const libraries = parseLibraries(auth.user.values.libraries);
-    if (libraries.length === 0) return c.json({ error: "\u9019\u500B\u5E33\u865F\u9084\u6C92\u6709\u53EF\u4EE5\u653E\u8CC7\u6599\u7684\u77E5\u8B58\u5EAB\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 403);
-    const asked = typeof body2.library === "string" ? body2.library.trim() : "";
-    if (asked && !/^[A-Za-z0-9_-]{1,64}$/.test(asked)) return c.json({ error: "\u5EAB\u540D\u4E0D\u80FD\u7528" }, 400);
-    const library = asked || libraries.find((l) => l !== "*") || "general";
-    if (!canReadLibrary(libraries, library)) return c.json({ error: `\u4F60\u6C92\u6709\u300C${library}\u300D\u9019\u500B\u5EAB\u7684\u6B0A\u9650\uFF0C\u4E0D\u80FD\u653E\u8CC7\u6599\u9032\u53BB` }, 403);
-    const denied = await checkLibraryWrite(c.env, auth.user, library);
-    if (denied) return c.json(denied.body, denied.status);
-    let posts;
-    if (source === "api") {
-      if (!plat.action) return c.json({ error: plat.apiNote, code: "api_unsupported" }, 409);
-      const tenant3 = knowledgeOwner(c.env);
-      const names = (await listCredentialRows(c.env, String(tenant3)).catch(() => [])).map((r2) => r2.name);
-      const st = importStatuses(names).find((x) => x.id === plat.id);
-      if (!await socialAppInstalled(c.env)) return c.json({ error: "\u8981\u5148\u88DD\u300C\u793E\u7FA4\u767C\u4F48\u300DApp\uFF0C\u624D\u80FD\u7528\u5E33\u865F\u53D6\u56DE\u3002", code: "app_missing" }, 409);
-      if (!st.api_ready) return c.json({ error: st.api_reason, code: "not_ready", missing: st.missing }, 409);
-      const r = await runAppAction(c.env, tenant3, SOCIAL_APP_ID, plat.action, {}, c.executionCtx).catch((e) => ({ ok: false, status: 500, error: String(e?.message ?? e) }));
-      if (!r.ok) return c.json({ error: `${plat.label}\u56DE\u5831\u5931\u6557\uFF1A${String(r.error ?? "").slice(0, 300)}\u3002${plat.apiNeeds ? `\u5E38\u898B\u539F\u56E0\uFF1A${plat.apiNeeds}\u3002` : ""}`, code: "platform_error" }, 502);
-      posts = parseApi(plat.id, r.result);
-      if (posts.length === 0) return c.json({ error: `${plat.label}\u56DE\u4F86\u4E86\uFF0C\u4F46\u6C92\u6709\u53EF\u4EE5\u6574\u7406\u7684\u8CBC\u6587\uFF08\u6C92\u6709\u6587\u5B57\u7684\u8CBC\u6587\u4E0D\u6536\uFF09\u3002`, code: "empty" }, 404);
-    } else {
-      const name = typeof body2.filename === "string" ? (body2.filename.split(/[/\\]/).pop() ?? "").trim() : "";
-      if (!name) return c.json({ error: "\u6A94\u540D\u662F\u7A7A\u7684\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848" }, 400);
-      const ext = (/\.[A-Za-z0-9]+$/.exec(name)?.[0] ?? "").toLowerCase();
-      if (!plat.accepts.includes(ext)) return c.json({ error: `${plat.label}\u8ACB\u4E1F\u300C${plat.exportFile}\u300D\uFF08\u6536 ${plat.accepts.join("\u3001")}\uFF09\u3002${plat.exportHow}` }, 400);
-      if (typeof body2.content_b64 !== "string" || !body2.content_b64) return c.json({ error: "\u6A94\u6848\u662F\u7A7A\u7684" }, 400);
-      if (body2.content_b64.length > MAX_IMPORT_B64_CHARS) return c.json({ error: "\u6A94\u6848\u592A\u5927\u4E86\uFF08\u4E0A\u9650\u7D04 8 MB\uFF09\uFF0C\u8ACB\u62C6\u6210\u5E7E\u4EFD\u518D\u50B3" }, 413);
-      const text = decodeText(body2.content_b64);
-      if (text === null) return c.json({ error: "\u9019\u500B\u6A94\u6848\u8B80\u4E0D\u51FA\u6587\u5B57\uFF08\u8981\u662F UTF-8 \u7684\u6587\u5B57\u6A94\uFF09\uFF0C\u8ACB\u63DB\u4E00\u500B\u6A94\u6848" }, 400);
-      const parsed = parseExport(plat.id, text);
-      if (parsed.posts.length === 0) return c.json({ error: parsed.reason, code: "unreadable" }, 400);
-      posts = parsed.posts;
-    }
-    const cards = postsToCards(plat.id, posts, source);
-    const startRaw = Number(body2.start ?? 0);
-    const start = Number.isInteger(startRaw) && startRaw >= 0 ? Math.min(startRaw, cards.length) : 0;
-    const batch = cards.slice(start, start + MAX_CARDS_PER_REQUEST);
-    const graph = await getTenantWorkflowGraph(c.env, "rag_ingest_card");
-    if (!graph) return c.json({ error: "\u9019\u500B\u77E5\u8B58\u5EAB\u9084\u6C92\u88DD\u597D\u6536\u8CC7\u6599\u7684\u6D41\u7A0B\uFF0C\u66AB\u6642\u6536\u4E0D\u4E86\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1" }, 404);
-    const tenant2 = knowledgeOwner(c.env);
-    const written = [];
-    for (const card of batch) {
-      const result = await executeWebhookGraph(
-        c.env,
-        graph,
-        { page_name: card.page_name, card_content: card.card_content, path: card.path, library, machine: "portal", machine_label: `\u793E\u7FA4\u53D6\u56DE\uFF08${plat.label}\uFF09` },
-        "rag_ingest_card",
-        tenant2,
-        c.executionCtx
-      );
-      if (!result.success) {
-        return c.json({
-          error: `\u53EA\u6536\u9032 ${written.length} \u5F35\u5361\u5C31\u4E2D\u65B7\u4E86\uFF08${result.error ?? "\u6536\u5361\u6D41\u7A0B\u5931\u6557"}\uFF09\uFF0C\u8ACB\u518D\u50B3\u4E00\u6B21\u540C\u4E00\u500B\u6A94\uFF0C\u6703\u5F9E\u4E2D\u65B7\u7684\u5730\u65B9\u63A5\u8457\u6536\u3002`,
-          code: "ingest_failed",
-          cards_written: written.length,
-          next_start: start + written.length,
-          library
-        }, 502);
-      }
-      written.push(card.page_name);
-    }
-    const next = start + batch.length;
-    return c.json({
-      success: true,
-      platform: plat.id,
-      source,
-      library,
-      posts: posts.length,
-      cards_total: cards.length,
-      cards_written: written.length,
-      pages: written,
-      next_start: next < cards.length ? next : null,
-      note: next < cards.length ? `\u9019\u4EFD\u6A94\u5171 ${cards.length} \u5F35\u5361\uFF0C\u9019\u6B21\u6536\u4E86 ${written.length} \u5F35\uFF1B\u518D\u50B3\u540C\u4E00\u500B\u6A94\uFF08start=${next}\uFF09\u6536\u5269\u4E0B\u7684\u3002` : ""
-    });
-  })
-);
+init_portal_social_import();
 
 // cypher-executor/src/routes/portal-actor.ts
 init_dist();

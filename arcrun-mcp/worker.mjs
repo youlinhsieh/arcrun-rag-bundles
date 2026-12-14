@@ -32916,7 +32916,8 @@ function registerAllCredentialConnectTools(server, env, identity) {
           token_url: external_exports.string(),
           scopes: external_exports.array(external_exports.string()).max(30),
           verify_url: external_exports.string().optional().describe("\u6E2C\u8A66\u7528\u7684\u552F\u8B80 GET \u7DB2\u5740\uFF08https\uFF09\uFF0C\u7701\u7565\u5247\u6E2C\u8A66\u6703\u8AA0\u5BE6\u56DE\u300C\u6C92\u5BA3\u544A\u6E2C\u6CD5\u300D"),
-          api_base_url: external_exports.string().optional()
+          api_base_url: external_exports.string().optional(),
+          extra_params: external_exports.string().optional().describe("\u6388\u6B0A\u7DB2\u5740\u9644\u52A0\u53C3\u6578 a=b&c=d\uFF08\u4F8B Google\uFF1Aaccess_type=offline&prompt=consent\uFF09\uFF1B\u4E0D\u80FD\u84CB client_id\uFF0Fredirect_uri\uFF0Fscope\uFF0Fstate")
         }).optional().describe("mode=oauth2 \u6642\u5FC5\u7D66\uFF08\u9019\u4E9B\u90FD\u662F\u516C\u958B\u7DB2\u5740\uFF0C\u4E0D\u662F\u7955\u5BC6\uFF09")
       },
       annotations: { readOnlyHint: true },
@@ -32946,7 +32947,7 @@ function registerAllCredentialConnectTools(server, env, identity) {
           }
           const vu = oauth?.verify_url ? httpsOnly(oauth.verify_url) : shape.verify_url || "";
           if (oauth?.verify_url && !vu) return errorResponse("bad_verify_url", "verify_url \u8981\u662F https \u7DB2\u5740", []);
-          oauthSetup = { authorize_url: au, token_url: tu, scopes: sc, ...vu ? { verify_url: vu } : {}, ...oauth?.api_base_url && httpsOnly(oauth.api_base_url) ? { api_base_url: httpsOnly(oauth.api_base_url) } : {} };
+          oauthSetup = { authorize_url: au, token_url: tu, scopes: sc, ...vu ? { verify_url: vu } : {}, ...oauth?.api_base_url && httpsOnly(oauth.api_base_url) ? { api_base_url: httpsOnly(oauth.api_base_url) } : {}, ...oauth?.extra_params ? { extra_params: oauth.extra_params } : {} };
           list = oauthFields(service);
         } else if (fields?.length) {
           list = fields.map((f) => toField(f.name, f.label, f.help));
@@ -32986,7 +32987,7 @@ function registerAllCredentialConnectTools(server, env, identity) {
         service: external_exports.string().regex(SERVICE_RE),
         mode: external_exports.enum(["static_key", "service_account", "oauth2"]),
         values: external_exports.record(external_exports.string()),
-        oauth: external_exports.object({ authorize_url: external_exports.string(), token_url: external_exports.string(), scopes: external_exports.array(external_exports.string()), verify_url: external_exports.string().optional(), api_base_url: external_exports.string().optional() }).optional()
+        oauth: external_exports.object({ authorize_url: external_exports.string(), token_url: external_exports.string(), scopes: external_exports.array(external_exports.string()), verify_url: external_exports.string().optional(), api_base_url: external_exports.string().optional(), extra_params: external_exports.string().optional() }).optional()
       },
       _meta: { ui: { visibility: ["app"] } }
     },
@@ -33005,7 +33006,7 @@ function registerAllCredentialConnectTools(server, env, identity) {
           if (!au || !tu || !oauth?.scopes?.length || !cid || !cs) return errorResponse("oauth_setup_missing", "OAuth2 \u8A2D\u5B9A\u4E0D\u5B8C\u6574\uFF08\u7DB2\u5740\uFF0Fscope\uFF0Fclient id\uFF0Fsecret\uFF09", []);
           const res2 = await portalFetch(env, session(), "/portal/admin/oauth/start", {
             method: "POST",
-            body: { name: service, service, client_id: cid.trim(), client_secret: cs.trim(), authorize_url: au, token_url: tu, scopes: oauth.scopes.join(" "), ...oauth.verify_url ? { verify_url: oauth.verify_url } : {}, ...oauth.api_base_url ? { api_base_url: oauth.api_base_url } : {} }
+            body: { name: service, service, client_id: cid.trim(), client_secret: cs.trim(), authorize_url: au, token_url: tu, scopes: oauth.scopes.join(" "), ...oauth.verify_url ? { verify_url: oauth.verify_url } : {}, ...oauth.api_base_url ? { api_base_url: oauth.api_base_url } : {}, ...oauth.extra_params ? { extra_params: oauth.extra_params } : {} }
           });
           const j2 = await readJson(res2);
           if (!res2.ok || typeof j2.authorize_url !== "string") {
