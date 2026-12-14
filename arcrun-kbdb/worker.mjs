@@ -24,6 +24,128 @@ var init_transient_error = __esm({
   }
 });
 
+// kbdb/src/storage/front-stats.ts
+function sqlShape(sql) {
+  return sql.replace(/\s+/g, " ").trim().replace(/'(?:[^']|'')*'/g, "?").replace(/\b\d+(?:\.\d+)?\b/g, "?").replace(/\(\s*\?(?:\s*,\s*\?)+\s*\)/g, "(?\u2026)").slice(0, 300);
+}
+function noteStatement(sql, rowsRead, rowsReturned, caller, now = Date.now()) {
+  if (!/^\s*select\b/i.test(sql)) return false;
+  if (rowsRead < SCAN_MIN_ROWS || rowsRead < Math.max(1, rowsReturned) * SCAN_RATIO) return false;
+  const key = sqlShape(sql);
+  let s = scanShapes.get(key);
+  if (!s) {
+    if (scanShapes.size >= SCAN_SHAPE_MAX) {
+      let victim = null;
+      let min = Infinity;
+      for (const [k, v] of scanShapes) if (v.max_rows_read < min) {
+        min = v.max_rows_read;
+        victim = k;
+      }
+      if (victim !== null) scanShapes.delete(victim);
+    }
+    s = { shape: key, hits: 0, max_rows_read: 0, last_rows_returned: 0, last_caller: "", last_at: "" };
+    scanShapes.set(key, s);
+  }
+  s.hits++;
+  s.max_rows_read = Math.max(s.max_rows_read, rowsRead);
+  s.last_rows_returned = rowsReturned;
+  s.last_caller = caller;
+  s.last_at = new Date(now).toISOString();
+  if (s.hits === 1) {
+    try {
+      console.warn(`[kbdb scan] ${JSON.stringify({ shape: key, rows_read: rowsRead, rows_returned: rowsReturned, caller })}`);
+    } catch {
+    }
+  }
+  return true;
+}
+function isKnownScan(sql) {
+  if (scanShapes.size === 0) return false;
+  return scanShapes.has(sqlShape(sql));
+}
+function listScanShapes() {
+  return [...scanShapes.values()].sort((a, b) => b.max_rows_read - a.max_rows_read);
+}
+function noteSource(f) {
+  const key = `${f.caller}${f.op}`;
+  let s = sources.get(key);
+  if (!s) {
+    if (sources.size >= SOURCE_MAX) {
+      let victim = null;
+      let min = Infinity;
+      for (const [k, v] of sources) if (v.requests < min) {
+        min = v.requests;
+        victim = k;
+      }
+      if (victim !== null) sources.delete(victim);
+    }
+    s = {
+      caller: f.caller,
+      op: f.op,
+      requests: 0,
+      rows_read: 0,
+      rows_written: 0,
+      statements: 0,
+      d1_ms: 0,
+      gate_wait_ms: 0,
+      gate_wait_max_ms: 0,
+      gate_queued: 0,
+      status_503: 0,
+      status_429: 0,
+      last_503_reason: null,
+      since: sinceIso
+    };
+    sources.set(key, s);
+  }
+  s.requests++;
+  s.rows_read += f.rowsRead;
+  s.rows_written += f.rowsWritten;
+  s.statements += f.statements;
+  s.d1_ms += f.d1Ms;
+  s.gate_wait_ms += f.gateWaitMs;
+  s.gate_wait_max_ms = Math.max(s.gate_wait_max_ms, f.gateWaitMs);
+  s.gate_queued += f.gateQueued;
+  if (f.status === 503) {
+    s.status_503++;
+    s.last_503_reason = f.busyReason ?? "unknown";
+  }
+  if (f.status === 429) s.status_429++;
+}
+function listSources(sort = "requests", limit = 50) {
+  return [...sources.values()].sort((a, b) => b[sort] - a[sort]).slice(0, limit);
+}
+function listCallers(sort = "requests", limit = 50) {
+  const m = /* @__PURE__ */ new Map();
+  for (const s of sources.values()) {
+    const c = m.get(s.caller) ?? { ...s, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0 };
+    c.requests += s.requests;
+    c.rows_read += s.rows_read;
+    c.rows_written += s.rows_written;
+    c.statements += s.statements;
+    c.d1_ms += s.d1_ms;
+    c.gate_wait_ms += s.gate_wait_ms;
+    c.gate_wait_max_ms = Math.max(c.gate_wait_max_ms, s.gate_wait_max_ms);
+    c.gate_queued += s.gate_queued;
+    c.status_503 += s.status_503;
+    c.status_429 += s.status_429;
+    m.set(s.caller, c);
+  }
+  return [...m.values()].sort((a, b) => b[sort] - a[sort]).slice(0, limit);
+}
+var SCAN_MIN_ROWS, SCAN_RATIO, SCAN_SHAPE_MAX, SOURCE_MAX, scanShapes, sources, sinceIso;
+var init_front_stats = __esm({
+  "kbdb/src/storage/front-stats.ts"() {
+    "use strict";
+    SCAN_MIN_ROWS = 2e3;
+    SCAN_RATIO = 20;
+    SCAN_SHAPE_MAX = 100;
+    SOURCE_MAX = 300;
+    scanShapes = /* @__PURE__ */ new Map();
+    sources = /* @__PURE__ */ new Map();
+    sinceIso = (/* @__PURE__ */ new Date()).toISOString();
+  }
+});
+
 // kbdb/src/actions/kind.ts
 function belongsRowId(entryId, templateId) {
   return `relb_${entryId}_${templateId}`;
@@ -3813,8 +3935,17 @@ var init_gate = __esm({
         });
       }
       /** 排進閘、跑 fn、放掉名額。 */
-      async run(priority, fn) {
-        const release = await this.acquire(priority);
+      async run(priority, fn, onWait) {
+        const t0 = Date.now();
+        const queuedBefore = this.queued;
+        let release;
+        try {
+          release = await this.acquire(priority);
+        } catch (e) {
+          onWait?.(Date.now() - t0, true);
+          throw e;
+        }
+        onWait?.(Date.now() - t0, this.queued > queuedBefore);
         try {
           return await fn();
         } finally {
@@ -3900,7 +4031,15 @@ function d1Port(d1, retry = {}, front) {
     const s = raw2.prepare(sql);
     return params.length === 0 && typeof s.bind !== "function" ? s : s.bind(...params);
   };
-  const gated = (fn) => front ? () => front.gate.run(front.priority, fn) : fn;
+  const gated = (fn, sqls = []) => {
+    if (!front) return fn;
+    const priority = front.priority === "interactive" && sqls.some(isKnownScan) ? "background" : front.priority;
+    const onWait = front.stats ? (ms, queued) => {
+      front.stats.waitMs += ms;
+      if (queued) front.stats.queued++;
+    } : void 0;
+    return () => front.gate.run(priority, fn, onWait);
+  };
   const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, ...retry } : retry;
   const noteWrite = () => {
     if (front) front.reads.invalidate();
@@ -3909,7 +4048,7 @@ function d1Port(d1, retry = {}, front) {
     [SQL_PORT]: true,
     info: D1_INFO,
     async all(sql, params) {
-      const run = gated(() => stmt(sql, params).all());
+      const run = gated(() => stmt(sql, params).all(), [sql]);
       if (!isReadSql(sql)) {
         noteWrite();
         const r = await run();
@@ -3922,7 +4061,7 @@ function d1Port(d1, retry = {}, front) {
       return front ? front.reads.share(coalesceKey(front.consistency, sql, params), go) : go();
     },
     first(sql, params) {
-      const run = gated(() => stmt(sql, params).first());
+      const run = gated(() => stmt(sql, params).first(), [sql]);
       if (!isReadSql(sql)) {
         noteWrite();
         return run();
@@ -3932,11 +4071,11 @@ function d1Port(d1, retry = {}, front) {
     },
     async run(sql, params) {
       noteWrite();
-      const r = await gated(() => stmt(sql, params).run())();
+      const r = await gated(() => stmt(sql, params).run(), [sql])();
       return { meta: metaOf(r.meta) };
     },
     async batch(stmts) {
-      const run = gated(() => raw2.batch(stmts.map((s) => stmt(s.sql, s.params))));
+      const run = gated(() => raw2.batch(stmts.map((s) => stmt(s.sql, s.params))), stmts.map((x) => x.sql));
       const allReads = stmts.length > 0 && stmts.every((s) => isReadSql(s.sql));
       if (!allReads) noteWrite();
       const go = async () => {
@@ -3958,7 +4097,7 @@ function dbOf(env) {
   }
   if (!env.DB) throw new Error("KBDB_STORAGE=d1 \u4F46\u6C92\u6709 DB \u7D81\u5B9A\uFF1A\u8ACB\u5728 wrangler.toml \u7D81\u5B9A D1\uFF0C\u6216\u6539\u7528 Node \u4E3B\u6A5F\u6A21\u5F0F\u7684 SQLite \u6A94\u5E95\u5EA7\u3002");
   const f = env.__kbdbFront;
-  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency } : void 0;
+  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency, stats: f.stats } : void 0;
   const key = env.DB;
   if (typeof key !== "object" || key === null) return d1Port(env.DB, {}, front);
   if (front) return d1Port(env.DB, {}, front);
@@ -3991,6 +4130,7 @@ var init_d1 = __esm({
     "use strict";
     init_transient_error();
     init_port();
+    init_front_stats();
     init_gate();
     D1_INFO = { driver: "d1", billing: "metered" };
     D1_READ_TIMEOUT_MS = 1e4;
@@ -7804,6 +7944,7 @@ var Hono2 = class extends Hono {
 init_transient_error();
 
 // kbdb/src/actions/speedometer.ts
+init_front_stats();
 init_record_crud();
 init_maintenance_quota();
 init_brake_settings();
@@ -8193,6 +8334,12 @@ function releaseDailyWriteBrakeIfSystemOwner(env, ownerId) {
   const t = env.__kbdbTally;
   if (t) t.dailyReleased.writes = true;
 }
+function scanWatch(t, sql, meta, returned) {
+  try {
+    noteStatement(sql, Number(meta?.rows_read ?? 0), returned, t.caller ?? "unknown");
+  } catch {
+  }
+}
 function meterDb(db, t) {
   const port = {
     [SQL_PORT]: true,
@@ -8203,6 +8350,7 @@ function meterDb(db, t) {
       const r = await db.all(sql, params);
       noteD1(t, t0);
       add(t, sql, r.meta);
+      scanWatch(t, sql, r.meta, r.results?.length ?? 0);
       return r;
     },
     async run(sql, params) {
@@ -8219,6 +8367,7 @@ function meterDb(db, t) {
       const r = await db.all(sql, params);
       noteD1(t, t0);
       add(t, sql, r.meta);
+      scanWatch(t, sql, r.meta, r.results?.length ?? 0);
       return r.results?.[0] ?? null;
     },
     async batch(stmts) {
@@ -8226,7 +8375,10 @@ function meterDb(db, t) {
       const t0 = Date.now();
       const results = await db.batch(stmts);
       noteD1(t, t0);
-      results.forEach((r, i) => add(t, stmts[i].sql, r.meta));
+      results.forEach((r, i) => {
+        add(t, stmts[i].sql, r.meta);
+        scanWatch(t, stmts[i].sql, r.meta, r.results?.length ?? 0);
+      });
       return results;
     }
   };
@@ -8436,7 +8588,7 @@ async function listBrakes(db, limit = 100) {
   return recs.map((r) => toBrake(r, now));
 }
 var BRAKE_PAGE = 5;
-async function readBrakesSince(db, tplId, sinceIso, maxRecords) {
+async function readBrakesSince(db, tplId, sinceIso2, maxRecords) {
   const now = Date.now();
   const out = [];
   let newestId = null;
@@ -8449,7 +8601,7 @@ async function readBrakesSince(db, tplId, sinceIso, maxRecords) {
     out.push(...page);
     if (ids.length < BRAKE_PAGE) break;
     const oldest = page[page.length - 1]?.tripped_at ?? "";
-    if (oldest && oldest < sinceIso) break;
+    if (oldest && oldest < sinceIso2) break;
   }
   return { out, newestId };
 }
@@ -9347,13 +9499,13 @@ init_select();
 // kbdb/src/lib/card-passages.ts
 var LAYERS = ["\u539F\u6587\u8868\u683C", "\u539F\u6587\u689D\u5217", "\u539F\u6587\u6BB5\u843D", "\u8B80\u5716\u539F\u6587"];
 var SECTION_H2 = /* @__PURE__ */ new Set([...LAYERS, "\u6458\u8981", "\u91CD\u9EDE", "\u5BE6\u9AD4", "\u95DC\u806F", "\u8B80\u4E0D\u5230\u7684\u5167\u5BB9", "\u4E00\u53E5\u8A71\u5B9A\u7FA9"]);
-var UNIT_RE = /^###\s+(.+?)\s*第\s*(\d+)\s*頁的(表格|條列|段落|圖片辨識文字)(?:（第\s*\d+\s*段）)?(?:：(.*))?\s*$/;
+var UNIT_RE = /^###\s+(.+?)\s*第\s*(\d+)\s*頁(?:・印刷頁\s*[^的\s]+)?的(表格|條列|段落|圖片辨識文字)(?:（第\s*\d+\s*[段塊]）)?(?:：(.*))?\s*$/;
 var H2_RE = /^##\s+(.+?)\s*$/;
 var TARGET_RUNES = 350;
 var MAX_RUNES = 600;
 var MIN_RUNES = 80;
 var NOISE_RUNES = 24;
-var CARD_CHUNKER_REV = 102;
+var CARD_CHUNKER_REV = 103;
 var runes = (s) => Array.from(s).length;
 function extractUnits(cardMd) {
   const lines = String(cardMd || "").replace(/\r\n?/g, "\n").split("\n");
@@ -14097,6 +14249,8 @@ async function pluck(db, sql, binds, field) {
 
 // kbdb/src/routes/usage-brakes.ts
 init_record_crud();
+init_front_stats();
+init_gate();
 init_d1();
 function exempt(path) {
   return path === "/" || path === "/health" || path.startsWith("/usage-brakes");
@@ -14157,6 +14311,7 @@ var speedometer = async (c, next) => {
   const op = opKey(c.req.method, path);
   const caller = (c.req.header("X-Arcrun-Caller") || "unknown").slice(0, 120);
   const t = newTally(op);
+  t.caller = caller;
   const isEssential = !exempt(path) && essentialReserveApplies(path, c.req.header(ESSENTIAL_HEADER));
   const isExempt = exempt(path) || isEssential;
   const tGate0 = Date.now();
@@ -14236,6 +14391,39 @@ var speedometer = async (c, next) => {
     c.res.headers.append("Server-Timing", `kbdb_gate;dur=${gateMs}, kbdb_d1;dur=${t.d1Ms ?? 0};desc="${t.d1Calls ?? 0} calls"`);
   } catch {
   }
+  try {
+    const st = c.env.__kbdbFront?.stats;
+    const status = c.res.status;
+    let busyReason = null;
+    if (status === 503) {
+      try {
+        busyReason = (await c.res.clone().json()).reason ?? null;
+      } catch {
+      }
+      console.warn(`[kbdb busy] ${JSON.stringify({
+        caller,
+        op,
+        reason: busyReason,
+        gate_wait_ms: st?.waitMs ?? 0,
+        rows_read: t.rowsRead,
+        statements: t.statements,
+        gate: { in_flight: sharedGate.inFlight, waiting: sharedGate.waiting, queued_total: sharedGate.queued, timed_out_total: sharedGate.timedOut }
+      })}`);
+    }
+    noteSource({
+      caller,
+      op,
+      status,
+      rowsRead: t.rowsRead,
+      rowsWritten: t.rowsWritten,
+      statements: t.statements,
+      d1Ms: t.d1Ms ?? 0,
+      gateWaitMs: st?.waitMs ?? 0,
+      gateQueued: st?.queued ?? 0,
+      busyReason
+    });
+  } catch {
+  }
   const p = scheduleFlush(c, rawDb);
   if (p) await p;
 };
@@ -14260,6 +14448,31 @@ usageBrakeRoutes.get("/heavy", (c) => {
   const limit = boundedInt(c.req.query("limit"), { what: "usage-brakes heavy limit", fallback: 50, min: 1, max: 200, fix: "use limit<=200" });
   const items = listHeavyRequests(limit);
   return c.json({ success: true, threshold_rows_read: HEAVY_READ_ROWS, scope: "this_isolate", count: items.length, items });
+});
+usageBrakeRoutes.get("/sources", (c) => {
+  const sorts = ["requests", "rows_read", "rows_written", "gate_wait_ms", "status_503", "d1_ms"];
+  const q = c.req.query("sort");
+  const sort = q && sorts.includes(q) ? q : "requests";
+  const limit = boundedInt(c.req.query("limit"), { what: "usage-brakes sources limit", fallback: 50, min: 1, max: 300, fix: "use limit<=300" });
+  return c.json({
+    success: true,
+    scope: "this_isolate",
+    sort,
+    gate: {
+      max_active: sharedGate.maxActive,
+      max_background: sharedGate.maxBackground,
+      max_wait_ms: sharedGate.maxWaitMs,
+      in_flight: sharedGate.inFlight,
+      waiting: sharedGate.waiting,
+      queued_total: sharedGate.queued,
+      max_queued_ms: sharedGate.maxQueuedMs,
+      timed_out_total: sharedGate.timedOut,
+      coalesced_reads: sharedReads.hits
+    },
+    callers: listCallers(sort, limit),
+    sources: listSources(sort, limit),
+    scan_shapes: { rule: `SELECT \u8B80 \u2265 ${SCAN_MIN_ROWS} \u5217\u4E14 \u2265 \u56DE\u50B3\u5217\u6578 ${SCAN_RATIO} \u500D\uFF1B\u540D\u55AE\u4E0A\u7684\u53E5\u578B\u9032\u6B63\u9580\u6539\u8D70\u80CC\u666F\u8ECA\u9053`, items: listScanShapes() }
+  });
 });
 usageBrakeRoutes.get("/usage", async (c) => {
   const day = utcDay2();
@@ -14381,7 +14594,7 @@ var frontDoor = async (c, next) => {
   const method = c.req.method;
   const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER));
   const consistency = isReplicaReadable(method, path) ? sessionArgFor(method, path, c.req.header(BOOKMARK_HEADER)) : void 0;
-  c.env = { ...c.env, __kbdbFront: { priority, ...consistency ? { consistency } : {} } };
+  c.env = { ...c.env, __kbdbFront: { priority, stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {} } };
   return next();
 };
 

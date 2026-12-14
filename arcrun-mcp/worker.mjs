@@ -24201,13 +24201,19 @@ var CATALOG_UNREADABLE = "\u8B80\u4E0D\u5230\u96F6\u4EF6\u5EAB\uFF08\u9019\u662F
 function registerSearchComponents(server, env, partnerToken) {
   server.tool(
     toolName("search_components"),
-    "\u7528\u81EA\u7136\u8A9E\u8A00\u95DC\u9375\u5B57\u641C\u5C0B\u96F6\u4EF6\u5EAB\uFF0C\u627E\u51FA\u7B26\u5408\u9700\u6C42\u7684\u96F6\u4EF6\u3002\u4F8B\u5982\uFF1A\u300C\u767C HTTP \u8ACB\u6C42\u53D6\u56DE JSON\u300D\u3001\u300C\u5224\u65B7\u689D\u4EF6\u300D\u3001\u300C\u8655\u7406\u5B57\u4E32\u300D\u3002\u56DE\u50B3\u96F6\u4EF6\u6E05\u55AE\uFF0C\u6BCF\u9846\u542B canonical_id\u3001\u63CF\u8FF0\u3001input_schema\uFF08\u600E\u9EBC\u586B payload\uFF09\u3002",
+    "\u7528\u81EA\u7136\u8A9E\u8A00\u95DC\u9375\u5B57\u641C\u5C0B\u96F6\u4EF6\u5EAB\uFF0C\u627E\u51FA\u7B26\u5408\u9700\u6C42\u7684\u96F6\u4EF6\u3002\u4F8B\u5982\uFF1A\u300C\u767C HTTP \u8ACB\u6C42\u53D6\u56DE JSON\u300D\u3001\u300C\u5224\u65B7\u689D\u4EF6\u300D\u3001\u300C\u8655\u7406\u5B57\u4E32\u300D\u3002\u56DE\u50B3\u524D 5 \u9846\uFF0C\u6BCF\u9846\u542B canonical_id\u3001\u4E00\u53E5\u7528\u9014\u3001\u6B04\u4F4D\u6E05\u55AE\uFF08\u540D\u7A31\uFF0F\u578B\u5225\uFF0F\u5FC5\u586B\uFF09\u2014\u2014\u5920\u4F60\u586B payload\uFF1B\u8981\u5B8C\u6574\u5951\u7D04\u7528 arcrun_get_component\u3002\u7D14\u8CC7\u6599\u8F49\u63DB\uFF08\u6E05\u7406\u3001\u904E\u6FFE\u3001\u53BB\u91CD\u3001\u63DB\u7B97\u3001\u53D6\u6B04\u4F4D\uFF09\u901A\u5E38\u6709\u73FE\u6210\u96F6\u4EF6\uFF1Astring_ops\u3001array_ops\u3001filter\u3001set\u3001number_ops\u3001date_ops\uFF0C\u5148\u641C\u518D\u8AAA\uFF0C\u4E0D\u8981\u5BEB code \u7BC0\u9EDE\u3002",
     {
-      query: external_exports.string().describe("\u81EA\u7136\u8A9E\u8A00\u641C\u5C0B\u8A5E\uFF0C\u5982\u300C\u767C HTTP \u8ACB\u6C42\u300D\uFF1B\u6216\u6574\u4EFD\u610F\u5716\uFF08\u7528 `>>` \u5206\u53E5\uFF09\uFF0C\u6703\u9010\u53E5\u56DE intent_report")
+      query: external_exports.string().describe("\u81EA\u7136\u8A9E\u8A00\u641C\u5C0B\u8A5E\uFF0C\u5982\u300C\u767C HTTP \u8ACB\u6C42\u300D\uFF1B\u6216\u6574\u4EFD\u610F\u5716\uFF08\u7528 `>>` \u5206\u53E5\uFF09\uFF0C\u6703\u9010\u53E5\u56DE intent_report"),
+      detail: external_exports.enum(["brief", "full"]).optional().describe(
+        "\u9810\u8A2D brief\uFF1A\u53EA\u56DE\u524D 5 \u9846\u7684 id\u3001\u4E00\u53E5\u7528\u9014\u3001\u6B04\u4F4D\u6E05\u55AE\uFF08\u540D\u7A31\uFF0B\u578B\u5225\uFF0B\u5FC5\u586B\uFF09\uFF0C\u7701\u4E0A\u4E0B\u6587\u3002\u8981\u6BCF\u9846\u5B8C\u6574 input_schema \u624D\u7D66 full\uFF1B\u6216\u6311\u5B9A\u4E00\u9846\u5F8C\u7528 arcrun_get_component \u53D6\u5B8C\u6574\u5951\u7D04"
+      )
     },
-    async ({ query }) => {
+    async ({ query, detail }) => {
       try {
-        const res = await cypherFetch(env, "/components/search", { apiKey: partnerToken, query: { q: query } });
+        const res = await cypherFetch(env, "/components/search", {
+          apiKey: partnerToken,
+          query: detail === "full" ? { q: query } : { q: query, brief: "1" }
+        });
         if (!res.ok) {
           return errorResponse("catalog_unreadable", CATALOG_UNREADABLE, ["\u7A0D\u5F8C\u518D\u8A66\uFF1B\u4ECD\u5931\u6557\u8ACB\u56DE\u5831\u7D66\u7DAD\u904B\uFF08\u5F15\u64CE\u7684 GET /components/search \u56DE HTTP " + res.status + "\uFF09"], await res.text());
         }
@@ -24844,7 +24850,7 @@ function registerGetExecutionTrace(server, env, partnerToken) {
 function registerListRecentExecutions(server, env, partnerToken) {
   server.tool(
     toolName("list_recent_executions"),
-    "\u5217\u67D0 workflow \u6700\u8FD1 N \u6B21\u57F7\u884C verdict\uFF08\u6210\u529F / \u5931\u6557 / duration\uFF09\u3002\u8CC7\u6599\u4F86\u6E90\u662F D1 \u57F7\u884C\u7D00\u9304\u8868\uFF0C\u7A3D\u6838\u8CC7\u6599\u2014\u2014\u9810\u8A2D\u4FDD\u7559 90 \u5929\uFF083 \u500B\u6708\uFF09\u904E\u671F\u5373\u6E05\uFF0C\u7BA1\u7406\u8005\u53EF\u5728 portal \u6539\u4FDD\u7559\u5929\u6578\u6216\u8A2D\u70BA\u4E0D\u522A\u9664\uFF1B\u7528\u91CF\u904E\u5927\u6642\u7CFB\u7D71\u6703\u81EA\u52D5\u964D\u6210\u53EA\u8A18\u5931\u6557\u3001\u751A\u81F3\u66AB\u505C\u8A18\u9304\u2014\u2014\u5DE5\u4F5C\u6D41\u672C\u8EAB\u57F7\u884C\u4E0D\u53D7\u5F71\u97FF\u3002\u6BCF\u4E00\u5217\u82E5\u6709\u7528\u5230 AI\uFF0C\u6703\u5E36 ai_calls\uFF1D\u7528\u4E86\u54EA\u500B AI\uFF08p \u63D0\u4F9B\u5546\u3001m \u6A21\u578B\u3001s \u4F86\u6E90\u3001x \u5C0D\u5916\u4E3B\u6A5F\u540D\u3001ok \u6210\u529F\u8207\u5426\u3001ms \u8017\u6642\uFF1B\u4E0D\u542B\u63D0\u793A\u8207\u56DE\u8986\uFF09\u3002workflow_name \u4E5F\u53EF\u4EE5\u586B `portal:chat`\uFF08Portal \u5C0D\u8A71\uFF0C\u6BCF\u4E00\u8F2A\u4E00\u5217\uFF09\u3001`portal:extract`\uFF08\u5C0F\u5E6B\u624B\u8403\u53D6\uFF09\u3001`ai:<\u4F86\u6E90>`\uFF08\u5176\u4ED6 AI \u547C\u53EB\uFF09\u3002\u5C0F\u6A21\u578B\u5361\u4F4F\uFF08\u6311\u4E0D\u5230\u5DE5\u4F5C\u6D41\u3001\u6311\u4E86\u4F46\u57F7\u884C\u5931\u6557\u3001\u7B54\u4E0D\u51FA\u4F86\uFF09\u7684\u6703\u6A19 handoff\uFF1Dpending_big_model\uFF1A\u8981\u770B\u5168\u90E8\u5F85\u8655\u7406\u7684\uFF0C\u4E0D\u7D66 workflow_name\u3001\u8A2D pending_big_model=true\uFF08\u5927\u6A21\u578B\u63A5\u624B\u7528\uFF1B\u6BCF\u7B46\u6709 id\uFF09\u3002\u8655\u7406\u5B8C\u4E00\u7B46\uFF08\u505A\u6210\u5DE5\u4F5C\u6D41\u6216\u7B54\u8986\u4E86\uFF09\u2192 \u7D66 resolve_handoff_id\uFF08\u90A3\u7B46\u7684 id\uFF09\u52A0 resolution_workflow\uFF0Fresolution_note\uFF0C\u6A19\u6210\u5DF2\u8655\u7406\uFF0C\u5F85\u8655\u7406\u6E05\u55AE\u624D\u6703\u7E2E\uFF1Bhandoff_state=resolved \u53EF\u56DE\u982D\u770B\u6A19\u904E\u7684\u3002",
+    "\u5217\u67D0 workflow \u6700\u8FD1\u7684\u57F7\u884C\u7D50\u679C\uFF08\u6210\u529F\uFF0F\u5931\u6557\uFF0F\u8017\u6642\uFF09\u3002\u57F7\u884C\u7D00\u9304\u662F\u7A3D\u6838\u8CC7\u6599\uFF0C\u9810\u8A2D\u7559 90 \u5929\uFF0C\u7BA1\u7406\u8005\u53EF\u5728 portal \u8ABF\u6574\uFF1B\u7528\u91CF\u904E\u5927\u6642\u7CFB\u7D71\u6703\u964D\u6210\u53EA\u8A18\u5931\u6557\uFF0C\u4E0D\u5F71\u97FF\u5DE5\u4F5C\u6D41\u672C\u8EAB\u3002\u7528\u4E86 AI \u7684\u5217\u6703\u5E36 ai_calls\uFF08\u63D0\u4F9B\u5546\u3001\u6A21\u578B\u3001\u4F86\u6E90\u3001\u4E3B\u6A5F\u3001\u6210\u6557\u3001\u8017\u6642\uFF1B\u4E0D\u542B\u63D0\u793A\u8207\u56DE\u8986\uFF09\u3002workflow_name \u4E5F\u53EF\u586B `portal:chat`\u3001`portal:extract`\u3001`ai:<\u4F86\u6E90>`\u3002\u5C0F\u6A21\u578B\u5361\u4F4F\u7684\u7D00\u9304\u6A19 handoff\uFF1Dpending_big_model\uFF1A\u4E0D\u7D66 workflow_name\u3001\u8A2D pending_big_model=true \u5217\u51FA\u5F85\u8655\u7406\uFF1B\u8655\u7406\u5B8C\u7D66 resolve_handoff_id \u52A0 resolution_workflow\uFF0Fresolution_note \u6A19\u6210\u5DF2\u8655\u7406\uFF08handoff_state=resolved \u770B\u5DF2\u8655\u7406\u7684\uFF09\u3002",
     {
       workflow_name: external_exports.string().optional().describe("workflow \u540D\u7A31\uFF08acr push \u6642\u7684 name \u6B04\uFF09\uFF1B\u6216 portal:chat\uFF0Fportal:extract\u3002\u770B\u5F85\u8655\u7406\u6E05\u55AE\u6642\u4E0D\u586B"),
       pending_big_model: external_exports.boolean().optional().describe("true\uFF1D\u5217\u51FA\u5C0F\u6A21\u578B\u5361\u4F4F\u3001\u5F85\u5927\u6A21\u578B\u8655\u7406\u7684\u7D00\u9304\uFF08\u65B0\u5230\u820A\uFF0C\u542B\u5361\u5728\u54EA\u3001\u7576\u6642\u7528\u4E86\u54EA\u500B AI\uFF1B\u6C92\u6709\u4F7F\u7528\u8005\u554F\u984C\u539F\u6587\uFF09\u3002\u8207 workflow_name \u64C7\u4E00"),
@@ -31201,7 +31207,7 @@ function parse3(src, reviver, options) {
 function registerPushWorkflow(server, env, partnerToken) {
   server.tool(
     toolName("push_workflow"),
-    "\u90E8\u7F72 workflow \u5230 arcrun\u3002\u8F38\u5165\u53EF\u4EE5\u662F YAML \u5B57\u4E32\u6216 graph \u7269\u4EF6\u3002**\u5EFA\u8B70\u5148 call arcrun_validate_yaml \u78BA\u8A8D schema**\u3002\u{1F534} **\u5148\u641C\uFF0C\u518D\u5BEB\uFF0C\u518D\u63A8**\uFF1A\u6BCF\u500B\u6B65\u9A5F\uFF08\u610F\u5716\u53E5\uFF09\u90FD\u8981\u5DF2\u7D93\u5C0D\u4E0A\u73FE\u6210\u7684\u96F6\u4EF6\u3001recipe \u6216\u73FE\u6709\u5DE5\u4F5C\u6D41\uFF08config \u5BEB component\uFF09\uFF0C\u5426\u5247\u63A8\u4E0D\u4E0A\u53BB\uFF08\u9010\u53E5\u56DE\u7F3A\u4EC0\u9EBC\uFF09\uFF1B\u641C\u4E0D\u5230\u5C31\u88DC recipe\uFF0F\u96F6\u4EF6\uFF0Ccode \u7BC0\u9EDE\u53EA\u80FD\u505A\u5DF2\u5C0D\u4E0A\u6B65\u9A5F\u5E95\u4E0B\u7684\u5C40\u90E8\u6574\u5F62\uFF08\u5BEB shape_of: <\u90A3\u500B\u6B65\u9A5F>\uFF09\uFF0C\u4E0D\u80FD\u9802\u66FF\u6574\u53E5\u3002",
+    "\u90E8\u7F72 workflow \u5230 arcrun\u3002\u8F38\u5165\u53EF\u4EE5\u662F YAML \u5B57\u4E32\uFF08{name, description, flow, config}\uFF0C\u6700\u7701\u4E8B\uFF09\u6216 graph \u7269\u4EF6\uFF08{nodes, edges}\uFF1BComponent \u7BC0\u9EDE\u8981\u6709 componentId\uFF09\u3002\u{1F534} **name \u8207 description \u5169\u6A23\u4E00\u5B9A\u8981\u6709**\uFF08description\uFF1D\u4E00\u53E5\u8A71\u5BEB\u9019\u5DE5\u4F5C\u6D41\u80FD\u505A\u4EC0\u9EBC\uFF09\u3002**\u5EFA\u8B70\u5148 call arcrun_validate_yaml \u78BA\u8A8D schema**\u3002\u{1F534} **\u5148\u641C\uFF0C\u518D\u5BEB\uFF0C\u518D\u63A8**\uFF1A\u6BCF\u500B\u6B65\u9A5F\uFF08\u610F\u5716\u53E5\uFF09\u90FD\u8981\u5DF2\u7D93\u5C0D\u4E0A\u73FE\u6210\u7684\u96F6\u4EF6\u3001recipe \u6216\u73FE\u6709\u5DE5\u4F5C\u6D41\uFF08config \u5BEB component\uFF09\uFF0C\u5426\u5247\u63A8\u4E0D\u4E0A\u53BB\uFF08\u9010\u53E5\u56DE\u7F3A\u4EC0\u9EBC\uFF09\uFF1B\u641C\u4E0D\u5230\u5C31\u88DC recipe\uFF0F\u96F6\u4EF6\uFF0Ccode \u7BC0\u9EDE\u53EA\u80FD\u505A\u5DF2\u5C0D\u4E0A\u6B65\u9A5F\u5E95\u4E0B\u7684\u5C40\u90E8\u6574\u5F62\uFF08\u5BEB shape_of: <\u90A3\u500B\u6B65\u9A5F>\uFF09\uFF0C\u4E0D\u80FD\u9802\u66FF\u6574\u53E5\u3002",
     {
       yaml_content: external_exports.string().optional().describe(
         "YAML \u5B57\u4E32\u3002\u5167\u90E8\u6703 parse \u6210 {name, flow, config}\u3002\u512A\u5148\u65BC graph \u53C3\u6578"
@@ -31212,7 +31218,9 @@ function registerPushWorkflow(server, env, partnerToken) {
       name: external_exports.string().optional().describe(
         "workflow \u540D\u7A31\uFF08\u53EA\u80FD [a-zA-Z0-9_-]\uFF09\u3002\u82E5\u7D66 yaml_content \u6703\u5F9E yaml \u62BD name \u6B04"
       ),
-      description: external_exports.string().optional().describe("workflow \u63CF\u8FF0\uFF08\u9078\u586B\uFF09"),
+      description: external_exports.string().optional().describe(
+        "\u{1F534} \u5FC5\u586B\uFF08yaml \u88E1\u6709 description: \u6B04\u4E5F\u7B97\uFF09\uFF1A\u4E00\u53E5\u8A71\u5BEB\u300C\u9019\u5DE5\u4F5C\u6D41\u80FD\u505A\u4EC0\u9EBC\u300D\uFF0C\u4F9B\u8A9E\u610F\u641C\u5C0B\u7528\u3002graph \u8207 yaml \u5169\u7A2E\u8F38\u5165\u90FD\u8981\uFF0C\u6C92\u6709\u6703\u88AB\u64CB HTTP 400"
+      ),
       display_name: external_exports.string().optional().describe("\u986F\u793A\u540D\u7A31\uFF08\u9078\u586B\uFF0C\u7D66\u4EBA\u770B\u7684\u4E2D\u6587\u540D\uFF0C\u6700\u9577 60 \u5B57\uFF1BID \u4ECD\u662F name\uFF0C\u4E0D\u6703\u8B8A\uFF09"),
       force: external_exports.boolean().optional().describe(
         "\u63A8\u9001\u524D\u7CFB\u7D71\u6703\u6AA2\u67E5\uFF1A\u8B80\u7684 template \u6709\u6C92\u6709\u4EBA\u5BEB\u3001\u53EB\u7684\u5DE5\u4F5C\u6D41\u6709\u6C92\u6709\u88DD\u3001\u540D\u5B57\u6709\u6C92\u6709\u62FC\u932F\uFF08inkstone/Arcrun#339\uFF09\u3002\u6709\u932F\u9810\u8A2D\u4E0D\u5B58\uFF1B\u78BA\u5B9A\u8981\u63A8\uFF08\u4F8B\uFF1A\u5B83\u4F9D\u8CF4\u7684\u90A3\u652F\u7B49\u4E00\u4E0B\u624D\u63A8\uFF09\u624D\u5E36 true"
@@ -31295,6 +31303,27 @@ function registerPushWorkflow(server, env, partnerToken) {
             String(body.error ?? "\u8B80\u5BEB\uFF0F\u547C\u53EB\u6AA2\u67E5\u6C92\u904E\uFF0C\u6C92\u6709\u5B58"),
             [...apiNext, "\u78BA\u5B9A\u8981\u63A8\uFF08\u4F8B\uFF1A\u4F9D\u8CF4\u7684\u90A3\u652F\u7B49\u4E00\u4E0B\u624D\u63A8\uFF09\u2192 \u540C\u6A23\u7684\u53C3\u6578\u52A0 force: true"],
             JSON.stringify(body.dataflow)
+          );
+        }
+        if (res.status === 400 && body.code === "missing_component_id") {
+          return errorResponse(
+            "missing_component_id",
+            String(body.error ?? "Component \u7BC0\u9EDE\u6C92\u6709 componentId\uFF0C\u6C92\u6709\u5B58"),
+            [
+              "\u6BCF\u500B Component \u7BC0\u9EDE\u88DC componentId\uFF08\u96F6\u4EF6\u6216 recipe \u7684 id\uFF09\uFF1B\u4E0D\u77E5\u9053 id \u5C31 arcrun_search_components",
+              "\u6216\u6539\u7528 yaml_content\uFF08{name, description, flow, config}\uFF09\u2014\u2014config \u5BEB component: <id>\uFF0C\u7CFB\u7D71\u66FF\u4F60\u7DE8\u5716"
+            ],
+            JSON.stringify(body)
+          );
+        }
+        if (res.status === 400 && body.requires === "description") {
+          return errorResponse(
+            "description_required",
+            String(body.error ?? "description \u5FC5\u586B"),
+            [
+              "\u540C\u4E00\u500B\u547C\u53EB\u52A0 description \u53C3\u6578\uFF08\u4E00\u53E5\u8A71\u5BEB\u9019\u5DE5\u4F5C\u6D41\u80FD\u505A\u4EC0\u9EBC\uFF09\uFF0C\u5176\u9918\u7167\u820A\u518D\u63A8\u4E00\u6B21",
+              "\u7528 yaml_content \u7684\u8A71\uFF0C\u4E5F\u53EF\u4EE5\u5728 YAML \u6700\u4E0A\u9762\u52A0 description: <\u4E00\u53E5\u8A71>"
+            ]
           );
         }
         if (!res.ok) {
@@ -31628,12 +31657,21 @@ function registerListSkills(server, env, identity) {
 function registerGetSkill(server, env, identity) {
   server.tool(
     toolName("get_skill"),
-    "\u62FF\u55AE\u4E00 agent-skill \u5B8C\u6574 markdown playbook\u3002slug \u5F9E list_skills \u53D6\u5F97\u3002",
+    "\u62FF\u55AE\u4E00 agent-skill \u5B8C\u6574 markdown playbook\u3002\u53C3\u6578\u662F slug\uFF08\u4E5F\u63A5\u53D7 name\uFF0C\u540C\u4E00\u500B\u610F\u601D\uFF09\uFF1Bslug \u5F9E list_skills \u53D6\u5F97\u3002\u7B2C\u4E00\u6B21\u5EFA\u5DE5\u4F5C\u6D41\uFF1Aget_skill('write_intent_workflow')\uFF0C\u5167\u542B\u53EF\u76F4\u63A5\u7167\u6284\u7684\u5B8C\u6574\u7BC4\u4F8B\uFF0C\u8B80\u5B8C\u76F4\u63A5\u641C\u96F6\u4EF6\u3001\u63A8\u9001\u5373\u53EF\uFF0C\u4E0D\u5FC5\u518D list_workflows\uFF0Fget_workflow \u627E\u7BC4\u672C\u3002",
     {
-      slug: external_exports.string().describe("skill slug\uFF0C\u4F8B\u5982 'build_watcher_workflow' / 'rag_with_arcrun'")
+      slug: external_exports.string().optional().describe("skill slug\uFF0C\u4F8B\u5982 'write_intent_workflow' / 'build_watcher_workflow' / 'rag_with_arcrun'"),
+      name: external_exports.string().optional().describe("\u540C slug\uFF08\u5225\u540D\uFF1B\u5F88\u591A AI \u6703\u76F4\u89BA\u5BEB name\uFF0C\u5169\u500B\u90FD\u6536\uFF09")
     },
-    async ({ slug }) => {
+    async ({ slug: slugArg, name }) => {
       if (identity.kind === "stale") return staleIdentityError();
+      const slug = (slugArg ?? name ?? "").trim();
+      if (!slug) {
+        return errorResponse(
+          "validation_failed",
+          "\u7F3A\u5C11 slug\uFF08\u8981\u8B80\u54EA\u4E00\u652F skill\uFF09",
+          ["\u7B2C\u4E00\u6B21\u5EFA\u5DE5\u4F5C\u6D41\uFF1Aarcrun_get_skill({ slug: 'write_intent_workflow' })", "\u4E0D\u77E5\u9053\u6709\u54EA\u4E9B\uFF1Aarcrun_list_skills()"]
+        );
+      }
       try {
         const pageName = slug.startsWith("skill-") ? slug : `skill-${slug}`;
         const block = await kbdbGetByPageName(env, pageName);
@@ -34002,14 +34040,15 @@ var FULL_ROLES = /* @__PURE__ */ new Set(["admin", "owner"]);
 function isMemberOnly(identity) {
   return identity.kind === "portal" && !FULL_ROLES.has(identity.portal.role);
 }
-function memberOnlyServer(server) {
+function gatedServer(server, allow, keepPrompts = false) {
+  const raw2 = server;
   const gate = {
-    tool: (name, ...rest) => MEMBER_TOOLS.has(name) ? server.tool.call(server, name, ...rest) : void 0,
-    registerTool: (name, ...rest) => MEMBER_TOOLS.has(name) ? server.registerTool.call(server, name, ...rest) : void 0,
-    prompt: () => void 0,
-    registerPrompt: () => void 0,
-    resource: () => void 0,
-    registerResource: () => void 0
+    tool: (name, ...rest) => allow(name) ? raw2.tool.call(server, name, ...rest) : void 0,
+    registerTool: (name, ...rest) => allow(name) ? raw2.registerTool.call(server, name, ...rest) : void 0,
+    prompt: (...a) => keepPrompts ? raw2.prompt.apply(server, a) : void 0,
+    registerPrompt: (...a) => keepPrompts ? raw2.registerPrompt.apply(server, a) : void 0,
+    resource: (...a) => keepPrompts ? raw2.resource.apply(server, a) : void 0,
+    registerResource: (...a) => keepPrompts ? raw2.registerResource.apply(server, a) : void 0
   };
   return new Proxy(server, {
     get(target, prop, receiver) {
@@ -34019,6 +34058,9 @@ function memberOnlyServer(server) {
     }
   });
 }
+function memberOnlyServer(server) {
+  return gatedServer(server, (n) => MEMBER_TOOLS.has(n));
+}
 var MEMBER_ONLY_NOTE = [
   "\u3010\u9019\u500B\u5E33\u865F\u662F\u4E00\u822C\u540C\u4EC1\uFF1A\u53EA\u958B\u67E5\u8A62\u985E\u5DE5\u5177\u3011",
   "\u9019\u689D\u9023\u7DDA\u7528\u7684\u662F\u4F60\u81EA\u5DF1\u7684 Portal \u5E33\u865F\uFF0C\u89D2\u8272\u4E0D\u662F\u7BA1\u7406\u54E1\uFF0C\u6240\u4EE5\u53EA\u6709\u67E5\u8A62\u77E5\u8B58\u5EAB\u7684\u5DE5\u5177",
@@ -34026,6 +34068,67 @@ var MEMBER_ONLY_NOTE = [
   "\u5BEB\u5165\u3001\u522A\u9664\u3001\u8DD1\u5DE5\u4F5C\u6D41\u3001\u88DD App \u9019\u985E\u5DE5\u5177\u5728\u9019\u500B\u5E33\u865F\u4E0A**\u6839\u672C\u4E0D\u5B58\u5728**\u2014\u2014\u4E0D\u662F\u58DE\u4E86\uFF0C\u662F\u6B0A\u9650\u3002",
   "\u9700\u8981\u7684\u8A71\u8ACB\u7BA1\u7406\u54E1\u5E6B\u5FD9\uFF0C\u4E0D\u8981\u81EA\u5DF1\u627E\u5225\u7684\u91D1\u9470\u6216\u5225\u7684\u9023\u7DDA\u53BB\u7E5E\u3002"
 ].join("\n");
+
+// mcp/src/lib/packs.ts
+var ALL_PACKS = ["build", "kb", "app", "ahub"];
+var PACK_LABEL = {
+  build: "\u5EFA\u5DE5\u4F5C\u6D41\uFF08\u627E\u96F6\u4EF6\u3001\u63A8\u9001\u3001\u8DD1\u3001\u770B\u7D00\u9304\u3001recipe\u3001skill\uFF09",
+  kb: "\u77E5\u8B58\u5EAB\uFF08kbdb_*\uFF09",
+  app: "App\uFF0F\u8868\u55AE\uFF0F\u91D1\u9470\uFF0F\u756B\u9762\uFF0F\u6A19\u7C64",
+  ahub: "AHub \u7B49\u5DF2\u5B89\u88DD App \u5BA3\u544A\u7684\u5DE5\u5177"
+};
+var EVERY_PACK = /* @__PURE__ */ new Set(["arcrun_whoami"]);
+var BUILD_TOOLS = /* @__PURE__ */ new Set([
+  "arcrun_search_components",
+  "arcrun_list_components",
+  "arcrun_get_component",
+  "arcrun_search_workflows",
+  "arcrun_push_workflow",
+  "arcrun_validate_yaml",
+  "arcrun_run_workflow",
+  "arcrun_get_workflow",
+  "arcrun_list_workflows",
+  "arcrun_delete_workflow",
+  "arcrun_get_execution_trace",
+  "arcrun_list_recent_executions",
+  "arcrun_list_paused_executions",
+  "arcrun_get_skill",
+  "arcrun_list_skills",
+  "arcrun_get_example",
+  "arcrun_list_examples",
+  "arcrun_search_examples",
+  "arcrun_recipe_delete",
+  "arcrun_recipe_list",
+  "arcrun_recipe_pull",
+  "arcrun_recipe_push",
+  "arcrun_recipe_search",
+  "arcrun_recipe_submit_p",
+  "arcrun_credential_list",
+  "arcrun_report_feedback"
+]);
+function packOfTool(name) {
+  if (BUILD_TOOLS.has(name)) return "build";
+  if (name.startsWith("kbdb_")) return "kb";
+  return "app";
+}
+function parsePacks(url) {
+  let raw2;
+  try {
+    raw2 = new URL(url).searchParams.get("pack");
+  } catch {
+    return null;
+  }
+  if (!raw2) return null;
+  const want = /* @__PURE__ */ new Set();
+  for (const p of raw2.split(",").map((s) => s.trim().toLowerCase())) {
+    if (p === "all") return null;
+    if (ALL_PACKS.includes(p)) want.add(p);
+  }
+  return want.size > 0 ? want : null;
+}
+function toolAllowedInPacks(name, packs) {
+  return EVERY_PACK.has(name) || packs.has(packOfTool(name));
+}
 
 // mcp/src/mcp-handler.ts
 var KNOWLEDGE_FIRST = [
@@ -34087,7 +34190,8 @@ var MAP_STALE_NOTE = [
   "\u8ACB\u4F7F\u7528\u8005\u5230 claude.ai \u2192 Settings \u2192 Connectors \u628A\u9019\u500B connector \u91CD\u65B0\u9023\u7DDA\u4E00\u6B21\uFF08\u91CD\u65B0\u8F38\u5165 Portal \u5E33\u5BC6\uFF09\uFF0C",
   "**\u4E0D\u8981\u6539\u53E3\u8AAA\u300C\u67E5\u4E0D\u5230\u8CC7\u6599\u300D\u6216\u81EA\u5DF1\u53BB\u731C\u7B54\u6848\u3002**"
 ].join("\n");
-async function buildServerInstructions(env, identity) {
+async function buildServerInstructions(env, identity, packs = null) {
+  if (packs) return buildPackInstructions(env, identity, packs);
   const mapInstructions = await buildLibraryMapInstructions(env, identity);
   const startHere = [
     "# Arcrun \u2014 \u4F60\u5DF2\u7D93\u914D\u5099\u4E86\u9019\u5957\u5DE5\u5177\uFF0C\u5225\u4E0A\u7DB2\u627E",
@@ -34103,7 +34207,10 @@ async function buildServerInstructions(env, identity) {
     "   \u6559\u4F60\u7528 `>>` \u5BEB\u300C\u610F\u5716\u5DE5\u4F5C\u6D41\u300D\u3002\u4F60**\u4E0D\u9700\u8981\u5148\u77E5\u9053\u6709\u54EA\u4E9B\u96F6\u4EF6**\uFF0C\u5148\u5BEB\u610F\u5716\u3002",
     "   \u26A0\uFE0F \u9019\u652F\u82E5\u56DE\u932F\uFF08401\uFF0F\u9023\u4E0D\u4E0A\uFF0F`kbdb_unreachable`\uFF09\uFF0C\u90A3\u662F**\u9019\u689D\u9023\u7DDA\u8B80\u4E0D\u5230 KBDB**\uFF0C",
     "   **\u4E0D\u662F skill \u4E0D\u5B58\u5728**\u2014\u2014\u540C\u4E00\u4EFD\u5167\u5BB9\u7528 `kbdb_search({ q: 'skill-write_intent_workflow' })` \u6488\u5F97\u5230\u3002",
-    "2. `arcrun_whoami()` \u2014 \u78BA\u8A8D\u9023\u5230\u54EA\u500B\u5E33\u865F\uFF08\u52FF\u81EA\u884C curl \u731C\u5E33\u865F URL\uFF09\u3002",
+    "2. \u{1F3C1} **\u6700\u77ED\u8DEF\u5F91\uFF08\u5EFA\u65B0\u5DE5\u4F5C\u6D41\u5C31\u8D70\u9019\u689D\uFF0C\u901A\u5E38 4 \u500B\u5DE5\u5177\uFF09**\uFF1A`get_skill('write_intent_workflow')` \u2192 `search_components`\uFF08\u6574\u4EFD\u610F\u5716\u7528 `>>` \u9023\u8D77\u4F86\uFF09",
+    "   \u2192 `push_workflow`\uFF08`yaml_content`\uFF1Aname\uFF0Bdescription\uFF0Bflow\uFF0Bconfig\uFF09\u2192 `run_workflow`\u3002**\u4E0D\u5FC5**\u5148 `whoami`\u3001`list_workflows`\u3001`get_workflow`\u3001`list_examples` \u627E\u7BC4\u672C\u2014\u2014",
+    "   skill \u88E1\u6709\u53EF\u76F4\u63A5\u7167\u6284\u7684\u5B8C\u6574\u7BC4\u4F8B\u3002\u7D14\u8CC7\u6599\u8F49\u63DB\uFF08\u6E05\u7406\uFF0F\u904E\u6FFE\uFF0F\u53BB\u91CD\uFF0F\u63DB\u7B97\uFF09\u6709\u73FE\u6210\u96F6\u4EF6\uFF08string_ops\u3001array_ops\u3001filter\u3001set\u2026\uFF09\uFF0C\u5148\u641C\u518D\u8AAA\uFF0C\u5225\u5BEB code\u3002",
+    "   \uFF08\u8981\u78BA\u8A8D\u9023\u5230\u54EA\u500B\u5E33\u865F\u624D\u7528 `arcrun_whoami()`\uFF1B\u52FF\u81EA\u884C curl \u731C\u5E33\u865F URL\u3002\uFF09",
     "3. \u5148\u641C\u518D\u5BEB\uFF1A\u628A\u6574\u4EFD\u610F\u5716\uFF08\u7528 `>>` \u9023\u8D77\u4F86\uFF09\u4E1F `arcrun_search_components` \u6216 `POST /cypher/search {query}` \u2014 \u7CFB\u7D71\u9010\u53E5\u544A\u8A34\u4F60\u54EA\u4E9B\u5C0D\u5230\u96F6\u4EF6\uFF0Frecipe\uFF0F\u73FE\u6709\u5DE5\u4F5C\u6D41\u3002",
     "   \u63A8\u9001\u524D\u6BCF\u4E00\u53E5\u90FD\u8981\u63A5\u4E0A\uFF0C\u6C92\u5C0D\u4E0A `arcrun_push_workflow` \u6703\u88AB\u64CB\uFF08\u9010\u53E5\u8AAA\u7F3A\u4EC0\u9EBC\uFF09\uFF1B`arcrun_validate_yaml` \u5148\u6AA2\u67E5\u540C\u4E00\u4EFD\u3002",
     "4. \u5361\u4F4F\uFF0F\u4E0D\u77E5\u9053\u8A72\u67E5\u4EC0\u9EBC \u2192 \u5148 `arcrun_list_skills()` **\u770B\u9019\u53F0\u5BE6\u4F8B\u771F\u7684\u6709\u54EA\u5E7E\u652F**\uFF0C\u518D\u6311\u4E00\u652F\u8B80\u3002",
@@ -34132,9 +34239,46 @@ async function buildServerInstructions(env, identity) {
   const mapSection = mapInstructions ?? (identity.kind === "stale" ? MAP_STALE_NOTE : MAP_UNAVAILABLE_NOTE);
   return [KNOWLEDGE_FIRST, startHere, mapSection].join("\n\n---\n\n");
 }
+var BUILD_BRIEF = [
+  "# Arcrun\uFF1A\u5728 Cloudflare \u4E0A\u8DD1\u7684\u5DE5\u4F5C\u6D41\u5F15\u64CE\uFF08\u985E n8n\uFF09",
+  "\u4F60\u7528 `>>` \u5BEB\u300C\u610F\u5716\u300D\uFF0C\u7CFB\u7D71\u544A\u8A34\u4F60\u6709\u54EA\u4E9B\u73FE\u6210\u96F6\u4EF6\uFF0Frecipe\uFF0C\u4F60\u53EA\u586B payload\uFF0C**\u4E0D\u5FC5\u81EA\u5DF1\u5BEB\u7A0B\u5F0F**\u3002\u4E0D\u8981\u4E0A\u7DB2\u641C Arcrun \u6587\u4EF6\u3002",
+  "",
+  "\u5EFA\u5DE5\u4F5C\u6D41\u7167\u9019\u500B\u9806\u5E8F\uFF1A",
+  "1. `arcrun_get_skill('write_intent_workflow')` \u8B80\u5BEB\u6CD5\uFF08\u542B\u5B8C\u6574\u7BC4\u4F8B\uFF09\u3002\u56DE\u932F\u591A\u534A\u662F\u9023\u4E0D\u4E0A\u77E5\u8B58\u5EAB\uFF0C\u4E0D\u662F skill \u4E0D\u5B58\u5728\u3002",
+  "2. `arcrun_search_components`\uFF08\u6574\u4EFD\u610F\u5716\u7528 `>>` \u9023\u8D77\u4F86\u4E1F\u9032\u53BB\uFF09\u770B\u6BCF\u4E00\u53E5\u5C0D\u5230\u54EA\u500B\u96F6\u4EF6\uFF1B\u6C92\u5C0D\u4E0A\u5C31\u4E0D\u80FD\u63A8\u9001\u3002",
+  "3. `arcrun_validate_yaml` \u6AA2\u67E5\uFF0C\u518D `arcrun_push_workflow` \u90E8\u7F72\uFF0C`arcrun_run_workflow` \u8DD1\uFF1B\u5931\u6557\u770B `arcrun_get_execution_trace`\u3002",
+  "4. \u7F3A API \u2192 `arcrun_recipe_push`\uFF1B\u7F3A\u80FD\u529B \u2192 \u96F6\u4EF6\u8D70 PR\u3002**\u4E0D\u8981\u56E0\u70BA\u67E5\u4E0D\u5230\u96F6\u4EF6\u5C31\u6539\u5BEB\u6210 `code` \u7BC0\u9EDE**\uFF0C`code` \u53EA\u505A\u5C40\u90E8\u6574\u5F62\u3002",
+  "",
+  "\u7B2C\u4E00\u500B\u7BC0\u9EDE\u56FA\u5B9A\u662F `input`\u3002\u908A\uFF1A`ON_SUCCESS`\u3001`\u5C0D\u6BCF\u500B <\u8B8A\u6578>`\u3001`ON_TRUE`\uFF0F`ON_FALSE`\uFF08`if_control`\uFF09\u3001`ON_BRANCH`\uFF0B`branch:`\uFF08`switch`\uFF0F`try_catch`\uFF09\u3002",
+  "\u9700\u8981\u5224\u65B7\u7528\u5206\u652F\u908A\uFF0C\u4E0D\u5BEB code\u3002\u8D70 true \u8DEF\u6642 false \u8DEF\u7684\u7BC0\u9EDE\u4E0D\u51FA\u73FE\u662F\u6B63\u5E38\uFF0C\u770B `verdict` \u5224\u65B7\u6210\u529F\u8207\u5426\u3002"
+].join("\n");
+var KB_BRIEF = [
+  "# \u9019\u689D\u9023\u7DDA\u6709\u4E3B\u4EBA\u7684\u77E5\u8B58\u5EAB\uFF1A\u5148\u67E5\u5B83\uFF0C\u518D\u67E5\u5225\u7684",
+  "\u554F\u300CX \u662F\u4EC0\u9EBC\uFF0F\u4E4B\u524D\u600E\u9EBC\u6C7A\u5B9A\u7684\uFF0F\u73FE\u5728\u505A\u5230\u54EA\u300D\uFF0C\u7B2C\u4E00\u500B\u52D5\u4F5C\u662F `kbdb_search({ q })`\uFF0C\u4E0D\u662F grep \u539F\u59CB\u78BC\u3001\u4E0D\u662F\u4E0A\u7DB2\u641C\u3002",
+  "\u5B83\u81EA\u5DF1\u7167\u76EE\u9304\u627E\uFF0C\u56DE\u6574\u5F35\u5361\u8207\u51FA\u8655\uFF08`source`\uFF0F`location`\uFF09\uFF1B\u56DE\u7B54\u8981\u9644\u5361\u540D\u8207\u51FA\u8655\u3002`found_by: keyword_fallback` \u8981\u7167\u5BE6\u8AAA\u3002",
+  "\u67E5\u904E\u6C92\u6709\u3001\u6C92\u67E5\u3001\u8B80\u4E0D\u5230\uFF08401\uFF0F\u9023\u4E0D\u4E0A\uFF09\u662F\u4E09\u4EF6\u4E8B\uFF0C\u4E0D\u53EF\u6DF7\u6210\u300C\u6C92\u6709\u300D\u3002\u6709 `probe` \u6642\uFF0C\u7B54\u5B8C\u5F8C\u628A\u5B83\u7684 `ask` \u8F49\u7D66\u4F7F\u7528\u8005\uFF0C\u4F7F\u7528\u8005\u56DE\u7B54\u4E86\u624D\u547C\u53EB `kbdb_feedback`\u3002",
+  "\u5176\u9918\uFF1A`kbdb_get_map` \u770B\u6709\u54EA\u4E9B\u5EAB\u3001`kbdb_get_index`\uFF0F`kbdb_get_card` \u901B\u76EE\u9304\u3001`kbdb_graph_neighbors` \u67E5\u95DC\u4FC2\u3002"
+].join("\n");
+async function buildPackInstructions(env, identity, packs) {
+  const parts = [];
+  if (packs.has("build")) parts.push(BUILD_BRIEF);
+  if (packs.has("kb")) {
+    parts.push(KB_BRIEF);
+    const map2 = await buildLibraryMapInstructions(env, identity);
+    parts.push(map2 ?? (identity.kind === "stale" ? MAP_STALE_NOTE : MAP_UNAVAILABLE_NOTE));
+  }
+  if (packs.has("app")) parts.push("# App\uFF0F\u8868\u55AE\uFF0F\u91D1\u9470\n\u7528 `arcrun_app_*` \u7BA1\u7406 App\uFF0C`arcrun_create_form` \u505A\u586B\u8868\u55AE\uFF0C`arcrun_credential_*` \u7BA1\u91D1\u9470\uFF08\u53EA\u6536\u540D\u5B57\uFF0C\u503C\u7531\u756B\u9762\u9032\u91D1\u9470\u4E2D\u5FC3\uFF09\u3002\u756B\u9762\u5143\u4EF6\u5148 `arcrun_list_ui_components`\u3002");
+  if (packs.has("ahub")) parts.push("# \u5DF2\u5B89\u88DD App \u7684\u5DE5\u5177\n\u9019\u689D\u9023\u7DDA\u53EA\u8F09\u5165\u5DF2\u5B89\u88DD App\uFF08\u5982 AHub\uFF09\u5BA3\u544A\u7684\u5DE5\u5177\uFF1B\u4E0D\u5728\u6E05\u55AE\u4E0A\u7684\u7528 `arcrun_app_tools`\uFF0F`arcrun_app_call`\u3002");
+  const missing = ALL_PACKS.filter((p) => !packs.has(p));
+  if (missing.length > 0) {
+    parts.push(`\u5176\u4ED6\u529F\u80FD\u5305\u4E0D\u5728\u9019\u689D\u9023\u7DDA\u4E0A\uFF08\u4E0D\u662F\u58DE\u4E86\uFF09\uFF1A${missing.map((p) => `\`?pack=${p}\` ${PACK_LABEL[p]}`).join("\uFF1B")}\u3002\u8981\u7528\u5C31\u628A\u9023\u7DDA\u7DB2\u5740\u52A0\u4E0A\u5C0D\u61C9\u7684 \`?pack=\`\uFF08\u53EF\u9017\u865F\u4E26\u5217\uFF0C\u4E0D\u5E36\uFF1D\u5168\u90E8\uFF09\u3002`);
+  }
+  return parts.join("\n\n---\n\n");
+}
 async function handleMcpRequest(request, env, orgNamespace, partnerToken, identity) {
   const memberOnly = isMemberOnly(identity);
-  const instructions = await buildServerInstructions(env, identity) + (memberOnly ? `
+  const packs = parsePacks(request.url);
+  const instructions = await buildServerInstructions(env, identity, packs) + (memberOnly ? `
 
 ---
 
@@ -34144,8 +34288,9 @@ ${MEMBER_ONLY_NOTE}` : "");
     { name: "arcrun-mcp-server", version: "1.0.0" },
     { instructions }
   );
-  registerAllTools(memberOnly ? memberOnlyServer(server) : server, env, orgNamespace, partnerToken, identity);
-  if (!memberOnly) await registerAllAppTools(server, env, orgNamespace, identity);
+  const packServer = packs ? gatedServer(server, (n) => toolAllowedInPacks(n, packs), packs.has("app")) : server;
+  registerAllTools(memberOnly ? memberOnlyServer(packServer) : packServer, env, orgNamespace, partnerToken, identity);
+  if (!memberOnly && (!packs || packs.has("ahub"))) await registerAllAppTools(server, env, orgNamespace, identity);
   await server.connect(transport);
   return transport.handleRequest(request);
 }
