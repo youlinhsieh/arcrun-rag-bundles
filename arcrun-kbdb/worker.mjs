@@ -3896,7 +3896,7 @@ var init_gate = __esm({
         }
       }
       /** 取得一個名額（等到有位置，或等太久丟 GateTimeoutError）。回傳放掉名額的函式，只會生效一次。 */
-      acquire(priority) {
+      acquire(priority, maxWaitMs) {
         const release = () => {
           let released = false;
           return () => {
@@ -3929,18 +3929,18 @@ var init_gate = __esm({
             this.timedOut++;
             this.maxQueuedMs = Math.max(this.maxQueuedMs, Date.now() - t0);
             reject(new GateTimeoutError(Date.now() - t0));
-          }, this.maxWaitMs);
+          }, maxWaitMs ?? this.maxWaitMs);
           q.push(w);
           this.pump();
         });
       }
       /** 排進閘、跑 fn、放掉名額。 */
-      async run(priority, fn, onWait) {
+      async run(priority, fn, onWait, maxWaitMs) {
         const t0 = Date.now();
         const queuedBefore = this.queued;
         let release;
         try {
-          release = await this.acquire(priority);
+          release = await this.acquire(priority, maxWaitMs);
         } catch (e) {
           onWait?.(Date.now() - t0, true);
           throw e;
@@ -4038,7 +4038,7 @@ function d1Port(d1, retry = {}, front) {
       front.stats.waitMs += ms;
       if (queued) front.stats.queued++;
     } : void 0;
-    return () => front.gate.run(priority, fn, onWait);
+    return () => front.gate.run(priority, fn, onWait, front.maxWaitMs);
   };
   const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, ...retry } : retry;
   const noteWrite = () => {
@@ -4097,7 +4097,7 @@ function dbOf(env) {
   }
   if (!env.DB) throw new Error("KBDB_STORAGE=d1 \u4F46\u6C92\u6709 DB \u7D81\u5B9A\uFF1A\u8ACB\u5728 wrangler.toml \u7D81\u5B9A D1\uFF0C\u6216\u6539\u7528 Node \u4E3B\u6A5F\u6A21\u5F0F\u7684 SQLite \u6A94\u5E95\u5EA7\u3002");
   const f = env.__kbdbFront;
-  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency, stats: f.stats } : void 0;
+  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency, stats: f.stats, maxWaitMs: f.maxWaitMs } : void 0;
   const key = env.DB;
   if (typeof key !== "object" || key === null) return d1Port(env.DB, {}, front);
   if (front) return d1Port(env.DB, {}, front);
@@ -11997,6 +11997,7 @@ recordRoutes.post("/", async (c) => {
     return c.json({ success: true, record: rec });
   } catch (e) {
     if (e instanceof RecordExistsError) return c.json({ success: false, error: e.message, code: "record_exists", record_id: e.recordId }, 409);
+    if (isTransientD1Error(e)) throw e;
     return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 400);
   }
 });
@@ -14587,6 +14588,173 @@ var replicaSession = async (c, next) => {
 
 // kbdb/src/storage/front-door.ts
 init_gate();
+
+// kbdb/src/storage/write-buffer.ts
+var WRITE_BUFFER_HEADER = "x-arcrun-write-buffer";
+var REPLAY_HEADER = "x-arcrun-buffer-replay";
+var BUFFERED_WRITE_GATE_WAIT_MS = 2500;
+var DRAIN_BACKOFF_MS = [1e3, 2e3, 4e3, 8e3, 15e3, 3e4];
+var MAX_ATTEMPTS = 120;
+var DONE_KEEP_MS = 60 * 6e4;
+var FAILED_KEEP_MS = 7 * 24 * 60 * 6e4;
+var MAX_QUEUED = 2e3;
+var MAX_BODY_BYTES = 512 * 1024;
+function isBufferEligible(method, path) {
+  const m = method.toUpperCase();
+  if (m === "POST") return path === "/records" || path === "/records/batch-write";
+  if (m === "PATCH") return /^\/records\/[^/]+$/.test(path);
+  return false;
+}
+function isNotExecutedBusy(status, body) {
+  if (status !== 503 || !body || typeof body !== "object") return false;
+  const b = body;
+  return b.error === "kbdb_busy" && (b.reason === "queue_timeout" || b.reason === "d1_overloaded");
+}
+function recordIdsOf(path, body) {
+  const out = [];
+  const m = path.match(/^\/records\/([^/]+)$/);
+  if (m && m[1] !== "batch-write") out.push(decodeURIComponent(m[1]));
+  if (body && typeof body === "object") {
+    const b = body;
+    if (typeof b.record_id === "string" && b.record_id) out.push(b.record_id);
+    if (Array.isArray(b.ops)) {
+      for (const o of b.ops) {
+        const op = o;
+        if (typeof op?.record_id === "string" && op.record_id) out.push(op.record_id);
+        else if (typeof op?.id === "string" && op.id) out.push(op.id);
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+function ownerOf(body) {
+  const o = body && typeof body === "object" ? body.owner_id : void 0;
+  return typeof o === "string" ? o : "";
+}
+async function bufferIdFor(method, url, body) {
+  const data = new TextEncoder().encode(`${method.toUpperCase()}
+${url}
+${body}`);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return "wb_" + [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+var replayHandler = null;
+function setReplayHandler(h) {
+  replayHandler = h;
+}
+function getReplayHandler() {
+  return replayHandler;
+}
+var DO_NAME = "main";
+var DO_ORIGIN = "https://write-buffer.internal";
+function bufferStub(env) {
+  const ns = env.WRITE_BUFFER;
+  if (!ns || typeof ns.idFromName !== "function") return null;
+  return ns.get(ns.idFromName(DO_NAME));
+}
+async function callDo(env, path, init) {
+  const stub = bufferStub(env);
+  if (!stub) return null;
+  try {
+    const res = await stub.fetch(new Request(`${DO_ORIGIN}${path}`, init));
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+function enqueueWrite(env, e) {
+  return callDo(env, "/enqueue", { method: "POST", body: JSON.stringify(e) });
+}
+function bufferStatus(env, id) {
+  return callDo(env, `/status/${encodeURIComponent(id)}`);
+}
+function bufferSummary(env, owner) {
+  return callDo(env, `/summary${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`);
+}
+function pendingRecord(env, recordId, owner) {
+  return callDo(env, `/pending-record?record_id=${encodeURIComponent(recordId)}&owner=${encodeURIComponent(owner)}`);
+}
+
+// kbdb/src/storage/write-buffer-mw.ts
+function wantsBuffer(env, method, path, header) {
+  if (!env.WRITE_BUFFER) return false;
+  if (header(REPLAY_HEADER)) return false;
+  if (header(WRITE_BUFFER_HEADER) !== "1") return false;
+  return isBufferEligible(method, path);
+}
+function synthRecord(item, recordId) {
+  let b;
+  try {
+    b = JSON.parse(item.body ?? "");
+  } catch {
+    return null;
+  }
+  const base = { record_id: recordId, id: recordId, pending: true, buffer_id: item.id, owner_id: typeof b.owner_id === "string" ? b.owner_id : item.owner };
+  if (typeof b.template === "string" && b.record_id === recordId) return { ...base, template: b.template, values: b.values ?? {} };
+  if (Array.isArray(b.ops)) {
+    for (const o of b.ops) {
+      if (o.op === "post" && o.record_id === recordId) return { ...base, template: o.template, values: o.values ?? {} };
+    }
+  }
+  return null;
+}
+var writeBuffer = async (c, next) => {
+  const method = c.req.method;
+  const path = new URL(c.req.url).pathname;
+  if (method === "GET" && c.env.WRITE_BUFFER && !c.req.header(REPLAY_HEADER)) {
+    const m = path.match(/^\/records\/([^/]+)$/);
+    if (m && !["triplet-stats", "by-template", "by-source", "backfill-library"].includes(m[1])) {
+      await next();
+      if (c.res.status !== 404) return;
+      const id2 = decodeURIComponent(m[1]);
+      const hit = await pendingRecord(c.env, id2, "");
+      const rec = hit?.found && hit.item ? synthRecord(hit.item, id2) : null;
+      if (rec) c.res = new Response(JSON.stringify({ success: true, record: rec }), { status: 200, headers: { "content-type": "application/json", "X-KBDB-Pending": hit.item.id } });
+      return;
+    }
+    return next();
+  }
+  if (!wantsBuffer(c.env, method, path, (n2) => c.req.header(n2))) return next();
+  const raw2 = await c.req.raw.clone().text();
+  await next();
+  if (c.res.status !== 503) return;
+  const busy = await c.res.clone().json().catch(() => null);
+  if (!isNotExecutedBusy(503, busy)) return;
+  if (raw2.length > MAX_BODY_BYTES) return;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw2);
+  } catch {
+    return;
+  }
+  const url = new URL(c.req.url);
+  const rel = `${url.pathname}${url.search}`;
+  const id = await bufferIdFor(method, rel, raw2);
+  const got = await enqueueWrite(c.env, {
+    id,
+    method,
+    url: rel,
+    body: raw2,
+    owner: ownerOf(parsed),
+    caller: c.req.header("X-Arcrun-Caller") ?? "",
+    record_ids: recordIdsOf(url.pathname, parsed)
+  });
+  if (!got) return;
+  c.res = new Response(JSON.stringify({
+    success: true,
+    accepted: true,
+    queued: true,
+    state: got.state,
+    buffer_id: got.id,
+    ahead: got.ahead,
+    deduplicated: got.deduplicated,
+    record_ids: recordIdsOf(url.pathname, parsed),
+    message: "\u5DF2\u6536\u5230\uFF0C\u6B63\u5728\u6392\u968A\u5BEB\u5165\u77E5\u8B58\u5EAB\uFF1B\u4F60\u7684\u8CC7\u6599\u4E0D\u6703\u907A\u5931\u3002"
+  }), { status: 202, headers: { "content-type": "application/json", "X-KBDB-Buffer": got.id } });
+};
+
+// kbdb/src/storage/front-door.ts
 var frontDoor = async (c, next) => {
   const env = c.env;
   const path = new URL(c.req.url).pathname;
@@ -14594,12 +14762,190 @@ var frontDoor = async (c, next) => {
   const method = c.req.method;
   const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER));
   const consistency = isReplicaReadable(method, path) ? sessionArgFor(method, path, c.req.header(BOOKMARK_HEADER)) : void 0;
-  c.env = { ...c.env, __kbdbFront: { priority, stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {} } };
+  c.env = { ...c.env, __kbdbFront: { priority, stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {}, ...wantsBuffer(env, method, path, (n2) => c.req.header(n2)) ? { maxWaitMs: BUFFERED_WRITE_GATE_WAIT_MS } : {} } };
   return next();
 };
 
 // kbdb/src/index.ts
 init_gate();
+
+// kbdb/src/storage/write-buffer-do.ts
+var COLS = "seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, method TEXT NOT NULL, url TEXT NOT NULL, body TEXT NOT NULL, owner TEXT NOT NULL, caller TEXT NOT NULL, record_ids TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL";
+var MAKE_QUEUE = `CREATE TABLE IF NOT EXISTS wb (${COLS})`;
+var view = (r, withBody = false) => ({
+  id: String(r.id),
+  state: r.state,
+  method: String(r.method),
+  url: String(r.url),
+  owner: String(r.owner),
+  record_ids: JSON.parse(String(r.record_ids || "[]")),
+  attempts: Number(r.attempts),
+  last_error: r.last_error == null ? null : String(r.last_error),
+  created_at: Number(r.created_at),
+  updated_at: Number(r.updated_at),
+  ...withBody ? { body: String(r.body) } : {}
+});
+var WriteBufferCore = class {
+  constructor(st, env, now = Date.now) {
+    this.st = st;
+    this.env = env;
+    this.now = now;
+    this.q(MAKE_QUEUE);
+    this.q("CREATE INDEX IF NOT EXISTS wb_state_seq ON wb(state, seq)");
+  }
+  st;
+  env;
+  now;
+  /** 本檔唯一的 SQL 出口。 */
+  q(query, ...b) {
+    return this.st.sql.exec(query, ...b).toArray();
+  }
+  async enqueue(e) {
+    const t = this.now();
+    const existing = this.q("SELECT seq, state FROM wb WHERE id = ?", e.id)[0];
+    const queuedCount = Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued'")[0]?.n ?? 0);
+    if (existing) {
+      const ahead = existing.state === "queued" ? Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued' AND seq < ?", existing.seq)[0]?.n ?? 0) : 0;
+      return { id: e.id, state: existing.state, ahead, deduplicated: true, queued_total: queuedCount };
+    }
+    if (queuedCount >= MAX_QUEUED) return { error: "buffer_full" };
+    this.q(
+      "INSERT INTO wb (id, state, method, url, body, owner, caller, record_ids, attempts, next_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,0,?,?,?)",
+      e.id,
+      "queued",
+      e.method,
+      e.url,
+      e.body,
+      e.owner,
+      e.caller,
+      JSON.stringify(e.record_ids),
+      t,
+      t,
+      t
+    );
+    await this.schedule(t);
+    return { id: e.id, state: "queued", ahead: queuedCount, deduplicated: false, queued_total: queuedCount + 1 };
+  }
+  status(id) {
+    const r = this.q("SELECT * FROM wb WHERE id = ?", id)[0];
+    return r ? { found: true, item: view(r) } : { found: false };
+  }
+  /** 還在排隊的、帶這個 record_id 的那筆（讓讀得到「自己剛送出、還在排隊」的資料）。 */
+  pendingRecord(recordId, owner) {
+    const rows = this.q("SELECT * FROM wb WHERE state = 'queued' AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", `%${JSON.stringify(recordId).slice(1, -1)}%`);
+    const hit = rows.find((r) => (!owner || r.owner === owner || r.owner === "") && JSON.parse(String(r.record_ids)).includes(recordId));
+    return hit ? { found: true, item: view(hit, true) } : { found: false };
+  }
+  summary(owner) {
+    const t = this.now();
+    const own = owner ? " AND owner = ?" : "";
+    const b = owner ? [owner] : [];
+    const n2 = (s) => Number(this.q(`SELECT COUNT(*) AS n FROM wb WHERE state = '${s}'${own}`, ...b)[0]?.n ?? 0);
+    const oldest = this.q(`SELECT MIN(created_at) AS m FROM wb WHERE state = 'queued'${own}`, ...b)[0]?.m;
+    const failed = this.q(`SELECT * FROM wb WHERE state = 'failed'${own} ORDER BY seq DESC LIMIT 20`, ...b).map((r) => view(r));
+    return {
+      queued: n2("queued"),
+      failed: n2("failed"),
+      done_recent: n2("done"),
+      oldest_queued_age_ms: oldest == null ? null : t - Number(oldest),
+      failed_items: failed
+    };
+  }
+  /** 鬧鐘對準「隊首那筆」；已經對準就不再寫（每次 setAlarm 都算一列寫入）。 */
+  async schedule(_hint) {
+    const n2 = this.q("SELECT next_at AS n FROM wb WHERE state = 'queued' ORDER BY seq LIMIT 1")[0]?.n;
+    if (n2 == null) return;
+    const at = Math.max(Number(n2), this.now());
+    const cur = await this.st.getAlarm();
+    if (cur !== at) await this.st.setAlarm(at);
+  }
+  /**
+   * 重放一輪：從最舊的開始，一筆一筆；遇到「忙」就停（保持順序），排下一次鬧鐘。
+   */
+  async drain(maxItems = 20) {
+    const handler = getReplayHandler();
+    let done = 0, failed = 0, busy = false;
+    if (!handler) {
+      await this.st.setAlarm(this.now() + 5e3);
+      return { done, failed, busy: true };
+    }
+    for (let i = 0; i < maxItems; i++) {
+      const t = this.now();
+      const r = this.q("SELECT * FROM wb WHERE state = 'queued' ORDER BY seq LIMIT 1")[0];
+      if (!r) break;
+      if (Number(r.next_at) > t) {
+        await this.schedule(Number(r.next_at));
+        busy = true;
+        break;
+      }
+      const outcome = await this.replay(handler, r);
+      const attempts = Number(r.attempts) + 1;
+      if (outcome.kind === "done") {
+        this.q("UPDATE wb SET state='done', attempts=?, last_error=NULL, body='', updated_at=? WHERE id=?", attempts, this.now(), r.id);
+        done++;
+      } else if (outcome.kind === "failed" || attempts >= MAX_ATTEMPTS) {
+        const why = outcome.kind === "failed" ? outcome.reason : `\u91CD\u8A66 ${attempts} \u6B21\u4ECD\u5FD9\uFF1A${outcome.reason}`;
+        this.q("UPDATE wb SET state='failed', attempts=?, last_error=?, updated_at=? WHERE id=?", attempts, why.slice(0, 500), this.now(), r.id);
+        failed++;
+      } else {
+        const wait = DRAIN_BACKOFF_MS[Math.min(attempts - 1, DRAIN_BACKOFF_MS.length - 1)];
+        const next = this.now() + wait;
+        this.q("UPDATE wb SET attempts=?, last_error=?, next_at=?, updated_at=? WHERE id=?", attempts, outcome.reason.slice(0, 500), next, this.now(), r.id);
+        await this.schedule(next);
+        busy = true;
+        break;
+      }
+    }
+    this.purge();
+    if (!busy && Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued'")[0]?.n ?? 0) > 0) await this.schedule(this.now() + 100);
+    return { done, failed, busy };
+  }
+  async replay(handler, r) {
+    const token = this.env.KBDB_INTERNAL_TOKEN;
+    const headers = { "content-type": "application/json", [REPLAY_HEADER]: String(r.id), "x-arcrun-priority": "background", "x-arcrun-caller": `write-buffer:${String(r.caller || "unknown")}` };
+    if (token) headers.authorization = `Bearer ${token}`;
+    let res;
+    try {
+      res = await handler(new Request(`https://kbdb.internal${String(r.url)}`, { method: String(r.method), headers, body: String(r.body) }), this.env);
+    } catch (e) {
+      return { kind: "busy", reason: `replay threw: ${e instanceof Error ? e.message : String(e)}` };
+    }
+    const text = await res.text().catch(() => "");
+    if (res.status >= 200 && res.status < 300) return { kind: "done" };
+    if (res.status === 409 && /record_exists/.test(text)) return { kind: "done" };
+    if (res.status === 503 || res.status >= 500 || res.status === 408) return { kind: "busy", reason: `HTTP ${res.status} ${text.slice(0, 200)}` };
+    return { kind: "failed", reason: `HTTP ${res.status} ${text.slice(0, 300)}` };
+  }
+  purge() {
+    const t = this.now();
+    this.q("DELETE FROM wb WHERE state='done' AND updated_at < ?", t - DONE_KEEP_MS);
+    this.q("DELETE FROM wb WHERE state='failed' AND updated_at < ?", t - FAILED_KEEP_MS);
+  }
+};
+var WriteBuffer = class {
+  core;
+  constructor(state, env) {
+    this.core = new WriteBufferCore(state.storage, env);
+  }
+  async fetch(req) {
+    const u = new URL(req.url);
+    const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json" } });
+    if (u.pathname === "/enqueue" && req.method === "POST") {
+      const r = await this.core.enqueue(await req.json());
+      return "error" in r ? json(r, 507) : json(r);
+    }
+    if (u.pathname.startsWith("/status/")) return json(this.core.status(decodeURIComponent(u.pathname.slice("/status/".length))));
+    if (u.pathname === "/summary") return json(this.core.summary(u.searchParams.get("owner") || void 0));
+    if (u.pathname === "/pending-record") return json(this.core.pendingRecord(u.searchParams.get("record_id") || "", u.searchParams.get("owner") || ""));
+    if (u.pathname === "/drain" && req.method === "POST") return json(await this.core.drain());
+    return json({ error: "not_found" }, 404);
+  }
+  async alarm() {
+    await this.core.drain();
+  }
+};
+
+// kbdb/src/index.ts
 var app = new Hono2();
 app.use("*", async (c, next) => {
   const t0 = Date.now();
@@ -14625,6 +14971,7 @@ app.use("*", async (c, next) => {
   }
   return next();
 });
+app.use("*", writeBuffer);
 app.use("*", replicaSession);
 app.use("*", frontDoor);
 app.use("*", speedometer);
@@ -14646,6 +14993,16 @@ app.onError((err, c) => {
   return c.json({ success: false, error: "internal_error", message: err instanceof Error ? err.message : String(err) }, 500);
 });
 app.get("/", (c) => c.json({ service: "arcrun-kbdb", tier: "base", status: "ok" }));
+app.get("/write-buffer", async (c) => {
+  const s = await bufferSummary(c.env, c.req.query("owner_id") || void 0);
+  if (!s) return c.json({ success: true, enabled: false, message: "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u7D81\u5BEB\u5165\u7DE9\u885D\uFF08WRITE_BUFFER\uFF09\uFF0C\u5BEB\u5165\u5FD9\u6642\u7167\u820A\u56DE 503\u3002" });
+  return c.json({ success: true, enabled: true, ...s });
+});
+app.get("/write-buffer/:id", async (c) => {
+  const s = await bufferStatus(c.env, c.req.param("id"));
+  if (!s) return c.json({ success: false, enabled: false }, 404);
+  return c.json({ success: s.found, ...s }, s.found ? 200 : 404);
+});
 var HEALTH_CACHE_MS = 1e4;
 var healthCache = null;
 app.get("/health", async (c) => {
@@ -14757,8 +15114,10 @@ app.route("/map", mapRoutes);
 app.route("/graph", graphRoutes);
 app.route("/retrieve", retrieveRoutes);
 app.route("/usage-brakes", usageBrakeRoutes);
+setReplayHandler((req, env, ctx) => app.fetch(req, env, ctx));
 var index_default = app;
 export {
+  WriteBuffer,
   index_default as default,
   isTransientD1Error
 };

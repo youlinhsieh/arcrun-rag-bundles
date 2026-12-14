@@ -201,10 +201,10 @@ var init_hash = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
 var compose;
 var init_compose = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
     compose = (middleware, onError, onNotFound) => {
       return (context, next) => {
         let index = -1;
@@ -250,21 +250,21 @@ var init_compose = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
 var init_http_exception = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
 async function parseFormData(request, options) {
   const formData = await request.formData();
   if (formData) {
@@ -295,7 +295,7 @@ function convertFormDataToBodyData(formData, options) {
 }
 var parseBody, handleParsingAllValues, handleParsingNestedValues;
 var init_body = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
     init_request();
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
@@ -342,10 +342,10 @@ var init_body = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
 var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
       if (paths[0] === "") {
@@ -551,10 +551,10 @@ var init_url = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
 var tryDecodeURIComponent, HonoRequest;
 var init_request = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
@@ -828,10 +828,10 @@ var init_request = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -875,10 +875,10 @@ var init_html = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -1289,10 +1289,10 @@ var init_context = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
     METHOD_NAME_ALL = "ALL";
     METHOD_NAME_ALL_LOWERCASE = "all";
     METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -1302,18 +1302,18 @@ var init_router = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
     init_compose();
     init_context();
     init_router();
@@ -1691,7 +1691,7 @@ var init_hono_base = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
@@ -1712,13 +1712,13 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
   if (a.length === 1) {
     return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -1740,7 +1740,7 @@ function compareKey(a, b) {
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
     LABEL_REG_EXP_STR = "[^/]+";
     ONLY_WILDCARD_REG_EXP_STR = ".*";
     TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -1831,10 +1831,10 @@ var init_node = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
@@ -1893,7 +1893,7 @@ var init_trie = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
 function buildWildcardRegExp(path) {
   return wildcardRegExpCache[path] ??= new RegExp(
     path === "*" ? "" : `^${path.replace(
@@ -1975,7 +1975,7 @@ function findMiddleware(middleware, path) {
 }
 var nullMatcher, wildcardRegExpCache, RegExpRouter;
 var init_router2 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_router();
     init_url();
     init_matcher();
@@ -2082,27 +2082,27 @@ var init_router2 = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
 var init_prepared_router = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
     init_router();
     init_matcher();
     init_router2();
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
 var init_reg_exp_router = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
     init_router2();
     init_prepared_router();
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2160,17 +2160,17 @@ var init_router3 = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
 var init_smart_router = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
     init_router3();
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams, hasChildren, Node2;
 var init_node2 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
     init_router();
     init_url();
     emptyParams = /* @__PURE__ */ Object.create(null);
@@ -2349,10 +2349,10 @@ var init_node2 = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
@@ -2378,17 +2378,17 @@ var init_router4 = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
 var Hono2;
 var init_hono = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
     init_hono_base();
     init_reg_exp_router();
     init_smart_router();
@@ -2409,9 +2409,9 @@ var init_hono = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
     init_hono();
   }
 });
@@ -4559,7 +4559,35 @@ function valuesAlreadyStored(ours, stored) {
   }
   return { all, any };
 }
-var WRITE_RETRY_DELAYS_MS, BATCH_WRITE_RETRY_DELAYS_MS, WRITE_RETRY_DEADLINE_MS, READ_RETRY_DELAYS_MS, WRITE_INTENT_HEADER, sleep;
+async function queuedCreateBody(res, rec) {
+  const j = await res.json().catch(() => ({}));
+  return new Response(JSON.stringify({
+    success: true,
+    accepted: true,
+    queued: true,
+    buffer_id: j.buffer_id,
+    ahead: j.ahead,
+    message: j.message,
+    record: { record_id: rec.record_id, template: rec.template, values: rec.values ?? {}, owner_id: rec.owner_id, pending: true }
+  }), { status: 202, headers: { "Content-Type": "application/json" } });
+}
+function queuedBatchBody(kbdb, ops) {
+  return {
+    ok: true,
+    atomic: true,
+    committed: "queued",
+    accepted: true,
+    queued: true,
+    buffer_id: kbdb.buffer_id,
+    ahead: kbdb.ahead,
+    message: kbdb.message,
+    results: ops.map((o) => ({
+      status: 202,
+      body: o.op === "post" ? { success: true, queued: true, record: { record_id: o.record_id, template: o.template, values: o.values ?? {}, pending: true } } : { success: true, queued: true, id: o.id }
+    }))
+  };
+}
+var WRITE_RETRY_DELAYS_MS, BATCH_WRITE_RETRY_DELAYS_MS, WRITE_RETRY_DEADLINE_MS, READ_RETRY_DELAYS_MS, WRITE_INTENT_HEADER, sleep, WRITE_BUFFER_HEADER;
 var init_kbdb_write_retry = __esm({
   "cypher-executor/src/lib/kbdb-write-retry.ts"() {
     "use strict";
@@ -4570,6 +4598,7 @@ var init_kbdb_write_retry = __esm({
     READ_RETRY_DELAYS_MS = [1e3, 2e3, 3500];
     WRITE_INTENT_HEADER = "x-arcrun-write-retry";
     sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    WRITE_BUFFER_HEADER = "X-Arcrun-Write-Buffer";
   }
 });
 
@@ -4802,9 +4831,11 @@ var init_kbdb_proxy = __esm({
         ...body2.record_id ? { record_id: body2.record_id, create_only: true } : idem ? { record_id: recordId, derived_cell_ids: true } : {},
         owner_id: owner
       };
-      const send = () => timedFetch(`${base}/records`, { method: "POST", headers, body: JSON.stringify(payload) });
+      const sendHeaders = idem ? { ...headers, [WRITE_BUFFER_HEADER]: "1" } : headers;
+      const send = () => timedFetch(`${base}/records`, { method: "POST", headers: sendHeaders, body: JSON.stringify(payload) });
       if (!idem && !body2.record_id) return relay(await send());
       const { res, out } = await writeRetrying(c.env, send);
+      if (res.status === 202 && idem) return queuedCreateBody(res, { template: body2.template, record_id: recordId, values: body2.values, owner_id: owner });
       if (res.status === 409 && body2.record_id && out.attempts > 1) {
         await res.body?.cancel().catch(() => void 0);
         const same = await reconcileClaim(c, owner, { template: body2.template, record_id: body2.record_id, values: body2.values });
@@ -4901,7 +4932,7 @@ var init_kbdb_proxy = __esm({
       let attempts = 1;
       let ms;
       try {
-        const sent = await writeRetrying(c.env, () => timedFetch(`${base}/records/batch-write`, { method: "POST", headers, body: payload }), BATCH_WRITE_RETRY_DELAYS_MS);
+        const sent = await writeRetrying(c.env, () => timedFetch(`${base}/records/batch-write`, { method: "POST", headers: { ...headers, [WRITE_BUFFER_HEADER]: "1" }, body: payload }), BATCH_WRITE_RETRY_DELAYS_MS);
         res = sent.res;
         attempts = sent.out.attempts;
         ms = sent.out.ms;
@@ -4915,6 +4946,7 @@ var init_kbdb_proxy = __esm({
         if (j && typeof j === "object") parsed = j;
       } catch {
       }
+      if (res.status === 202 && parsed && parsed.accepted === true) return c.json(queuedBatchBody(parsed, ops), 200);
       const meta = attempts > 1 ? { attempts, ms } : {};
       if (res.status === 200 && parsed && Array.isArray(parsed.results)) {
         const results = parsed.results.map((r) => ({ ...r, ...meta }));
@@ -8758,7 +8790,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -8940,7 +8972,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "../Arcrun-682/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -31033,7 +31065,7 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.10.1",
+      version: "1.10.2",
       notes: "1.10.1\uFF08inkstone/Arcrun#683\uFF09\uFF1A\u300C\u767C\u5230\u793E\u7FA4\u300D\u6C92\u653E\u597D\u5E33\u865F\u8CC7\u6599\u7684\u5E73\u53F0\uFF0C\u4E0D\u518D\u4E00\u6253\u958B\u5C31\u5217\u51FA\u4E00\u4E32\u8AAA\u660E\uFF1B\u6309\u300C\u767C\u51FA\u53BB\u300D\u6642\u624D\u7528\u4E00\u53E5\u8A71\u8AAA\u4F60\u9700\u8981\u4EC0\u9EBC\uFF0C\u4E26\u9644\u4E0A\u600E\u9EBC\u53D6\u5F97\u7684\u8AAA\u660E\u9023\u7D50\u30021.10.0\uFF08inkstone/Arcrun#659\uFF09\uFF1A\u5728\u7B46\u8A18\u4E0A\u76F4\u63A5\u53EB AI \u8A0E\u8AD6\u3002\u7559\u8A00\u6846\u65C1\u591A\u4E00\u9846\u300C\u8ACB AI \u8A0E\u8AD6\u300D\uFF0C\u6216\u5728\u7559\u8A00\u88E1\u5BEB @AI\uFF1AAI \u6703\u8B80\u9019\u7BC7\u3001\u9019\u7BC7\u5E95\u4E0B\u5DF2\u6709\u7684\u7559\u8A00\u3001\u77E5\u8B58\u5EAB\u88E1\u76F8\u95DC\u7684\u5361\uFF08\u542B\u4F60\u81EA\u5DF1\u7684\u820A\u4F5C\uFF09\uFF0C\u56DE\u5728\u540C\u4E00\u4E32\u7559\u8A00\u88E1\uFF08\u7F72\u540D\u300CAI\u30FB\u6A21\u578B\u540D\u300D\uFF09\u2014\u2014\u554F\u4F60\u3001\u88DC\u5145\u3001\u6311\u6BDB\u75C5\uFF1B\u5F15\u7528\u5230\u7684\u5361\u9644\u9023\u7D50\u8B93\u4F60\u9EDE\u56DE\u53BB\u6838\u5C0D\u3002AI \u7D66\u4E86\u5177\u9AD4\u6539\u6CD5\u6642\uFF0C\u7559\u8A00\u4E0A\u6703\u6709\u300C\u63A1\u7528\u9019\u500B\u5EFA\u8B70\u300D\uFF1A\u6309\u4E0B\u53BB\u539F\u6587\u90A3\u4E00\u6BB5\u5C31\u6539\u6389\uFF0C\u6539\u524D\u7684\u7248\u672C\u5728\u7248\u672C\u6B77\u53F2\u627E\u5F97\u56DE\u4F86\uFF0C\u4E32\u4E0A\u7559\u4E00\u53E5\u300C\u5DF2\u63A1\u7528\u300D\u3002\u8A0E\u8AD6\u8A18\u9304\u5C31\u662F\u9019\u7BC7\u7684\u7559\u8A00\uFF0C\u91CD\u958B\u9084\u5728\u3002\u6BCF\u6B21 AI \u547C\u53EB\u90FD\u8A18\u57F7\u884C\u7D00\u9304\uFF08\u7528\u4E86\u54EA\u500B AI\uFF09\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.9.3\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u624B\u6A5F\u4E0A\u9EDE\u65E5\u671F\u6216 #\u6A19\u7C64\uFF0C\u76F4\u63A5\u6253\u958B\u90A3\u500B\u9023\u7D50\u9801\uFF08\u4EE5\u524D\u505C\u5728\u7B46\u8A18\u6E05\u55AE\u3001\u8981\u81EA\u5DF1\u627E\uFF09\u3002\n1.9.2\uFF08inkstone/Arcrun#666\uFF09\uFF1A\u6CB3\u9053\u4E0D\u518D\u5217\u51FA\u6C92\u6709\u5167\u5BB9\u7684\u65E5\u5B50\uFF08\u4F8B\u5982\u53EA\u6709\u6A19\u984C\u7684\u65E5\u8A8C\u7BC7\uFF0C\u4EE5\u524D\u6703\u986F\u793A\u300C0 \u5247\u7B46\u8A18 \xB7 0 \u5F35\u65B0\u5361\u300D\uFF09\uFF1B\u65E5\u5B50\u65C1\u53EA\u5BEB\u6709\u7684\u4EF6\u6578\uFF1B\u53EA\u770B\u65E5\u8A8C\u800C\u65E5\u8A8C\u9084\u7A7A\u6642\uFF0C\u63D0\u793A\u5728\u4E0A\u9762\u5BEB\u4E00\u5247\u3002\u65E5\u671F\u9801\u3001#\u6A19\u7C64\u9801\u5217\u5F97\u51FA\u65E5\u8A8C\u88E1\u5BEB\u7684\u90A3\u4E00\u5247\uFF08\u9EDE\u4E86\u505C\u5728\u90A3\u4E00\u5247\uFF09\uFF1B\u6539\u9023\u7D50\u5C0F\u5B57\u7684\u95DC\u4FC2\u8A5E\u5B58\u5F97\u9032\u53BB\u3002\u65E5\u8A8C\u88E1\u90A3\u4E00\u5247\u7684\u9023\u7D50\u8981\u914D\u5E73\u53F0 1.4.441 \u4EE5\u4E0A\u624D\u6703\u5BEB\u6210\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#660\uFF09\uFF1A\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u9078\u55AE\uFF0C\u88DD\u4E86\u300C\u793E\u7FA4\u767C\u4F48\u300D\u5C31\u591A\u4E00\u9805\u300C\u767C\u5230\u793E\u7FA4\u300D\u2014\u2014\u9078\u5E73\u53F0\u3001\u770B\u54EA\u500B\u9084\u6C92\u63A5\u4E0A\uFF08\u7167\u5BE6\u5BEB\u7F3A\u4EC0\u9EBC\uFF09\u3001\u767C\u51FA\u53BB\u5F8C\u7559\u4E0B\u8CBC\u6587\u9023\u7D50\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u3002\n1.9.0\uFF1A\u6CB3\u9053\u9810\u8A2D\u53EA\u770B\u300C\u65E5\u8A8C\u300D\uFF0C\u65E5\u8A8C\u88E1\u5BEB\u7684\u6BCF\u4E00\u5247\uFF08\u542B\u7559\u8A00\uFF09\u90FD\u5728\u6CB3\u9053\u3001\u5167\u6587\u7167 markdown \u6392\u7248\uFF1B\u5176\u4ED6\u7B46\u8A18\u3001\u65B0\u9032\u7684\u77E5\u8B58\u5361\u8981\u52FE\u4E86\u624D\u51FA\u73FE\u3002\u62FF\u6389\u300C\u653E\u9032\uFF1A\u6211\u7684\u7B46\u8A18\u300D\uFF0C\u6CB3\u9053\u4E0A\u5BEB\u7684\u5B57\u76F4\u63A5\u8A18\u9032\u4ECA\u5929\u7684\u65E5\u8A8C\u3002\u5F9E\u7B46\u8A18\u6253\u958B\u300C\u65E5\u8A8C\u300D\u5C31\u662F\u6CB3\u9053\u5168\u5C55\u958B\u3001\u65B0\u7684\u5728\u4E0A\u3001\u5F80\u4E0B\u62C9\u770B\u66F4\u65E9\u3002\u624B\u6A5F\u4E0A\u7DE8\u8F2F\u5668\u8207\u8F38\u5165\u5217\u7684\u6309\u9215\u6392\u6210\u4E00\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\u3002\u624B\u6A5F\u5206\u4EAB\u9078\u55AE\u88E1\u53EF\u9078 Arcrun\uFF0C\u5206\u4EAB\u7684\u5B57\u8207\u7DB2\u5740\u8A18\u6210\u4ECA\u5929\u65E5\u8A8C\u7684\u4E00\u5247\uFF08inkstone/Arcrun#666\uFF09\u3002\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u7684\u6BCF\u4E00\u5247\u7559\u8A00\u90FD\u6709\u81EA\u5DF1\u7684\u9023\u7D50\uFF08\u7559\u8A00\u65C1\u7684\u9023\u7D50\u9215\uFF09\uFF0C\u8CBC\u7D66\u5225\u4EBA\u6253\u958B\u5C31\u76F4\u63A5\u505C\u5728\u90A3\u4E00\u5247\uFF1B\u300C\u5206\u4EAB\u300D\u300C\u767C\u4F48\u300D\u6539\u7531\u5168\u5E73\u53F0\u540C\u4E00\u4EFD\u5143\u4EF6\u7D44\u51FA\u4F86\uFF0C\u958B\u4E0D\u958B\u7531 App \u5BA3\u544A\u6C7A\u5B9A\u3002\u7B46\u8A18\u88E1\u7684\u9023\u7D50\u90FD\u80FD\u9EDE\u4E86\uFF08inkstone/Arcrun#663\uFF09\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]] \u52A0\u5E95\u7DDA\uFF0C\u9EDE\u4E0B\u53BB\u5217\u51FA\u5E36\u8457\u5B83\u7684\u7B46\u8A18\uFF08\u65E5\u671F\u9084\u6703\u5E36\u51FA\u90A3\u5929\u7684\u65E5\u8A8C\uFF09\uFF1B\u7B46\u8A18\u5E95\u4E0B\u591A\u4E00\u5C0F\u6BB5\u9023\u7D50\u5C0F\u5B57\uFF0C\u4F8B\u5982\u300C\u8DDF A \u559D\u5496\u5561 >> \u6642\u9593 >> 2027-01-01\u300D\uFF0C\u9EDE\u95DC\u4FC2\u8A5E\u53EF\u4EE5\u6539\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.8.5\uFF1A\u300C\uFF0B \u203A \u4E0A\u50B3\u6A94\u6848\u300D\u4E5F\u6536 PowerPoint\uFF08.pptx\uFF09\uFF1BWord\uFF0FExcel\uFF0FCSV\uFF0FPowerPoint \u8F49\u51FA\u7684\u6587\u5B57\u8207\u684C\u9762\u5C0F\u5E6B\u624B\u9010\u5B57\u76F8\u540C\uFF08inkstone/Arcrun#656\uFF09\u3002\n1.8.4\uFF1A\u7B46\u8A18\u52A0\u8D77\u4F86\u592A\u5927\u3001\u4E00\u6B21\u8B80\u4E0D\u5B8C\u6642\uFF0C\u300C\u6211\u7684\u7B46\u8A18\u300D\u8207\u6CB3\u9053\u6703\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\uFF0C\u8F03\u820A\u7684\u7B46\u8A18\u90FD\u9084\u5728\u300D\uFF0C\u4E0D\u518D\u6084\u6084\u5C11\u7B46\u8A18\uFF08inkstone/Arcrun#610\uFF09\u3002\n1.8.3\uFF1A\u7B46\u8A18\u8207 Wiki \u5361\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0C\u9801\u9762\u8F09\u5165\u5F8C\u7B2C\u4E00\u6B21\u6253\u958B\u5C31\u6709\u5DF2\u88DD App \u639B\u4E0A\u4F86\u7684\u52D5\u4F5C\uFF08\u4F8B\u5982\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF0C\u4E0D\u5FC5\u95DC\u6389\u518D\u958B\u3002\n1.8.2\uFF1A\u76F4\u6B04\uFF0B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\uFF0C\u9078\u4E2D\u90A3\u4E00\u683C\u6240\u5728\u7684\u90A3\u4E00\u6B04\u7559\u5728\u7DE8\u8F2F\u5668\u5DE6\u908A\u770B\u5F97\u5230\uFF0C\u88AB\u64E0\u51FA\u756B\u9762\u7684\u662F\u66F4\u5DE6\u908A\u7684\u5C64\uFF08\u5F80\u5DE6\u6ED1\u56DE\u4F86\uFF09\u3002\n1.8.1\uFF1A\u7559\u8A00\u7167\u8A2D\u8A08\u7A3F\u2014\u2014\u7559\u8A00\u4E32\u662F\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF08\u6A19\u984C\u300C\u7559\u8A00 N\u300D\uFF0B\xD7\uFF09\uFF0C\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08\u52D5\u4F5C\u5217\u7684\u300C\u7559\u8A00 N\u300D\uFF0C\u7A84\u87A2\u5E55\u5728\u5E95\u90E8\uFF09\u3002\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\u540C\u4E00\u4EFD\u3002\n1.8.0\uFF1A\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\uFF08\u542B\u65E5\u8A8C\uFF09\u6539\u6210\u540C\u4E00\u500B\u95B1\u8B80\u5668\u3001\u540C\u4E00\u500B\u300C\u22EF\u300D\u9078\u55AE\uFF08\u90FD\u6709\u300C\u5206\u4EAB\u300D\uFF09\u3001\u540C\u4E00\u6B04\u8CC7\u8A0A\uFF08meta\uFF09\u3001\u540C\u4E00\u500B\u7559\u8A00\u5340\uFF08\u5728\u5167\u6587\u4E0B\u65B9\uFF09\uFF1B\u4E09\u500B\u4F86\u6E90\u53EA\u63D0\u4F9B\u8CC7\u6599\u3002\u76F4\u6B04\u6700\u5F8C\u4E00\u6B04\u4E00\u5B9A\u662F\u8CC7\u8A0A\u6B04\u3001\u4E0D\u7559\u7A7A\u767D\u6B04\uFF0C\u898F\u7AE0\u4E5F\u6709\uFF1B\u958B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\u5404\u6B04\u7DAD\u6301\u539F\u5BEC\uFF0C\u5DE6\u908A\u7684\u6B04\u88AB\u64E0\u51FA\u756B\u9762\u3002\n1.7.3\uFF1A\u76F4\u6B04\u9078\u4E86\u4EFB\u4F55\u4E00\u5C64\u5F8C\uFF0C\u524D\u4E00\u5C64\uFF08\u542B\u9078\u4E2D\u683C\uFF09\u3001\u9019\u4E00\u5C64\u3001\u6700\u53F3\u8CC7\u8A0A\u6B04\u4E09\u6B04\u540C\u6642\u5728\u756B\u9762\u5167\uFF1B\u624B\u6A5F\u4E0A\u300C\u8996\u5716\u300D\u9762\u677F\u6309 Esc \u6216\u9EDE\u5916\u9762\u6703\u6536\u8D77\u3002\n1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
       engine_min: "1.4.442",
       portal_reads: [
@@ -31483,24 +31515,11 @@ var init_kb = __esm({
   .kb-sync-item { padding: 10px 12px; border-radius: 9px; border: 1px solid rgba(var(--ink-rgb),.12); background: var(--paper-a); display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
   .kb-sync-item .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   @media (max-width: 639px) { .kb-rapp { padding: 4px 12px 24px; } .kb-sync-box { padding: 12px; } .kb-sync-tabs button { flex: 1 1 auto; min-height: 44px; } }
-  /* \u7559\u8A00\uFF08\u7167\u8A2D\u8A08\u7A3F Suggest.dc\uFF09\uFF1A\u7559\u8A00\u4E32\uFF1D\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF1B\u8F38\u5165\u6846\u5728\u95B1\u8B80\u5340\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08kb-cmtoggle\uFF09 */
-  .kb-wrap { display: flex; align-items: flex-start; min-height: calc(100vh - 150px); }
-  .kb-wrap > .kb-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-self: stretch; }
-  .kb-wrap > .kb-main > .kb-doc { flex: 0 0 auto; }
-  .kb-wrap > .kb-main > .kb-cm { margin-top: auto; padding-top: 22px; max-width: 720px; }
-  .kb-cmside { flex: 0 0 340px; width: 340px; box-sizing: border-box; align-self: stretch; margin: -22px -28px -40px 24px; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid rgba(var(--ink-rgb),.1); background: rgba(var(--ink-rgb),.04); }
-  .kb-cmside .kb-cmh { display: flex; align-items: center; justify-content: space-between; }
-  .kb-cmside .kb-cmh h2 { margin: 0; font-size: 17px; }
-  .kb-wrap:not(.cm-open) .kb-cmside { display: none; }
-  .kb-cmbar { display: none; }
-  .kb-wrap.cm-narrow .kb-cmside { position: fixed; overflow-y: auto; overscroll-behavior: contain; top: 0; right: 0; bottom: 0; width: min(380px, 100vw); max-height: none; margin: 0; z-index: 45; background: var(--bar-bg, var(--paper-a)); box-shadow: -8px 0 24px rgba(0,0,0,.18); }
-  .kb-wrap.cm-narrow .kb-acts [data-kb-act="cm-toggle"] { display: none; }
-  .kb-wrap.cm-narrow .kb-cmbar { display: flex; position: sticky; bottom: 0; z-index: 5; padding: 10px 0 12px; background: var(--bar-bg, var(--paper-a)); border-top: 1px solid rgba(var(--ink-rgb),.1); }
-  .kb-wrap.cm-narrow .kb-cmbar .btn3 { flex: 1; min-height: 44px; }
+  /* \u7559\u8A00\uFF08leo 12-14\u300C\u8DDF issue \u4E00\u6A23\u4E00\u76F4\u5F80\u4E0B\u4E32\u300D\uFF0Cinkstone/Arcrun#657\uFF09\uFF1A\u7559\u8A00\u4E32\u8207\u8F38\u5165\u6846\u63A5\u5728\u5167\u6587\u6B63\u4E0B\u65B9\uFF0C\u4E00\u8DEF\u5F80\u4E0B\u4E32\uFF1B\u6C92\u6709\u5074\u6B04\u3001\u6C92\u6709\u958B\u95DC */
+  .kb-cm { margin-top: 28px; padding-top: 18px; border-top: 1px solid rgba(var(--ink-rgb),.12); max-width: 720px; display: flex; flex-direction: column; gap: 12px; }
+  .kb-cm > h2 { margin: 0; font-size: 17px; }
   .kb-sugmsg { font-size: 13.5px; color: var(--ok); margin: 6px 0; }
   .kb-sugmsg.err { color: #c0392b; }
-  @media (max-width: 1099px) {
-  }
   @media (max-width: 1099px) {
     .kb, .kb[data-mode="river"] { display: block; }
     .kb > * { display: none; }
@@ -32587,7 +32606,7 @@ var init_kb = __esm({
       if (kbRd0 !== kbReaderMode) setTimeout(function () { if ($('kb')) kbRender(); }, 0);   // \u7B2C\u4E00\u6B21\u756B\u7684\u6642\u5019\u9084\u4E0D\u77E5\u9053\u7528\u6236\u9078\u4E86\u54EA\u500B\uFF1A\u88DC\u756B\u4E00\u6B21
       window.ArcrunTree.onReader(function (m) { var was = kbReaderMode; kbReaderMode = m; if (was !== m && $('kb')) kbRender(); });   // \u7DE8\u8F2F\u5668\u63DB\u4E86\uFF1A\u6A39\u6B04\u5BEC\u5EA6\u8DDF\u8457\u81EA\u52D5\u8B8A\uFF0C\u6574\u500B\u756B\u9762\u91CD\u756B
       var kbVw = window.innerWidth || 0, kbRzT = 0;
-      window.addEventListener('resize', function () { clearTimeout(kbRzT); kbRzT = setTimeout(function () { var w = window.innerWidth || 0; if (($('kb')) && ((kbVw >= 640) !== (w >= 640))) { kbVw = w; kbRender(); } else { kbVw = w; kbCmFit(); } }, 120); });
+      window.addEventListener('resize', function () { clearTimeout(kbRzT); kbRzT = setTimeout(function () { var w = window.innerWidth || 0; if (($('kb')) && ((kbVw >= 640) !== (w >= 640))) { kbVw = w; kbRender(); } else { kbVw = w; } }, 120); });
     }
     var common = { order: 'kb', listCol: kbWidthMode === 'full' && K.mode !== 'river' && (window.innerWidth || 0) >= 640, rowOf: kbTvRowOf, zoomFollow: true, twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
       spin: function () { var d = document.createElement('div'); d.className = 'kb-empty'; d.textContent = '\u8F09\u5165\u4E2D\u2026'; return d; },
@@ -32737,21 +32756,19 @@ var init_kb = __esm({
     if (m.publish) { var cc = kbDaCat('comment'); pub = !!(cc && cc.length); }
     return { publish: pub, pubArmed: K.pubArmed || '' };
   }
-  // \u7DB2\u5740\u5E36 /comment/<id> \u9032\u4F86\uFF1A\u628A\u7559\u8A00\u5074\u6B04\u6253\u958B\u3001\u6372\u5230\u90A3\u4E00\u5247\u4E26\u9583\u4E00\u4E0B\uFF08\u4E32\u9084\u6C92\u8B80\u56DE\u4F86\u5C31\u7B49\u4E0B\u4E00\u6B21\u756B\u9762\u66F4\u65B0\uFF09
+  // \u7DB2\u5740\u5E36 /comment/<id> \u9032\u4F86\uFF1A\u6372\u5230\u5167\u6587\u4E0B\u9762\u90A3\u4E00\u5247\u4E26\u9583\u4E00\u4E0B\uFF08\u4E32\u9084\u6C92\u8B80\u56DE\u4F86\u5C31\u7B49\u4E0B\u4E00\u6B21\u756B\u9762\u66F4\u65B0\uFF09
   function kbJumpMsg() {
     if (!K.jumpMsg || !SK()) return;
     // \u525B\u958B\u9023\u7D50\u7684\u524D\u5E7E\u79D2\uFF0C\u8CC7\u6599\u9678\u7E8C\u5230\u9F4A\u6703\u91CD\u756B\u5074\u6B04\uFF08\u6372\u52D5\u4F4D\u7F6E\u8207\u6A19\u4EAE\u90FD\u6703\u88AB\u91CD\u756B\u6389\uFF09\u21D2 \u6BCF\u6B21\u91CD\u756B\u90FD\u518D\u505C\u56DE\u90A3\u4E00\u5247\uFF0C\u904E\u4E86\u8996\u7A97\u671F\u624D\u653E\u624B
     if (Date.now() > (K.jumpUntil || 0)) { K.jumpMsg = ''; return; }
     var host = $('kb-read'); if (!host || !host.querySelector('[data-rk-thread]')) return;
-    if (!kbCmOpen()) { K.cmOpen = true; kbRender(); return; }
     SK().jump(host, K.jumpMsg, '[data-rk-thread="{id}"]');
   }
-  function kbActionsHtml(doc, cp) {
+  function kbActionsHtml(doc) {
     var A = doc.actions || {}, r = RK(), menuOn = !!(K.menu && K.menu.id === doc.id && K.menu.kind === 'menu');
     var out = '<div data-kb-slot="actions" class="kb-acts">';
     if (K.flash) out += '<div class="kb-flash" role="status">' + esc(K.flash) + '</div>';
     if (A.hint) out += '<span class="kb-note">' + esc(A.hint) + '</span>';
-    if (cp) out += '<button type="button" class="btn3" data-kb-act="cm-toggle" aria-expanded="' + (kbCmOpen() ? 'true' : 'false') + '">' + cp.label + ' ' + cp.count + '</button>';
     if (A.primary) out += r ? r.iconBtn('data-kb-act="' + esc(A.primary.act) + '"', A.primary.icon, A.primary.label, '', 'primary') : '<button type="button" class="btn" data-kb-act="' + esc(A.primary.act) + '">' + esc(A.primary.label) + '</button>';
     out += '<span class="kb-menuwrap">' + (r ? r.iconBtn('data-kb-act="menu" aria-haspopup="menu" aria-expanded="' + (menuOn ? 'true' : 'false') + '"', 'more', '\u66F4\u591A', '', 'secondary') : '<button type="button" class="btn3" data-kb-act="menu">\u66F4\u591A</button>');
     if (menuOn) {
@@ -32787,31 +32804,17 @@ var init_kb = __esm({
     }
     return '';
   }
-  // \u7559\u8A00\uFF1A\u7B46\u8A18\u3001\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u540C\u4E00\u4EFD\u3002\u7559\u8A00\u4E32\u5728\u53F3\u5074\u5074\u6B04\u3001\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF08\u8A2D\u8A08\u7A3F Suggest.dc\uFF0FPhone.dc\uFF09\uFF1B\u8CC7\u6599\u4F86\u6E90\u4E0D\u540C\uFF08\u7559\u8A00\u4E32\uFF0F\u5EFA\u8B70\uFF09\uFF0C\u756B\u6CD5\u53EA\u6709\u9019\u4E00\u4EFD
-  function kbCmOpen() {
-    if (K.cmOpen != null) return !!K.cmOpen;
-    return !kbCmNarrow();
-  }
-  function kbCmNarrow() { var rd = $('kb-read'), w = (rd && rd.clientWidth) || 0; return (w || window.innerWidth || 0) < 700; }
-  // \u95B1\u8B80\u5340\u5BEC\u5EA6\u8981\u7B49\u7248\u9762\u5B9A\u4E0B\u4F86\uFF08data-reader\uFF0Fdata-width \u5957\u4E0A\u53BB\uFF09\u624D\u91CF\u5F97\u6E96\uFF1A\u756B\u5B8C\u518D\u4F9D\u5BE6\u969B\u5BEC\u5EA6\u5B9A\u300C\u7A84\uFF0F\u958B\u8457\u300D\uFF1B\u4F7F\u7528\u8005\u6309\u904E\u958B\u95DC\u5C31\u7167\u4ED6\u7684
-  function kbCmFit() {
-    var w = document.querySelector('#kb-read .kb-wrap'); if (!w) return;
-    var nar = kbCmNarrow(); w.classList.toggle('cm-narrow', nar);
-    if (K.cmOpen == null) w.classList.toggle('cm-open', !nar);
-  }
-  function kbCommentParts(doc) {
-    var c = doc.cm; if (!c) return null;
+  // \u7559\u8A00\uFF1A\u7B46\u8A18\u3001\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u540C\u4E00\u4EFD\u3002\u8DDF AHub \u7968\u9801\u4E00\u6A23\uFF1A\u5167\u6587 \u2192 \u7559\u8A00\u4E32 \u2192 \u8F38\u5165\u6846\uFF0C\u63A5\u5728\u5167\u6587\u6B63\u4E0B\u65B9\u5F80\u4E0B\u4E32\uFF08leo 12-14\uFF09\uFF1B\u8CC7\u6599\u4F86\u6E90\u4E0D\u540C\uFF08\u7559\u8A00\u4E32\uFF0F\u5EFA\u8B70\uFF09\uFF0C\u756B\u6CD5\u53EA\u6709\u9019\u4E00\u4EFD
+  function kbCommentHtml(doc) {
+    var c = doc.cm; if (!c) return '';
     var r = RK(), V = kbCmView(c), attrs = ' data-kb-cm="' + esc(c.id) + '" data-kb-cmmode="' + esc(c.mode) + '"';
     var label = c.mode === 'card' ? '\u5EFA\u8B70' : '\u7559\u8A00', cnt = V.count == null ? '' : V.count;
-    var side = '<aside class="kb-cmside"' + attrs + ' aria-label="' + label + '"><div class="kb-cmh"><h2>' + label + ' ' + cnt + '</h2>' +
-      '<button type="button" class="btn3" data-kb-act="cm-toggle" aria-label="\u95DC\u9589' + label + '">\xD7</button></div>';
-    var comp = '<section class="kb-cm"' + attrs + ' aria-label="' + label + '\u8F38\u5165">';
-    if (!r) { var m0 = '<div class="kb-note">' + esc(KIT.err || '\u8F09\u5165\u4E2D\u2026') + '</div>'; return { count: cnt, label: label, side: side + m0 + '</aside>', comp: '' }; }
-    if (V.err) return { count: cnt, label: label, side: side + '<div class="err">' + esc(V.err) + '</div></aside>', comp: '' };
-    if (V.loading) return { count: cnt, label: label, side: side + '<div class="kb-note">\u8F09\u5165\u4E2D\u2026</div></aside>', comp: '' };
-    return { count: cnt, label: label,
-      side: side + '<div id="kb-thread">' + r.renderThread(V.thread) + '</div>' + (V.msg ? '<div class="kb-sugmsg" role="status">' + esc(V.msg) + '</div>' : '') + (V.foot ? '<p class="kb-note">' + esc(V.foot) + '</p>' : '') + '</aside>',
-      comp: comp + '<div class="kb-composer">' + r.renderComposer(V.composer) + '</div></section>' };
+    var out = '<section class="kb-cm"' + attrs + ' aria-label="' + label + '"><h2>' + label + (cnt === '' ? '' : ' ' + cnt) + '</h2>';
+    if (!r) return out + '<div class="kb-note">' + esc(KIT.err || '\u8F09\u5165\u4E2D\u2026') + '</div></section>';
+    if (V.err) return out + '<div class="err">' + esc(V.err) + '</div></section>';
+    if (V.loading) return out + '<div class="kb-note">\u8F09\u5165\u4E2D\u2026</div></section>';
+    return out + '<div id="kb-thread">' + r.renderThread(V.thread) + '</div>' + (V.msg ? '<div class="kb-sugmsg" role="status">' + esc(V.msg) + '</div>' : '') + (V.foot ? '<p class="kb-note">' + esc(V.foot) + '</p>' : '') +
+      '<div class="kb-composer">' + r.renderComposer(V.composer) + '</div></section>';
   }
   function kbReadHtml() {
     var doc = kbDocOf();
@@ -32819,13 +32822,8 @@ var init_kb = __esm({
     if (doc.editing) return kbEditHtml(doc.editing);
     var head = (doc.crumb && doc.crumb.length ? '<div class="crumb">' + doc.crumb.map(esc).join(' <span class="ds-i ds-i-chev-right"></span> ') + '</div>' : '') +
       (doc.tag ? '<span class="kb-tg' + (doc.tagCls ? ' ' + doc.tagCls : '') + '">' + esc(doc.tag) + '</span>' : '');
-    var cp = kbCommentParts(doc);
-    var body = '<div class="kb-doc" data-kb-doc="' + esc(doc.id) + '"' + kbAttrs(doc.attrs) + '>' + head + (doc.title ? '<h1>' + esc(doc.title) + '</h1>' : '') +
-      kbMetaHtml(doc.meta) + kbActionsHtml(doc, cp) + kbBlocksHtml(doc.blocks) + '</div>';
-    if (!cp) return body;
-    var open = kbCmOpen(), narrow = kbCmNarrow();
-    return '<div class="kb-wrap' + (open ? ' cm-open' : '') + (narrow ? ' cm-narrow' : '') + '"><div class="kb-main">' + body + cp.comp +
-      '<div class="kb-cmbar"><button type="button" class="btn3" data-kb-act="cm-toggle" aria-expanded="' + (open ? 'true' : 'false') + '">' + cp.label + ' ' + cp.count + '</button></div></div>' + cp.side + '</div>';
+    return '<div class="kb-doc" data-kb-doc="' + esc(doc.id) + '"' + kbAttrs(doc.attrs) + '>' + head + (doc.title ? '<h1>' + esc(doc.title) + '</h1>' : '') +
+      kbMetaHtml(doc.meta) + kbActionsHtml(doc) + kbBlocksHtml(doc.blocks) + '</div>' + kbCommentHtml(doc);
   }
   // \u6E05\u55AE\uFF08\u8CC7\u6599\u593E\u88E1\u6709\u4EC0\u9EBC\uFF09\uFF1A\u7B46\u8A18\u8CC7\u6599\u593E\u3001\u5EAB\u7684\u8CC7\u6599\u593E\u3001\u898F\u7AE0\u7684\u5404\u5C64\u90FD\u662F\u9019\u4E00\u4EFD\uFF1B\u4F86\u6E90\u53EA\u4EA4 { title, meta[], rows[], blocks[], empty }
   function kbListHtml() {
@@ -33393,7 +33391,6 @@ var init_kb = __esm({
       rd.insertBefore(b, rd.firstChild);
     }
     kbDividerInit();
-    kbCmFit();
   }
   // inkstone/Arcrun#654 \u7B2C\u516D\u8F2A\uFF1A\u5DE6\u6B04\u5BEC\u5EA6\u2014\u2014\u9810\u8A2D 320\uFF0C\u7528\u6236\u62D6\u5206\u9694\u7DDA\u6539\uFF0C\u8A18\u5728\u5E73\u53F0\u5171\u7528\u7684\u4E00\u683C\uFF08\u77E5\u8B58\u5EAB\u8207 AHub \u540C\u4E00\u4EFD\uFF09
   function kbRailWSet(px) { var kb = $('kb'); if (kb) kb.style.setProperty('--kb-rail-w', px + 'px'); }
@@ -34044,7 +34041,7 @@ var init_kb = __esm({
   function kbCmAiOk(id) { return id.indexOf('rule:') !== 0 && !!K.sel.notes && !!kbFindNote(id); }
   function kbCmAskAi(id, ask) {
     var C = kbCm(id); if (C.busy) return Promise.resolve();
-    C.busy = 'ai'; C.err = ''; K.cmOpen = true; kbRender();
+    C.busy = 'ai'; C.err = ''; kbRender();
     return fetch(API_BASE + '/portal/data/note-discuss', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()), body: JSON.stringify({ note_id: id, ask: ask || '' }) })
       .then(function (rr) { return safeJson(rr).then(function (d) { return { ok: rr.ok, status: rr.status, d: d }; }); })
       .then(function (x) {
@@ -34454,7 +34451,6 @@ var init_kb = __esm({
       else if (act === 'edit-cancel') kbEditCancel();
       else if (act === 'edit-save') kbEditSave();
       else if (act === 'menu') { var md0 = kbDocOf(), mid = md0 && md0.id; if (K.menu && K.menu.id === mid && K.menu.kind === 'menu') K.menu = null; else K.menu = { id: mid, kind: 'menu', busy: false, err: '' }; kbRender(); }
-      else if (act === 'cm-toggle') { K.cmOpen = !kbCmOpen(); kbRender(); }
       else if (act === 'nl-edit') { K.nlEdit = t.getAttribute('data-nl-id') || ''; kbRender(); var nin = document.querySelector('.kb-nl-in'); if (nin) nin.focus(); }
       else if (act === 'nl-cancel') { K.nlEdit = ''; kbRender(); }
       else if (act === 'nl-save') kbNlSave(t.getAttribute('data-nl-id') || '', t.getAttribute('data-nl-note') || '');
@@ -56607,7 +56603,7 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// ../Arcrun-682/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
   const defaults = {
     origin: "*",
