@@ -4927,7 +4927,11 @@ var init_kbdb_proxy = __esm({
       const { base, headers } = kbdbBase(c.env);
       const ops = body2.ops.map((o) => o.op === "post" ? { op: "post", template: o.template, values: o.values, record_id: newRecordId(), ...o.parent_id ? { parent_id: o.parent_id } : {} } : o.op === "patch" ? { op: "patch", id: o.id, values: o.values } : o.op === "node" ? { op: "node", id: o.id, ..."parent_id" in o ? { parent_id: o.parent_id } : {}, ..."task_status" in o ? { task_status: o.task_status } : {}, ..."origin" in o ? { origin: o.origin } : {}, ..."created_by" in o ? { created_by: o.created_by } : {}, ..."meta" in o ? { meta: o.meta } : {} } : { op: "relation", id: o.id, slot: o.slot, add: o.add, remove: o.remove });
       const payload = JSON.stringify({ ops, owner_id: owner });
-      const allFailed = (status, error, committed) => c.json({ ok: false, atomic: true, committed, error, results: ops.map(() => ({ status, body: { error } })) });
+      const allFailed = (status, error, committed, retryAfter) => {
+        const httpStatus = status >= 400 && status <= 599 ? status : 502;
+        const headers2 = retryAfter ? { "Retry-After": retryAfter } : {};
+        return c.json({ ok: false, atomic: true, committed, error, results: ops.map(() => ({ status, body: { error } })) }, httpStatus, headers2);
+      };
       let res;
       let attempts = 1;
       let ms;
@@ -4957,7 +4961,7 @@ var init_kbdb_proxy = __esm({
       }
       const detail = parsed && typeof parsed.error === "string" ? parsed.error : text.slice(0, 300);
       const definite = res.status === 429 || res.status === 400 || res.status === 503 || res.status === 404;
-      return allFailed(res.status, detail || `KBDB \u56DE ${res.status}`, definite ? false : "unknown");
+      return allFailed(res.status, detail || `KBDB \u56DE ${res.status}`, definite ? false : "unknown", res.headers.get("retry-after"));
     });
     kbdbProxyRouter.get("/kbdb/records/by-template/:template", async (c) => {
       const owner = tenant(c);
@@ -7777,6 +7781,7 @@ function parseMeta(row) {
       secret_ref: typeof m.secret_ref === "string" ? m.secret_ref : "",
       last_used_at: typeof m.last_used_at === "number" ? m.last_used_at : null,
       value_length: typeof m.value_length === "number" && m.value_length >= 0 ? m.value_length : null,
+      value_updated_at: typeof m.value_updated_at === "number" ? m.value_updated_at : null,
       // inkstone/Arcrun#535：最近一次連線測試（只有時間／結果／一句原因，值從不進來）
       last_test_at: typeof m.last_test_at === "number" ? m.last_test_at : null,
       last_test_status: m.last_test_status === "ok" || m.last_test_status === "failed" || m.last_test_status === "skipped" ? m.last_test_status : null,
@@ -7784,7 +7789,7 @@ function parseMeta(row) {
       last_test_source: m.last_test_source === "manual" || m.last_test_source === "save" || m.last_test_source === "workflow" ? m.last_test_source : null
     };
   } catch {
-    return { service: null, sensitivity: "standard", secret_ref: "", last_used_at: null, value_length: null, ...NO_TEST_RECORD };
+    return { service: null, sensitivity: "standard", secret_ref: "", last_used_at: null, value_length: null, value_updated_at: null, ...NO_TEST_RECORD };
   }
 }
 async function kbdbCredFetch(env, path, init) {
@@ -7815,6 +7820,7 @@ async function fetchDirectoryRows(env, owner) {
       sensitivity: meta.sensitivity,
       last_used_at: meta.last_used_at,
       value_length: meta.value_length,
+      value_updated_at: meta.value_updated_at,
       last_test_at: meta.last_test_at,
       last_test_status: meta.last_test_status,
       last_test_message: meta.last_test_message,
@@ -7862,6 +7868,7 @@ function touchLastUsed(env, apiKey, names) {
       secret_ref: r.secret_ref,
       last_used_at: now2,
       value_length: r.value_length,
+      value_updated_at: r.value_updated_at,
       last_test_at: r.last_test_at,
       last_test_status: r.last_test_status,
       last_test_message: r.last_test_message,
@@ -7907,6 +7914,8 @@ async function upsertCredentialEntry(env, apiKey, name, service, sensitivity, se
     secret_ref: secretRef,
     last_used_at: prev ? prev.last_used_at : null,
     value_length: valueLength ?? prev?.value_length ?? null,
+    // 值被寫入（給了長度）＝更新時間現在；只改目錄就沿用（Arcrun#675）
+    value_updated_at: valueLength !== void 0 ? Math.floor(Date.now() / 1e3) : prev?.value_updated_at ?? null,
     ...prev && !resetTest ? { last_test_at: prev.last_test_at, last_test_status: prev.last_test_status, last_test_message: prev.last_test_message, last_test_source: prev.last_test_source } : NO_TEST_RECORD
   };
   if (existing) {
@@ -7946,6 +7955,7 @@ async function listCredentialRows(env, apiKey) {
         created_at: e.created_at,
         last_used_at: meta.last_used_at,
         value_length: meta.value_length,
+        value_updated_at: meta.value_updated_at,
         last_test_at: meta.last_test_at,
         last_test_status: meta.last_test_status,
         last_test_message: meta.last_test_message,
@@ -8028,6 +8038,7 @@ async function editCredential(env, apiKey, currentName, updates) {
     secret_ref: meta.secret_ref,
     last_used_at: meta.last_used_at,
     value_length: updates.value ? updates.value.length : meta.value_length,
+    value_updated_at: updates.value ? Math.floor(Date.now() / 1e3) : meta.value_updated_at,
     // 換了值＝上次測試不再說明現在這把（#535）；只改名／服務就保留
     ...updates.value ? NO_TEST_RECORD : { last_test_at: meta.last_test_at, last_test_status: meta.last_test_status, last_test_message: meta.last_test_message, last_test_source: meta.last_test_source }
   };
@@ -8054,6 +8065,7 @@ async function backfillValueLengths(env, apiKey) {
       secret_ref: r.secret_ref,
       last_used_at: r.last_used_at,
       value_length: v.length,
+      value_updated_at: r.value_updated_at,
       last_test_at: r.last_test_at,
       last_test_status: r.last_test_status,
       last_test_message: r.last_test_message,
@@ -8083,6 +8095,7 @@ async function recordCredentialTest(env, apiKey, names, outcome, source) {
       secret_ref: r.secret_ref,
       last_used_at: r.last_used_at,
       value_length: r.value_length,
+      value_updated_at: r.value_updated_at,
       last_test_at: now2,
       last_test_status: outcome.status,
       last_test_message: clampTestMessage(outcome.message),
@@ -31065,9 +31078,9 @@ var init_kb = __esm({
       id: "kb",
       name: "\u77E5\u8B58\u5EAB",
       icon: "\u{1F4DA}",
-      version: "1.10.2",
-      notes: "1.10.1\uFF08inkstone/Arcrun#683\uFF09\uFF1A\u300C\u767C\u5230\u793E\u7FA4\u300D\u6C92\u653E\u597D\u5E33\u865F\u8CC7\u6599\u7684\u5E73\u53F0\uFF0C\u4E0D\u518D\u4E00\u6253\u958B\u5C31\u5217\u51FA\u4E00\u4E32\u8AAA\u660E\uFF1B\u6309\u300C\u767C\u51FA\u53BB\u300D\u6642\u624D\u7528\u4E00\u53E5\u8A71\u8AAA\u4F60\u9700\u8981\u4EC0\u9EBC\uFF0C\u4E26\u9644\u4E0A\u600E\u9EBC\u53D6\u5F97\u7684\u8AAA\u660E\u9023\u7D50\u30021.10.0\uFF08inkstone/Arcrun#659\uFF09\uFF1A\u5728\u7B46\u8A18\u4E0A\u76F4\u63A5\u53EB AI \u8A0E\u8AD6\u3002\u7559\u8A00\u6846\u65C1\u591A\u4E00\u9846\u300C\u8ACB AI \u8A0E\u8AD6\u300D\uFF0C\u6216\u5728\u7559\u8A00\u88E1\u5BEB @AI\uFF1AAI \u6703\u8B80\u9019\u7BC7\u3001\u9019\u7BC7\u5E95\u4E0B\u5DF2\u6709\u7684\u7559\u8A00\u3001\u77E5\u8B58\u5EAB\u88E1\u76F8\u95DC\u7684\u5361\uFF08\u542B\u4F60\u81EA\u5DF1\u7684\u820A\u4F5C\uFF09\uFF0C\u56DE\u5728\u540C\u4E00\u4E32\u7559\u8A00\u88E1\uFF08\u7F72\u540D\u300CAI\u30FB\u6A21\u578B\u540D\u300D\uFF09\u2014\u2014\u554F\u4F60\u3001\u88DC\u5145\u3001\u6311\u6BDB\u75C5\uFF1B\u5F15\u7528\u5230\u7684\u5361\u9644\u9023\u7D50\u8B93\u4F60\u9EDE\u56DE\u53BB\u6838\u5C0D\u3002AI \u7D66\u4E86\u5177\u9AD4\u6539\u6CD5\u6642\uFF0C\u7559\u8A00\u4E0A\u6703\u6709\u300C\u63A1\u7528\u9019\u500B\u5EFA\u8B70\u300D\uFF1A\u6309\u4E0B\u53BB\u539F\u6587\u90A3\u4E00\u6BB5\u5C31\u6539\u6389\uFF0C\u6539\u524D\u7684\u7248\u672C\u5728\u7248\u672C\u6B77\u53F2\u627E\u5F97\u56DE\u4F86\uFF0C\u4E32\u4E0A\u7559\u4E00\u53E5\u300C\u5DF2\u63A1\u7528\u300D\u3002\u8A0E\u8AD6\u8A18\u9304\u5C31\u662F\u9019\u7BC7\u7684\u7559\u8A00\uFF0C\u91CD\u958B\u9084\u5728\u3002\u6BCF\u6B21 AI \u547C\u53EB\u90FD\u8A18\u57F7\u884C\u7D00\u9304\uFF08\u7528\u4E86\u54EA\u500B AI\uFF09\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.9.3\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u624B\u6A5F\u4E0A\u9EDE\u65E5\u671F\u6216 #\u6A19\u7C64\uFF0C\u76F4\u63A5\u6253\u958B\u90A3\u500B\u9023\u7D50\u9801\uFF08\u4EE5\u524D\u505C\u5728\u7B46\u8A18\u6E05\u55AE\u3001\u8981\u81EA\u5DF1\u627E\uFF09\u3002\n1.9.2\uFF08inkstone/Arcrun#666\uFF09\uFF1A\u6CB3\u9053\u4E0D\u518D\u5217\u51FA\u6C92\u6709\u5167\u5BB9\u7684\u65E5\u5B50\uFF08\u4F8B\u5982\u53EA\u6709\u6A19\u984C\u7684\u65E5\u8A8C\u7BC7\uFF0C\u4EE5\u524D\u6703\u986F\u793A\u300C0 \u5247\u7B46\u8A18 \xB7 0 \u5F35\u65B0\u5361\u300D\uFF09\uFF1B\u65E5\u5B50\u65C1\u53EA\u5BEB\u6709\u7684\u4EF6\u6578\uFF1B\u53EA\u770B\u65E5\u8A8C\u800C\u65E5\u8A8C\u9084\u7A7A\u6642\uFF0C\u63D0\u793A\u5728\u4E0A\u9762\u5BEB\u4E00\u5247\u3002\u65E5\u671F\u9801\u3001#\u6A19\u7C64\u9801\u5217\u5F97\u51FA\u65E5\u8A8C\u88E1\u5BEB\u7684\u90A3\u4E00\u5247\uFF08\u9EDE\u4E86\u505C\u5728\u90A3\u4E00\u5247\uFF09\uFF1B\u6539\u9023\u7D50\u5C0F\u5B57\u7684\u95DC\u4FC2\u8A5E\u5B58\u5F97\u9032\u53BB\u3002\u65E5\u8A8C\u88E1\u90A3\u4E00\u5247\u7684\u9023\u7D50\u8981\u914D\u5E73\u53F0 1.4.441 \u4EE5\u4E0A\u624D\u6703\u5BEB\u6210\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#660\uFF09\uFF1A\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u9078\u55AE\uFF0C\u88DD\u4E86\u300C\u793E\u7FA4\u767C\u4F48\u300D\u5C31\u591A\u4E00\u9805\u300C\u767C\u5230\u793E\u7FA4\u300D\u2014\u2014\u9078\u5E73\u53F0\u3001\u770B\u54EA\u500B\u9084\u6C92\u63A5\u4E0A\uFF08\u7167\u5BE6\u5BEB\u7F3A\u4EC0\u9EBC\uFF09\u3001\u767C\u51FA\u53BB\u5F8C\u7559\u4E0B\u8CBC\u6587\u9023\u7D50\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u3002\n1.9.0\uFF1A\u6CB3\u9053\u9810\u8A2D\u53EA\u770B\u300C\u65E5\u8A8C\u300D\uFF0C\u65E5\u8A8C\u88E1\u5BEB\u7684\u6BCF\u4E00\u5247\uFF08\u542B\u7559\u8A00\uFF09\u90FD\u5728\u6CB3\u9053\u3001\u5167\u6587\u7167 markdown \u6392\u7248\uFF1B\u5176\u4ED6\u7B46\u8A18\u3001\u65B0\u9032\u7684\u77E5\u8B58\u5361\u8981\u52FE\u4E86\u624D\u51FA\u73FE\u3002\u62FF\u6389\u300C\u653E\u9032\uFF1A\u6211\u7684\u7B46\u8A18\u300D\uFF0C\u6CB3\u9053\u4E0A\u5BEB\u7684\u5B57\u76F4\u63A5\u8A18\u9032\u4ECA\u5929\u7684\u65E5\u8A8C\u3002\u5F9E\u7B46\u8A18\u6253\u958B\u300C\u65E5\u8A8C\u300D\u5C31\u662F\u6CB3\u9053\u5168\u5C55\u958B\u3001\u65B0\u7684\u5728\u4E0A\u3001\u5F80\u4E0B\u62C9\u770B\u66F4\u65E9\u3002\u624B\u6A5F\u4E0A\u7DE8\u8F2F\u5668\u8207\u8F38\u5165\u5217\u7684\u6309\u9215\u6392\u6210\u4E00\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\u3002\u624B\u6A5F\u5206\u4EAB\u9078\u55AE\u88E1\u53EF\u9078 Arcrun\uFF0C\u5206\u4EAB\u7684\u5B57\u8207\u7DB2\u5740\u8A18\u6210\u4ECA\u5929\u65E5\u8A8C\u7684\u4E00\u5247\uFF08inkstone/Arcrun#666\uFF09\u3002\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u7684\u6BCF\u4E00\u5247\u7559\u8A00\u90FD\u6709\u81EA\u5DF1\u7684\u9023\u7D50\uFF08\u7559\u8A00\u65C1\u7684\u9023\u7D50\u9215\uFF09\uFF0C\u8CBC\u7D66\u5225\u4EBA\u6253\u958B\u5C31\u76F4\u63A5\u505C\u5728\u90A3\u4E00\u5247\uFF1B\u300C\u5206\u4EAB\u300D\u300C\u767C\u4F48\u300D\u6539\u7531\u5168\u5E73\u53F0\u540C\u4E00\u4EFD\u5143\u4EF6\u7D44\u51FA\u4F86\uFF0C\u958B\u4E0D\u958B\u7531 App \u5BA3\u544A\u6C7A\u5B9A\u3002\u7B46\u8A18\u88E1\u7684\u9023\u7D50\u90FD\u80FD\u9EDE\u4E86\uFF08inkstone/Arcrun#663\uFF09\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]] \u52A0\u5E95\u7DDA\uFF0C\u9EDE\u4E0B\u53BB\u5217\u51FA\u5E36\u8457\u5B83\u7684\u7B46\u8A18\uFF08\u65E5\u671F\u9084\u6703\u5E36\u51FA\u90A3\u5929\u7684\u65E5\u8A8C\uFF09\uFF1B\u7B46\u8A18\u5E95\u4E0B\u591A\u4E00\u5C0F\u6BB5\u9023\u7D50\u5C0F\u5B57\uFF0C\u4F8B\u5982\u300C\u8DDF A \u559D\u5496\u5561 >> \u6642\u9593 >> 2027-01-01\u300D\uFF0C\u9EDE\u95DC\u4FC2\u8A5E\u53EF\u4EE5\u6539\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.8.5\uFF1A\u300C\uFF0B \u203A \u4E0A\u50B3\u6A94\u6848\u300D\u4E5F\u6536 PowerPoint\uFF08.pptx\uFF09\uFF1BWord\uFF0FExcel\uFF0FCSV\uFF0FPowerPoint \u8F49\u51FA\u7684\u6587\u5B57\u8207\u684C\u9762\u5C0F\u5E6B\u624B\u9010\u5B57\u76F8\u540C\uFF08inkstone/Arcrun#656\uFF09\u3002\n1.8.4\uFF1A\u7B46\u8A18\u52A0\u8D77\u4F86\u592A\u5927\u3001\u4E00\u6B21\u8B80\u4E0D\u5B8C\u6642\uFF0C\u300C\u6211\u7684\u7B46\u8A18\u300D\u8207\u6CB3\u9053\u6703\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\uFF0C\u8F03\u820A\u7684\u7B46\u8A18\u90FD\u9084\u5728\u300D\uFF0C\u4E0D\u518D\u6084\u6084\u5C11\u7B46\u8A18\uFF08inkstone/Arcrun#610\uFF09\u3002\n1.8.3\uFF1A\u7B46\u8A18\u8207 Wiki \u5361\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0C\u9801\u9762\u8F09\u5165\u5F8C\u7B2C\u4E00\u6B21\u6253\u958B\u5C31\u6709\u5DF2\u88DD App \u639B\u4E0A\u4F86\u7684\u52D5\u4F5C\uFF08\u4F8B\u5982\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF0C\u4E0D\u5FC5\u95DC\u6389\u518D\u958B\u3002\n1.8.2\uFF1A\u76F4\u6B04\uFF0B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\uFF0C\u9078\u4E2D\u90A3\u4E00\u683C\u6240\u5728\u7684\u90A3\u4E00\u6B04\u7559\u5728\u7DE8\u8F2F\u5668\u5DE6\u908A\u770B\u5F97\u5230\uFF0C\u88AB\u64E0\u51FA\u756B\u9762\u7684\u662F\u66F4\u5DE6\u908A\u7684\u5C64\uFF08\u5F80\u5DE6\u6ED1\u56DE\u4F86\uFF09\u3002\n1.8.1\uFF1A\u7559\u8A00\u7167\u8A2D\u8A08\u7A3F\u2014\u2014\u7559\u8A00\u4E32\u662F\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF08\u6A19\u984C\u300C\u7559\u8A00 N\u300D\uFF0B\xD7\uFF09\uFF0C\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08\u52D5\u4F5C\u5217\u7684\u300C\u7559\u8A00 N\u300D\uFF0C\u7A84\u87A2\u5E55\u5728\u5E95\u90E8\uFF09\u3002\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\u540C\u4E00\u4EFD\u3002\n1.8.0\uFF1A\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\uFF08\u542B\u65E5\u8A8C\uFF09\u6539\u6210\u540C\u4E00\u500B\u95B1\u8B80\u5668\u3001\u540C\u4E00\u500B\u300C\u22EF\u300D\u9078\u55AE\uFF08\u90FD\u6709\u300C\u5206\u4EAB\u300D\uFF09\u3001\u540C\u4E00\u6B04\u8CC7\u8A0A\uFF08meta\uFF09\u3001\u540C\u4E00\u500B\u7559\u8A00\u5340\uFF08\u5728\u5167\u6587\u4E0B\u65B9\uFF09\uFF1B\u4E09\u500B\u4F86\u6E90\u53EA\u63D0\u4F9B\u8CC7\u6599\u3002\u76F4\u6B04\u6700\u5F8C\u4E00\u6B04\u4E00\u5B9A\u662F\u8CC7\u8A0A\u6B04\u3001\u4E0D\u7559\u7A7A\u767D\u6B04\uFF0C\u898F\u7AE0\u4E5F\u6709\uFF1B\u958B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\u5404\u6B04\u7DAD\u6301\u539F\u5BEC\uFF0C\u5DE6\u908A\u7684\u6B04\u88AB\u64E0\u51FA\u756B\u9762\u3002\n1.7.3\uFF1A\u76F4\u6B04\u9078\u4E86\u4EFB\u4F55\u4E00\u5C64\u5F8C\uFF0C\u524D\u4E00\u5C64\uFF08\u542B\u9078\u4E2D\u683C\uFF09\u3001\u9019\u4E00\u5C64\u3001\u6700\u53F3\u8CC7\u8A0A\u6B04\u4E09\u6B04\u540C\u6642\u5728\u756B\u9762\u5167\uFF1B\u624B\u6A5F\u4E0A\u300C\u8996\u5716\u300D\u9762\u677F\u6309 Esc \u6216\u9EDE\u5916\u9762\u6703\u6536\u8D77\u3002\n1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
-      engine_min: "1.4.442",
+      version: "1.11.0",
+      notes: "1.11.0\uFF08inkstone/Arcrun#686\uFF09\uFF1A\u6A39\u7684\u6BCF\u4E00\u5217\u548C AHub \u610F\u5716\u9801\u662F\u540C\u4E00\u7A2E\u2014\u2014\u5713\u9EDE\uFF08\u8CC7\u6599\u593E\uFF0F\u6587\u4EF6\uFF0F\u6BB5\u843D\u5716\u793A\uFF09\uFF0B\u540D\u5B57\uFF0B\u53E5\u5C3E\u5C0F\u6A19\u8A18\uFF1B\u5C0F\u5B57\u6536\u9032\u9EDE\u300C\u22EF\u300D\u624D\u770B\u5230\u7684\u5C6C\u6027\u3002\u4E0D\u518D\u81EA\u52D5 zoom\uFF1A\u53EA\u6709\u9EDE\u5713\u9EDE\u624D\u7E2E\u6210\u90A3\u4E00\u5C64\uFF08\u4E0A\u9762\u4E00\u689D\u9EB5\u5305\u5C51\uFF09\uFF0COutline \u5C55\u958B\u6642\u4E0A\u5C64\u4E00\u76F4\u770B\u5F97\u5230\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.10.1\uFF08inkstone/Arcrun#683\uFF09\uFF1A\u300C\u767C\u5230\u793E\u7FA4\u300D\u6C92\u653E\u597D\u5E33\u865F\u8CC7\u6599\u7684\u5E73\u53F0\uFF0C\u4E0D\u518D\u4E00\u6253\u958B\u5C31\u5217\u51FA\u4E00\u4E32\u8AAA\u660E\uFF1B\u6309\u300C\u767C\u51FA\u53BB\u300D\u6642\u624D\u7528\u4E00\u53E5\u8A71\u8AAA\u4F60\u9700\u8981\u4EC0\u9EBC\uFF0C\u4E26\u9644\u4E0A\u600E\u9EBC\u53D6\u5F97\u7684\u8AAA\u660E\u9023\u7D50\u30021.10.0\uFF08inkstone/Arcrun#659\uFF09\uFF1A\u5728\u7B46\u8A18\u4E0A\u76F4\u63A5\u53EB AI \u8A0E\u8AD6\u3002\u7559\u8A00\u6846\u65C1\u591A\u4E00\u9846\u300C\u8ACB AI \u8A0E\u8AD6\u300D\uFF0C\u6216\u5728\u7559\u8A00\u88E1\u5BEB @AI\uFF1AAI \u6703\u8B80\u9019\u7BC7\u3001\u9019\u7BC7\u5E95\u4E0B\u5DF2\u6709\u7684\u7559\u8A00\u3001\u77E5\u8B58\u5EAB\u88E1\u76F8\u95DC\u7684\u5361\uFF08\u542B\u4F60\u81EA\u5DF1\u7684\u820A\u4F5C\uFF09\uFF0C\u56DE\u5728\u540C\u4E00\u4E32\u7559\u8A00\u88E1\uFF08\u7F72\u540D\u300CAI\u30FB\u6A21\u578B\u540D\u300D\uFF09\u2014\u2014\u554F\u4F60\u3001\u88DC\u5145\u3001\u6311\u6BDB\u75C5\uFF1B\u5F15\u7528\u5230\u7684\u5361\u9644\u9023\u7D50\u8B93\u4F60\u9EDE\u56DE\u53BB\u6838\u5C0D\u3002AI \u7D66\u4E86\u5177\u9AD4\u6539\u6CD5\u6642\uFF0C\u7559\u8A00\u4E0A\u6703\u6709\u300C\u63A1\u7528\u9019\u500B\u5EFA\u8B70\u300D\uFF1A\u6309\u4E0B\u53BB\u539F\u6587\u90A3\u4E00\u6BB5\u5C31\u6539\u6389\uFF0C\u6539\u524D\u7684\u7248\u672C\u5728\u7248\u672C\u6B77\u53F2\u627E\u5F97\u56DE\u4F86\uFF0C\u4E32\u4E0A\u7559\u4E00\u53E5\u300C\u5DF2\u63A1\u7528\u300D\u3002\u8A0E\u8AD6\u8A18\u9304\u5C31\u662F\u9019\u7BC7\u7684\u7559\u8A00\uFF0C\u91CD\u958B\u9084\u5728\u3002\u6BCF\u6B21 AI \u547C\u53EB\u90FD\u8A18\u57F7\u884C\u7D00\u9304\uFF08\u7528\u4E86\u54EA\u500B AI\uFF09\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.9.3\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u624B\u6A5F\u4E0A\u9EDE\u65E5\u671F\u6216 #\u6A19\u7C64\uFF0C\u76F4\u63A5\u6253\u958B\u90A3\u500B\u9023\u7D50\u9801\uFF08\u4EE5\u524D\u505C\u5728\u7B46\u8A18\u6E05\u55AE\u3001\u8981\u81EA\u5DF1\u627E\uFF09\u3002\n1.9.2\uFF08inkstone/Arcrun#666\uFF09\uFF1A\u6CB3\u9053\u4E0D\u518D\u5217\u51FA\u6C92\u6709\u5167\u5BB9\u7684\u65E5\u5B50\uFF08\u4F8B\u5982\u53EA\u6709\u6A19\u984C\u7684\u65E5\u8A8C\u7BC7\uFF0C\u4EE5\u524D\u6703\u986F\u793A\u300C0 \u5247\u7B46\u8A18 \xB7 0 \u5F35\u65B0\u5361\u300D\uFF09\uFF1B\u65E5\u5B50\u65C1\u53EA\u5BEB\u6709\u7684\u4EF6\u6578\uFF1B\u53EA\u770B\u65E5\u8A8C\u800C\u65E5\u8A8C\u9084\u7A7A\u6642\uFF0C\u63D0\u793A\u5728\u4E0A\u9762\u5BEB\u4E00\u5247\u3002\u65E5\u671F\u9801\u3001#\u6A19\u7C64\u9801\u5217\u5F97\u51FA\u65E5\u8A8C\u88E1\u5BEB\u7684\u90A3\u4E00\u5247\uFF08\u9EDE\u4E86\u505C\u5728\u90A3\u4E00\u5247\uFF09\uFF1B\u6539\u9023\u7D50\u5C0F\u5B57\u7684\u95DC\u4FC2\u8A5E\u5B58\u5F97\u9032\u53BB\u3002\u65E5\u8A8C\u88E1\u90A3\u4E00\u5247\u7684\u9023\u7D50\u8981\u914D\u5E73\u53F0 1.4.441 \u4EE5\u4E0A\u624D\u6703\u5BEB\u6210\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#660\uFF09\uFF1A\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u9078\u55AE\uFF0C\u88DD\u4E86\u300C\u793E\u7FA4\u767C\u4F48\u300D\u5C31\u591A\u4E00\u9805\u300C\u767C\u5230\u793E\u7FA4\u300D\u2014\u2014\u9078\u5E73\u53F0\u3001\u770B\u54EA\u500B\u9084\u6C92\u63A5\u4E0A\uFF08\u7167\u5BE6\u5BEB\u7F3A\u4EC0\u9EBC\uFF09\u3001\u767C\u51FA\u53BB\u5F8C\u7559\u4E0B\u8CBC\u6587\u9023\u7D50\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u3002\n1.9.0\uFF1A\u6CB3\u9053\u9810\u8A2D\u53EA\u770B\u300C\u65E5\u8A8C\u300D\uFF0C\u65E5\u8A8C\u88E1\u5BEB\u7684\u6BCF\u4E00\u5247\uFF08\u542B\u7559\u8A00\uFF09\u90FD\u5728\u6CB3\u9053\u3001\u5167\u6587\u7167 markdown \u6392\u7248\uFF1B\u5176\u4ED6\u7B46\u8A18\u3001\u65B0\u9032\u7684\u77E5\u8B58\u5361\u8981\u52FE\u4E86\u624D\u51FA\u73FE\u3002\u62FF\u6389\u300C\u653E\u9032\uFF1A\u6211\u7684\u7B46\u8A18\u300D\uFF0C\u6CB3\u9053\u4E0A\u5BEB\u7684\u5B57\u76F4\u63A5\u8A18\u9032\u4ECA\u5929\u7684\u65E5\u8A8C\u3002\u5F9E\u7B46\u8A18\u6253\u958B\u300C\u65E5\u8A8C\u300D\u5C31\u662F\u6CB3\u9053\u5168\u5C55\u958B\u3001\u65B0\u7684\u5728\u4E0A\u3001\u5F80\u4E0B\u62C9\u770B\u66F4\u65E9\u3002\u624B\u6A5F\u4E0A\u7DE8\u8F2F\u5668\u8207\u8F38\u5165\u5217\u7684\u6309\u9215\u6392\u6210\u4E00\u6392\u3001\u53EF\u5DE6\u53F3\u6ED1\u3002\u624B\u6A5F\u5206\u4EAB\u9078\u55AE\u88E1\u53EF\u9078 Arcrun\uFF0C\u5206\u4EAB\u7684\u5B57\u8207\u7DB2\u5740\u8A18\u6210\u4ECA\u5929\u65E5\u8A8C\u7684\u4E00\u5247\uFF08inkstone/Arcrun#666\uFF09\u3002\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u7684\u6BCF\u4E00\u5247\u7559\u8A00\u90FD\u6709\u81EA\u5DF1\u7684\u9023\u7D50\uFF08\u7559\u8A00\u65C1\u7684\u9023\u7D50\u9215\uFF09\uFF0C\u8CBC\u7D66\u5225\u4EBA\u6253\u958B\u5C31\u76F4\u63A5\u505C\u5728\u90A3\u4E00\u5247\uFF1B\u300C\u5206\u4EAB\u300D\u300C\u767C\u4F48\u300D\u6539\u7531\u5168\u5E73\u53F0\u540C\u4E00\u4EFD\u5143\u4EF6\u7D44\u51FA\u4F86\uFF0C\u958B\u4E0D\u958B\u7531 App \u5BA3\u544A\u6C7A\u5B9A\u3002\u7B46\u8A18\u88E1\u7684\u9023\u7D50\u90FD\u80FD\u9EDE\u4E86\uFF08inkstone/Arcrun#663\uFF09\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]] \u52A0\u5E95\u7DDA\uFF0C\u9EDE\u4E0B\u53BB\u5217\u51FA\u5E36\u8457\u5B83\u7684\u7B46\u8A18\uFF08\u65E5\u671F\u9084\u6703\u5E36\u51FA\u90A3\u5929\u7684\u65E5\u8A8C\uFF09\uFF1B\u7B46\u8A18\u5E95\u4E0B\u591A\u4E00\u5C0F\u6BB5\u9023\u7D50\u5C0F\u5B57\uFF0C\u4F8B\u5982\u300C\u8DDF A \u559D\u5496\u5561 >> \u6642\u9593 >> 2027-01-01\u300D\uFF0C\u9EDE\u95DC\u4FC2\u8A5E\u53EF\u4EE5\u6539\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.8.5\uFF1A\u300C\uFF0B \u203A \u4E0A\u50B3\u6A94\u6848\u300D\u4E5F\u6536 PowerPoint\uFF08.pptx\uFF09\uFF1BWord\uFF0FExcel\uFF0FCSV\uFF0FPowerPoint \u8F49\u51FA\u7684\u6587\u5B57\u8207\u684C\u9762\u5C0F\u5E6B\u624B\u9010\u5B57\u76F8\u540C\uFF08inkstone/Arcrun#656\uFF09\u3002\n1.8.4\uFF1A\u7B46\u8A18\u52A0\u8D77\u4F86\u592A\u5927\u3001\u4E00\u6B21\u8B80\u4E0D\u5B8C\u6642\uFF0C\u300C\u6211\u7684\u7B46\u8A18\u300D\u8207\u6CB3\u9053\u6703\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\uFF0C\u8F03\u820A\u7684\u7B46\u8A18\u90FD\u9084\u5728\u300D\uFF0C\u4E0D\u518D\u6084\u6084\u5C11\u7B46\u8A18\uFF08inkstone/Arcrun#610\uFF09\u3002\n1.8.3\uFF1A\u7B46\u8A18\u8207 Wiki \u5361\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0C\u9801\u9762\u8F09\u5165\u5F8C\u7B2C\u4E00\u6B21\u6253\u958B\u5C31\u6709\u5DF2\u88DD App \u639B\u4E0A\u4F86\u7684\u52D5\u4F5C\uFF08\u4F8B\u5982\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF0C\u4E0D\u5FC5\u95DC\u6389\u518D\u958B\u3002\n1.8.2\uFF1A\u76F4\u6B04\uFF0B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\uFF0C\u9078\u4E2D\u90A3\u4E00\u683C\u6240\u5728\u7684\u90A3\u4E00\u6B04\u7559\u5728\u7DE8\u8F2F\u5668\u5DE6\u908A\u770B\u5F97\u5230\uFF0C\u88AB\u64E0\u51FA\u756B\u9762\u7684\u662F\u66F4\u5DE6\u908A\u7684\u5C64\uFF08\u5F80\u5DE6\u6ED1\u56DE\u4F86\uFF09\u3002\n1.8.1\uFF1A\u7559\u8A00\u7167\u8A2D\u8A08\u7A3F\u2014\u2014\u7559\u8A00\u4E32\u662F\u95B1\u8B80\u5340\u53F3\u5074\u4E00\u6574\u689D\u9760\u908A\u7684\u5074\u6B04\uFF08\u6A19\u984C\u300C\u7559\u8A00 N\u300D\uFF0B\xD7\uFF09\uFF0C\u8F38\u5165\u6846\u5728\u5167\u6587\u5E95\u90E8\uFF1B\u5165\u53E3\u53EA\u6709\u4E00\u500B\uFF08\u52D5\u4F5C\u5217\u7684\u300C\u7559\u8A00 N\u300D\uFF0C\u7A84\u87A2\u5E55\u5728\u5E95\u90E8\uFF09\u3002\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\u540C\u4E00\u4EFD\u3002\n1.8.0\uFF1A\u7B46\u8A18\u3001Wiki \u5361\u3001\u898F\u7AE0\uFF08\u542B\u65E5\u8A8C\uFF09\u6539\u6210\u540C\u4E00\u500B\u95B1\u8B80\u5668\u3001\u540C\u4E00\u500B\u300C\u22EF\u300D\u9078\u55AE\uFF08\u90FD\u6709\u300C\u5206\u4EAB\u300D\uFF09\u3001\u540C\u4E00\u6B04\u8CC7\u8A0A\uFF08meta\uFF09\u3001\u540C\u4E00\u500B\u7559\u8A00\u5340\uFF08\u5728\u5167\u6587\u4E0B\u65B9\uFF09\uFF1B\u4E09\u500B\u4F86\u6E90\u53EA\u63D0\u4F9B\u8CC7\u6599\u3002\u76F4\u6B04\u6700\u5F8C\u4E00\u6B04\u4E00\u5B9A\u662F\u8CC7\u8A0A\u6B04\u3001\u4E0D\u7559\u7A7A\u767D\u6B04\uFF0C\u898F\u7AE0\u4E5F\u6709\uFF1B\u958B\u56FA\u5B9A\u7DE8\u8F2F\u5668\u6642\u5404\u6B04\u7DAD\u6301\u539F\u5BEC\uFF0C\u5DE6\u908A\u7684\u6B04\u88AB\u64E0\u51FA\u756B\u9762\u3002\n1.7.3\uFF1A\u76F4\u6B04\u9078\u4E86\u4EFB\u4F55\u4E00\u5C64\u5F8C\uFF0C\u524D\u4E00\u5C64\uFF08\u542B\u9078\u4E2D\u683C\uFF09\u3001\u9019\u4E00\u5C64\u3001\u6700\u53F3\u8CC7\u8A0A\u6B04\u4E09\u6B04\u540C\u6642\u5728\u756B\u9762\u5167\uFF1B\u624B\u6A5F\u4E0A\u300C\u8996\u5716\u300D\u9762\u677F\u6309 Esc \u6216\u9EDE\u5916\u9762\u6703\u6536\u8D77\u3002\n1.7.2\uFF1A\u6DF1\u8272\u6A21\u5F0F\u4E0B\u9802\u7AEF\u5DE5\u5177\u5217\u4E5F\u662F\u6DF1\u8272\uFF0C\u6309\u9215\u770B\u5F97\u6E05\u695A\uFF08\u4EE5\u524D\u56FA\u5B9A\u662F\u767D\u5E95\uFF09\u3002\n1.7.0\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\uFF0C\u5DE6\u908A\u6A39\u3001\u53F3\u908A\u5167\u5BB9\u3002\u5DE5\u5177\u5217\u53EA\u5269\u5169\u9846\u5207\u63DB\uFF08\u6A39\uFF1A\u5927\u7DB1\uFF0F\u76F4\u6B04\uFF1B\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\uFF09\u52A0\u6392\u5E8F\uFF0C\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u62FF\u6389\uFF0C\u5BEC\u7A84\u81EA\u52D5\u5206\u914D\uFF1A\u9084\u6C92\u958B\u6587\u4EF6\u6642\u6A39\u4F54\u6EFF\uFF1B\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u9EDE\u6587\u4EF6\uFF0C\u6A39\u64E0\u6210\u5DE6\u6B04\uFF08\u9810\u8A2D\u7D04 320px\uFF09\u3001\u53F3\u908A\u63DB\u6210\u7DE8\u8F2F\u5668\uFF1B\u9078\u300C\u5F48\u51FA\u300D\u7DE8\u8F2F\u5668\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\u3002\u4E2D\u9593\u7684\u5206\u9694\u7DDA\u53EF\u4EE5\u62D6\uFF0C\u5BEC\u5EA6\u6703\u8A18\u4F4F\u3002\u624B\u6A5F\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.6.1\uFF1A\u300C\u65B0\u8CC7\u6599\u593E\u300D\u73FE\u5728\u662F\u771F\u7684\u8CC7\u6599\u593E\uFF0C\u5B58\u5728\u4F3A\u670D\u5668\u4E0A\uFF0C\u63DB\u700F\u89BD\u5668\u3001\u63DB\u96FB\u8166\u90FD\u770B\u5F97\u5230\uFF08\u4EE5\u524D\u53EA\u8A18\u5728\u5EFA\u7ACB\u7684\u90A3\u500B\u700F\u89BD\u5668\uFF09\u3002\n1.6.0\uFF1A\u8CC7\u6599\u593E\u7684\u300C\uFF0B\u300D\u662F\u552F\u4E00\u7684\u65B0\u589E\u5165\u53E3\uFF1A\u5BEB\u65B0\u6587\u4EF6\u3001\u4E0A\u50B3\u6A94\u6848\uFF08PDF\u3001Word\u3001Excel\u3001md\u3001txt \u653E\u9032\u9078\u4E2D\u7684\u8CC7\u6599\u593E\uFF09\u3001\u65B0\u8CC7\u6599\u593E\uFF1B\u6C92\u6B0A\u9650\u7684\u8CC7\u6599\u593E\u300C\uFF0B\u300D\u662F\u7070\u7684\u3002\u9802\u5C64\u591A\u4E86\u300C\u65E5\u8A8C\u300D\uFF0C\u6253\u958B\u5C31\u6709\u4ECA\u5929\u4E00\u7BC7\u3002\u77E5\u8B58\u5361\u53F3\u6B04\u5C31\u662F\u7559\u8A00\u4E32\uFF0CAI \u6703\u6574\u7406\u6210\u5EFA\u8B70\u4FEE\u6539\uFF0C\u8CA0\u8CAC\u4EBA\u63A1\u7D0D\u6216\u99C1\u56DE\uFF0C\u63D0\u51FA\u4EBA\u770B\u5F97\u5230\u7D50\u679C\u3002\u6587\u4EF6\u7684\u300C\u767C\u4F48\u300D\u6536\u9032\u7B46\u8A18\u7684\u300C\u22EF\u300D\u9078\u55AE\uFF0CAI \u6574\u7406\u7684\u77E5\u8B58\u5361\u4E0A\u6C92\u6709\u767C\u4F48\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.5.0\uFF1A\u6587\u4EF6\u4E0A\u7684\u52D5\u4F5C\u6309\u9215\u6539\u7531\u5DF2\u88DD\u7684 App \u63D0\u4F9B\uFF08\u4F8B\u5982\u88DD\u4E86 Blog\uFF0C\u7B46\u8A18\u4E0A\u624D\u6703\u591A\u51FA\u300C\u51CD\u7D50\u767C\u4F48\u5230 blog\u300D\uFF09\uFF1B\u6C92\u88DD\u5C31\u6C92\u6709\u6309\u9215\u3002\u539F\u672C\u5BEB\u6B7B\u5728\u9019\u88E1\u7684\u767C\u4F48\u9762\u677F\u8207\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u79FB\u5230 Blog App\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.4.0\uFF1A\u6A39\u7684\u300C\u8996\u5716\u300D\u53EF\u4EE5\u81EA\u5DF1\u9078\uFF1A\u6A39\u7684\u756B\u6CD5\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u3001\u6A39\u6B04\u5BEC\u5EA6\uFF08\u5DE6\u6B04\uFF0F\u5168\u87A2\u5E55\uFF09\u3001\u7DE8\u8F2F\u5668\uFF08\u5E38\u99D0\uFF0F\u6ED1\u51FA\uFF09\u4E09\u500B\u9078\u9805\u81EA\u7531\u7D44\u5408\uFF1B\u76F4\u6B04\u8CBC\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF1B\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u540C\u4E00\u5957\u639B\u9032\u6A39\uFF0C\u53EF\u4EE5\u81EA\u5DF1\u6392\u5E8F\u3001\u62D6\u66F3\u4E0A\u4E0B\u3001\u628A\u5E38\u7528\u7684\u91D8\u5728\u6700\u4E0A\u9762\uFF1BOutline \u9EDE\u5230\u6DF1\u4E00\u9EDE\u7684\u8CC7\u6599\u593E\u6703\u653E\u5927\u4E26\u986F\u793A\u9EB5\u5305\u5C51\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.3.0\uFF1A\u5DE6\u6B04\u7684\u7B46\u8A18\u3001\u6211\u767C\u4F48\u904E\u7684\u3001\u898F\u7AE0\u3001\u5404\u500B\u5EAB\u73FE\u5728\u662F\u540C\u4E00\u68F5\u6A39\u3001\u540C\u4E00\u7A2E\u4E09\u89D2\u5F62\uFF1B\u591A\u4E86\u300C\u6A39\uFF08Outline\uFF0F\u76F4\u6B04\uFF09\u300D\u8207\u300C\u95B1\u8B80\uFF08\u4E26\u6392\uFF0F\u6ED1\u51FA\uFF09\u300D\u5169\u7D44\u5207\u63DB\uFF0C\u548C AHub \u5171\u7528\u540C\u4E00\u4EFD\u9078\u64C7\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.2.3\uFF1A\u8AAA\u660E\u6587\u5B57\u5168\u90E8\u6539\u6210\u767D\u8A71\uFF0C\u53EA\u8B1B\u9019\u500B App \u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\u529F\u80FD\u8207\u8CC7\u6599\u4E0D\u8B8A\u3002\n1.2.2\uFF1A\u4ECB\u7D39\u8207\u4E00\u53E5\u8A71\u8AAA\u660E\u6539\u6210\u53EA\u8B1B\u80FD\u5E6B\u4F60\u505A\u4EC0\u9EBC\u3002\n1.2.1\uFF1A\u9802\u7AEF\u7684\u5207\u63DB\u5217\u548C\u5176\u4ED6 App \u5C0D\u9F4A\u3002\n1.2.0\uFF1A\u53EF\u4EE5\u76F4\u63A5\u628A\u6587\u4EF6\u4E0A\u50B3\u9032\u77E5\u8B58\u5EAB\uFF0C\u9802\u7AEF\u591A\u4E00\u9846\u4E0A\u50B3\u9215\uFF1B\u6C92\u958B\u555F\u4E0A\u50B3\u7684\u5C31\u4E0D\u6703\u51FA\u73FE\u3002\u9700\u8981\u5148\u66F4\u65B0\u5E73\u53F0\u3002\n1.1.0\uFF1A\u77E5\u8B58\u5EAB\u7684\u756B\u9762\u6539\u6210\u4E00\u500B App\uFF0C\u4EE5\u5F8C\u66F4\u65B0\u53EA\u63DB\u9019\u500B App\uFF1B\u4F60\u7684\u7B46\u8A18\u8207\u77E5\u8B58\u5361\u4E00\u7B46\u4E0D\u5C11\u3002\n1.0.0\uFF1A\u77E5\u8B58\u5EAB\u6210\u70BA\u4E00\u500B\u4E00\u822C\u7684 App\u3002",
+      engine_min: "1.4.448",
       portal_reads: [
         {
           name: "session",
@@ -31315,17 +31328,17 @@ var init_kb = __esm({
   .kb-rail { background: var(--well); border-right: 1px solid rgba(var(--ink-rgb),.1); }
   .kb-list { border-right: 1px solid rgba(var(--ink-rgb),.1); }
   .kb-sech { font-size: 12px; letter-spacing: .14em; color: rgba(var(--ink-rgb),.55); padding: 0 10px 8px; }
-  .kb-tr { display: flex; align-items: center; gap: 2px; padding: 0 10px 0 4px; border-radius: 8px; font-size: 14px; color: var(--ink); min-height: 40px; }
-  .kb-tr:hover { background: rgba(var(--ink-rgb),.06); }
-  .kb-tr.on { background: rgba(var(--amber-rgb),.12); color: var(--amber); font-weight: 600; }
-  .kb-tr > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 40px; color: inherit; text-decoration: none; }
-  .kb-tr .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kb-tr .cnt { margin-left: auto; font-size: 12px; color: rgba(var(--ink-rgb),.55); flex: none; }
-  .kb-tr .tg { flex: none; border: 0; background: none; color: inherit; width: 26px; height: 32px; cursor: pointer; padding: 0; font-size: var(--ds-font-m); }
+  .tv-r { display: flex; align-items: center; gap: 2px; padding: 0 10px 0 4px; border-radius: 8px; font-size: 14px; color: var(--ink); min-height: 40px; }
+  .tv-r:hover { background: rgba(var(--ink-rgb),.06); }
+  .tv-r.on { background: rgba(var(--amber-rgb),.12); color: var(--amber); font-weight: 600; }
+  .tv-r > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 40px; color: inherit; text-decoration: none; }
+  .tv-r .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tv-r .cnt { margin-left: auto; font-size: 12px; color: rgba(var(--ink-rgb),.55); flex: none; }
+  .tv-r .tg { flex: none; border: 0; background: none; color: inherit; width: 26px; height: 32px; cursor: pointer; padding: 0; font-size: var(--ds-font-m); }
   .kb-kids { margin-left: 14px; display: flex; flex-direction: column; gap: 2px; }
   .kb-sech-sw { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .kb-sech-sw .tv-sw button { letter-spacing: 0; }
-  /* \u5EAB\u8207\u8CC7\u6599\u593E\u7684\u6A39\u4EA4\u7D66\u5E73\u53F0\u6BBC ArcrunTree\uFF08inkstone/Arcrun#557\uFF09\uFF1A\u6A39\u5217\u6CBF\u7528 .kb-tr\uFF0C\u4E09\u89D2\u5F62\u8207\u76F4\u6B04\u7531\u5143\u4EF6\u756B */
+  /* \u5EAB\u8207\u8CC7\u6599\u593E\u7684\u6A39\u4EA4\u7D66\u5E73\u53F0\u6BBC ArcrunTree\uFF08inkstone/Arcrun#557\uFF09\uFF1A\u6A39\u5217\u6CBF\u7528 .tv-r\uFF0C\u4E09\u89D2\u5F62\u8207\u76F4\u6B04\u7531\u5143\u4EF6\u756B */
   #kb-rail .tv-row { gap: 0; }
   /* inkstone/Arcrun#654\uFF1A\u5DE6\u6B04\u9802\u5929\u7ACB\u5730\u2014\u2014\u5360\u6EFF\u6574\u500B\u5DE6\u5074\u9AD8\u5EA6\uFF08\u4E0D\u662F\u64E0\u5728\u6700\u4E0B\u9762\u4E00\u5C0F\u584A\uFF09\uFF1B\u76F4\u6B04\u5403\u6389\u6A19\u984C\u8207\u641C\u5C0B\u6846\u4EE5\u4E0B\u7684\u5168\u90E8\u9AD8\u5EA6\uFF0C\u6B04\u518D\u591A\u5C31\u5DE6\u53F3\u6ED1 */
   .kb-rail { position: sticky; top: var(--kb-nav-h); align-self: start; }
@@ -31342,7 +31355,7 @@ var init_kb = __esm({
     /* inkstone/Arcrun#654\uFF1A\u76F4\u6B04\u6642\u5DE6\u6B04\u300C\u76E1\u91CF\u5BEC\u3001\u4F46\u95B1\u8B80\u5668\u81F3\u5C11\u7559 480px\u300D\u2014\u2014\u87A2\u5E55\u5920\u5C31\u591A\u7559\u5E7E\u6B04\uFF0C\u4E0D\u5920\u5C31\u5C11\u7559\uFF1B\u64E0\u51FA\u53BB\u7684\u6B04\u9084\u5728\uFF0C\u53EA\u662F\u8981\u5F80\u5DE6\u6ED1 */
     .kb[data-mode="river"]:has(#kb-rail .tv-columns) { grid-template-columns: minmax(240px,460px) minmax(0,1fr); }
   }
-  #kb-rail .tv-item .kb-tr { padding-left: 4px; }
+  #kb-rail .tv-item .tv-r { padding-left: 4px; }
   #kb-rail .tv-item.tv-leaf .tv-row, #kb-rail .tv-item .tv-row { min-width: 0; }
   .kb-h { display: flex; align-items: baseline; gap: 10px; padding: 0 10px 10px; flex-wrap: wrap; }
   .kb-h h2 { margin: 0; font-size: 18px; }
@@ -31393,12 +31406,12 @@ var init_kb = __esm({
   .kb-book { padding: 6px 10px 10px; }
   .kb-book .bt { font-size: 18px; font-weight: 700; margin-top: 2px; }
   .kb-book .bv { font-size: 12px; color: rgba(var(--ink-rgb),.6); margin-top: 4px; }
-  .kb-tr .kb-book { padding: 4px 4px; }
-  .kb-tr .kb-book .bt { font-size: 14.5px; margin-top: 0; }
-  .kb-tr .kb-book .bv { margin-top: 1px; }
+  .tv-r .kb-book { padding: 4px 4px; }
+  .tv-r .kb-book .bt { font-size: 14.5px; margin-top: 0; }
+  .tv-r .kb-book .bv { margin-top: 1px; }
   .kb-ch { padding: 10px 10px 2px; font-size: 13px; font-weight: 600; color: rgba(var(--ink-rgb),.7); }
-  .kb-lock { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--ink-rgb),.08); color: rgba(var(--ink-rgb),.7); }
-  .kb-pend { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--amber-rgb),.14); color: var(--amber); }
+  .kb-lock, .tv-mark-lock { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--ink-rgb),.08); color: rgba(var(--ink-rgb),.7); }
+  .kb-pend, .tv-mark-pend { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--amber-rgb),.14); color: var(--amber); }
   /* \u552F\u4E00\u7684\u95B1\u8B80\u5668\uFF08#654 \u7B2C 11 \u8F2A\uFF09\uFF1A\u7B46\u8A18\u3001\u77E5\u8B58\u5361\u3001\u898F\u7AE0\u689D\u6587\u540C\u4E00\u4EFD\u7248\u9762 */
   .kb-doc { max-width: 760px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
   .kb-doc > * { max-width: 100%; box-sizing: border-box; min-width: 0; }
@@ -31447,10 +31460,10 @@ var init_kb = __esm({
   /* inkstone/Arcrun#501\uFF1A\u898F\u7AE0\u4F86\u6E90\uFF08\uFF0B\u3001\u5C64\u7D1A\u6A19\u3001\u4F86\u6E90\u6E05\u55AE\u3001\u639B\u8F09\u5C0D\u8A71\u6846\uFF09 */
   .kb-plus { flex: none; margin-left: auto; width: 32px; height: 32px; border-radius: 8px; border: 1px solid rgba(var(--ink-rgb),.22); background: var(--paper-a); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; padding: 0; }
   .kb-plus:hover { background: rgba(var(--ink-rgb),.07); }
-  .kb-lay { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--ink-rgb),.08); color: rgba(var(--ink-rgb),.75); white-space: nowrap; }
-  .kb-lay-group { background: rgba(var(--amber-rgb),.16); color: var(--amber); }
-  .kb-lay-company { background: rgba(var(--ok-rgb),.14); color: var(--ok); }
-  .kb-tr > a.kb-rs { flex-wrap: wrap; gap: 0 6px; padding: 3px 0; }
+  .kb-lay, .tv-mark-lay { flex: none; font-size: 11px; padding: 0 6px; border-radius: 5px; background: rgba(var(--ink-rgb),.08); color: rgba(var(--ink-rgb),.75); white-space: nowrap; }
+  .kb-lay-group, .tv-mark-group { background: rgba(var(--amber-rgb),.16); color: var(--amber); }
+  .kb-lay-company, .tv-mark-company { background: rgba(var(--ok-rgb),.14); color: var(--ok); }
+  .tv-r > a.kb-rs { flex-wrap: wrap; gap: 0 6px; padding: 3px 0; }
   .kb-rs .nm { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
   .kb-src { flex-wrap: wrap; align-items: flex-start; padding-top: 4px; padding-bottom: 4px; min-height: 0; }
   .kb-srcbody { flex: 1 1 100%; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
@@ -32264,7 +32277,7 @@ var init_kb = __esm({
   }
   // \u5EAB\u8207\u8CC7\u6599\u593E\u3001\u6211\u7684\u7B46\u8A18\u8CC7\u6599\u593E\uFF1A\u756B\u6CD5\u4EA4\u7D66\u5E73\u53F0\u6BBC\u7684 ArcrunTree\uFF08\u7E2E\u6392\u4E09\u89D2\u5F62\uFF0F\u76F4\u6B04\uFF0C\u7528\u6236\u81EA\u5DF1\u5207\uFF1B/portal/tree-view.js\uFF0Cinkstone/Arcrun#557\uFF09\u3002
   // \u9019\u88E1\u53EA\u7D44\u7BC0\u9EDE\uFF08\u8CC7\u6599\u6CBF\u7528 kbTree\uFF0FkbNoteTree\uFF0C\u6C92\u6709\u7B2C\u4E8C\u4EFD\uFF09\uFF0C\u4E0D\u81EA\u5DF1\u756B\u6A39\u3002\u5C55\u958B\u7684\u5EAB\u624D\u8B80\u5B83\u7684\u5361\uFF08\u7BC0\u9EDE\u7684 load\uFF09\u3002
-  // \u9019\u662F\u77E5\u8B58\u5EAB\u756B\u300C\u4E00\u5217\u300D\u7684\u552F\u4E00\u4E00\u5957\uFF08#654 \u7B2C\u4E09\u8F2A\uFF09\uFF1A\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u3001\u8CC7\u6599\u593E\u5411\u767B\u8A18\u8655\u4EA4\u7684\u90FD\u53EA\u662F\u8CC7\u6599\uFF08title\uFF0Fcount\uFF0Fhref\uFF0Fbadges\uFF0Fon\u2026\uFF09\uFF0C
+  // \u77E5\u8B58\u5EAB\u6C92\u6709\u81EA\u5DF1\u7684\u300C\u5217\u300D\uFF08#686 \u7B2C\u4E09\u8F2A\uFF09\uFF1A\u7B46\u8A18\u3001\u767C\u4F48\u3001\u898F\u7AE0\u3001\u5404\u5EAB\u3001\u8CC7\u6599\u593E\u4EA4\u7684\u90FD\u53EA\u662F\u8CC7\u6599\uFF08title\uFF0Fcount\uFF0Fhref\uFF0Fbadges\uFF0Fon\uFF0Ficon\u2026\uFF09\uFF0C
   // \u9019\u4E00\u5217\u7531\u77E5\u8B58\u5EAB\u81EA\u5DF1\u756B\uFF1B\u8A3B\u518A\u65B9\u6C92\u6709\u5730\u65B9\u585E\u756B\u9762\uFF08ArcrunTree.createRegistry \u6703\u64CB row\uFF0Fraw\uFF0Fbody\uFF0Fhtml\uFF09\u3002
   function kbBadgeHtml(b) {
     if (!b) return '';
@@ -32272,18 +32285,6 @@ var init_kb = __esm({
     if (b.kind === 'lock') return '<span class="kb-lock">' + esc(b.text) + '</span>';
     if (b.kind === 'pend') return '<span class="kb-pend">' + esc(b.text) + '</span>';
     return '';
-  }
-  function kbTvRowOf(n) {
-    var d = document.createElement('div'); d.className = 'kb-tr' + (n.on ? ' on' : '');
-    var dt = n.data || {};
-    var main = '<span class="nm"' + (n.strong ? ' style="font-weight:600"' : '') + '>' + esc(n.title == null ? n.key : n.title) + '</span>' + kbCount(n.count) + (n.badges || []).map(kbBadgeHtml).join('');
-    if (n.sub) main = '<div class="kb-book" style="margin:0;flex:1;min-width:0"><div class="bt">' + esc(n.title) + '</div><div class="bv">' + esc(n.sub) + '</div></div>';
-    if (n.href) {
-      var at = ''; Object.keys(dt.attrs || {}).forEach(function (k) { if (/^(data-|aria-)[a-z-]+$/.test(k)) at += ' ' + k + '="' + esc(dt.attrs[k]) + '"'; });
-      main = '<a' + (dt.wrap ? ' class="kb-rs"' : '') + at + ' href="' + esc(n.href) + '">' + main + '</a>';
-    }
-    d.innerHTML = main;
-    return d;
   }
   // \u6392\u5E8F\u7528\u7684\u6642\u9593\uFF08\u6700\u8FD1\u4FEE\u6539\uFF09\uFF1A\u8CC7\u6599\u593E\uFF0F\u5EAB\uFF1D\u5E95\u4E0B\u6700\u65B0\u4E00\u5F35\u5361\u7684\u6642\u9593\uFF08#654\uFF09
   function kbTvMt(n) {
@@ -32393,7 +32394,7 @@ var init_kb = __esm({
     }
     return [{ key: 'notes', title: '\u6211\u7684\u7B46\u8A18', sort: { name: '\u6211\u7684\u7B46\u8A18', mtime: kbTvNoteMt(kbNoteTree(K.notes)) }, open: true, expandable: true, href: kbHref(['n']), count: K.notes.length, on: !!(K.sel.notes && !kbNfolder().length), kids: folders(kbNoteTree(K.notes)) }];
   }
-  // inkstone/Arcrun#654\uFF1A\u898F\u7AE0\u4E5F\u662F\u540C\u4E00\u68F5\u6A39\u4E0A\u7684\u7BC0\u9EDE\uFF08\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u6539\u7531\u767C\u4F48\u7684 App \u81EA\u5DF1\u7BA1\uFF0C#644\uFF09\u3002\u5B83\u5011\u53EA\u4EA4\u8CC7\u6599\uFF08\u540D\u5B57\u3001\u6578\u91CF\u3001\u9023\u7D50\u3001\u5FBD\u7AE0\uFF09\uFF0C\u4E00\u5217\u600E\u9EBC\u756B\u7531 kbTvRowOf \u6C7A\u5B9A\u3002
+  // inkstone/Arcrun#654\uFF1A\u898F\u7AE0\u4E5F\u662F\u540C\u4E00\u68F5\u6A39\u4E0A\u7684\u7BC0\u9EDE\uFF08\u300C\u6211\u767C\u4F48\u904E\u7684\u300D\u6539\u7531\u767C\u4F48\u7684 App \u81EA\u5DF1\u7BA1\uFF0C#644\uFF09\u3002\u5B83\u5011\u53EA\u4EA4\u8CC7\u6599\uFF08\u540D\u5B57\u3001\u6578\u91CF\u3001\u9023\u7D50\u3001\u5FBD\u7AE0\uFF09\uFF0C\u4E00\u5217\u600E\u9EBC\u756B\u7531 ArcrunTree \u6C7A\u5B9A\uFF08#686 \u7B2C\u4E09\u8F2A\uFF09\u3002
   function kbRuleGrpData(key) { var h = kbHref(['g', '_grp', key]); return { href: h, data: { href: h } }; }
   function kbRuleGrpOn(key) { return !!(K.sel.rule && K.sel.rule.app === '_grp' && K.sel.rule.sec === key); }
   function kbTvRuleLeaf(key, href, title, on, extra) { return Object.assign({ key: key, title: title, href: href, on: !!on, data: { href: href }, kids: [] }, extra || {}); }
@@ -32608,7 +32609,7 @@ var init_kb = __esm({
       var kbVw = window.innerWidth || 0, kbRzT = 0;
       window.addEventListener('resize', function () { clearTimeout(kbRzT); kbRzT = setTimeout(function () { var w = window.innerWidth || 0; if (($('kb')) && ((kbVw >= 640) !== (w >= 640))) { kbVw = w; kbRender(); } else { kbVw = w; } }, 120); });
     }
-    var common = { order: 'kb', listCol: kbWidthMode === 'full' && K.mode !== 'river' && (window.innerWidth || 0) >= 640, rowOf: kbTvRowOf, zoomFollow: true, twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
+    var common = { order: 'kb', listCol: kbWidthMode === 'full' && K.mode !== 'river' && (window.innerWidth || 0) >= 640, twisty: true, kidsCls: 'kb-kids', isOpen: kbTvIsOpen, onToggle: kbTvToggle, onSelect: kbTvSelect,
       spin: function () { var d = document.createElement('div'); d.className = 'kb-empty'; d.textContent = '\u8F09\u5165\u4E2D\u2026'; return d; },
       err: function (e, retry) { var d = document.createElement('div'); d.className = 'kb-empty err'; d.textContent = '\u6C92\u8B80\u5230\uFF1A' + ((e && e.message) || e) + ' '; var b = document.createElement('button'); b.type = 'button'; b.className = 'btn3'; b.textContent = '\u518D\u8A66\u4E00\u6B21'; b.onclick = retry; d.appendChild(b); return d; } };
     var lb = $('kb-tv-libs');
@@ -33204,7 +33205,7 @@ var init_kb = __esm({
   }
   function kbRuleMd(ms) { var d = new Date(new Date(ms).getTime() + 8 * 3600e3); return (d.getUTCMonth() + 1) + '/' + d.getUTCDate(); }
   function kbRuleWho(s) { s = String(s || ''); var at = s.indexOf('@'); return at > 0 ? s.slice(0, at) : s; }
-  // \u5DE6\u6B04\u300C\u898F\u7AE0\u300D\u5340\uFF1A\u898F\u7AE0 App \u8A3B\u518A\u7684\u5206\u7BC0\uFF08leo 2026-11-26\uFF0F28\uFF09\u3002\u8DDF\u5EAB\u4E00\u6A23\u7684\u6A39\uFF08\u540C\u4E00\u7D44 .kb-tr\uFF0F.tg\uFF0F.kb-kids \u8207\u5C55\u958B\u6536\u5408\uFF09\uFF0C\u5340\u3001\u6BCF\u4E00\u672C\u3001\u6BCF\u4E00\u7AE0\u90FD\u80FD\u647A\u758A\uFF08#500\uFF09\u3002
+  // \u5DE6\u6B04\u300C\u898F\u7AE0\u300D\u5340\uFF1A\u898F\u7AE0 App \u8A3B\u518A\u7684\u5206\u7BC0\uFF08leo 2026-11-26\uFF0F28\uFF09\u3002\u8DDF\u5EAB\u4E00\u6A23\u7684\u6A39\uFF08\u540C\u4E00\u7D44 .tv-r\uFF0F.tg\uFF0F.kb-kids \u8207\u5C55\u958B\u6536\u5408\uFF09\uFF0C\u5340\u3001\u6BCF\u4E00\u672C\u3001\u6BCF\u4E00\u7AE0\u90FD\u80FD\u647A\u758A\uFF08#500\uFF09\u3002
   // \u5C55\u958B\u72C0\u614B\u653E K.open\uFF0C\u9375\u662F rules\uFF0Frules/<\u898F\u7AE0 id>\uFF0Frules/<\u898F\u7AE0 id>/<\u7AE0>\uFF1B\u6C92\u6309\u904E\uFF1D\u5C55\u958B\u3002
   // \u9019\u88E1\u53EA\u8B80\uFF1A\u65B0\u589E\u3001\u79FB\u9664\u3001\u6392\u5E8F\u3001\u91CD\u65B0\u8B80\u53D6\u90FD\u5728\u300C\u898F\u7AE0\u300DApp \u88E1\u505A\uFF08\u9996\u9801\u7684\u5716\u793A\uFF09\uFF0C\u5340\u6A19\u984C\u65C1\u4E0D\u518D\u6709\u300C\uFF0B\u300D\uFF08#501\uFF09\u3002
   // inkstone/Arcrun#501\uFF1A\u58D3\u5E73\u5F8C\u7684\u90A3\u4E00\u672C\uFF08\u6BCF\u689D\u6A19\u5C64\u7D1A\uFF09\uFF0B\u300C\u5230\u898F\u7AE0 App \u7BA1\u7406 \u203A\u300D\u3002
@@ -45004,6 +45005,7 @@ var init_portal = __esm({
         const root = String(body2.root ?? "").trim();
         const mode = String(body2.mode ?? "").trim();
         const reason = String(body2.reason ?? "").trim();
+        await markDaemonLibraryActive(c.env, library);
         const seeded = await ensurePortalTemplates(c.env);
         if (seeded.errors.length > 0) {
           return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
@@ -45065,7 +45067,6 @@ var init_portal = __esm({
         if (stored.ledger && stored.ledger.no_progress_rounds === 2 && !stored.ledger.report?.ticket) {
           await notifyLedgerStuck(c.env, stored);
         }
-        await markDaemonLibraryActive(c.env, library);
         if (stored.ledger && ledgerNotice(stored.ledger, { receivedAt: stored.received_at }).kind === "user_action") {
           try {
             c.executionCtx.waitUntil(runPushRound(c.env, { throttleSec: 60 }).then(() => void 0, (e) => console.warn(`[web-push] ${e instanceof Error ? e.message : String(e)}`)));
@@ -45515,10 +45516,12 @@ ${srcText}`;
         if (!auth.ok) return auth.res;
         const libs = await listRecordsByTemplate(c.env, LIBRARY_TEMPLATE);
         let daemonActive = null;
+        let daemonReadFailed = false;
         try {
           const raw2 = await c.env.WEBHOOKS.get(daemonActiveKey(c.env), "text");
           if (raw2) daemonActive = new Set(JSON.parse(raw2).map((n) => String(n).trim()));
         } catch {
+          daemonReadFailed = true;
         }
         const out = libs.map((rec) => {
           const lib = toPublicLibrary(rec);
@@ -45529,12 +45532,12 @@ ${srcText}`;
         if (c.req.query("lite") === "1") {
           if (daemonActive) {
             for (const n of daemonActive) {
-              if (!n || n === "general" || known.has(n)) continue;
+              if (!n || known.has(n)) continue;
               known.add(n);
               out.push({ record_id: "", name: n, display_name: n, description: "", status: "active", graph_source: false, auto: true, daemon_watching: true });
             }
           }
-          return c.json({ success: true, libraries: out, count: out.length, lite: true });
+          return c.json({ success: true, libraries: out, count: out.length, lite: true, ...daemonReadFailed ? { daemon_state_unknown: true } : {} });
         }
         try {
           const tenant2 = knowledgeOwner(c.env);
@@ -61896,39 +61899,86 @@ portalOauthRouter.post(
     });
   })
 );
-async function completeConnect(env, origin2, code, stateRaw) {
-  const st = await ephemeralGet(env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: stateRaw });
-  if (!st) return { ok: false, status: 400, error: "\u9023\u7DDA\u5DF2\u904E\u671F\u6216\u91CD\u8907\u4F7F\u7528\uFF0C\u8ACB\u91CD\u65B0\u6309\u9023\u7DDA" };
-  const uiOrigin = st.ui_origin || origin2;
-  if (!canWriteSecrets(env)) return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
-  const owner = credentialOwner(env);
-  const name = st.name;
-  const secretName = clientSecretName(name);
-  const got = await resolveSecretsFromNewHome(env, owner, [secretName]);
-  const clientSecret = got[secretName];
-  if (!clientSecret) {
-    return { ok: false, status: 503, error: "\u7528\u6236\u7AEF\u5BC6\u9470\u9084\u6C92\u751F\u6548\uFF0C\u8ACB\u7B49\u5E7E\u79D2\u518D\u6309\u4E00\u6B21", code: "secret_propagating", uiOrigin };
+function connectionKeyNames(name) {
+  return [clientIdName(name), clientSecretName(name), refreshTokenName(name)];
+}
+async function recordConnectFailure(env, name, message3) {
+  try {
+    await recordCredentialTest(env, credentialOwner(env), connectionKeyNames(name), { status: "failed", message: message3 }, "manual");
+  } catch {
   }
-  await ephemeralGet(env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: stateRaw, consume: true });
-  const ex = await exchangeAuthorizationCode({
+}
+var MSG_NEED_GRANT = "\u6388\u6B0A\u78BC\u5DF2\u6536\u5230\uFF0C\u4F46\u9084\u6C92\u5BEB\u9032\u91D1\u9470\uFF1A\u9019\u53F0\u6C92\u6709\u5E38\u99D0\u5BEB\u5165\u6191\u8B49\uFF0C\u8981\u5728 Portal \u6388\u6B0A Cloudflare \u5F8C\u624D\u80FD\u5B8C\u6210\u3002\u56DE Portal \u6309\u300C\u88DC\u8A2D\u5B9A\u300D\uFF1B\u6388\u6B0A\u78BC\u7D04\u5341\u5206\u9418\u5167\u6709\u6548";
+var MSG_SECRET_WAIT = "\u6388\u6B0A\u78BC\u5DF2\u6536\u5230\uFF0C\u4F46\u7528\u6236\u7AEF\u5BC6\u9470\u9084\u6C92\u751F\u6548\uFF08\u525B\u5B58\u7684\u5BC6\u9470\u8981\u7B49 Cloudflare \u92EA\u958B\uFF09\u3002\u6388\u6B0A\u78BC\u5148\u4FDD\u7559\uFF0CPortal \u6703\u81EA\u52D5\u91CD\u8A66\uFF1B\u7D04\u5341\u5206\u9418\u5167\u6709\u6548";
+async function defaultGetState(env, raw2, consume = false) {
+  return ephemeralGet(env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: raw2, ...consume ? { consume: true } : {} });
+}
+async function defaultReadSecret(env, owner, name) {
+  return (await resolveSecretsFromNewHome(env, owner, [name]))[name];
+}
+async function completeConnect(env, origin2, code, stateRaw, deps = {}) {
+  const getState = deps.getState ?? defaultGetState;
+  const readSecret = deps.readSecret ?? defaultReadSecret;
+  const exchange = deps.exchange ?? exchangeAuthorizationCode;
+  const write = deps.write ?? writeCredential;
+  const recordTest = deps.recordTest ?? recordCredentialTest;
+  const verifyFn = deps.verify ?? verifyWithRecipe;
+  const putRecipe = deps.putRecipe ?? env_putRecipe;
+  const fail2 = deps.recordFailure ?? recordConnectFailure;
+  const st = await getState(env, stateRaw);
+  if (!st) return { ok: false, status: 400, error: "\u9023\u7DDA\u5DF2\u904E\u671F\u6216\u91CD\u8907\u4F7F\u7528\uFF08\u6388\u6B0A\u78BC\u7D04\u5341\u5206\u9418\u5167\u6709\u6548\uFF09\uFF0C\u8ACB\u91CD\u65B0\u6309\u300C\u91CD\u65B0\u9023\u7DDA\u300D" };
+  const uiOrigin = st.ui_origin || origin2;
+  const name = st.name;
+  if (!canWriteSecrets(env)) {
+    await fail2(env, name, MSG_NEED_GRANT);
+    return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
+  }
+  const owner = credentialOwner(env);
+  const secretName = clientSecretName(name);
+  let clientSecret = await readSecret(env, owner, secretName);
+  const sleep4 = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  for (let i = 0; !clientSecret && i < (deps.secretRetries ?? 2); i++) {
+    await sleep4(deps.secretRetryMs ?? 1500);
+    clientSecret = await readSecret(env, owner, secretName);
+  }
+  if (!clientSecret) {
+    await fail2(env, name, MSG_SECRET_WAIT);
+    return { ok: false, status: 503, error: "\u7528\u6236\u7AEF\u5BC6\u9470\u9084\u6C92\u751F\u6548\uFF0C\u6388\u6B0A\u78BC\u5DF2\u4FDD\u7559\uFF0C\u7A0D\u5F8C\u81EA\u52D5\u91CD\u8A66", code: "secret_propagating", uiOrigin };
+  }
+  await getState(env, stateRaw, true);
+  const ex = await exchange({
     tokenUrl: st.token_url,
     code,
     clientId: st.client_id,
     clientSecret,
     redirectUri: callbackUrl(origin2)
   });
-  if (!ex.ok) return { ok: false, status: 400, error: ex.message, code: ex.code, uiOrigin };
-  try {
-    await writeCredential(env, owner, refreshTokenName(name), ex.refreshToken, st.cred_service || OAUTH_DEFAULT_CRED_SERVICE, void 0);
-  } catch (e) {
-    if (isSecretsNotReady(e)) return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
-    return { ok: false, status: 502, error: `\u6388\u6B0A\u5DF2\u53D6\u5F97\u4F46\u5B58\u4E0D\u9032\u91D1\u9470\uFF1A${e instanceof Error ? e.message : String(e)}`, uiOrigin };
+  if (!ex.ok) {
+    const msg2 = ex.code === "invalid_grant" ? "\u6388\u6B0A\u78BC\u5DF2\u904E\u671F\u6216\u5DF2\u7528\u904E\uFF08\u53EA\u80FD\u7528\u4E00\u6B21\u3001\u7D04\u5341\u5206\u9418\u5167\u6709\u6548\uFF09\uFF0C\u8ACB\u6309\u300C\u91CD\u65B0\u9023\u7DDA\u300D\u518D\u8D70\u4E00\u6B21\u540C\u610F\u9801" : `\u63DB token \u5931\u6557\uFF1A${ex.message}`;
+    await fail2(env, name, msg2);
+    return { ok: false, status: 400, error: msg2, code: ex.code, uiOrigin };
   }
   try {
-    await writeCredential(env, owner, clientIdName(name), st.client_id, st.cred_service || OAUTH_DEFAULT_CRED_SERVICE, void 0);
+    await write(env, owner, refreshTokenName(name), ex.refreshToken, st.cred_service || OAUTH_DEFAULT_CRED_SERVICE, void 0);
   } catch (e) {
-    if (isSecretsNotReady(e)) return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
-    return { ok: false, status: 502, error: `\u6388\u6B0A\u5DF2\u53D6\u5F97\u4F46 client id \u5B58\u4E0D\u9032\u91D1\u9470\uFF1A${e instanceof Error ? e.message : String(e)}`, uiOrigin };
+    if (isSecretsNotReady(e)) {
+      await fail2(env, name, "\u6388\u6B0A\u5DF2\u53D6\u5F97\uFF0C\u4F46\u5BEB\u91D1\u9470\u9700\u8981 Cloudflare \u6388\u6B0A\uFF1B\u8ACB\u91CD\u65B0\u6309\u300C\u91CD\u65B0\u9023\u7DDA\u300D");
+      return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
+    }
+    const m = `\u6388\u6B0A\u5DF2\u53D6\u5F97\u4F46\u5B58\u4E0D\u9032\u91D1\u9470\uFF1A${e instanceof Error ? e.message : String(e)}`;
+    await fail2(env, name, m);
+    return { ok: false, status: 502, error: m, uiOrigin };
+  }
+  try {
+    await write(env, owner, clientIdName(name), st.client_id, st.cred_service || OAUTH_DEFAULT_CRED_SERVICE, void 0);
+  } catch (e) {
+    if (isSecretsNotReady(e)) {
+      await fail2(env, name, "\u6388\u6B0A\u5DF2\u53D6\u5F97\uFF0C\u4F46\u5BEB client id \u9700\u8981 Cloudflare \u6388\u6B0A\uFF1B\u8ACB\u91CD\u65B0\u6309\u300C\u91CD\u65B0\u9023\u7DDA\u300D");
+      return { ok: false, status: 502, ...NEED_GRANT, uiOrigin };
+    }
+    const m = `\u6388\u6B0A\u5DF2\u53D6\u5F97\u4F46 client id \u5B58\u4E0D\u9032\u91D1\u9470\uFF1A${e instanceof Error ? e.message : String(e)}`;
+    await fail2(env, name, m);
+    return { ok: false, status: 502, error: m, uiOrigin };
   }
   const scopes = (st.scopes || "").split(" ").filter(Boolean);
   const recipe = buildOauthRecipe({
@@ -61945,35 +61995,44 @@ async function completeConnect(env, origin2, code, stateRaw) {
   if (authorizeUrl) recipe.oauth2.authorize_endpoint = authorizeUrl;
   const authorizeParams = prev?.oauth2?.authorize_params;
   if (authorizeParams) recipe.oauth2.authorize_params = authorizeParams;
-  await env_putRecipe(env, name, recipe);
-  const verify = ex.accessToken ? await verifyWithRecipe(recipe, { "runtime.access_token": ex.accessToken }) : { status: "skipped", message: st.verify_url ? "\u5B58\u597D\u4E86\uFF0C\u4F46\u5C0D\u65B9\u63DB\u78BC\u6642\u6C92\u7D66 access token\uFF0C\u6C92\u8A66" : NO_VERIFY_MESSAGE };
+  await putRecipe(env, name, recipe);
+  const verify = ex.accessToken ? await verifyFn(recipe, { "runtime.access_token": ex.accessToken }) : { status: "skipped", message: st.verify_url ? "\u5B58\u597D\u4E86\uFF0C\u4F46\u5C0D\u65B9\u63DB\u78BC\u6642\u6C92\u7D66 access token\uFF0C\u6C92\u8A66" : NO_VERIFY_MESSAGE };
   if (verify.status === "ok" || verify.status === "failed") {
     try {
-      await recordCredentialTest(env, owner, [clientIdName(name), secretName, refreshTokenName(name)], { status: verify.status, message: verify.message }, "manual");
+      await recordTest(env, owner, connectionKeyNames(name), { status: verify.status, message: verify.message }, "manual");
     } catch {
     }
   }
   return { ok: true, name, scopes, uiOrigin, verify };
 }
-portalOauthRouter.get("/portal/oauth/callback", async (c) => {
-  const code = c.req.query("code") ?? "";
-  const state2 = c.req.query("state") ?? "";
-  const error = c.req.query("error") ?? "";
-  const origin2 = selfOrigin(c);
-  const st = state2 ? await ephemeralGet(c.env, { template: OAUTH_STATE_TEMPLATE, hashField: "state_hash", rawKey: state2 }) : null;
+async function oauthCallbackRedirect(env, origin2, q, deps = {}) {
+  const { code, state: state2, error } = q;
+  const complete = deps.complete ?? ((e, o, c, s) => completeConnect(e, o, c, s, deps));
+  const getState = deps.getState ?? defaultGetState;
+  const recordFailure = deps.recordFailure ?? recordConnectFailure;
+  const st = state2 ? await getState(env, state2) : null;
   const ui = st?.ui_origin || origin2;
   if (error || !code || !state2 || !st) {
     const msg2 = error === "access_denied" ? "\u4F60\u53D6\u6D88\u4E86\u6388\u6B0A" : error || "\u9023\u7DDA\u5DF2\u904E\u671F\uFF0C\u8ACB\u91CD\u65B0\u6309\u9023\u7DDA";
-    return c.redirect(portalReturnUrl(ui, { oauth: "error", oauth_msg: msg2 }), 302);
+    if (st?.name) await recordFailure(env, st.name, `\u6388\u6B0A\u6C92\u6709\u5B8C\u6210\uFF1A${msg2}`);
+    return portalReturnUrl(ui, { oauth: "error", oauth_msg: msg2 });
   }
-  if (canWriteSecrets(c.env)) {
-    const r = await completeConnect(c.env, origin2, code, state2);
-    return c.redirect(
-      r.ok ? portalReturnUrl(r.uiOrigin, { oauth: "ok", oauth_name: r.name, oauth_verify: r.verify.status, oauth_vmsg: r.verify.message }) : portalReturnUrl(r.uiOrigin ?? ui, { oauth: "error", oauth_msg: r.error }),
-      302
-    );
+  if (canWriteSecrets(env)) {
+    const r = await complete(env, origin2, code, state2);
+    if (r.ok) return portalReturnUrl(r.uiOrigin, { oauth: "ok", oauth_name: r.name, oauth_verify: r.verify.status, oauth_vmsg: r.verify.message });
+    if (r.code === "secret_propagating") return portalReturnUrl(r.uiOrigin ?? ui, { oauth: "pending", oauth_code: code, oauth_state: state2, oauth_wait: "secret" });
+    return portalReturnUrl(r.uiOrigin ?? ui, { oauth: "error", oauth_msg: r.error });
   }
-  return c.redirect(portalReturnUrl(ui, { oauth: "pending", oauth_code: code, oauth_state: state2 }), 302);
+  await recordFailure(env, st.name, MSG_NEED_GRANT);
+  return portalReturnUrl(ui, { oauth: "pending", oauth_code: code, oauth_state: state2 });
+}
+portalOauthRouter.get("/portal/oauth/callback", async (c) => {
+  const url = await oauthCallbackRedirect(c.env, selfOrigin(c), {
+    code: c.req.query("code") ?? "",
+    state: c.req.query("state") ?? "",
+    error: c.req.query("error") ?? ""
+  });
+  return c.redirect(url, 302);
 });
 portalOauthRouter.post(
   "/portal/admin/oauth/complete",

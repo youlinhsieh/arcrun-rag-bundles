@@ -66,7 +66,34 @@ function isKnownScan(sql) {
 function listScanShapes() {
   return [...scanShapes.values()].sort((a, b) => b.max_rows_read - a.max_rows_read);
 }
-function noteSource(f) {
+function bump(s, f) {
+  s.requests++;
+  s.rows_read += f.rowsRead;
+  s.rows_written += f.rowsWritten;
+  s.statements += f.statements;
+  s.d1_ms += f.d1Ms;
+  s.gate_wait_ms += f.gateWaitMs;
+  s.gate_wait_max_ms = Math.max(s.gate_wait_max_ms, f.gateWaitMs);
+  s.gate_queued += f.gateQueued;
+  if (f.status === 503) {
+    s.status_503++;
+    s.last_503_reason = f.busyReason ?? "unknown";
+  }
+  if (f.status === 429) s.status_429++;
+}
+function noteSource(f, now = Date.now()) {
+  {
+    const day = new Date(now).toISOString().slice(0, 10);
+    let pk = `${day}${f.caller}${f.op}`;
+    if (!pending.has(pk) && pending.size >= PENDING_MAX) pk = `${day}(other)(other)`;
+    let p = pending.get(pk);
+    if (!p) {
+      const [, c, o] = pk.split("");
+      p = { day, caller: c, op: o, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, last_503_reason: null, since: new Date(now).toISOString() };
+      pending.set(pk, p);
+    }
+    bump(p, f);
+  }
   const key = `${f.caller}${f.op}`;
   let s = sources.get(key);
   if (!s) {
@@ -97,19 +124,45 @@ function noteSource(f) {
     };
     sources.set(key, s);
   }
-  s.requests++;
-  s.rows_read += f.rowsRead;
-  s.rows_written += f.rowsWritten;
-  s.statements += f.statements;
-  s.d1_ms += f.d1Ms;
-  s.gate_wait_ms += f.gateWaitMs;
-  s.gate_wait_max_ms = Math.max(s.gate_wait_max_ms, f.gateWaitMs);
-  s.gate_queued += f.gateQueued;
-  if (f.status === 503) {
-    s.status_503++;
-    s.last_503_reason = f.busyReason ?? "unknown";
+  bump(s, f);
+}
+function pendingStats() {
+  let requests = 0;
+  let oldestDay = null;
+  for (const p of pending.values()) {
+    requests += p.requests;
+    if (!oldestDay || p.day < oldestDay) oldestDay = p.day;
   }
-  if (f.status === 429) s.status_429++;
+  return { entries: pending.size, requests, oldestDay };
+}
+function takePending() {
+  const out = [...pending.values()];
+  pending.clear();
+  return out;
+}
+function peekPending() {
+  return [...pending.values()];
+}
+function restorePending(items) {
+  for (const it of items) {
+    const key = `${it.day}${it.caller}${it.op}`;
+    const p = pending.get(key);
+    if (!p) {
+      pending.set(key, { ...it });
+      continue;
+    }
+    p.requests += it.requests;
+    p.rows_read += it.rows_read;
+    p.rows_written += it.rows_written;
+    p.statements += it.statements;
+    p.d1_ms += it.d1_ms;
+    p.gate_wait_ms += it.gate_wait_ms;
+    p.gate_wait_max_ms = Math.max(p.gate_wait_max_ms, it.gate_wait_max_ms);
+    p.gate_queued += it.gate_queued;
+    p.status_503 += it.status_503;
+    p.status_429 += it.status_429;
+    p.last_503_reason = p.last_503_reason ?? it.last_503_reason;
+  }
 }
 function listSources(sort = "requests", limit = 50) {
   return [...sources.values()].sort((a, b) => b[sort] - a[sort]).slice(0, limit);
@@ -132,7 +185,7 @@ function listCallers(sort = "requests", limit = 50) {
   }
   return [...m.values()].sort((a, b) => b[sort] - a[sort]).slice(0, limit);
 }
-var SCAN_MIN_ROWS, SCAN_RATIO, SCAN_SHAPE_MAX, SOURCE_MAX, scanShapes, sources, sinceIso;
+var SCAN_MIN_ROWS, SCAN_RATIO, SCAN_SHAPE_MAX, SOURCE_MAX, scanShapes, sources, pending, sinceIso, PENDING_MAX;
 var init_front_stats = __esm({
   "kbdb/src/storage/front-stats.ts"() {
     "use strict";
@@ -142,7 +195,9 @@ var init_front_stats = __esm({
     SOURCE_MAX = 300;
     scanShapes = /* @__PURE__ */ new Map();
     sources = /* @__PURE__ */ new Map();
+    pending = /* @__PURE__ */ new Map();
     sinceIso = (/* @__PURE__ */ new Date()).toISOString();
+    PENDING_MAX = 600;
   }
 });
 
@@ -503,7 +558,7 @@ function relationsToPairs(raw2) {
 function sortPairs(pairs) {
   pairs.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 }
-function bump(pairs, key, delta, capacity) {
+function bump2(pairs, key, delta, capacity) {
   const i = pairs.findIndex((p) => p[0] === key);
   if (i >= 0) {
     pairs[i][1] += delta;
@@ -828,7 +883,7 @@ async function applyTripletContribution(db, owner, c, sign) {
   if (names.length) {
     const r = await compareAndSetCell(db, cellId(mapId, "top_entities"), (raw2) => {
       const pairs = entitiesToPairs(raw2);
-      for (const n2 of names) bump(pairs, n2, sign, ENTITY_SKETCH_SIZE);
+      for (const n2 of names) bump2(pairs, n2, sign, ENTITY_SKETCH_SIZE);
       sortPairs(pairs);
       return JSON.stringify(pairs.map(([name, degree]) => ({ name, degree })));
     });
@@ -838,7 +893,7 @@ async function applyTripletContribution(db, owner, c, sign) {
     const predicate = c.predicate;
     await compareAndSetCell(db, cellId(mapId, "relation_profile"), (raw2) => {
       const pairs = relationsToPairs(raw2);
-      bump(pairs, predicate, sign, PREDICATE_SKETCH_SIZE);
+      bump2(pairs, predicate, sign, PREDICATE_SKETCH_SIZE);
       sortPairs(pairs);
       return JSON.stringify(pairs.map(([p, count]) => ({ predicate: p, count })));
     });
@@ -886,14 +941,14 @@ async function noteEntriesChanged(db, changes) {
     if (bl !== null) add2(bo, bl, -1);
     if (al !== null) add2(ao, al, 1);
   }
-  const pending = [...deltas.values()].filter((d) => d.delta !== 0);
+  const pending2 = [...deltas.values()].filter((d) => d.delta !== 0);
   const cardChanges = changes.filter((ch) => cardPageChanged(ch.before, ch.after));
-  if (!pending.length && !cardChanges.length) return;
+  if (!pending2.length && !cardChanges.length) return;
   const writeSeq = nextWriteSeq();
-  if (pending.length) {
+  if (pending2.length) {
     try {
       const byOwner = /* @__PURE__ */ new Map();
-      for (const d of pending) {
+      for (const d of pending2) {
         const k = ownerKey(d.owner);
         const g = byOwner.get(k) ?? { owner: d.owner, items: [] };
         g.items.push(d);
@@ -3859,6 +3914,9 @@ var init_gate = __esm({
       queued = 0;
       maxQueuedMs = 0;
       timedOut = 0;
+      /** 量測用：D1 回過載、閘因此暫時縮小名額的次數（#670 第四輪）。 */
+      penalized = 0;
+      penaltyUntil = 0;
       constructor(o = {}) {
         this.maxActive = Math.max(1, o.maxActive ?? GATE_MAX_ACTIVE);
         this.maxBackground = Math.max(1, Math.min(this.maxActive, o.maxBackground ?? GATE_MAX_BACKGROUND));
@@ -3870,8 +3928,19 @@ var init_gate = __esm({
       get waiting() {
         return this.interactiveQ.length + this.backgroundQ.length;
       }
+      /**
+       * D1 剛回過載：這個 isolate 暫時把同時送進 D1 的名額減半（至少 1）持續 ms 毫秒，讓 D1 喘氣，
+       * 多出來的讀留在閘內排隊而不是一起衝進去再被擋（#670 第四輪；跟排隊閘共用同一套機制，不另長佇列）。
+       */
+      penalize(ms) {
+        this.penalized++;
+        this.penaltyUntil = Math.max(this.penaltyUntil, Date.now() + ms);
+      }
+      get effectiveMax() {
+        return Date.now() < this.penaltyUntil ? Math.max(1, Math.floor(this.maxActive / 2)) : this.maxActive;
+      }
       canRun(p) {
-        if (this.active >= this.maxActive) return false;
+        if (this.active >= this.effectiveMax) return false;
         return p === "interactive" || this.activeBackground < this.maxBackground;
       }
       start(p) {
@@ -4005,8 +4074,11 @@ async function withReadRetry(fn, o) {
   const attempts = Math.max(1, o.attempts ?? D1_READ_ATTEMPTS);
   const backoff = o.backoffMs ?? D1_RETRY_BACKOFF_MS;
   const sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const budget = o.budgetMs;
+  const started = Date.now();
   let last;
-  for (let i = 0; i < attempts; i++) {
+  const cap = budget !== void 0 ? Math.max(attempts, D1_FRONT_READ_MAX_ATTEMPTS) : attempts;
+  for (let i = 0; i < cap; i++) {
     let timer;
     try {
       const timeout = new Promise((_, rej) => {
@@ -4016,8 +4088,16 @@ async function withReadRetry(fn, o) {
     } catch (e) {
       last = e;
       if (e instanceof GateTimeoutError) throw e;
-      if (!isTransientD1Error(e) || i === attempts - 1) throw e;
-      await sleep(backoff * (i + 1) + Math.floor(Math.random() * backoff));
+      if (!isTransientD1Error(e)) throw e;
+      o.onTransient?.(e);
+      if (i === cap - 1) throw e;
+      if (budget === void 0) {
+        await sleep(backoff * (i + 1) + Math.floor(Math.random() * backoff));
+      } else {
+        const wait = Math.min(2e3, backoff * 2 ** i) + Math.floor(Math.random() * backoff);
+        if (Date.now() - started + wait >= budget) throw e;
+        await sleep(wait);
+      }
     } finally {
       if (timer !== void 0) clearTimeout(timer);
     }
@@ -4040,7 +4120,7 @@ function d1Port(d1, retry = {}, front) {
     } : void 0;
     return () => front.gate.run(priority, fn, onWait, front.maxWaitMs);
   };
-  const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, ...retry } : retry;
+  const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, budgetMs: D1_FRONT_READ_BUDGET_MS, onTransient: () => front.gate.penalize(D1_OVERLOAD_PENALTY_MS), ...retry } : retry;
   const noteWrite = () => {
     if (front) front.reads.invalidate();
   };
@@ -4124,7 +4204,7 @@ function execLogDbOf(env) {
   }
   return p;
 }
-var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, D1_FRONT_READ_ATTEMPTS, cache;
+var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, D1_FRONT_READ_ATTEMPTS, D1_FRONT_READ_BUDGET_MS, D1_FRONT_READ_MAX_ATTEMPTS, D1_OVERLOAD_PENALTY_MS, cache;
 var init_d1 = __esm({
   "kbdb/src/storage/d1.ts"() {
     "use strict";
@@ -4138,6 +4218,9 @@ var init_d1 = __esm({
     D1_RETRY_BACKOFF_MS = 150;
     READ_SQL = /^\s*select\b/i;
     D1_FRONT_READ_ATTEMPTS = 4;
+    D1_FRONT_READ_BUDGET_MS = 12e3;
+    D1_FRONT_READ_MAX_ATTEMPTS = 10;
+    D1_OVERLOAD_PENALTY_MS = 3e3;
     cache = /* @__PURE__ */ new WeakMap();
   }
 });
@@ -8647,18 +8730,18 @@ async function listPendingNotifyBrakes(db, now = Date.now()) {
   if (!newest) return [];
   if (notifyClean && notifyClean.newestId === newest && now - notifyClean.at < NOTIFY_CLEAN_TTL_MS) return [];
   const since = new Date(now - NOTIFY_WINDOW_MS).toISOString();
-  const pending = [];
-  for (let offset = 0; pending.length < 100; offset += BRAKE_PAGE) {
+  const pending2 = [];
+  for (let offset = 0; pending2.length < 100; offset += BRAKE_PAGE) {
     const ids = await memberRecordIds(db, tpl.id, void 0, BRAKE_PAGE, offset);
     if (ids.length === 0) break;
     const page = (await hydrateRecordValues(db, tpl.id, ids)).map((r) => toBrake(r, now));
     const fresh = page.filter((b) => b.tripped_at >= since);
     const pendingHere = fresh.filter((b) => !b.notified_at);
-    pending.push(...pendingHere);
+    pending2.push(...pendingHere);
     if (ids.length < BRAKE_PAGE || pendingHere.length === 0 || fresh.length < page.length) break;
   }
-  notifyClean = pending.length === 0 ? { newestId: newest, at: now } : null;
-  return pending;
+  notifyClean = pending2.length === 0 ? { newestId: newest, at: now } : null;
+  return pending2;
 }
 async function findActiveBrake(db, op, caller) {
   const now = Date.now();
@@ -8970,7 +9053,7 @@ async function migrateLegacyCredentialsForOwner(db, ownerId) {
   if (!ownerId) return 0;
   if (!await legacyCredentialsTableExists(db)) return 0;
   const tplId = await ensureKindTemplate(db, "credential");
-  const pending = await db.all(
+  const pending2 = await db.all(
     `SELECT c.name, c.service, c.sensitivity, c.secret_ref, c.last_used_at, c.created_at
        FROM credentials c
       WHERE c.api_key = ?1
@@ -8982,7 +9065,7 @@ async function migrateLegacyCredentialsForOwner(db, ownerId) {
     [ownerId, tplId]
   );
   let moved = 0;
-  for (const c of pending.results ?? []) {
+  for (const c of pending2.results ?? []) {
     const created = await createEntry(db, {
       template: "credential",
       owner_id: ownerId,
@@ -10929,7 +11012,7 @@ entryRoutes.get("/search", async (c) => {
       if (e instanceof EmbedQueryFailedError) {
         const entries3 = await searchEntries(dbOf(c.env), q, owner_id, template, void 0, library, source, include_deprecated);
         if (isAiDailyQuotaError(e.message)) {
-          const pending = await countPendingEmbeddings(c.env, owner_id);
+          const pending2 = await countPendingEmbeddings(c.env, owner_id);
           return c.json({
             success: true,
             entries: entries3,
@@ -10939,9 +11022,9 @@ entryRoutes.get("/search", async (c) => {
             degraded_reason: "embed_query_failed",
             degraded_cause: "ai_daily_quota",
             known_phenomenon: true,
-            embed_pending: pending,
+            embed_pending: pending2,
             capability_hint: "\u8A9E\u610F\u641C\u5C0B\u4ECA\u5929\u7684 AI \u984D\u5EA6\u7528\u5B8C\u4E86\uFF0C\u5148\u7528\u95DC\u9375\u5B57\u5E6B\u4F60\u627E\u4E86\u4E0B\u9762\u7684\u7D50\u679C\u3002\u9019\u662F\u6211\u5011\u7CFB\u7D71\u7684\u554F\u984C\uFF08\u6BCF\u65E5\u984D\u5EA6\u9650\u5236\uFF09\uFF0C\u4E0D\u662F\u58DE\u6389\uFF0C\u4E5F\u4E0D\u662F\u4F60\u7684\u64CD\u4F5C\u554F\u984C\uFF1A\u984D\u5EA6\u6BCF\u5929\u53F0\u5317\u6642\u9593\u65E9\u4E0A 8 \u9EDE\u91CD\u7F6E\uFF0C\u91CD\u7F6E\u5F8C\u8A9E\u610F\u641C\u5C0B\u6703\u81EA\u5DF1\u6062\u5FA9\uFF0C\u4F60\u4E0D\u9700\u8981\u505A\u4EFB\u4F55\u4E8B\u3002",
-            admin_hint: `${e.message}\u3002\u9019\u662F\u5DF2\u77E5\u73FE\u8C61\uFF08Workers AI \u6BCF\u65E5\u514D\u8CBB\u984D\u5EA6\uFF1B\u67E5\u8A62\u5411\u91CF\u5316\u8207\u80CC\u666F\u88DC\u5D4C\u5171\u7528\u540C\u4E00\u4EFD\uFF09\uFF0C\u4E0D\u662F\u6545\u969C\uFF1A\u4E0D\u8981\u53BB\u4FEE\u3001\u4E5F\u4E0D\u5FC5\u5347\u7D1A\u4ED8\u8CBB\u65B9\u6848\u3002\u984D\u5EA6\u65BC UTC \u5348\u591C\uFF08\u53F0\u5317 08:00\uFF09\u91CD\u7F6E\u3002\u5F85\u88DC\u5411\u91CF ${pending === null ? "\uFF08\u9019\u6B21\u6C92\u6578\u5230\uFF09" : `${pending} \u7B46`}\u3002\u8CC7\u6599\u8207\u7D22\u5F15\u7686\u672A\u53D7\u5F71\u97FF\uFF0C\u672C\u6B21\u5DF2\u964D\u7D1A\u95DC\u9375\u5B57\u641C\u5C0B\u3002`
+            admin_hint: `${e.message}\u3002\u9019\u662F\u5DF2\u77E5\u73FE\u8C61\uFF08Workers AI \u6BCF\u65E5\u514D\u8CBB\u984D\u5EA6\uFF1B\u67E5\u8A62\u5411\u91CF\u5316\u8207\u80CC\u666F\u88DC\u5D4C\u5171\u7528\u540C\u4E00\u4EFD\uFF09\uFF0C\u4E0D\u662F\u6545\u969C\uFF1A\u4E0D\u8981\u53BB\u4FEE\u3001\u4E5F\u4E0D\u5FC5\u5347\u7D1A\u4ED8\u8CBB\u65B9\u6848\u3002\u984D\u5EA6\u65BC UTC \u5348\u591C\uFF08\u53F0\u5317 08:00\uFF09\u91CD\u7F6E\u3002\u5F85\u88DC\u5411\u91CF ${pending2 === null ? "\uFF08\u9019\u6B21\u6C92\u6578\u5230\uFF09" : `${pending2} \u7B46`}\u3002\u8CC7\u6599\u8207\u7D22\u5F15\u7686\u672A\u53D7\u5F71\u97FF\uFF0C\u672C\u6B21\u5DF2\u964D\u7D1A\u95DC\u9375\u5B57\u641C\u5C0B\u3002`
           });
         }
         return c.json({
@@ -14252,6 +14335,205 @@ async function pluck(db, sql, binds, field) {
 init_record_crud();
 init_front_stats();
 init_gate();
+
+// kbdb/src/actions/source-ledger.ts
+init_gate();
+init_front_stats();
+init_record_crud();
+var SOURCE_DAY_TEMPLATE_ID = "tpl-usage-source";
+var SOURCE_DAY_SLOTS = ["day", "caller", "op", "counters"];
+var SOURCE_FLUSH_DELAY_MS = 30 * 6e4;
+var SOURCE_FLUSH_MAX_REQUESTS = 5e3;
+var SOURCE_FLUSH_TOP = 20;
+var OTHER = "(other)";
+var NUM_KEYS = ["requests", "rows_read", "rows_written", "statements", "d1_ms", "gate_wait_ms", "gate_queued", "status_503", "status_429"];
+var lastFlushAt = Date.now();
+var ensured = /* @__PURE__ */ new Set();
+var flushing = false;
+function sourceRecordId(day, caller, op) {
+  let h = 2166136261;
+  for (const ch of `${caller}${op}`) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `usage_src_${day}_${h.toString(36)}`;
+}
+function sourceFlushDue(now = Date.now(), delayMs = SOURCE_FLUSH_DELAY_MS) {
+  const p = pendingStats();
+  if (p.requests === 0) return false;
+  if (p.requests >= SOURCE_FLUSH_MAX_REQUESTS) return true;
+  if (p.oldestDay && p.oldestDay < utcDay2(now)) return true;
+  return now - lastFlushAt >= delayMs;
+}
+function zero() {
+  return { requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, gate_wait_max_ms: 0, last_503_reason: null };
+}
+function foldForFlush(items, top = SOURCE_FLUSH_TOP) {
+  const byDay = /* @__PURE__ */ new Map();
+  for (const it of items) {
+    const a = byDay.get(it.day) ?? [];
+    a.push(it);
+    byDay.set(it.day, a);
+  }
+  const out = [];
+  for (const [day, arr] of byDay) {
+    arr.sort((a, b) => b.requests - a.requests);
+    const keep = arr.slice(0, top);
+    const rest = arr.slice(top);
+    out.push(...keep);
+    if (rest.length) {
+      const o = { ...rest[0], day, caller: OTHER, op: OTHER, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, last_503_reason: null };
+      const tmp = [...rest];
+      for (const r of tmp) {
+        o.requests += r.requests;
+        o.rows_read += r.rows_read;
+        o.rows_written += r.rows_written;
+        o.statements += r.statements;
+        o.d1_ms += r.d1_ms;
+        o.gate_wait_ms += r.gate_wait_ms;
+        o.gate_wait_max_ms = Math.max(o.gate_wait_max_ms, r.gate_wait_max_ms);
+        o.gate_queued += r.gate_queued;
+        o.status_503 += r.status_503;
+        o.status_429 += r.status_429;
+        o.last_503_reason = o.last_503_reason ?? r.last_503_reason;
+      }
+      const existing = out.findIndex((x) => x.day === day && x.caller === OTHER && x.op === OTHER);
+      if (existing >= 0) {
+        const e = out[existing];
+        e.requests += o.requests;
+        e.rows_read += o.rows_read;
+        e.rows_written += o.rows_written;
+        e.statements += o.statements;
+        e.d1_ms += o.d1_ms;
+        e.gate_wait_ms += o.gate_wait_ms;
+        e.gate_wait_max_ms = Math.max(e.gate_wait_max_ms, o.gate_wait_max_ms);
+        e.gate_queued += o.gate_queued;
+        e.status_503 += o.status_503;
+        e.status_429 += o.status_429;
+      } else out.push(o);
+    }
+  }
+  return out;
+}
+var KEYS = [
+  ["q", "requests"],
+  ["r", "rows_read"],
+  ["w", "rows_written"],
+  ["s", "statements"],
+  ["d", "d1_ms"],
+  ["g", "gate_wait_ms"],
+  ["n", "gate_queued"],
+  ["e", "status_503"],
+  ["t", "status_429"]
+];
+var UPDATE_SQL = `UPDATE entries SET content = json_set(content,
+${KEYS.map(([k]) => `  '$.${k}', json_extract(content,'$.${k}') + ?,`).join("\n")}
+  '$.m', MAX(json_extract(content,'$.m'), ?)
+) WHERE id = ?`;
+var ZERO_CELL = JSON.stringify(Object.fromEntries([...KEYS.map(([k]) => [k, 0]), ["m", 0]]));
+async function flushSources(db, opts = {}) {
+  const now = opts.now ?? Date.now();
+  if (flushing) return { flushed: 0, requests: 0, skipped: "in_progress" };
+  if (!opts.force && !sourceFlushDue(now)) return { flushed: 0, requests: 0, skipped: "empty" };
+  if (!opts.ignoreBusy && (sharedGate.waiting > 0 || sharedGate.inFlight >= sharedGate.maxActive)) return { flushed: 0, requests: 0, skipped: "busy" };
+  flushing = true;
+  lastFlushAt = now;
+  const taken = takePending();
+  if (taken.length === 0) {
+    flushing = false;
+    return { flushed: 0, requests: 0, skipped: "empty" };
+  }
+  const items = foldForFlush(taken);
+  try {
+    await ensureTemplate(
+      db,
+      SOURCE_DAY_TEMPLATE_ID,
+      "usage_source",
+      "\u4F86\u6E90\u8A08\u6578\u65E5\u5E33\uFF08inkstone/Arcrun#688\uFF09\uFF1A\u6BCF\u65E5\xD7\u547C\u53EB\u7AEF\xD7\u64CD\u4F5C\u7684\u8ACB\u6C42\u6578\u3001\u8B80\u5BEB\u5217\u6578\u3001\u6B63\u9580\u6392\u968A\u3001503\uFF0F429\uFF1B\u5404 isolate \u5B9A\u671F\u628A\u589E\u91CF\u52A0\u9032\u4F86\u3002",
+      SOURCE_DAY_SLOTS
+    );
+    for (const it of items) {
+      const rid = sourceRecordId(it.day, it.caller, it.op);
+      if (ensured.has(rid)) continue;
+      await createRecord(db, {
+        template: SOURCE_DAY_TEMPLATE_ID,
+        record_id: rid,
+        derived_cell_ids: true,
+        owner_id: null,
+        values: { day: it.day, caller: it.caller, op: it.op, counters: ZERO_CELL }
+      });
+      ensured.add(rid);
+    }
+    await db.batch(items.map((it) => ({
+      sql: UPDATE_SQL,
+      params: [...KEYS.map(([, f]) => Number(it[f])), it.gate_wait_max_ms, derivedCellIds(sourceRecordId(it.day, it.caller, it.op), "counters").value]
+    })));
+    return { flushed: items.length, requests: items.reduce((n2, x) => n2 + x.requests, 0) };
+  } catch (e) {
+    restorePending(taken);
+    console.warn("[kbdb source-ledger] flush failed", e);
+    return { flushed: 0, requests: 0 };
+  } finally {
+    flushing = false;
+  }
+}
+function addInto(a, b) {
+  for (const k of NUM_KEYS) a[k] += Number(b[k] ?? 0);
+  a.gate_wait_max_ms = Math.max(a.gate_wait_max_ms, Number(b.gate_wait_max_ms ?? 0));
+  a.last_503_reason = a.last_503_reason ?? (b.last_503_reason ?? null);
+}
+async function readSourceTotals(db, days = 1, now = Date.now()) {
+  const dayList = [];
+  for (let i = 0; i < days; i++) dayList.push(utcDay2(now - i * 864e5));
+  const since = dayList[dayList.length - 1];
+  const acc = /* @__PURE__ */ new Map();
+  const put = (caller, op, c) => {
+    const k = `${caller}${op}`;
+    const r = acc.get(k) ?? { caller, op, ...zero() };
+    addInto(r, c);
+    acc.set(k, r);
+  };
+  let recordsRead = 0;
+  const PAGE = 50;
+  for (let offset = 0; ; offset += PAGE) {
+    const ids = await memberRecordIds(db, SOURCE_DAY_TEMPLATE_ID, void 0, PAGE, offset);
+    if (ids.length === 0) break;
+    const recs = await hydrateRecordValues(db, SOURCE_DAY_TEMPLATE_ID, ids);
+    recordsRead += recs.length;
+    for (const r of recs) {
+      const v = r.values;
+      if (!v.day || v.day < since || !dayList.includes(v.day)) continue;
+      try {
+        const c = JSON.parse(v.counters);
+        const o = { gate_wait_max_ms: c.m };
+        for (const [k, f] of KEYS) o[f] = c[k];
+        put(v.caller, v.op, o);
+      } catch {
+      }
+    }
+    if (ids.length < PAGE) break;
+    const oldest = recs.map((r) => r.values.day).filter(Boolean).sort()[0];
+    if (oldest && oldest < since) break;
+  }
+  let local = 0;
+  for (const p of peekPending()) {
+    if (!dayList.includes(p.day)) continue;
+    local += p.requests;
+    put(p.caller, p.op, p);
+  }
+  return { days: dayList, rows: [...acc.values()], records_read: recordsRead, local_unflushed_requests: local };
+}
+function rollupByCaller(rows) {
+  const m = /* @__PURE__ */ new Map();
+  for (const r of rows) {
+    const c = m.get(r.caller) ?? { caller: r.caller, ...zero() };
+    addInto(c, r);
+    m.set(r.caller, c);
+  }
+  return [...m.values()];
+}
+
+// kbdb/src/routes/usage-brakes.ts
 init_d1();
 function exempt(path) {
   return path === "/" || path === "/health" || path.startsWith("/usage-brakes");
@@ -14425,6 +14707,22 @@ var speedometer = async (c, next) => {
     });
   } catch {
   }
+  try {
+    const delay = Number(c.env.KBDB_SOURCE_FLUSH_MS) || SOURCE_FLUSH_DELAY_MS;
+    if (!exempt(path) && sourceFlushDue(Date.now(), delay)) {
+      const sp = flushSources(self, { now: Date.now() }).catch(() => {
+      });
+      let ctx;
+      try {
+        ctx = c.executionCtx;
+      } catch {
+        ctx = void 0;
+      }
+      if (ctx) ctx.waitUntil(sp);
+      else await sp;
+    }
+  } catch {
+  }
   const p = scheduleFlush(c, rawDb);
   if (p) await p;
 };
@@ -14450,29 +14748,50 @@ usageBrakeRoutes.get("/heavy", (c) => {
   const items = listHeavyRequests(limit);
   return c.json({ success: true, threshold_rows_read: HEAVY_READ_ROWS, scope: "this_isolate", count: items.length, items });
 });
-usageBrakeRoutes.get("/sources", (c) => {
+usageBrakeRoutes.get("/sources", async (c) => {
   const sorts = ["requests", "rows_read", "rows_written", "gate_wait_ms", "status_503", "d1_ms"];
   const q = c.req.query("sort");
   const sort = q && sorts.includes(q) ? q : "requests";
   const limit = boundedInt(c.req.query("limit"), { what: "usage-brakes sources limit", fallback: 50, min: 1, max: 300, fix: "use limit<=300" });
+  const gate = {
+    max_active: sharedGate.maxActive,
+    max_background: sharedGate.maxBackground,
+    max_wait_ms: sharedGate.maxWaitMs,
+    in_flight: sharedGate.inFlight,
+    waiting: sharedGate.waiting,
+    queued_total: sharedGate.queued,
+    max_queued_ms: sharedGate.maxQueuedMs,
+    timed_out_total: sharedGate.timedOut,
+    coalesced_reads: sharedReads.hits
+  };
+  const scan_shapes = { rule: `SELECT \u8B80 \u2265 ${SCAN_MIN_ROWS} \u5217\u4E14 \u2265 \u56DE\u50B3\u5217\u6578 ${SCAN_RATIO} \u500D\uFF1B\u540D\u55AE\u4E0A\u7684\u53E5\u578B\u9032\u6B63\u9580\u6539\u8D70\u80CC\u666F\u8ECA\u9053`, items: listScanShapes() };
+  if (c.req.query("scope") === "isolate") {
+    return c.json({ success: true, scope: "this_isolate", sort, gate, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes });
+  }
+  const days = boundedInt(c.req.query("days"), { what: "usage-brakes sources days", fallback: 1, min: 1, max: 31, fix: "use days<=31" });
+  if (c.req.query("flush") === "1") await flushSources(dbOf(c.env), { force: true, ignoreBusy: true });
+  let totals;
+  try {
+    totals = await readSourceTotals(dbOf(c.env), days);
+  } catch (e) {
+    return c.json({ success: true, scope: "this_isolate", ledger_error: String(e?.message ?? e).slice(0, 200), sort, gate, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes });
+  }
+  const key = (r) => Number(r[sort] ?? 0);
+  const rows = totals.rows.sort((a, b) => key(b) - key(a)).slice(0, limit);
+  const callers = rollupByCaller(totals.rows).sort((a, b) => key(b) - key(a)).slice(0, limit);
+  const grand = totals.rows.reduce((n2, r) => n2 + r.requests, 0);
   return c.json({
     success: true,
-    scope: "this_isolate",
+    scope: "all_isolates",
+    days: totals.days,
     sort,
-    gate: {
-      max_active: sharedGate.maxActive,
-      max_background: sharedGate.maxBackground,
-      max_wait_ms: sharedGate.maxWaitMs,
-      in_flight: sharedGate.inFlight,
-      waiting: sharedGate.waiting,
-      queued_total: sharedGate.queued,
-      max_queued_ms: sharedGate.maxQueuedMs,
-      timed_out_total: sharedGate.timedOut,
-      coalesced_reads: sharedReads.hits
-    },
-    callers: listCallers(sort, limit),
-    sources: listSources(sort, limit),
-    scan_shapes: { rule: `SELECT \u8B80 \u2265 ${SCAN_MIN_ROWS} \u5217\u4E14 \u2265 \u56DE\u50B3\u5217\u6578 ${SCAN_RATIO} \u500D\uFF1B\u540D\u55AE\u4E0A\u7684\u53E5\u578B\u9032\u6B63\u9580\u6539\u8D70\u80CC\u666F\u8ECA\u9053`, items: listScanShapes() }
+    total_requests: grand,
+    gate,
+    callers,
+    sources: rows,
+    scan_shapes_this_isolate: scan_shapes,
+    unflushed_note: `\u5408\u8A08\uFF1D\u5404 isolate \u5DF2\u5165\u5E33\u7684\u91CF\uFF0B\u672C isolate \u9084\u6C92\u5165\u5E33\u7684 ${totals.local_unflushed_requests} \u7B46\uFF1B\u5176\u4ED6 isolate \u9084\u6C92\u5165\u5E33\u7684\u589E\u91CF\uFF08\u6700\u591A\u7D04 ${Math.round(Number(c.env.KBDB_SOURCE_FLUSH_MS || SOURCE_FLUSH_DELAY_MS) / 6e4)} \u5206\u9418\uFF0C\u6216\u88AB\u56DE\u6536\u524D\u6C92\u5165\u5E33\u7684\uFF09\u4E0D\u5728\u5167\u3002\u5E33\u4E0A (other)\uFF1D\u6BCF\u6B21\u5165\u5E33\u53EA\u8A18\u524D 20 \u540D\u4F86\u6E90\uFF0C\u5176\u9918\u4F75\u5728\u4E00\u8D77\u3002`,
+    ledger_records_read: totals.records_read
   });
 });
 usageBrakeRoutes.get("/usage", async (c) => {
@@ -14595,6 +14914,8 @@ var REPLAY_HEADER = "x-arcrun-buffer-replay";
 var BUFFERED_WRITE_GATE_WAIT_MS = 2500;
 var DRAIN_BACKOFF_MS = [1e3, 2e3, 4e3, 8e3, 15e3, 3e4];
 var MAX_ATTEMPTS = 120;
+var HOLD_RETRY_MS = 12e4;
+var HOLD_MAX_AGE_MS = 48 * 60 * 6e4;
 var DONE_KEEP_MS = 60 * 6e4;
 var FAILED_KEEP_MS = 7 * 24 * 60 * 6e4;
 var MAX_QUEUED = 2e3;
@@ -14709,6 +15030,10 @@ var writeBuffer = async (c, next) => {
       if (c.res.status !== 404) return;
       const id2 = decodeURIComponent(m[1]);
       const hit = await pendingRecord(c.env, id2, "");
+      if (hit?.found && hit.item?.state === "failed") {
+        c.res = new Response(JSON.stringify({ success: false, error: "buffered_write_failed", buffer_id: hit.item.id, record_id: id2, reason: hit.item.last_error, message: "\u9019\u7B46\u5148\u524D\u56DE\u300C\u5DF2\u6536\u5230\u300D\uFF0C\u4F46\u5BEB\u5165\u77E5\u8B58\u5EAB\u6642\u88AB\u62D2\u7D55\uFF0C\u6C92\u6709\u5BEB\u9032\u53BB\u3002" }), { status: 404, headers: { "content-type": "application/json", "X-KBDB-Buffer-Failed": hit.item.id } });
+        return;
+      }
       const rec = hit?.found && hit.item ? synthRecord(hit.item, id2) : null;
       if (rec) c.res = new Response(JSON.stringify({ success: true, record: rec }), { status: 200, headers: { "content-type": "application/json", "X-KBDB-Pending": hit.item.id } });
       return;
@@ -14830,9 +15155,9 @@ var WriteBufferCore = class {
     const r = this.q("SELECT * FROM wb WHERE id = ?", id)[0];
     return r ? { found: true, item: view(r) } : { found: false };
   }
-  /** 還在排隊的、帶這個 record_id 的那筆（讓讀得到「自己剛送出、還在排隊」的資料）。 */
+  /** 還在排隊（或寫失敗）的、帶這個 record_id 的那筆（讓讀得到「自己剛送出、還在排隊」的資料；寫失敗的讓送的人看得到原因）。 */
   pendingRecord(recordId, owner) {
-    const rows = this.q("SELECT * FROM wb WHERE state = 'queued' AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", `%${JSON.stringify(recordId).slice(1, -1)}%`);
+    const rows = this.q("SELECT * FROM wb WHERE state IN ('queued','failed') AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", `%${JSON.stringify(recordId).slice(1, -1)}%`);
     const hit = rows.find((r) => (!owner || r.owner === owner || r.owner === "") && JSON.parse(String(r.record_ids)).includes(recordId));
     return hit ? { found: true, item: view(hit, true) } : { found: false };
   }
@@ -14880,6 +15205,18 @@ var WriteBufferCore = class {
       }
       const outcome = await this.replay(handler, r);
       const attempts = Number(r.attempts) + 1;
+      if (outcome.kind === "held") {
+        if (this.now() - Number(r.created_at) >= HOLD_MAX_AGE_MS) {
+          this.q("UPDATE wb SET state='failed', last_error=?, updated_at=? WHERE id=?", `\u984D\u5EA6\u66AB\u6263\u8D85\u904E ${Math.round(HOLD_MAX_AGE_MS / 36e5)} \u5C0F\u6642\u4ECD\u672A\u6062\u5FA9\uFF1A${outcome.reason}`.slice(0, 500), this.now(), r.id);
+          failed++;
+          continue;
+        }
+        const next = this.now() + HOLD_RETRY_MS;
+        this.q("UPDATE wb SET last_error=?, next_at=?, updated_at=? WHERE id=?", `\u984D\u5EA6\u66AB\u6263\uFF0C\u7B49\u6062\u5FA9\u5F8C\u5BEB\u5165\uFF1A${outcome.reason}`.slice(0, 500), next, this.now(), r.id);
+        await this.schedule(next);
+        busy = true;
+        break;
+      }
       if (outcome.kind === "done") {
         this.q("UPDATE wb SET state='done', attempts=?, last_error=NULL, body='', updated_at=? WHERE id=?", attempts, this.now(), r.id);
         done++;
@@ -14913,6 +15250,7 @@ var WriteBufferCore = class {
     const text = await res.text().catch(() => "");
     if (res.status >= 200 && res.status < 300) return { kind: "done" };
     if (res.status === 409 && /record_exists/.test(text)) return { kind: "done" };
+    if (res.status === 429) return { kind: "held", reason: `HTTP 429 ${text.slice(0, 200)}` };
     if (res.status === 503 || res.status >= 500 || res.status === 408) return { kind: "busy", reason: `HTTP ${res.status} ${text.slice(0, 200)}` };
     return { kind: "failed", reason: `HTTP ${res.status} ${text.slice(0, 300)}` };
   }
