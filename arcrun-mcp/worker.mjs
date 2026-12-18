@@ -9028,9 +9028,9 @@ async function portalFetch(env, session, path, opts = {}) {
     body: opts.body !== void 0 ? JSON.stringify(opts.body) : void 0
   });
 }
-function resolveKnowledgeIdentity(authPath, portal) {
+function resolveKnowledgeIdentity(authPath, portal, clientName) {
   if (authPath !== "oauth") return { kind: "service" };
-  return portal?.session ? { kind: "portal", portal } : { kind: "stale" };
+  return portal?.session ? { kind: "portal", portal, ...clientName ? { client_name: clientName } : {} } : { kind: "stale" };
 }
 function staleIdentityError() {
   return errorResponse(
@@ -9300,6 +9300,21 @@ async function diagnoseAccessToken(env, token) {
   if (d.exp !== 0 && d.exp * 1e3 < Date.now()) return { reason: "expired", expiredAt: d.exp };
   return { reason: "ok" };
 }
+var CLIENT_NAME_MAX = 60;
+function encodeClientId(base, clientName) {
+  const name = clientName.trim().slice(0, CLIENT_NAME_MAX);
+  if (!name || name === "MCP Client") return base;
+  return `${base}.${b64u.enc(new TextEncoder().encode(name))}`;
+}
+function clientNameOf(clientId) {
+  const i = (clientId ?? "").indexOf(".");
+  if (i < 0) return "";
+  try {
+    return new TextDecoder().decode(b64u.dec(clientId.slice(i + 1))).slice(0, CLIENT_NAME_MAX);
+  } catch {
+    return "";
+  }
+}
 
 // mcp/src/oauth/metadata.ts
 function originOf(reqUrl) {
@@ -9402,6 +9417,7 @@ async function partnerAuthMiddleware(c, next) {
         portal = fresh.portal;
       }
       c.set("portal", portal);
+      c.set("client_name", at.client_name ?? "");
       c.set("auth_path", "oauth");
       await next();
       return;
@@ -33872,7 +33888,12 @@ function zodOf(p) {
 }
 function callerOf(identity) {
   if (identity.kind === "portal") {
-    return { kind: "portal", display_name: identity.portal.display_name, role: identity.portal.role };
+    return {
+      kind: "portal",
+      display_name: identity.portal.display_name,
+      role: identity.portal.role,
+      ...identity.client_name ? { client_name: identity.client_name } : {}
+    };
   }
   return { kind: identity.kind };
 }
@@ -33903,7 +33924,14 @@ async function callAppTool(env, ns, app2, tool, args, caller) {
       method: "POST",
       headers: { "Content-Type": "application/json", "User-Agent": "arcrun-mcp-app-tool/1.0", ...await cypherAuthHeaders(env, ns) },
       // 參數在前、_caller／_tool 在後：AI 在參數裡塞同名欄位會被蓋掉。
-      body: JSON.stringify({ ...applyToolMap(tool.map, args), _caller: caller, _tool: `${app2.app_id}.${tool.name}` })
+      // _client_name（inkstone/Arcrun#703）：這條連線自報的程式名。引擎進圖前會丟掉呼叫端自帶的 `_caller`（只有平台驗過的才算），
+      // 所以署名用的名字走另一個欄位；它只是名字、不是權限（AHub 署名一律是 agent，簽核不受影響）。
+      body: JSON.stringify({
+        ...applyToolMap(tool.map, args),
+        _caller: caller,
+        _tool: `${app2.app_id}.${tool.name}`,
+        ...caller.client_name ? { _client_name: caller.client_name } : {}
+      })
     });
   } catch (e) {
     return errorResponse("app_unreachable", `\u6253\u4E0D\u5230 ${app2.app_name} \u7684\u5DE5\u4F5C\u6D41\uFF1A${e instanceof Error ? e.message : String(e)}`, ["\u7A0D\u5F8C\u518D\u8A66\u4E00\u6B21"]);
@@ -35238,7 +35266,7 @@ function registerOAuthRoutes(app2) {
         );
       }
     }
-    const clientId = "mcp_" + randomToken(16);
+    const clientId = encodeClientId("mcp_" + randomToken(16), clientName);
     return c.json(
       {
         client_id: clientId,
@@ -35465,6 +35493,7 @@ function registerOAuthRoutes(app2) {
       accessToken = await issueAccessToken(c.env, {
         namespace: data.namespace,
         client_id: data.client_id,
+        ...clientNameOf(data.client_id) ? { client_name: clientNameOf(data.client_id) } : {},
         scope: data.scope,
         portal: data.portal,
         // RFC 8707：aud 一律用「本 server canonical resource URI」（非 client 原樣值）。
@@ -35729,7 +35758,7 @@ app.options("/mcp", (c) => {
 app.post("/", partnerAuthMiddleware, async (c) => {
   const orgNamespace = c.get("org_namespace");
   const partnerToken = c.get("partner_token");
-  const identity = resolveKnowledgeIdentity(c.get("auth_path"), c.get("portal"));
+  const identity = resolveKnowledgeIdentity(c.get("auth_path"), c.get("portal"), c.get("client_name"));
   return handleMcpRequest(c.req.raw, c.env, orgNamespace, partnerToken, identity);
 });
 var index_default = _app;
