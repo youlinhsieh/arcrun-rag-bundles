@@ -201,10 +201,10 @@ var init_hash = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
 var compose;
 var init_compose = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
     compose = (middleware, onError, onNotFound) => {
       return (context, next) => {
         let index = -1;
@@ -250,21 +250,21 @@ var init_compose = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
 var init_http_exception = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
 async function parseFormData(request, options) {
   const formData = await request.formData();
   if (formData) {
@@ -295,7 +295,7 @@ function convertFormDataToBodyData(formData, options) {
 }
 var parseBody, handleParsingAllValues, handleParsingNestedValues;
 var init_body = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
     init_request();
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
@@ -342,10 +342,10 @@ var init_body = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
 var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
       if (paths[0] === "") {
@@ -551,10 +551,10 @@ var init_url = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
 var tryDecodeURIComponent, HonoRequest;
 var init_request = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
@@ -828,10 +828,10 @@ var init_request = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -875,10 +875,10 @@ var init_html = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -1289,10 +1289,10 @@ var init_context = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
     METHOD_NAME_ALL = "ALL";
     METHOD_NAME_ALL_LOWERCASE = "all";
     METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -1302,18 +1302,18 @@ var init_router = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
     init_compose();
     init_context();
     init_router();
@@ -1691,7 +1691,7 @@ var init_hono_base = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
@@ -1712,13 +1712,13 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
   if (a.length === 1) {
     return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -1740,7 +1740,7 @@ function compareKey(a, b) {
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
     LABEL_REG_EXP_STR = "[^/]+";
     ONLY_WILDCARD_REG_EXP_STR = ".*";
     TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -1831,10 +1831,10 @@ var init_node = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
@@ -1893,7 +1893,7 @@ var init_trie = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
 function buildWildcardRegExp(path) {
   return wildcardRegExpCache[path] ??= new RegExp(
     path === "*" ? "" : `^${path.replace(
@@ -1975,7 +1975,7 @@ function findMiddleware(middleware, path) {
 }
 var nullMatcher, wildcardRegExpCache, RegExpRouter;
 var init_router2 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_router();
     init_url();
     init_matcher();
@@ -2082,27 +2082,27 @@ var init_router2 = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
 var init_prepared_router = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
     init_router();
     init_matcher();
     init_router2();
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
 var init_reg_exp_router = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
     init_router2();
     init_prepared_router();
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2160,17 +2160,17 @@ var init_router3 = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
 var init_smart_router = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
     init_router3();
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams, hasChildren, Node2;
 var init_node2 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
     init_router();
     init_url();
     emptyParams = /* @__PURE__ */ Object.create(null);
@@ -2349,10 +2349,10 @@ var init_node2 = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
@@ -2378,17 +2378,17 @@ var init_router4 = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
 var Hono2;
 var init_hono = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
     init_hono_base();
     init_reg_exp_router();
     init_smart_router();
@@ -2409,9 +2409,9 @@ var init_hono = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
     init_hono();
   }
 });
@@ -4329,7 +4329,7 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.109.0",
+          version: "0.110.1",
           code_nodes: 495
         },
         blog: {
@@ -4373,7 +4373,7 @@ var init_code_node_baseline = __esm({
           code_nodes: 0
         },
         notes: {
-          version: "1.11.2",
+          version: "1.12.0",
           code_nodes: 20
         },
         paper: {
@@ -8832,7 +8832,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -9014,7 +9014,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "../Arcrun-707/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -29378,7 +29378,7 @@ var init_notes = __esm({
       name: "\u7B46\u8A18",
       icon: "\u{1F4DD}",
       entry: "kb",
-      version: "1.11.2",
+      version: "1.12.0",
       workflows: [
         {
           name: "create_note",
@@ -30983,7 +30983,13 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
           ],
           index_fields: [
             "no"
-          ]
+          ],
+          crud: {
+            create: "create_note",
+            read: "list_notes",
+            update: "update_note",
+            delete: "delete_note"
+          }
         },
         {
           name: "note_version",
@@ -30993,7 +30999,19 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             "content",
             "replaced_at",
             "replaced_by"
-          ]
+          ],
+          crud: {
+            create: {
+              off: "\u7248\u672C\u6B77\u53F2\u662F update_note\uFF0Fcheck_task \u5B58\u6A94\u524D\u81EA\u52D5\u7559\u7684\uFF0C\u4E0D\u7D66\u5916\u90E8\u76F4\u5BEB\uFF08\u5BEB\u4E86\u5C31\u4E0D\u662F\u771F\u7684\u6B77\u53F2\uFF09"
+            },
+            read: "list_note_versions",
+            update: {
+              off: "\u6B77\u53F2\u53EA\u589E\u4E0D\u6539"
+            },
+            delete: {
+              off: "\u6B77\u53F2\u96A8\u7B46\u8A18\u4FDD\u7559\uFF0C\u4E0D\u55AE\u7368\u522A"
+            }
+          }
         },
         {
           name: "comment",
@@ -31015,7 +31033,13 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             "cid",
             "node",
             "repo"
-          ]
+          ],
+          crud: {
+            create: "create_note",
+            read: "list_notes",
+            update: "update_note",
+            delete: "delete_note"
+          }
         }
       ],
       actions: [
@@ -31034,12 +31058,194 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
         "check_task"
       ],
       engine_min: "1.4.439",
-      changelog: "1.11.2\uFF08inkstone/Arcrun#684\uFF09\uFF1A\u7B46\u8A18\u7684\u51FA\u8CA8\u7248\u4E0D\u518D\u5E36\u53EB\u9192\u7BC0\u9EDE\u8207\u4EFB\u4F55\u5BE6\u4F8B\u81EA\u5DF1\u7684\u91D1\u9470\u540D\u2014\u2014\u5B58\u6A94\u3001\u6574\u7406\u6210\u5361\u3001\u5F85\u8FA6\u8207 @duet \u7684\u8A18\u9304\u7167\u5E38\uFF0C\u53EA\u662F\u51FA\u8CA8\u7248\u4E0D\u66FF\u4F60\u53EB\u9192\uFF1B\u8981\u53EB\u9192\u5C6C\u65BC\u4F60\u81EA\u5DF1\u5BE6\u4F8B\u7684\u4F7F\u7528\u8005\u5C64\u8A2D\u5B9A\uFF08\u8DDF AHub 0.105.0 \u4E00\u81F4\uFF09\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.1\uFF08inkstone/Arcrun#673\u3001#672\uFF09\uFF1A\u7B46\u8A18\u53EB\u9192\u8DDF\u8457 AHub 0.103.0 \u6539\u8D70\u540C\u4E00\u689D\u8DEF\u2014\u2014AHub \u7684\u53EB\u9192 recipe \u4E00\u5F8B POST \u5230\u91D1\u9470\u4E2D\u5FC3\u7684 \u53EB\u9192\u7DB2\u5740\u3001\u5E36 \u53EB\u9192\u91D1\u9470\uFF08\u53EA\u7528\u540D\u5B57\uFF0C\u503C\u4E0D\u7D93 AI\uFF09\uFF1B\u4E0D\u518D\u8B80\u79DF\u6236\u8A2D\u5B9A\u7684\u6392\u7A0B id\u3001\u4E0D\u518D\u7528\u820A\u7684\u53EB\u9192\u91D1\u9470\uFF08\u5DF2\u505C\u7528\uFF09\u3002\u6C92\u586B\u9019\u5169\u628A\u91D1\u9470\uFF1D\u53EA\u662F\u4E0D\u53EB\uFF0C\u5B58\u6A94\u8207\u6574\u7406\u6210\u5361\u7167\u5E38\uFF1B\u540C\u4E00\u5247\u7B46\u8A18 120 \u79D2\u5167\u9023\u7E8C\u5B58\u6A94\u4ECD\u53EA\u53EB\u4E00\u6B21\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\u53EB\u9192\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1B\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF081.11.1 \u8D77\u6539\u7528\u91D1\u9470\u4E2D\u5FC3\u7684 Duet \u91D1\u9470\uFF09\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
+      changelog: "1.12.0\uFF08inkstone/Arcrun#716\uFF09\uFF1A\u5916\u90E8 AI\uFF08Muse\u3001ChatGPT\u3001Gemini\u2026\uFF09\u63A5\u4E0A MCP \u4E4B\u5F8C\uFF0C\u7B46\u8A18\u4E5F\u80FD\u6539\u3001\u522A\u3001\u642C\u3001\u770B\u7248\u672C\u6B77\u53F2\u3001\u7528\u7DE8\u865F\u627E\u2014\u2014\u628A App \u672C\u4F86\u5C31\u6709\u7684\u5DE5\u4F5C\u6D41\u958B\u6210 MCP \u5DE5\u5177\uFF08\u6C92\u6709\u65B0\u5DE5\u4F5C\u6D41\u3001\u6C92\u6709\u7B2C\u4E8C\u5957\u5BEB\u5165\u53E3\uFF09\uFF0C\u4E26\u9644\u300C\u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u6668\u5831\u300D\u7684\u6B65\u9A5F\u6307\u5357\u3002\u756B\u9762\u8207\u5DE5\u4F5C\u6D41\u4E0D\u52D5\uFF1B\u4F5C\u8005\u9650\u5236\u7167\u820A\u3002 1.11.2\uFF08inkstone/Arcrun#684\uFF09\uFF1A\u7B46\u8A18\u7684\u51FA\u8CA8\u7248\u4E0D\u518D\u5E36\u53EB\u9192\u7BC0\u9EDE\u8207\u4EFB\u4F55\u5BE6\u4F8B\u81EA\u5DF1\u7684\u91D1\u9470\u540D\u2014\u2014\u5B58\u6A94\u3001\u6574\u7406\u6210\u5361\u3001\u5F85\u8FA6\u8207 @duet \u7684\u8A18\u9304\u7167\u5E38\uFF0C\u53EA\u662F\u51FA\u8CA8\u7248\u4E0D\u66FF\u4F60\u53EB\u9192\uFF1B\u8981\u53EB\u9192\u5C6C\u65BC\u4F60\u81EA\u5DF1\u5BE6\u4F8B\u7684\u4F7F\u7528\u8005\u5C64\u8A2D\u5B9A\uFF08\u8DDF AHub 0.105.0 \u4E00\u81F4\uFF09\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.1\uFF08inkstone/Arcrun#673\u3001#672\uFF09\uFF1A\u7B46\u8A18\u53EB\u9192\u8DDF\u8457 AHub 0.103.0 \u6539\u8D70\u540C\u4E00\u689D\u8DEF\u2014\u2014AHub \u7684\u53EB\u9192 recipe \u4E00\u5F8B POST \u5230\u91D1\u9470\u4E2D\u5FC3\u7684 \u53EB\u9192\u7DB2\u5740\u3001\u5E36 \u53EB\u9192\u91D1\u9470\uFF08\u53EA\u7528\u540D\u5B57\uFF0C\u503C\u4E0D\u7D93 AI\uFF09\uFF1B\u4E0D\u518D\u8B80\u79DF\u6236\u8A2D\u5B9A\u7684\u6392\u7A0B id\u3001\u4E0D\u518D\u7528\u820A\u7684\u53EB\u9192\u91D1\u9470\uFF08\u5DF2\u505C\u7528\uFF09\u3002\u6C92\u586B\u9019\u5169\u628A\u91D1\u9470\uFF1D\u53EA\u662F\u4E0D\u53EB\uFF0C\u5B58\u6A94\u8207\u6574\u7406\u6210\u5361\u7167\u5E38\uFF1B\u540C\u4E00\u5247\u7B46\u8A18 120 \u79D2\u5167\u9023\u7E8C\u5B58\u6A94\u4ECD\u53EA\u53EB\u4E00\u6B21\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\u53EB\u9192\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1B\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF081.11.1 \u8D77\u6539\u7528\u91D1\u9470\u4E2D\u5FC3\u7684 Duet \u91D1\u9470\uFF09\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
       content_limit: {
         chars: 1e5,
         code_output_bytes: 2097152,
         http_max_bytes: 1048576,
         note: "\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u6700\u591A 100,000 \u5B57\uFF0C\u9019\u662F\u6574\u500B App \u552F\u4E00\u7684\u627F\u8AFE\uFF1B\u6BCF\u500B\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE max_output_bytes \u8981 \u2265 code_output_bytes\u3001\u6BCF\u500B\u8B80\u5BEB /kbdb/records \u7684 http_request \u7BC0\u9EDE max_bytes \u8981 \u2265 http_max_bytes\uFF08build-feed \u6253\u5305\u6642\u6AA2\u67E5\uFF0Cinkstone/Arcrun#610\uFF09\u3002"
+      },
+      mcp: {
+        tools: [
+          {
+            name: "list_notes",
+            description: "\u5217\u7B46\u8A18\uFF08\u6CB3\u9053\uFF0C\u65B0\u5230\u820A\uFF0C\u6BCF\u5247\u9644\u56DE\u8986\uFF09\u3002\u5E36 date\uFF08YYYY-MM-DD\uFF09\u53EA\u56DE\u90A3\u4E00\u5929\u3002\u6BCF\u5247\u6709 record_id\u3001no\uFF08note#N \u7684 N\uFF09\u3001date\u3001folder\uFF08\u8CC7\u6599\u593E\uFF0C\u7A7A\uFF1D\u6211\u7684\u7B46\u8A18\u6839\uFF09\u3001content\u3001created_at\u3001edited_at\u3001author\u3002\u8981\u627E\u300C\u67D0\u8CC7\u6599\u593E\u4ECA\u5929\u90A3\u7BC7\u300D\u5C31\u5217\u7576\u5929\u518D\u770B folder\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                date: {
+                  type: "string",
+                  description: "\u53EA\u56DE\u9019\u4E00\u5929\uFF08YYYY-MM-DD\uFF09\uFF1B\u4E0D\u7D66\uFF1D\u5168\u90E8"
+                }
+              }
+            },
+            workflow: "list_notes",
+            read_only: true
+          },
+          {
+            name: "find_note",
+            description: "\u7528\u7DE8\u865F\u627E\u4E00\u5247\u7B46\u8A18\uFF1Anote#N \u7684 N \u9032\u4F86\uFF0C\u56DE\u90A3\u4E00\u5247\uFF08body \u5B57\u4E32\uFF0Crecords[0] \u5C31\u662F\u90A3\u4E00\u5247\uFF1B\u7A7A\uFF1D\u6C92\u6709\u9019\u500B\u7DE8\u865F\uFF09\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                no: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7DE8\u865F N\uFF08note#N \u7684 N\uFF09"
+                }
+              },
+              required: [
+                "no"
+              ]
+            },
+            workflow: "find_note",
+            read_only: true
+          },
+          {
+            name: "list_note_versions",
+            description: "\u4E00\u5247\u7B46\u8A18\u7684\u7248\u672C\u6B77\u53F2\uFF1A\u6BCF\u6B21\u5B58\u6A94\u524D\u88AB\u63DB\u6389\u7684\u90A3\u4E00\u7248\uFF08\u65B0\u5230\u820A\uFF09\u3002\u8986\u5BEB\u5F8C\u7528\u5B83\u78BA\u8A8D\u300C\u7248\u672C +1\u300D\uFF1B\u8981\u9084\u539F\u5C31\u62FF\u5176\u4E2D\u4E00\u7248\u7684 content \u547C\u53EB update_note\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                }
+              },
+              required: [
+                "record_id"
+              ]
+            },
+            workflow: "list_note_versions",
+            read_only: true
+          },
+          {
+            name: "note_cards",
+            description: "\u67D0\u5247\u7B46\u8A18\u6574\u7406\u51FA\u3001\u76EE\u524D\u9084\u5728\u73FE\u5F79\u7684\u77E5\u8B58\u5361\u5F35\u6578\u8207\u5361\u540D\uFF08\u522A\u7B46\u8A18\u524D\u5148\u770B\uFF0C\u522A\u4E86\u5361\u6703\u4E00\u8D77\u4E0B\u67B6\uFF09\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                }
+              },
+              required: [
+                "record_id"
+              ]
+            },
+            workflow: "note_cards",
+            read_only: true
+          },
+          {
+            name: "create_note",
+            description: "\u5BEB\u4E00\u5247\u65B0\u7B46\u8A18\uFF08markdown\uFF0C\u2264100,000 \u5B57\uFF09\u3002date \u4E0D\u7D66\uFF1D\u4ECA\u5929\u3002parent_id \u7D66\u4E86\uFF1D\u9019\u662F\u5C0D\u90A3\u5247\u7B46\u8A18\u7684\u56DE\u8986\u3002\u56DE record_id \u8207 no\u3002\u8981\u653E\u9032\u8CC7\u6599\u593E\uFF08\u4F8B\uFF1A\u6668\u5831\uFF09\u63A5\u8457\u547C\u53EB move_note\u3002**\u540C\u4E00\u5929\u540C\u4E00\u8CC7\u6599\u593E\u5DF2\u7D93\u6709\u90A3\u7BC7\u6642\u4E0D\u8981\u518D create\uFF0C\u6539\u7528 update_note \u8986\u5BEB**\uFF08\u898B daily_overwrite \u6307\u5357\uFF09\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                content: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u5167\u6587\uFF08markdown\uFF09"
+                },
+                date: {
+                  type: "string",
+                  description: "\u65E5\u671F YYYY-MM-DD\uFF1B\u4E0D\u7D66\uFF1D\u4ECA\u5929"
+                },
+                parent_id: {
+                  type: "string",
+                  description: "\u8981\u56DE\u8986\u7684\u90A3\u5247\u7684 record_id\uFF1B\u4E0D\u7D66\uFF1D\u7368\u7ACB\u7B46\u8A18"
+                }
+              },
+              required: [
+                "content"
+              ]
+            },
+            workflow: "create_note"
+          },
+          {
+            name: "update_note",
+            description: "\u6539\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u7684\u5167\u6587\uFF08\u6574\u7BC7\u8986\u5BEB\u6210 content\uFF09\u3002\u5B58\u6A94\u524D\u6703\u628A\u88AB\u63DB\u6389\u7684\u90A3\u4E00\u7248\u8A18\u9032\u7248\u672C\u6B77\u53F2\uFF08list_note_versions \u770B\u5F97\u5230\uFF0C\u7248\u672C +1\uFF09\u3002\u4F5C\u8005\u9650\u5236\u7167 App\uFF1A\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\uFF08\u4F8B\u5982 AI \u5BEB\u7684\uFF09\u6216\u4F5C\u8005\u672C\u4EBA\u624D\u80FD\u6539\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                },
+                content: {
+                  type: "string",
+                  description: "\u65B0\u7684\u6574\u7BC7\u5167\u6587\uFF08markdown\uFF09"
+                }
+              },
+              required: [
+                "record_id",
+                "content"
+              ]
+            },
+            workflow: "update_note"
+          },
+          {
+            name: "delete_note",
+            description: "\u628A\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u6A19\u6210\u5DF2\u522A\u9664\uFF08\u4E0D\u7269\u7406\u522A\u9664\uFF0C\u77E5\u8B58\u5361\u4E00\u8D77\u4E0B\u67B6\uFF09\u3002\u4F5C\u8005\u9650\u5236\u540C update_note\u3002\u522A\u524D\u53EF\u5148\u7528 note_cards \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u5361\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                }
+              },
+              required: [
+                "record_id"
+              ]
+            },
+            workflow: "delete_note"
+          },
+          {
+            name: "move_note",
+            description: "\u628A\u4E00\u5247\u7B46\u8A18\u642C\u5230\u67D0\u500B\u8CC7\u6599\u593E\uFF08folder \u7A7A\u5B57\u4E32\uFF1D\u653E\u56DE\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\uFF1B\u7528 / \u5206\u5C64\uFF0C\u6574\u4E32 \u226480 \u5B57\uFF09\u3002\u4E0D\u6539\u5167\u5BB9\u3001\u4E0D\u91CD\u6574\u77E5\u8B58\u5361\uFF1B\u56DE\u8986\u4E0D\u80FD\u642C\u3002\u4F5C\u8005\u9650\u5236\u540C update_note\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                },
+                folder: {
+                  type: "string",
+                  description: "\u76EE\u6A19\u8CC7\u6599\u593E\uFF0C\u4F8B\uFF1A\u6668\u5831\uFF1B\u7A7A\u5B57\u4E32\uFF1D\u6839"
+                }
+              },
+              required: [
+                "record_id"
+              ]
+            },
+            workflow: "move_note"
+          },
+          {
+            name: "organize_note",
+            description: "\u628A\u4E00\u5247\u7368\u7ACB\u7B46\u8A18\u6574\u7406\u6210\u77E5\u8B58\u5361\uFF08\u91CD\u6574\u6642\u820A\u5361\u5148\u4E0B\u67B6\uFF09\u3002\u6539\u5B8C\u5167\u6587\u5F8C\u60F3\u8B93\u5361\u8DDF\u8457\u66F4\u65B0\u624D\u9700\u8981\uFF1Bupdate_note \u672C\u8EAB\u5C31\u6703\u91CD\u6574\u3002",
+            input_schema: {
+              type: "object",
+              properties: {
+                record_id: {
+                  type: "string",
+                  description: "\u7B46\u8A18\u7684 record_id\uFF08note_xxx\uFF0Clist_notes \u6216 create_note \u7684\u56DE\u61C9\u88E1\u6709\uFF1B\u56DE\u8986\u662F cmt_xxx\uFF09"
+                }
+              },
+              required: [
+                "record_id"
+              ]
+            },
+            workflow: "organize_note"
+          }
+        ],
+        guides: [
+          {
+            name: "daily_overwrite",
+            description: "\u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\uFF08\u4F8B\uFF1A\u6668\u5831\uFF09\u3001\u6539\u932F\u3001\u522A\u6389\u81EA\u5DF1\u5BEB\u7684\u7B46\u8A18\u2014\u2014\u5916\u90E8 AI \u7684\u6B65\u9A5F",
+            text: '# \u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u7B46\u8A18\uFF08\u4EE5\u300C\u6668\u5831\u300D\u70BA\u4F8B\uFF09\n\u540C\u4E00\u5929\u540C\u4E00\u8CC7\u6599\u593E\u53EA\u7559\u4E00\u7BC7\uFF1A\u5DF2\u7D93\u6709\u5C31\u8986\u5BEB\uFF0C\u6C92\u6709\u624D\u65B0\u5EFA\u3002**\u4E0D\u8981\u6BCF\u6B21\u90FD create\uFF0C\u6703\u9577\u51FA\u91CD\u8907\u7684\u6668\u5831\u3002**\n1. list_notes(date=\u4ECA\u5929 YYYY-MM-DD)\uFF0C\u5728\u56DE\u61C9\u7684 notes[] \u627E folder=="\u6668\u5831" \u7684\u90A3\u4E00\u5247\uFF08\u4E0D\u7B97\u5DF2\u522A\u9664\u7684\uFF09\u3002\n2. \u627E\u5230\u4E86 \u2192 update_note(record_id=\u90A3\u4E00\u5247\u7684 record_id, content=\u65B0\u7684\u6574\u7BC7\u5167\u6587)\u3002\u540C\u4E00\u7B46\u88AB\u6539\uFF08\u7B46\u6578\u4E0D\u8B8A\uFF09\uFF0C\u820A\u7684\u90A3\u4E00\u7248\u9032\u7248\u672C\u6B77\u53F2\u3002\n3. \u6C92\u627E\u5230 \u2192 create_note(content, date=\u4ECA\u5929) \u53D6\u56DE record_id\uFF0C\u518D move_note(record_id, folder="\u6668\u5831")\u3002\n4. \u8B80\u56DE\u6838\u5C0D\uFF1A\u518D list_notes(date=\u4ECA\u5929)\uFF0C\u78BA\u8A8D\u6668\u5831\u90A3\u4E00\u5247\u53EA\u6709\u4E00\u5247\u3001content \u662F\u65B0\u7684\uFF1Blist_note_versions(record_id) \u770B\u7248\u672C\u6B77\u53F2\u591A\u4E86\u4E00\u7B46\u3002\n\u6539\u932F\uFF1A\u540C\u6A23 update_note \u628A\u5167\u6587\u6539\u5C0D\uFF08\u820A\u7248\u7559\u5728\u7248\u672C\u6B77\u53F2\uFF0C\u53EF\u9084\u539F\uFF09\u3002\n\u522A\u6389\uFF1A\u5148 note_cards(record_id) \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u77E5\u8B58\u5361\uFF0C\u518D delete_note(record_id)\uFF1B\u4E4B\u5F8C list_notes \u8B80\u56DE\u61C9\u8A72\u4E0D\u518D\u51FA\u73FE\u3002\n\u4F5C\u8005\u9650\u5236\uFF1A\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\u7B46\u8A18\uFF08AI \u7D93 MCP \u5BEB\u7684\uFF09\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u6539\uFF1BPortal \u4E0A\u67D0\u4EBA\u89AA\u624B\u5BEB\u7684\uFF0C\u53EA\u6709\u90A3\u500B\u4EBA\u80FD\u6539\u3001\u522A\uFF08\u56DE\u300C\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u6539\u9019\u5247\u300D\u5C31\u662F\u9019\u689D\uFF09\u3002\n\u53E6\u4E00\u689D\u8DEF\uFF1Akbdb_create_record(template="note", values={date, content, folder, created_at}) \u4E5F\u80FD\u4E00\u6B21\u5BEB\u9032\u8CC7\u6599\u593E\uFF0C\u4F46**\u4E0D\u7DE8\u865F\u3001\u4E0D\u6574\u7406\u6210\u77E5\u8B58\u5361**\uFF1B\u8981\u7DE8\u865F\u8207\u5361\u5C31\u8D70\u4E0A\u9762\u7684 create_note\u3002'
+          }
+        ]
       }
     };
   }
@@ -54407,6 +54613,35 @@ function cardOriginalLocation(entries, library, libraryRoot) {
   }
   return null;
 }
+async function appOwningTemplate(env, tenant2, templateIdOrName) {
+  const r = await kbdbFetch2(env, `/templates/${encodeURIComponent(templateIdOrName)}`);
+  if (!r.ok) return null;
+  const body2 = await r.json().catch(() => null);
+  const name = body2?.template?.name;
+  if (!name) return null;
+  const apps = await listInstalledApps(env, tenant2);
+  const owner = apps.find((a) => (a.data_templates ?? []).includes(name));
+  return owner ? { app: owner.id, name } : null;
+}
+function ownedByAppRes(c, owner) {
+  return c.json({
+    error: `\u9019\u7B46\u8CC7\u6599\u5C6C\u65BC\u300C${owner.app}\u300DApp\uFF08\u865B\u64EC\u8868 ${owner.name}\uFF09\uFF0C\u4E0D\u80FD\u7528\u901A\u7528\u5DE5\u5177\u6539\u6216\u522A`,
+    code: "owned_by_app",
+    hint: `\u7528\u300C${owner.app}\u300DApp \u81EA\u5DF1\u7684\u5DE5\u5177\uFF08arcrun_app_tools app=${owner.app} \u770B\u6709\u54EA\u4E9B\uFF1B\u7B46\u8A18\u662F update_note\uFF0Fdelete_note\uFF09\u3002`
+  }, 409);
+}
+function templateEditGate(env, role) {
+  const setting = (env.PORTAL_TEMPLATE_EDIT ?? "off").toLowerCase();
+  if (setting === "all") return { ok: true };
+  if (setting === "admin") {
+    return (role ?? "user") === "admin" ? { ok: true } : { ok: false, error: "\u6539\uFF0F\u522A\u865B\u64EC\u8868\u53EA\u6709\u7BA1\u7406\u54E1\u53EF\u4EE5", hint: "\u865B\u64EC\u8868\u5B9A\u7FA9\u662F\u5168\u79DF\u6236\u5171\u7528\u7684\u5F62\u72C0\uFF1B\u8ACB\u7528\u7BA1\u7406\u54E1\u8EAB\u5206\u9023\u7DDA\u3002" };
+  }
+  return {
+    ok: false,
+    error: "\u9019\u500B\u5BE6\u4F8B\u628A\u300C\u6539\uFF0F\u522A\u865B\u64EC\u8868\u300D\u95DC\u8457\uFF08\u8A2D\u5B9A PORTAL_TEMPLATE_EDIT=off\uFF0C\u9810\u8A2D\uFF09",
+    hint: "\u529F\u80FD\u5B58\u5728\u3001\u53EA\u662F\u9810\u8A2D\u95DC\u3002\u8981\u958B\uFF1A\u5728\u9019\u500B\u5BE6\u4F8B\u7684\u8A2D\u5B9A\u628A PORTAL_TEMPLATE_EDIT \u8A2D\u6210 admin\uFF08\u53EA\u6709\u7BA1\u7406\u54E1\uFF09\u6216 all\u3002\u6539\u6B04\u4F4D\u4E5F\u53EF\u6539\u6210\u300C\u65B0\u589E\u6B04\u4F4D\u300D\u2014\u2014kbdb_create_template \u4E0D\u53D7\u6B64\u8A2D\u5B9A\u5F71\u97FF\u3002"
+  };
+}
 function accountLabelOf(values) {
   const name = (values.display_name ?? "").trim();
   const email = (values.email ?? "").trim();
@@ -56098,6 +56333,105 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
         return res.ok ? new Response(res.body, { status: res.status, headers: { "Content-Type": "application/json" } }) : relayKbdbFailure(res);
       })
     );
+    portalDataRouter.patch(
+      "/portal/data/records/:recordId",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const libraries = parseLibraries(auth.user.values.libraries);
+        if (libraries.length === 0) return c.json({ error: "\u6B64\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u7121\u6CD5\u4FEE\u6539" }, 403);
+        const body2 = await c.req.json().catch(() => null);
+        if (!body2 || !body2.values || typeof body2.values !== "object" || Array.isArray(body2.values)) {
+          return c.json({ error: "values \u5FC5\u586B\uFF08{\u6B04\u4F4D\u540D: \u65B0\u5167\u5BB9}\uFF09" }, 400);
+        }
+        const values = body2.values;
+        const newLib = recordLibrary(values);
+        if (newLib !== null && !canReadLibrary(libraries, newLib)) {
+          return c.json({ error: `\u7121\u300C${newLib}\u300D\u5EAB\u7684\u6B0A\u9650\uFF0C\u4E0D\u80FD\u628A\u8CC7\u6599\u6539\u5230\u8A72\u5EAB` }, 403);
+        }
+        const id = encodeURIComponent(c.req.param("recordId"));
+        const cur = await kbdbFetch2(c.env, `/records/${id}`);
+        if (cur.status === 404) return notFound4(c);
+        if (!cur.ok) return relayKbdbFailure(cur);
+        const curBody = await cur.json().catch(() => null);
+        if (!curBody?.record || !canReadRecord(curBody.record, knowledgeOwner(c.env), libraries)) return notFound4(c);
+        const owner = curBody.record.template_id ? await appOwningTemplate(c.env, knowledgeOwner(c.env), curBody.record.template_id) : null;
+        if (owner) return ownedByAppRes(c, owner);
+        const res = await kbdbFetch2(c.env, `/records/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ values })
+        });
+        if (res.status === 404) return notFound4(c);
+        return res.ok ? new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } }) : relayKbdbFailure(res);
+      })
+    );
+    portalDataRouter.delete(
+      "/portal/data/records/:recordId",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const libraries = parseLibraries(auth.user.values.libraries);
+        if (libraries.length === 0) return c.json({ error: "\u6B64\u5E33\u865F\u5C1A\u672A\u88AB\u6388\u6B0A\u4EFB\u4F55\u77E5\u8B58\u5EAB\uFF0C\u7121\u6CD5\u522A\u9664" }, 403);
+        const id = encodeURIComponent(c.req.param("recordId"));
+        const cur = await kbdbFetch2(c.env, `/records/${id}`);
+        if (cur.status === 404) return notFound4(c);
+        if (!cur.ok) return relayKbdbFailure(cur);
+        const curBody = await cur.json().catch(() => null);
+        if (!curBody?.record || !canReadRecord(curBody.record, knowledgeOwner(c.env), libraries)) return notFound4(c);
+        const owner = curBody.record.template_id ? await appOwningTemplate(c.env, knowledgeOwner(c.env), curBody.record.template_id) : null;
+        if (owner) return ownedByAppRes(c, owner);
+        const res = await kbdbFetch2(c.env, `/records/${id}`, { method: "DELETE" });
+        if (res.status === 404) return notFound4(c);
+        return res.ok ? c.json({ success: true, deleted: c.req.param("recordId") }) : relayKbdbFailure(res);
+      })
+    );
+    portalDataRouter.patch(
+      "/portal/data/templates/:idOrName",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const gate = templateEditGate(c.env, auth.user.values.role);
+        if (!gate.ok) return c.json({ error: gate.error, hint: gate.hint, code: "template_edit_off" }, 403);
+        const tplOwner = await appOwningTemplate(c.env, knowledgeOwner(c.env), c.req.param("idOrName"));
+        if (tplOwner) return ownedByAppRes(c, tplOwner);
+        const body2 = await c.req.json().catch(() => null);
+        const patch2 = {};
+        if (body2 && typeof body2.description === "string") patch2.description = body2.description;
+        if (body2 && Array.isArray(body2.slots)) {
+          if (body2.slots.some((x) => typeof x !== "string" || !x.trim())) return c.json({ error: "slots \u5FC5\u9808\u662F\u975E\u7A7A\u5B57\u4E32\u9663\u5217" }, 400);
+          patch2.slots = body2.slots;
+        }
+        if (Object.keys(patch2).length === 0) return c.json({ error: "\u8981\u6539\u4EC0\u9EBC\uFF1F\u7D66 description \u6216 slots[]" }, 400);
+        const idOrName = encodeURIComponent(c.req.param("idOrName"));
+        const found = await kbdbFetch2(c.env, `/templates/${idOrName}`);
+        if (found.status === 404) return notFound4(c);
+        if (!found.ok) return relayKbdbFailure(found);
+        const tpl = await found.json().catch(() => null);
+        if (!tpl?.template?.id) return notFound4(c);
+        const res = await kbdbFetch2(c.env, `/templates/${encodeURIComponent(tpl.template.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch2)
+        });
+        return res.ok ? new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } }) : relayKbdbFailure(res);
+      })
+    );
+    portalDataRouter.delete(
+      "/portal/data/templates/:idOrName",
+      (c) => run(c, async () => {
+        const auth = await requirePortalUser(c);
+        if (!auth.ok) return auth.res;
+        const gate = templateEditGate(c.env, auth.user.values.role);
+        if (!gate.ok) return c.json({ error: gate.error, hint: gate.hint, code: "template_edit_off" }, 403);
+        const tplOwner = await appOwningTemplate(c.env, knowledgeOwner(c.env), c.req.param("idOrName"));
+        if (tplOwner) return ownedByAppRes(c, tplOwner);
+        const res = await kbdbFetch2(c.env, `/templates/${encodeURIComponent(c.req.param("idOrName"))}`, { method: "DELETE" });
+        if (res.status === 404) return notFound4(c);
+        if (res.status === 409) return new Response(res.body, { status: 409, headers: { "Content-Type": "application/json" } });
+        return res.ok ? new Response(res.body, { status: 200, headers: { "Content-Type": "application/json" } }) : relayKbdbFailure(res);
+      })
+    );
     portalDataRouter.post(
       "/portal/data/forms",
       (c) => run(c, async () => {
@@ -56740,7 +57074,7 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
   const defaults = {
     origin: "*",

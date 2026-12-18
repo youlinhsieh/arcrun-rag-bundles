@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.458",
- "fingerprint": "7023763461ebf0c5d1df89078c38027352e99fc5ad2b6cc6c00318da300f5a98",
- "built": "2026-12-17",
- "source": "Arcrun@d1b80ba4522d",
+ "release": "1.4.461",
+ "fingerprint": "63ef44a392e9d3c5ebe36abd0174d6c5e717cade4aec2b59ce8956acdf24bcf6",
+ "built": "2026-12-18",
+ "source": "Arcrun@e9a22daccc9d",
  "daemon": {
   "version": "0.18.139",
   "built": "20261208-2210",
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3132848,
+   "js_bytes": 3153962,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -273,6 +273,7 @@
      "CONSOLE_TENANT": "leo",
      "PORTAL_SESSION_TTL": "604800",
      "PORTAL_SHOW_WORKFLOWS": "admin",
+     "PORTAL_TEMPLATE_EDIT": "off",
      "GITEA_BASE_URL": "",
      "GITEA_SPRINT_REPO": "inkstone/InkStoneCo",
      "GITEA_SPRINT_DIR": "system-dev/docs/3-specs/autonomy-dispatch"
@@ -284,10 +285,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "2237979f13a1e0f12d1ead340a9c9717280c709c",
-   "source_content_sha256": "d7a21ede083f03594e0a2fc6b5992ef600e3f9b3750916dabe124a4ded3b3c07",
-   "sha256": "d7a21ede083f03594e0a2fc6b5992ef600e3f9b3750916dabe124a4ded3b3c07",
-   "bytes": 3132848
+   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
+   "source_content_sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
+   "sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
+   "bytes": 3153962
   },
   {
    "name": "arcrun-date-ops",
@@ -502,7 +503,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 657268,
+   "js_bytes": 659211,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -538,16 +539,16 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "22e2f6ded9cc569a14e1c7aeb1442969e93e95c2",
-   "source_content_sha256": "b4d4d76ba1ec11050763687773d0c32adfd892145d8b4c024ab1e6677f472b31",
-   "sha256": "b4d4d76ba1ec11050763687773d0c32adfd892145d8b4c024ab1e6677f472b31",
-   "bytes": 657268
+   "source_commit": "3f5c86499cd2c16d09364ca0e9091f47bfe0a196",
+   "source_content_sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
+   "sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
+   "bytes": 659211
   },
   {
    "name": "arcrun-mcp",
    "main_module": "worker.mjs",
    "main_file": "arcrun-mcp/worker.mjs",
-   "js_bytes": 1908263,
+   "js_bytes": 1890247,
    "modules": [],
    "compat_date": "2024-11-27",
    "compat_flags": [
@@ -570,10 +571,10 @@
     ],
     "vars": {}
    },
-   "source_commit": "45e88ce18d48212494a352d752f26a63106f4603",
-   "source_content_sha256": "82dce26d18be96eac3c230bddfe13f7bbb379142c9c1f4812d0cbf3c744ba384",
-   "sha256": "82dce26d18be96eac3c230bddfe13f7bbb379142c9c1f4812d0cbf3c744ba384",
-   "bytes": 1908263
+   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
+   "source_content_sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
+   "sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
+   "bytes": 1890247
   },
   {
    "name": "arcrun-merge",
@@ -643,7 +644,7 @@
      "name": "component.wasm",
      "type": "application/wasm",
      "file": "arcrun-office-text/component.wasm",
-     "sha256": "4841fabd76213b7c1e0df8efcb203584cf16728dc7760ef9cc664a42dcf98f77"
+     "sha256": "558244b9e4968be9ea3024a6eb096fd4b426a4659545ce125b357765bb41e9e5"
     }
    ],
    "compat_date": "2025-02-19",
@@ -657,7 +658,7 @@
      "COMPONENT_ID": "office_text"
     }
    },
-   "source_commit": "c9cb34e518561a38e0f0597e56d47d1692117315",
+   "source_commit": "5d65958a19586aedff20407e3f28cce9c4341e1c",
    "source_content_sha256": "baee0647203a36d7dd41c0eebe1d1f6ba54a59cc8ebf0be11348a8ad6bd8f623",
    "sha256": "baee0647203a36d7dd41c0eebe1d1f6ba54a59cc8ebf0be11348a8ad6bd8f623",
    "bytes": 70615
@@ -666,7 +667,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2278567,
+   "js_bytes": 2284833,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -679,10 +680,10 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "8bdf70dcba8110a37c56d7c25f72357cb6a7fb6e",
-   "source_content_sha256": "45f80854e3cdbe0e6f9f0c6cc3a7b09cad06a9b79442f56547f3ad858c363ee6",
-   "sha256": "45f80854e3cdbe0e6f9f0c6cc3a7b09cad06a9b79442f56547f3ad858c363ee6",
-   "bytes": 2278567
+   "source_commit": "4299bb89316b616a54d5793a6f223bd09153c271",
+   "source_content_sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
+   "sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
+   "bytes": 2284833
   },
   {
    "name": "arcrun-set",
@@ -1098,7 +1099,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3132848,
+   "js_bytes": 3153962,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1138,6 +1139,7 @@
      "CONSOLE_TENANT": "leo",
      "PORTAL_SESSION_TTL": "604800",
      "PORTAL_SHOW_WORKFLOWS": "admin",
+     "PORTAL_TEMPLATE_EDIT": "off",
      "GITEA_BASE_URL": "",
      "GITEA_SPRINT_REPO": "inkstone/InkStoneCo",
      "GITEA_SPRINT_DIR": "system-dev/docs/3-specs/autonomy-dispatch"
@@ -1149,8 +1151,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "2237979f13a1e0f12d1ead340a9c9717280c709c",
-   "source_content_sha256": "d7a21ede083f03594e0a2fc6b5992ef600e3f9b3750916dabe124a4ded3b3c07",
+   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
+   "source_content_sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
    "first_install": true
   },
   {
@@ -1352,7 +1354,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 657268,
+   "js_bytes": 659211,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1388,15 +1390,15 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "22e2f6ded9cc569a14e1c7aeb1442969e93e95c2",
-   "source_content_sha256": "b4d4d76ba1ec11050763687773d0c32adfd892145d8b4c024ab1e6677f472b31",
+   "source_commit": "3f5c86499cd2c16d09364ca0e9091f47bfe0a196",
+   "source_content_sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
    "first_install": true
   },
   {
    "name": "arcrun-mcp",
    "main_module": "worker.mjs",
    "main_file": "arcrun-mcp/worker.mjs",
-   "js_bytes": 1908263,
+   "js_bytes": 1890247,
    "modules": [],
    "compat_date": "2024-11-27",
    "compat_flags": [
@@ -1419,8 +1421,8 @@
     ],
     "vars": {}
    },
-   "source_commit": "45e88ce18d48212494a352d752f26a63106f4603",
-   "source_content_sha256": "82dce26d18be96eac3c230bddfe13f7bbb379142c9c1f4812d0cbf3c744ba384",
+   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
+   "source_content_sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
    "first_install": true
   },
   {
@@ -1500,7 +1502,7 @@
      "COMPONENT_ID": "office_text"
     }
    },
-   "source_commit": "c9cb34e518561a38e0f0597e56d47d1692117315",
+   "source_commit": "5d65958a19586aedff20407e3f28cce9c4341e1c",
    "source_content_sha256": "baee0647203a36d7dd41c0eebe1d1f6ba54a59cc8ebf0be11348a8ad6bd8f623",
    "first_install": true
   },
@@ -1508,7 +1510,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2278567,
+   "js_bytes": 2284833,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -1521,8 +1523,8 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "8bdf70dcba8110a37c56d7c25f72357cb6a7fb6e",
-   "source_content_sha256": "45f80854e3cdbe0e6f9f0c6cc3a7b09cad06a9b79442f56547f3ad858c363ee6",
+   "source_commit": "4299bb89316b616a54d5793a6f223bd09153c271",
+   "source_content_sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
    "first_install": true
   },
   {
@@ -2106,5 +2108,5 @@
  },
  "payload_fingerprint": "ba5132d0feef89b47f4a97a628e76cfd2a91a7089dd28244e9bdb566b3736565",
  "fingerprint_daemon": "0.18.139",
- "fingerprint_apps": "df8a787b484afad10ff280b88d29f39b7601262ed3946359f68d3e392784a118"
+ "fingerprint_apps": "eef2bc9b8f430926b86efe69c3786c70a48a8d8efceb60ede1d97ecc0dac9cad"
 }

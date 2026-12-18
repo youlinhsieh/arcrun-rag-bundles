@@ -1789,6 +1789,7 @@ __export(record_crud_exports, {
   createRecord: () => createRecord,
   createTemplate: () => createTemplate,
   deleteRecord: () => deleteRecord,
+  deleteTemplate: () => deleteTemplate,
   derivedCellIds: () => derivedCellIds,
   editRelation: () => editRelation,
   ensureKindTemplate: () => ensureKindTemplate,
@@ -1912,6 +1913,26 @@ async function updateTemplate(db, id, patch) {
   await db.run(`UPDATE templates SET ${cols.join(", ")} WHERE id = ?`, [...params, id]);
   if (patch.slots !== void 0) await ensureFieldEntries(db, id, patch.slots);
   return getTemplate(db, id);
+}
+async function deleteTemplate(db, idOrName) {
+  const tpl = await getTemplate(db, idOrName);
+  if (!tpl) return { ok: false, reason: "not_found" };
+  if (tpl.created_by === "system" || isCardTemplate(tpl)) return { ok: false, reason: "protected" };
+  const used = await db.first(
+    `SELECT COUNT(*) AS n FROM (SELECT 1 FROM entries WHERE rel_id = '${SYS_BELONGS}' AND dst_id = ? AND src_id != ? LIMIT 1)`,
+    [tpl.id, tpl.id]
+  );
+  if ((used?.n ?? 0) > 0) return { ok: false, reason: "has_records", count: used?.n };
+  const fieldRes = await db.all(`SELECT src_id FROM entries WHERE rel_id = '${SYS_FIELD_OF}' AND dst_id = ?`, [tpl.id]);
+  const stmts = [];
+  for (const f of fieldRes.results ?? []) stmts.push({ sql: "DELETE FROM entries WHERE id = ?", params: [f.src_id] });
+  stmts.push({ sql: `DELETE FROM entries WHERE rel_id = '${SYS_FIELD_OF}' AND dst_id = ?`, params: [tpl.id] });
+  stmts.push({ sql: "DELETE FROM entries WHERE id = ?", params: [`relb_${tpl.id}`] });
+  stmts.push({ sql: "DELETE FROM entries WHERE id = ?", params: [tpl.id] });
+  stmts.push({ sql: "DELETE FROM templates WHERE id = ?", params: [tpl.id] });
+  await db.batch(stmts);
+  forgetTemplateNames(db);
+  return { ok: true, template: tpl };
 }
 async function isAbandonedClaim(db, recordId) {
   const row = await db.first(
@@ -11609,6 +11630,13 @@ templateRoutes.patch("/:id", async (c) => {
   });
   if (!tpl) return c.json({ success: false, error: "not found" }, 404);
   return c.json({ success: true, template: tpl });
+});
+templateRoutes.delete("/:idOrName", async (c) => {
+  const r = await deleteTemplate(dbOf(c.env), c.req.param("idOrName"));
+  if (r.ok) return c.json({ success: true, deleted: r.template.name });
+  if (r.reason === "not_found") return c.json({ success: false, error: "not found" }, 404);
+  if (r.reason === "has_records") return c.json({ success: false, error: "has_records", message: "\u9019\u5F35\u865B\u64EC\u8868\u5E95\u4E0B\u9084\u6709\u8CC7\u6599\uFF0C\u5148\u522A\u5B8C record \u624D\u80FD\u522A\u5B9A\u7FA9" }, 409);
+  return c.json({ success: false, error: "protected", message: "\u5E73\u53F0\u81EA\u5DF1\u5EFA\u7684\u865B\u64EC\u8868\u4E0D\u80FD\u522A" }, 409);
 });
 
 // kbdb/src/routes/records.ts
