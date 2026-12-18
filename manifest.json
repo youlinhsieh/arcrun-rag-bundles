@@ -1,20 +1,20 @@
 {
  "schema": 2,
  "release": "1.4.461",
- "fingerprint": "63ef44a392e9d3c5ebe36abd0174d6c5e717cade4aec2b59ce8956acdf24bcf6",
+ "fingerprint": "6a7d74932d72d10c46f5987983e556f1c89fecb17a87d9f9acce24297017e987",
  "built": "2026-12-18",
  "source": "Arcrun@e9a22daccc9d",
  "daemon": {
-  "version": "0.18.139",
-  "built": "20261208-2210",
-  "notes": "很早以前連進小幫手、手上沒有連線憑證的帳號（例如 geek6688），打開它的抽屜、切換過去或在聊天裡用它，都不再跳登入框（細節見說明文件）",
+  "version": "0.18.140",
+  "built": "20261218-0845",
+  "notes": "AI 回得慢不再被說成「今天的 AI 額度用完了」，也不再算失敗・小幫手裡「常見問題」「使用說明」「這一版改了什麼」按了會用瀏覽器打開（細節見說明文件）",
   "mac": {
-   "file": "daemon/Arcrun-0.18.139.dmg",
-   "sha256": "6bef42f5b46501105f5eb14fe7d57c87a5a081b08f2b7a69c55a114a32ad7217"
+   "file": "daemon/Arcrun-0.18.140.dmg",
+   "sha256": "15bea6bcd93f4ab7a24dd215086bc38f5bb2990a19acc15fe1e45380ef97119f"
   },
   "win": {
-   "file": "daemon/Arcrun-win-0.18.139.exe",
-   "sha256": "1835e666c1d5228ffa3992d305fc583e90714a80f3bca0bc6293777605d735ac"
+   "file": "daemon/Arcrun-win-0.18.140.exe",
+   "sha256": "58fa89c01664a5c2167f18427797af03418e9b3d6de3afd49aea80151111c709"
   }
  },
  "core": [
@@ -2107,6 +2107,6 @@
   "version": "1.0.141"
  },
  "payload_fingerprint": "ba5132d0feef89b47f4a97a628e76cfd2a91a7089dd28244e9bdb566b3736565",
- "fingerprint_daemon": "0.18.139",
+ "fingerprint_daemon": "0.18.140",
  "fingerprint_apps": "eef2bc9b8f430926b86efe69c3786c70a48a8d8efceb60ede1d97ecc0dac9cad"
 }
