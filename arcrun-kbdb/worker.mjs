@@ -14931,6 +14931,12 @@ function isNotExecutedBusy(status, body) {
   const b = body;
   return b.error === "kbdb_busy" && (b.reason === "queue_timeout" || b.reason === "d1_overloaded");
 }
+function isBufferableBusy(status, body, path) {
+  if (isNotExecutedBusy(status, body)) return true;
+  if (status !== 503 || path !== "/records/batch-write" || !body || typeof body !== "object") return false;
+  const b = body;
+  return b.error === "kbdb_busy" && b.reason === "transient";
+}
 function recordIdsOf(path, body) {
   const out = [];
   const m = path.match(/^\/records\/([^/]+)$/);
@@ -15045,7 +15051,7 @@ var writeBuffer = async (c, next) => {
   await next();
   if (c.res.status !== 503) return;
   const busy = await c.res.clone().json().catch(() => null);
-  if (!isNotExecutedBusy(503, busy)) return;
+  if (!isBufferableBusy(503, busy, path)) return;
   if (raw2.length > MAX_BODY_BYTES) return;
   let parsed = null;
   try {

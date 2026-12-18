@@ -201,10 +201,10 @@ var init_hash = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
 var compose;
 var init_compose = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
     compose = (middleware, onError, onNotFound) => {
       return (context, next) => {
         let index = -1;
@@ -250,21 +250,21 @@ var init_compose = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
 var init_http_exception = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
 async function parseFormData(request, options) {
   const formData = await request.formData();
   if (formData) {
@@ -295,7 +295,7 @@ function convertFormDataToBodyData(formData, options) {
 }
 var parseBody, handleParsingAllValues, handleParsingNestedValues;
 var init_body = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
     init_request();
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
@@ -342,10 +342,10 @@ var init_body = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
 var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
       if (paths[0] === "") {
@@ -551,10 +551,10 @@ var init_url = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
 var tryDecodeURIComponent, HonoRequest;
 var init_request = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
@@ -828,10 +828,10 @@ var init_request = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -875,10 +875,10 @@ var init_html = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -1289,10 +1289,10 @@ var init_context = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
     METHOD_NAME_ALL = "ALL";
     METHOD_NAME_ALL_LOWERCASE = "all";
     METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -1302,18 +1302,18 @@ var init_router = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
     init_compose();
     init_context();
     init_router();
@@ -1691,7 +1691,7 @@ var init_hono_base = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
@@ -1712,13 +1712,13 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
   if (a.length === 1) {
     return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -1740,7 +1740,7 @@ function compareKey(a, b) {
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
     LABEL_REG_EXP_STR = "[^/]+";
     ONLY_WILDCARD_REG_EXP_STR = ".*";
     TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -1831,10 +1831,10 @@ var init_node = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
@@ -1893,7 +1893,7 @@ var init_trie = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
 function buildWildcardRegExp(path) {
   return wildcardRegExpCache[path] ??= new RegExp(
     path === "*" ? "" : `^${path.replace(
@@ -1975,7 +1975,7 @@ function findMiddleware(middleware, path) {
 }
 var nullMatcher, wildcardRegExpCache, RegExpRouter;
 var init_router2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_router();
     init_url();
     init_matcher();
@@ -2082,27 +2082,27 @@ var init_router2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
 var init_prepared_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
     init_router();
     init_matcher();
     init_router2();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
 var init_reg_exp_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
     init_router2();
     init_prepared_router();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2160,17 +2160,17 @@ var init_router3 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
 var init_smart_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
     init_router3();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams, hasChildren, Node2;
 var init_node2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
     init_router();
     init_url();
     emptyParams = /* @__PURE__ */ Object.create(null);
@@ -2349,10 +2349,10 @@ var init_node2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
@@ -2378,17 +2378,17 @@ var init_router4 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
 var Hono2;
 var init_hono = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
     init_hono_base();
     init_reg_exp_router();
     init_smart_router();
@@ -2409,9 +2409,9 @@ var init_hono = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
     init_hono();
   }
 });
@@ -4329,11 +4329,15 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.105.0",
-          code_nodes: 490
+          version: "0.109.0",
+          code_nodes: 495
+        },
+        blog: {
+          version: "1.1.0",
+          code_nodes: 0
         },
         company_rules: {
-          version: "0.2.0",
+          version: "0.2.2",
           code_nodes: 2
         },
         flow_canvas: {
@@ -4341,19 +4345,35 @@ var init_code_node_baseline = __esm({
           code_nodes: 0
         },
         global_index: {
-          version: "0.2.0",
+          version: "0.2.1",
           code_nodes: 3
         },
+        hq: {
+          version: "0.1.0",
+          code_nodes: 0
+        },
         imbot: {
-          version: "0.1.1",
+          version: "0.1.2",
           code_nodes: 37
         },
         kanban: {
-          version: "0.9.30",
+          version: "0.9.31",
           code_nodes: 17
         },
+        kb: {
+          version: "1.11.0",
+          code_nodes: 0
+        },
+        kb_map: {
+          version: "1.2.1",
+          code_nodes: 0
+        },
+        kb_search: {
+          version: "1.1.1",
+          code_nodes: 0
+        },
         notes: {
-          version: "1.10.0",
+          version: "1.11.2",
           code_nodes: 20
         },
         paper: {
@@ -4361,11 +4381,15 @@ var init_code_node_baseline = __esm({
           code_nodes: 43
         },
         releases: {
-          version: "0.1.2",
+          version: "0.1.3",
           code_nodes: 6
         },
         shortlink: {
           version: "0.1.0",
+          code_nodes: 0
+        },
+        social: {
+          version: "0.2.2",
           code_nodes: 0
         }
       }
@@ -5033,11 +5057,16 @@ var init_kbdb_proxy = __esm({
         return c.json({ error: "values \u5FC5\u586B\uFF08{slot\u540D: \u5167\u5BB9}\uFF09" }, 400);
       }
       const { base, headers } = kbdbBase(c.env);
-      const { res } = await writeRetrying(c.env, () => timedFetch(`${base}/records/${encodeURIComponent(c.req.param("recordId"))}`, {
+      const recordId = c.req.param("recordId");
+      const { res } = await writeRetrying(c.env, () => timedFetch(`${base}/records/${encodeURIComponent(recordId)}`, {
         method: "PATCH",
-        headers,
+        headers: { ...headers, [WRITE_BUFFER_HEADER]: "1" },
         body: JSON.stringify({ values: body2.values })
       }));
+      if (res.status === 202) {
+        const j = await res.json().catch(() => ({}));
+        return new Response(JSON.stringify({ success: true, accepted: true, queued: true, buffer_id: j.buffer_id, ahead: j.ahead, message: j.message, id: recordId, record: { record_id: recordId, values: body2.values, pending: true } }), { status: 202, headers: { "Content-Type": "application/json" } });
+      }
       return relay(res);
     });
     kbdbProxyRouter.get("/kbdb/search", async (c) => {
@@ -8803,7 +8832,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -8985,7 +9014,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "../Arcrun-707/cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -22462,6 +22491,12 @@ function markAnonymousCompat(req) {
 function isAnonymousCompat(req) {
   return ANON.has(req);
 }
+function markTenantAuthed(c) {
+  c.set(AUTHED_KEY, true);
+}
+function isTenantAuthed(c) {
+  return c.get(AUTHED_KEY) === true;
+}
 function credentialNamesIn2(...parts) {
   const found = /* @__PURE__ */ new Set();
   const re = /\{\{\s*credential\.([\w.-]+)\s*\}\}/g;
@@ -22494,13 +22529,14 @@ function anonymousVerdict(env, name, graph, config) {
     message: `\u9019\u652F\u5DE5\u4F5C\u6D41${why}\uFF0C\u9810\u8A2D\u4E0D\u63A5\u53D7\u533F\u540D\u89F8\u767C\uFF1A\u8ACB\u5E36 Authorization: Bearer <\u6191\u8B49>\uFF08\u79DF\u6236\u670D\u52D9\u91D1\u9470\u6216\u767B\u5165 session\uFF09\u3002\u771F\u7684\u8981\u516C\u958B\uFF0C\u5728\u5716\u4E0A\u5BA3\u544A caller: true\uFF08\u6216 caller: {required: false}\uFF09\uFF1B\u8981\u9A57\u547C\u53EB\u8005\u5C31\u5BA3\u544A caller: {required: true}\u3002`
   };
 }
-var ANON;
+var ANON, AUTHED_KEY;
 var init_anonymous_trigger = __esm({
   "cypher-executor/src/lib/anonymous-trigger.ts"() {
     "use strict";
     init_security_scan();
     init_caller_verify();
     ANON = /* @__PURE__ */ new WeakSet();
+    AUTHED_KEY = "__arcrunTenantAuthed";
   }
 });
 
@@ -22562,6 +22598,7 @@ function readCredential(ctx) {
 async function resolveCaller(env, tenant2, graph, ctx, waitUntil, anon) {
   const base = stripCaller(ctx);
   const decl = readCallerDecl(graph);
+  const authed = !!anon && anon.anonymous !== true && (anon.authed ?? anon.anonymous === false);
   if (!decl) {
     if (anon?.anonymous) {
       const v = anonymousVerdict(env, anon.name, graph, anon.config);
@@ -22573,16 +22610,16 @@ async function resolveCaller(env, tenant2, graph, ctx, waitUntil, anon) {
   let caller;
   if (cred.kind === "none") {
     if (decl.required) return fail("no_credential", "\u9019\u689D\u5DE5\u4F5C\u6D41\u8981\u5148\u9A57\u547C\u53EB\u8005\uFF1A\u6C92\u6709\u5E36\u6191\u8B49");
-    caller = { kind: "anonymous", verified: true, login: "", role: "", admin: false };
+    caller = { kind: "anonymous", verified: true, login: "", role: "", admin: false, authed };
   } else if (cred.kind === "actor") {
     const v = await verifyActorOnce(env, tenant2, cred.actor, waitUntil);
     if (!v.valid) return fail(v.reason, `\u547C\u53EB\u8005\u9A57\u8B49\u5931\u6557\uFF1A${v.reason}`);
-    caller = { kind: "portal", verified: true, login: v.login, role: v.role, admin: v.role === "admin" };
+    caller = { kind: "portal", verified: true, login: v.login, role: v.role, admin: v.role === "admin", authed };
   } else {
     if (!decl.token_template) return fail("token_not_accepted", "\u9019\u689D\u5DE5\u4F5C\u6D41\u4E0D\u6536 token\uFF08\u6C92\u6709\u5BA3\u544A token_template\uFF09");
     const row = await ephemeralGet(env, { template: decl.token_template, hashField: "token_sha256", rawKey: cred.token });
     if (!row || row.revoked === "1" || !String(row.login ?? "").trim()) return fail("unknown_token", "\u547C\u53EB\u8005\u9A57\u8B49\u5931\u6557\uFF1Atoken \u4E0D\u5B58\u5728\u6216\u5DF2\u64A4\u92B7");
-    caller = { kind: "token", verified: true, login: String(row.login).trim(), role: "agent", admin: false };
+    caller = { kind: "token", verified: true, login: String(row.login).trim(), role: "agent", admin: false, authed };
   }
   return { ok: true, context: { ...base, [CALLER_KEY]: caller } };
 }
@@ -23403,6 +23440,34 @@ function codeRatchetViolation(decl, catalogAuthor) {
   const r = checkCodeRatchet(decl, code_node_baseline_default);
   return r.ok ? null : r.message;
 }
+async function verifyInstallReadback(env, tenant2, id, version, contentHash2, written) {
+  let back;
+  try {
+    back = await readAppFresh(env, tenant2, id);
+  } catch (e) {
+    return `\u8B80\u56DE\u5B89\u88DD\u7D00\u9304\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`;
+  }
+  if (!back) return `\u5BEB\u5165\u5F8C\u8B80\u4E0D\u5230\u300C${id}\u300D\u7684\u5B89\u88DD\u7D00\u9304`;
+  if (back.content_hash !== contentHash2 || version !== void 0 && back.version !== version) {
+    return `\u5BEB\u5165\u5F8C\u8B80\u56DE\u7684\u662F v${String(back.version)}\uFF08\u5167\u5BB9\u96DC\u6E4A ${String(back.content_hash).slice(0, 8)}\uFF09\uFF0C\u4E0D\u662F\u525B\u88DD\u7684 v${String(version)}\uFF08${contentHash2.slice(0, 8)}\uFF09`;
+  }
+  for (const p of written.slice(0, READBACK_WF_SAMPLE)) {
+    let raw2;
+    try {
+      raw2 = await appStore(env).get(workflowKvKey(tenant2, p.wfKey), "text");
+    } catch (e) {
+      return `\u8B80\u56DE\u5DE5\u4F5C\u6D41\u300C${p.wf.name}\u300D\u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`;
+    }
+    let got = "";
+    try {
+      const j = JSON.parse(raw2 ?? "null");
+      if (j) got = await computeContentHash({ graph: j.graph, description: j.description, cron_expr: typeof j.cron_expr === "string" ? j.cron_expr : null });
+    } catch {
+    }
+    if (got !== p.ref.hash) return `\u5BEB\u5165\u5F8C\u8B80\u56DE\u7684\u5DE5\u4F5C\u6D41\u300C${p.wf.name}\u300D\u5B9A\u7FA9\u4E0D\u662F\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\uFF08\u9084\u662F\u820A\u7684\uFF09`;
+  }
+  return null;
+}
 async function installApp(env, tenant2, rawDecl, opts = {}) {
   let decl0 = rawDecl;
   if (opts.coords) {
@@ -23568,6 +23633,7 @@ ${securityText(scan)}`],
   const trustPrev = Boolean(existing) && !pendingFull;
   const prevHash = new Map((existing?.workflows ?? []).map((w) => [w.wf_key, w.hash]));
   let markerWritten = false;
+  const writtenWf = [];
   const markPending = async () => {
     if (markerWritten || !existing || existing.pending_hash === contentHash2) {
       markerWritten = true;
@@ -23621,6 +23687,7 @@ ${securityText(scan)}`],
       cost: touchCron ? 3 : 1,
       run: async () => {
         await markPending();
+        writtenWf.push(p);
         await appStore(env).put(
           workflowKvKey(tenant2, p.wfKey),
           JSON.stringify({
@@ -23750,6 +23817,17 @@ ${securityText(scan)}`],
       resume_from: total,
       resume_hash: contentHash2,
       hint: kbdbBehindHint(e) ?? "\u5DE5\u4F5C\u6D41\u90FD\u5DF2\u7D93\u88DD\u597D\u4E86\uFF0C\u53EA\u5DEE\u6700\u5F8C\u9019\u4E00\u7B46\u7D00\u9304\u2014\u2014\u518D\u6309\u4E00\u6B21\u5B89\u88DD\u6703\u76F4\u63A5\u88DC\u4E0A\uFF0C\u4E0D\u6703\u5F9E\u982D\u4F86\u3002"
+    };
+  }
+  const mismatch = await verifyInstallReadback(env, tenant2, decl.id, decl.version, contentHash2, writtenWf);
+  if (mismatch) {
+    return {
+      ok: false,
+      step: "\u8B80\u56DE\u78BA\u8A8D",
+      errors: [mismatch],
+      resume_from: total,
+      resume_hash: contentHash2,
+      hint: "\u5BEB\u5165\u56DE\u5831\u6210\u529F\uFF0C\u4F46\u8B80\u56DE\u4F86\u7684\u4E0D\u662F\u9019\u4E00\u7248\u2014\u2014\u5BE6\u4F8B\u4E0A\u76EE\u524D\u8DD1\u7684\u9084\u662F\u820A\u7684\u3002\u6C92\u6709\u5BA3\u544A\u66F4\u65B0\u6210\u529F\uFF1B\u8ACB\u628A\u9019\u53E5\u8A71\u56DE\u5831\u7D66\u7BA1\u7406\u8005\uFF08\u53EF\u7528 /apps/install \u91CD\u88DD\u540C\u4E00\u4EFD\u5BA3\u544A\uFF09\u3002"
     };
   }
   const pendingIdx = await ensureFieldIndexes(env, decl.data, Math.max(1, INSTALL_REQUEST_BUDGET + FINAL_RESERVE - spent()));
@@ -23946,7 +24024,7 @@ function detailApp(app2) {
     ...l.run_action ? { run_action: l.run_action } : {}
   };
 }
-var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES, APP_WIDGET_MAX, APP_WIDGET_HTML_MAX, ID_RE2, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, HQ_APP_ID, HQ_APP_NAME, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE;
+var APP_WORKFLOW_TRIGGERS, APP_UI_STYLES, DEFAULT_APP_UI_STYLE, APP_WIDGET_SIZES, APP_WIDGET_MAX, APP_WIDGET_HTML_MAX, ID_RE2, SKILL_TEMPLATE, MAX_SKILLS_PER_APP, MAX_SKILL_CHARS, SKILL_SLUG_RE, ICON_SET, APP_PLACEHOLDERS, FLOW_CANVAS_APP_ID, STUDIO_APP_NAME, RULES_APP_ID, RULES_APP_NAME, STUDIO_APP_ICON, HQ_APP_ID, HQ_APP_NAME, STUDIO_SHARED_TIERS, STUDIO_SYSTEM_APP_IDS, PLATFORM_WORKFLOW_NAMES, COPY_CHUNK, FIELD_INDEX_ROUNDS_PER_INSTALL, RECIPE_BEHAVIOR_FIELDS, INSTALL_REQUEST_BUDGET, FINAL_RESERVE, READBACK_WF_SAMPLE;
 var init_app_system = __esm({
   "cypher-executor/src/lib/app-system.ts"() {
     "use strict";
@@ -24026,6 +24104,7 @@ var init_app_system = __esm({
     ];
     INSTALL_REQUEST_BUDGET = 32;
     FINAL_RESERVE = 8;
+    READBACK_WF_SAMPLE = 3;
   }
 });
 
@@ -26644,12 +26723,13 @@ function mcpUrlFor(subdomain) {
   if (!sub) return "";
   return `https://arcrun-mcp.${sub}.workers.dev/mcp`;
 }
-var MCP_BUILTIN_REDIRECT_HOSTS, MCP_REDIRECT_HOST_TEMPLATE;
+var MCP_BUILTIN_REDIRECT_HOSTS, MCP_REDIRECT_HOST_TEMPLATE, MCP_REDIRECT_POLICY_TEMPLATE;
 var init_mcp_redirect_hosts = __esm({
   "cypher-executor/src/lib/mcp-redirect-hosts.ts"() {
     "use strict";
     MCP_BUILTIN_REDIRECT_HOSTS = ["claude.ai", "claude.com", "anthropic.com"];
     MCP_REDIRECT_HOST_TEMPLATE = "portal_mcp_redirect_host";
+    MCP_REDIRECT_POLICY_TEMPLATE = "portal_mcp_redirect_policy";
   }
 });
 
@@ -26717,6 +26797,14 @@ var init_portal_seeds = __esm({
         name: "portal_library",
         description: "RAG Portal \u5EAB\u76EE\u9304\u767B\u8A18\uFF08portal-auth \xA73.2\uFF1B\u4E00\u500B\u5EAB\uFF1D\u5C0F\u5E6B\u624B\u770B\u5B88\u7684\u4E00\u500B\u8CC7\u6599\u593E\uFF09",
         slots: ["name", "display_name", "description", "status", "graph_source", "root", "mode", "reason", "owner", "owner_name", "scope", "share_groups"],
+        created_by: "system"
+      },
+      {
+        // `inkstone/Arcrun#704`：「只准信任的網址」開關。一台實例一筆（純量）；strict＝'1' 時 MCP 同意頁只收信任清單
+        // （portal_mcp_redirect_host 那份），預設（沒這筆）＝收用戶端自己帶的網址、不在清單的在同意頁多勾一下。
+        name: "portal_mcp_redirect_policy",
+        description: "MCP OAuth \u53EA\u51C6\u4FE1\u4EFB\u7684\u7DB2\u5740\u958B\u95DC\uFF08Arcrun#704\uFF1B\u4E00\u53F0\u5BE6\u4F8B\u4E00\u7B46\uFF09",
+        slots: ["strict", "updated_at", "updated_by"],
         created_by: "system"
       },
       {
@@ -27669,8 +27757,10 @@ function deviceFromUserAgent(ua) {
   const label = [os, br].filter(Boolean).join(" ");
   return label || "\u700F\u89BD\u5668";
 }
-function deviceFromRedirectHost(host2) {
+function deviceFromRedirectHost(host2, aiName) {
   const h = cleanDeviceLabel(host2, 60).toLowerCase().replace(/:\d+$/, "");
+  const n = cleanDeviceLabel(aiName, 40);
+  if (n) return h ? `AI \u9023\u7DDA\uFF1A${n}\uFF08${h}\uFF09` : `AI \u9023\u7DDA\uFF1A${n}`;
   return h ? `AI \u9023\u7DDA\uFF1A${h}` : "AI \u9023\u7DDA";
 }
 var init_portal_session_device = __esm({
@@ -41207,7 +41297,13 @@ async function gateCaller(c, apiKey, graph, ctx, who) {
     bg = (p) => ec.waitUntil(p);
   } catch {
   }
-  const r = await resolveCaller(c.env, apiKey, graph, ctx, bg, who ? { anonymous: isAnonymousCompat(c.req.raw), name: who.name, config: who.config } : void 0);
+  const r = await resolveCaller(c.env, apiKey, graph, ctx, bg, who ? {
+    anonymous: isAnonymousCompat(c.req.raw) || c.env.__anonRequest === true,
+    // #707：authed 只在閘正面標過「驗過憑證」時才是 true；相容期放行、沒經過閘一律 false
+    authed: isTenantAuthed(c) && !isAnonymousCompat(c.req.raw) && c.env.__anonRequest !== true,
+    name: who.name,
+    config: who.config
+  } : void 0);
   if (!r.ok) return { res: c.json({ success: false, error: r.error, reason: r.reason }, r.status) };
   return { ctx: r.context };
 }
@@ -43842,7 +43938,7 @@ function isInternalCaller(c) {
 }
 function sessionIdentityFor(c, body2) {
   if (body2?.purpose === "mcp" && isInternalCaller(c)) {
-    const label = deviceFromRedirectHost(typeof body2.client === "string" ? body2.client : "");
+    const label = deviceFromRedirectHost(typeof body2.client === "string" ? body2.client : "", typeof body2.ai_name === "string" ? body2.ai_name : "");
     return { kind: "ai", device: label, deviceKey: label };
   }
   const device = deviceFromUserAgent(c.req.header("user-agent"));
@@ -44159,6 +44255,11 @@ function daemonKeyDenied(c) {
 async function listMcpRedirectHosts(env) {
   const rows = await listRecordsByTemplate(env, MCP_REDIRECT_HOST_TEMPLATE);
   return rows.filter((r) => (r.values.host ?? "").trim() !== "").sort((a, b) => (a.values.host ?? "").localeCompare(b.values.host ?? ""));
+}
+async function readMcpRedirectStrict(env) {
+  const rows = await listRecordsByTemplate(env, MCP_REDIRECT_POLICY_TEMPLATE);
+  const r = rows[0];
+  return r ? (r.values.strict ?? "") === "1" : false;
 }
 async function readMcpTokenTtl(env) {
   const rows = await listRecordsByTemplate(env, MCP_TOKEN_TTL_TEMPLATE);
@@ -46175,7 +46276,8 @@ ${srcText}`;
           // 中途失敗（畫面卻說裝好了）。不要讓使用者以為是自己沒找到。
           mcp_url_reason: mcpUrl ? "" : "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u8A18\u9304\u81EA\u5DF1\u7684\u90E8\u7F72\u4F4D\u7F6E\uFF08\u5B89\u88DD\u53EF\u80FD\u6C92\u6709\u5B8C\u6210\uFF09\uFF0C\u6240\u4EE5\u7B97\u4E0D\u51FA MCP \u7DB2\u5740",
           builtin_hosts: [...MCP_BUILTIN_REDIRECT_HOSTS],
-          can_edit: isAdmin2
+          can_edit: isAdmin2,
+          redirect_strict: await readMcpRedirectStrict(c.env).catch(() => false)
         };
         const ttl = await readMcpTokenTtl(c.env).catch(() => null);
         payload.token_ttl_seconds = ttl?.seconds ?? null;
@@ -46250,6 +46352,29 @@ ${srcText}`;
         return c.json({ success: true, host: target.values.host ?? "" });
       })
     );
+    portalRouter.post(
+      "/portal/admin/mcp-redirect-policy",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const body2 = await c.req.json().catch(() => null);
+        if (typeof body2?.strict !== "boolean") return c.json({ error: "strict \u8981\u662F true \u6216 false" }, 400);
+        const seeded = await ensurePortalTemplates(c.env);
+        if (seeded.errors.length > 0) return c.json({ error: `portal templates seed \u5931\u6557\uFF1A${seeded.errors.join("; ")}` }, 502);
+        const values = { strict: body2.strict ? "1" : "0", updated_at: (/* @__PURE__ */ new Date()).toISOString(), updated_by: auth.user.values.email ?? "" };
+        const rows = await listRecordsByTemplate(c.env, MCP_REDIRECT_POLICY_TEMPLATE);
+        if (rows[0]) {
+          await patchRecordValues(c.env, rows[0].record_id, values);
+        } else {
+          const res = await kbdbFetch2(c.env, "/records", {
+            method: "POST",
+            body: JSON.stringify({ template: MCP_REDIRECT_POLICY_TEMPLATE, owner_id: portalNamespace(c.env), values })
+          });
+          if (!res.ok) throw new KbdbError(`POST /records\uFF08${MCP_REDIRECT_POLICY_TEMPLATE}\uFF09\u2192 ${res.status}`);
+        }
+        return c.json({ success: true, strict: body2.strict });
+      })
+    );
     portalRouter.get(
       "/portal/internal/mcp-redirect-hosts",
       (c) => run(c, async () => {
@@ -46260,7 +46385,8 @@ ${srcText}`;
         const got = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)/i)?.[1] ?? "";
         if (!got || !constantTimeEqual(got, expected)) return c.json({ error: "unauthorized" }, 401);
         const rows = await listMcpRedirectHosts(c.env);
-        return c.json({ success: true, hosts: rows.map((r) => (r.values.host ?? "").trim()).filter(Boolean) });
+        const strict = await readMcpRedirectStrict(c.env);
+        return c.json({ success: true, hosts: rows.map((r) => (r.values.host ?? "").trim()).filter(Boolean), strict });
       })
     );
     portalRouter.post(
@@ -46668,6 +46794,7 @@ async function cypherTenantAuth(c, next) {
         rememberDaemonCaller(c.req.raw, user);
         const blocked = await memberCallerGate(c, path, user);
         if (blocked) return blocked;
+        markTenantAuthed(c);
         return next();
       }
     }
@@ -46675,14 +46802,21 @@ async function cypherTenantAuth(c, next) {
   }
   if (claimed && !mismatch && bearer) {
     const want = await deriveKbdbProxyKey(c.env.KBDB_INTERNAL_TOKEN, claimed);
-    if (want && constantTimeEqual2(bearer, want)) return next();
-    if (claimed === String(knowledgeOwner(c.env)) && await validateConsoleSession(c.env, auth)) return next();
+    if (want && constantTimeEqual2(bearer, want)) {
+      markTenantAuthed(c);
+      return next();
+    }
+    if (claimed === String(knowledgeOwner(c.env)) && await validateConsoleSession(c.env, auth)) {
+      markTenantAuthed(c);
+      return next();
+    }
     if (claimed === String(knowledgeOwner(c.env))) {
       const pu = await requirePortalUser(c);
       if (pu.ok) {
         rememberDaemonCaller(c.req.raw, pu.user);
         const blocked = await memberCallerGate(c, path, pu.user);
         if (blocked) return blocked;
+        markTenantAuthed(c);
         return next();
       }
     }
@@ -56606,7 +56740,7 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// ../Arcrun-707/cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
   const defaults = {
     origin: "*",
