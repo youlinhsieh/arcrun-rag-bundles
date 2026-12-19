@@ -33868,6 +33868,44 @@ function registerKnowledgeFeedback(server, env, identity) {
   );
 }
 
+// mcp/src/tools/kbdb_usage.ts
+var SORTS = ["requests", "rows_read", "rows_written", "gate_wait_ms", "status_503", "d1_ms"];
+function registerAllKbdbUsageTools(server, env, identity) {
+  server.tool(
+    "kbdb_usage_sources",
+    "\u3010\u7BA1\u7406\u54E1\u3001\u552F\u8B80\u3011\u77E5\u8B58\u5EAB\u6B63\u9580\u4F86\u6E90\u8A08\u6578\uFF1A\u6BCF\u500B\u547C\u53EB\u7AEF\u6253\u4E86\u591A\u5C11\u8ACB\u6C42\u3001\u8B80\u5BEB\u591A\u5C11\u5217\u3001\u6392\u968A\u591A\u4E45\u3001\u88AB\u56DE\u5E7E\u6B21 503\uFF0C\u52A0\u4E0A\u6B63\u9580\u9598\u73FE\u6CC1\uFF08gate.per_caller_max\u3001gate.yielded_total \u7B49\uFF09\u8207\u6383\u8868\u6163\u72AF\u53E5\u578B\u3002\u7528\u4F86\u9A57\u8B49\u6B63\u9580\u9650\u6D41\u6709\u6C92\u6709\u751F\u6548\u3001\u67E5\u662F\u8AB0\u5728\u6253\u8CC7\u6599\u5EAB\u3002\u4E0D\u9700\u8981\u4EFB\u4F55\u91D1\u9470\uFF0C\u8D70\u4F60\u9019\u689D\u9023\u7DDA\u7684\u767B\u5165\u8EAB\u5206\u3002",
+    {
+      sort: external_exports.enum(SORTS).optional().describe("\u6392\u5E8F\u6B04\u4F4D\uFF0C\u9810\u8A2D requests"),
+      limit: external_exports.number().int().min(1).max(300).optional().describe("\u6BCF\u5F35\u8868\u6700\u591A\u56DE\u5E7E\u7B46\uFF0C\u9810\u8A2D 50\uFF1B\u770B\u5927\u6236\u7528 10"),
+      days: external_exports.number().int().min(1).max(31).optional().describe("\u8DE8 isolate \u5408\u8A08\u770B\u5E7E\u5929\uFF0C\u9810\u8A2D 1"),
+      scope: external_exports.enum(["all", "isolate"]).optional().describe("isolate\uFF1D\u53EA\u770B\u6253\u4E2D\u7684\u9019\u4E00\u7247 isolate\uFF08\u820A\u884C\u70BA\uFF09\uFF1B\u9810\u8A2D all")
+    },
+    async ({ sort, limit, days, scope }) => {
+      if (identity.kind === "stale") return staleIdentityError();
+      if (identity.kind !== "portal") {
+        return errorResponse(
+          "portal_login_required",
+          "\u9019\u652F\u5DE5\u5177\u8981\u7528\u300C\u767B\u5165 Portal \u7684\u7BA1\u7406\u54E1\u300D\u8EAB\u5206\u9023\u7DDA\uFF08\u670D\u52D9\u7D1A token \u6C92\u6709\u767B\u5165\u8005\uFF0C\u4E0D\u7D66\u770B\uFF09\u3002",
+          ["\u5230 claude.ai \u2192 Settings \u2192 Connectors \u4EE5\u7BA1\u7406\u54E1\u5E33\u5BC6\u9023\u7DDA", "\u4E0D\u9700\u8981\u4EFB\u4F55\u91D1\u9470"]
+        );
+      }
+      try {
+        const res = await portalFetch(env, identity.portal.session, "/portal/admin/usage-brakes/sources", {
+          query: { sort, limit, days, scope }
+        });
+        if (!res.ok) return portalError(res, "\u8B80\u4F86\u6E90\u8A08\u6578");
+        const data = await res.json();
+        return successResponse(data, [
+          "callers \u524D\u5E7E\u540D\uFF1D\u8AB0\u6253\u5F97\u6700\u5147\uFF1Bgate.per_caller_max\uFF0Fyielded_total\uFF1D\u6B63\u9580\u5206\u540D\u984D\u6709\u6C92\u6709\u5728\u8B93\u51FA",
+          "scope=this_isolate \u53EA\u4EE3\u8868\u6253\u4E2D\u7684\u90A3\u4E00\u7247 isolate\uFF1Ball_isolates \u624D\u662F\u8DE8 isolate \u5408\u8A08"
+        ]);
+      } catch (e) {
+        return errorResponse("usage_sources_failed", `\u8B80\u4F86\u6E90\u8A08\u6578\u5931\u6557\uFF1A${String(e?.message ?? e)}`, ["\u7A0D\u5F8C\u91CD\u8A66"]);
+      }
+    }
+  );
+}
+
 // mcp/src/tools/arcrun_whoami.ts
 function registerWhoami(server, env, orgNamespace, identity) {
   server.tool(
@@ -33940,6 +33978,7 @@ function registerAllTools(server, env, orgNamespace, partnerToken, identity) {
   registerAllKbdbMapTools(server, env, identity);
   registerAllKbdbIndexTools(server, env, identity);
   registerAllKbdbRetrieveTools(server, env, identity);
+  registerAllKbdbUsageTools(server, env, identity);
   registerWhoami(server, env, orgNamespace, identity);
 }
 
@@ -33983,7 +34022,7 @@ async function aiCallFields(env, ns, g, sub) {
   if (!g) return null;
   const login = aiLoginOf(g, sub);
   const tok = await aiTokenOf(env, ns, login, g.grant);
-  return tok ? { _ai_login: login, _ai_token: tok, _ai_gen: await aiGenOf(g.grant) } : null;
+  return tok ? { _ai_login: login, _ai_token: tok, _ai_gen: await aiGenOf(g.grant), ...g.owner_email ? { _ai_owner: g.owner_email } : {} } : null;
 }
 
 // mcp/src/tools/app_tools.ts
@@ -35657,7 +35696,7 @@ function registerOAuthRoutes(app2) {
     const finalName = view().aiName;
     let ai;
     if (!isClaudeName(finalName) && !isClaudeCallback(redirectUri) && aiPartOf(finalName)) {
-      ai = { grant: randomToken(16), owner: await ownerKeyOf(email2), name: finalName };
+      ai = { grant: randomToken(16), owner: await ownerKeyOf(email2), name: finalName, owner_email: email2.trim().toLowerCase() };
     }
     const code = randomToken(32);
     const tCode0 = Date.now();

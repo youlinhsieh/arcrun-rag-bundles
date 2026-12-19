@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.461",
- "fingerprint": "6a7d74932d72d10c46f5987983e556f1c89fecb17a87d9f9acce24297017e987",
- "built": "2026-12-18",
- "source": "Arcrun@e9a22daccc9d",
+ "release": "1.4.472",
+ "fingerprint": "af21874a2c5424b03ba44d0f15bd6c91969c3ab087106c4ffd43018c9575d245",
+ "built": "2026-12-19",
+ "source": "Arcrun@45303db844f0",
  "daemon": {
   "version": "0.18.140",
   "built": "20261218-0845",
@@ -42,7 +42,7 @@
      "COMPONENT_ID": "array_ops"
     }
    },
-   "source_commit": "a62fe333ed2d93546f117fb5cbecb1da7af6d5ba",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "55b1ac2ae0e34d4c4809e088646cb77874319642e3d38b3739e1a491ba8ebb28",
    "sha256": "55b1ac2ae0e34d4c4809e088646cb77874319642e3d38b3739e1a491ba8ebb28",
    "bytes": 67808
@@ -73,7 +73,7 @@
      "COMPONENT_ID": "auth_oauth2"
     }
    },
-   "source_commit": "51c1ee14c52fdf203c2e7354d9c89125e7663ab3",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "0f0dedb9ef43c937d2ab155265808e1623c34738ce577d69c6a6d4152afd2246",
    "sha256": "0f0dedb9ef43c937d2ab155265808e1623c34738ce577d69c6a6d4152afd2246",
    "bytes": 81459
@@ -104,7 +104,7 @@
      "COMPONENT_ID": "auth_service_account"
     }
    },
-   "source_commit": "11b964ebdd5bef5c0999ce619a7e21d1e381e7ea",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "72cb5b58072d40c1fdc37549dbc34ad9761ad8a5f6c38270f3fe6f5bdc2eeb82",
    "sha256": "72cb5b58072d40c1fdc37549dbc34ad9761ad8a5f6c38270f3fe6f5bdc2eeb82",
    "bytes": 82680
@@ -135,7 +135,7 @@
      "COMPONENT_ID": "auth_static_key"
     }
    },
-   "source_commit": "11b964ebdd5bef5c0999ce619a7e21d1e381e7ea",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "84c3ab7bf1b1241b2db89509f97ddfb596121f62b7b0c9a42c543905bc6e51d5",
    "sha256": "84c3ab7bf1b1241b2db89509f97ddfb596121f62b7b0c9a42c543905bc6e51d5",
    "bytes": 82204
@@ -164,7 +164,7 @@
      "COMPONENT_ID": "check_fields"
     }
    },
-   "source_commit": "449541134a256e0cd1c55874eeb9b57065dec532",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "66308fd831ea8f465e13d44de2695b73d8f95b27875574cc56a318792a95b7c5",
    "sha256": "66308fd831ea8f465e13d44de2695b73d8f95b27875574cc56a318792a95b7c5",
    "bytes": 70318
@@ -193,7 +193,7 @@
      "COMPONENT_ID": "code"
     }
    },
-   "source_commit": "621cb8d948d61be6202063fd02effb3f538437fe",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "751634a3fc9a99cc2da662026818d754c48f031d10bff3b3be2d3a8ee2311bd6",
    "sha256": "751634a3fc9a99cc2da662026818d754c48f031d10bff3b3be2d3a8ee2311bd6",
    "bytes": 153758
@@ -224,7 +224,7 @@
      "COMPONENT_ID": "cron"
     }
    },
-   "source_commit": "6e92ca03727bf22143499d6c0df06b40cb65c17b",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "45b62398fb61f15b54ba8cdf577a5a381d53121e54c96115491be81ebaae53ae",
    "sha256": "45b62398fb61f15b54ba8cdf577a5a381d53121e54c96115491be81ebaae53ae",
    "bytes": 80671
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3153962,
+   "js_bytes": 3298470,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -285,10 +285,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
-   "source_content_sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
-   "sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
-   "bytes": 3153962
+   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
+   "source_content_sha256": "ab3cfb48cf706acc1c418a1ebe633af3306514defd51a61b980266217a1fa901",
+   "sha256": "ab3cfb48cf706acc1c418a1ebe633af3306514defd51a61b980266217a1fa901",
+   "bytes": 3298470
   },
   {
    "name": "arcrun-date-ops",
@@ -314,7 +314,7 @@
      "COMPONENT_ID": "date_ops"
     }
    },
-   "source_commit": "16e57e7a043b194447a609d37bf7bb76ce2017e5",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "7b62c18c4e2d61629dddfca2523152f131beada0e506204e652206523110bd0d",
    "sha256": "7b62c18c4e2d61629dddfca2523152f131beada0e506204e652206523110bd0d",
    "bytes": 67787
@@ -346,7 +346,7 @@
      "COMPONENT_ID": "fetch_relay"
     }
    },
-   "source_commit": "000cd54c578f2c92342769653f9f5071269c36a0",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "68c36a8b7acc8913f75fbd345a93c37bbf1287d768e116b0cd7f2cf35e93c676",
    "sha256": "68c36a8b7acc8913f75fbd345a93c37bbf1287d768e116b0cd7f2cf35e93c676",
    "bytes": 87113
@@ -375,7 +375,7 @@
      "COMPONENT_ID": "filter"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "28ba33d1b914c15bd48171706de41619e4b476c7afcccb50372db03d408310f9",
    "sha256": "28ba33d1b914c15bd48171706de41619e4b476c7afcccb50372db03d408310f9",
    "bytes": 67745
@@ -404,7 +404,7 @@
      "COMPONENT_ID": "foreach_control"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "a5eaca01e0c54acfcdb9d48f4a2ba1d35638fb25c7fe5614093afaed70dc0e61",
    "sha256": "a5eaca01e0c54acfcdb9d48f4a2ba1d35638fb25c7fe5614093afaed70dc0e61",
    "bytes": 67934
@@ -433,7 +433,7 @@
      "COMPONENT_ID": "hash"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "7bce831cf8980ace6dd3eb602ee5b27f1c70e91b529e5ecc62c66b7a420f69b3",
    "sha256": "7bce831cf8980ace6dd3eb602ee5b27f1c70e91b529e5ecc62c66b7a420f69b3",
    "bytes": 70142
@@ -465,7 +465,7 @@
      "COMPONENT_ID": "http_request"
     }
    },
-   "source_commit": "55cd5cb22207611ac2d9c404ddf103a17b1f97d2",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "d8197a7cd61b050e142da481e92c949bda44bda8195e5d67d1e1e4a12c58d55a",
    "sha256": "d8197a7cd61b050e142da481e92c949bda44bda8195e5d67d1e1e4a12c58d55a",
    "bytes": 82891
@@ -494,7 +494,7 @@
      "COMPONENT_ID": "if_control"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "88e5b3b3f7b3ab3f0b2410fc5eb92673166836300cf0e3fd3ec09ec3137ab9b4",
    "sha256": "88e5b3b3f7b3ab3f0b2410fc5eb92673166836300cf0e3fd3ec09ec3137ab9b4",
    "bytes": 67829
@@ -503,7 +503,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 659211,
+   "js_bytes": 677764,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -539,16 +539,16 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "3f5c86499cd2c16d09364ca0e9091f47bfe0a196",
-   "source_content_sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
-   "sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
-   "bytes": 659211
+   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
+   "source_content_sha256": "7ef974ba0b229b556e06f4085de82a42bd4f5b0b33809f7d8a59a9e306c6371e",
+   "sha256": "7ef974ba0b229b556e06f4085de82a42bd4f5b0b33809f7d8a59a9e306c6371e",
+   "bytes": 677764
   },
   {
    "name": "arcrun-mcp",
    "main_module": "worker.mjs",
    "main_file": "arcrun-mcp/worker.mjs",
-   "js_bytes": 1890247,
+   "js_bytes": 1893505,
    "modules": [],
    "compat_date": "2024-11-27",
    "compat_flags": [
@@ -571,10 +571,10 @@
     ],
     "vars": {}
    },
-   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
-   "source_content_sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
-   "sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
-   "bytes": 1890247
+   "source_commit": "cf75fd74bdc6cbf874b93cc2baf6b7ad91d6df9d",
+   "source_content_sha256": "20294a774117f80e094754992e9c4a0df328e3ffe8a3d0c6151cdc18e66722be",
+   "sha256": "20294a774117f80e094754992e9c4a0df328e3ffe8a3d0c6151cdc18e66722be",
+   "bytes": 1893505
   },
   {
    "name": "arcrun-merge",
@@ -600,7 +600,7 @@
      "COMPONENT_ID": "merge"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "f1ebe91e08ac150d5fdce741556a0b5abbfe565725924c00f38daf631addf911",
    "sha256": "f1ebe91e08ac150d5fdce741556a0b5abbfe565725924c00f38daf631addf911",
    "bytes": 67724
@@ -629,7 +629,7 @@
      "COMPONENT_ID": "number_ops"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "a37713707080079851ffed5b60d0f26243e583669e9297344c372279df7e5228",
    "sha256": "a37713707080079851ffed5b60d0f26243e583669e9297344c372279df7e5228",
    "bytes": 67829
@@ -667,7 +667,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2284833,
+   "js_bytes": 2349364,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -680,10 +680,10 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "4299bb89316b616a54d5793a6f223bd09153c271",
-   "source_content_sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
-   "sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
-   "bytes": 2284833
+   "source_commit": "b8fc6a01f55f8bc85d6a4e586d96eff4a975edd4",
+   "source_content_sha256": "8521fba7400acb6ce0c97774ed1eef5cd5f538b896b678716aaca77d7c2dbee7",
+   "sha256": "8521fba7400acb6ce0c97774ed1eef5cd5f538b896b678716aaca77d7c2dbee7",
+   "bytes": 2349364
   },
   {
    "name": "arcrun-set",
@@ -709,7 +709,7 @@
      "COMPONENT_ID": "set"
     }
    },
-   "source_commit": "f9ca24834bc5895ed9fa2828f0e48faeee07cfae",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "ca465d1d6ff28aa1b582713945205266b964d8267c3141442adc0c5a518c9655",
    "sha256": "ca465d1d6ff28aa1b582713945205266b964d8267c3141442adc0c5a518c9655",
    "bytes": 67682
@@ -767,7 +767,7 @@
      "COMPONENT_ID": "string_ops"
     }
    },
-   "source_commit": "16e57e7a043b194447a609d37bf7bb76ce2017e5",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "681cb6e0a3429cd8ae94255d99454bd5af942b79f315ecf02fb9bc010936622d",
    "sha256": "681cb6e0a3429cd8ae94255d99454bd5af942b79f315ecf02fb9bc010936622d",
    "bytes": 67829
@@ -796,7 +796,7 @@
      "COMPONENT_ID": "switch"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "56849e91407f4de9839b62a31634aa33a51d92b07777916cdd207e2c6ddfec98",
    "sha256": "56849e91407f4de9839b62a31634aa33a51d92b07777916cdd207e2c6ddfec98",
    "bytes": 67745
@@ -825,7 +825,7 @@
      "COMPONENT_ID": "try_catch"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "023004c33aedef94e69bda592fcb78d6b900d53a2800c6d04b9b0d4f4fd538dd",
    "sha256": "023004c33aedef94e69bda592fcb78d6b900d53a2800c6d04b9b0d4f4fd538dd",
    "bytes": 67808
@@ -854,7 +854,7 @@
      "COMPONENT_ID": "validate_json"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "534a6e193c3a83938dc05871dddd6b9893a2860ff575d87b14a8b25de02ee97b",
    "sha256": "534a6e193c3a83938dc05871dddd6b9893a2860ff575d87b14a8b25de02ee97b",
    "bytes": 67892
@@ -883,7 +883,7 @@
      "COMPONENT_ID": "wait"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "c424c7d0a7d8b444a7db062b2a4bab80b58474777696a89d1b9f9db63209e703",
    "sha256": "c424c7d0a7d8b444a7db062b2a4bab80b58474777696a89d1b9f9db63209e703",
    "bytes": 67703
@@ -921,7 +921,7 @@
      "COMPONENT_ID": "array_ops"
     }
    },
-   "source_commit": "a62fe333ed2d93546f117fb5cbecb1da7af6d5ba",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "55b1ac2ae0e34d4c4809e088646cb77874319642e3d38b3739e1a491ba8ebb28",
    "first_install": true
   },
@@ -950,7 +950,7 @@
      "COMPONENT_ID": "auth_oauth2"
     }
    },
-   "source_commit": "51c1ee14c52fdf203c2e7354d9c89125e7663ab3",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "0f0dedb9ef43c937d2ab155265808e1623c34738ce577d69c6a6d4152afd2246",
    "first_install": true
   },
@@ -979,7 +979,7 @@
      "COMPONENT_ID": "auth_service_account"
     }
    },
-   "source_commit": "11b964ebdd5bef5c0999ce619a7e21d1e381e7ea",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "72cb5b58072d40c1fdc37549dbc34ad9761ad8a5f6c38270f3fe6f5bdc2eeb82",
    "first_install": true
   },
@@ -1008,7 +1008,7 @@
      "COMPONENT_ID": "auth_static_key"
     }
    },
-   "source_commit": "11b964ebdd5bef5c0999ce619a7e21d1e381e7ea",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "84c3ab7bf1b1241b2db89509f97ddfb596121f62b7b0c9a42c543905bc6e51d5",
    "first_install": true
   },
@@ -1035,7 +1035,7 @@
      "COMPONENT_ID": "check_fields"
     }
    },
-   "source_commit": "449541134a256e0cd1c55874eeb9b57065dec532",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "66308fd831ea8f465e13d44de2695b73d8f95b27875574cc56a318792a95b7c5",
    "first_install": true
   },
@@ -1062,7 +1062,7 @@
      "COMPONENT_ID": "code"
     }
    },
-   "source_commit": "621cb8d948d61be6202063fd02effb3f538437fe",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "751634a3fc9a99cc2da662026818d754c48f031d10bff3b3be2d3a8ee2311bd6",
    "first_install": true
   },
@@ -1091,7 +1091,7 @@
      "COMPONENT_ID": "cron"
     }
    },
-   "source_commit": "6e92ca03727bf22143499d6c0df06b40cb65c17b",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "45b62398fb61f15b54ba8cdf577a5a381d53121e54c96115491be81ebaae53ae",
    "first_install": true
   },
@@ -1099,7 +1099,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3153962,
+   "js_bytes": 3298470,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1151,8 +1151,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
-   "source_content_sha256": "df9bf74f06b3cc409148a550b53932f4cc7ac152ef5e0be911c9d70ab3c3c6ec",
+   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
+   "source_content_sha256": "ab3cfb48cf706acc1c418a1ebe633af3306514defd51a61b980266217a1fa901",
    "first_install": true
   },
   {
@@ -1178,7 +1178,7 @@
      "COMPONENT_ID": "date_ops"
     }
    },
-   "source_commit": "16e57e7a043b194447a609d37bf7bb76ce2017e5",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "7b62c18c4e2d61629dddfca2523152f131beada0e506204e652206523110bd0d",
    "first_install": true
   },
@@ -1208,7 +1208,7 @@
      "COMPONENT_ID": "fetch_relay"
     }
    },
-   "source_commit": "000cd54c578f2c92342769653f9f5071269c36a0",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "68c36a8b7acc8913f75fbd345a93c37bbf1287d768e116b0cd7f2cf35e93c676",
    "first_install": true
   },
@@ -1235,7 +1235,7 @@
      "COMPONENT_ID": "filter"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "28ba33d1b914c15bd48171706de41619e4b476c7afcccb50372db03d408310f9",
    "first_install": true
   },
@@ -1262,7 +1262,7 @@
      "COMPONENT_ID": "foreach_control"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "a5eaca01e0c54acfcdb9d48f4a2ba1d35638fb25c7fe5614093afaed70dc0e61",
    "first_install": true
   },
@@ -1289,7 +1289,7 @@
      "COMPONENT_ID": "hash"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "7bce831cf8980ace6dd3eb602ee5b27f1c70e91b529e5ecc62c66b7a420f69b3",
    "first_install": true
   },
@@ -1319,7 +1319,7 @@
      "COMPONENT_ID": "http_request"
     }
    },
-   "source_commit": "55cd5cb22207611ac2d9c404ddf103a17b1f97d2",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "d8197a7cd61b050e142da481e92c949bda44bda8195e5d67d1e1e4a12c58d55a",
    "first_install": true
   },
@@ -1346,7 +1346,7 @@
      "COMPONENT_ID": "if_control"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "88e5b3b3f7b3ab3f0b2410fc5eb92673166836300cf0e3fd3ec09ec3137ab9b4",
    "first_install": true
   },
@@ -1354,7 +1354,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 659211,
+   "js_bytes": 677764,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1390,15 +1390,15 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "3f5c86499cd2c16d09364ca0e9091f47bfe0a196",
-   "source_content_sha256": "4f9f20ba7e9885c872f535fbaaf4ab02dd691d07e1ebd8a56f575d4b50022c89",
+   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
+   "source_content_sha256": "7ef974ba0b229b556e06f4085de82a42bd4f5b0b33809f7d8a59a9e306c6371e",
    "first_install": true
   },
   {
    "name": "arcrun-mcp",
    "main_module": "worker.mjs",
    "main_file": "arcrun-mcp/worker.mjs",
-   "js_bytes": 1890247,
+   "js_bytes": 1893505,
    "modules": [],
    "compat_date": "2024-11-27",
    "compat_flags": [
@@ -1421,8 +1421,8 @@
     ],
     "vars": {}
    },
-   "source_commit": "d2d645f18cccb49fe6fdca5d269f388de7f58e73",
-   "source_content_sha256": "59e93dd7ab2d6edc8565f6ce85d5b57f78eae0513d58aebf3d7ced438231230e",
+   "source_commit": "cf75fd74bdc6cbf874b93cc2baf6b7ad91d6df9d",
+   "source_content_sha256": "20294a774117f80e094754992e9c4a0df328e3ffe8a3d0c6151cdc18e66722be",
    "first_install": true
   },
   {
@@ -1448,7 +1448,7 @@
      "COMPONENT_ID": "merge"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "f1ebe91e08ac150d5fdce741556a0b5abbfe565725924c00f38daf631addf911",
    "first_install": true
   },
@@ -1475,7 +1475,7 @@
      "COMPONENT_ID": "number_ops"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "a37713707080079851ffed5b60d0f26243e583669e9297344c372279df7e5228",
    "first_install": true
   },
@@ -1510,7 +1510,7 @@
    "name": "arcrun-rag-ui",
    "main_module": "index.js",
    "main_file": "tier2/ui/index.js",
-   "js_bytes": 2284833,
+   "js_bytes": 2349364,
    "modules": [],
    "compat_date": "2026-07-01",
    "compat_flags": [
@@ -1523,8 +1523,8 @@
     "ai": false,
     "vars": {}
    },
-   "source_commit": "4299bb89316b616a54d5793a6f223bd09153c271",
-   "source_content_sha256": "76bbcf3cf582ebaed07924732decb8a46b4004bc6434ead826713f2332bca2fa",
+   "source_commit": "b8fc6a01f55f8bc85d6a4e586d96eff4a975edd4",
+   "source_content_sha256": "8521fba7400acb6ce0c97774ed1eef5cd5f538b896b678716aaca77d7c2dbee7",
    "first_install": true
   },
   {
@@ -1550,7 +1550,7 @@
      "COMPONENT_ID": "set"
     }
    },
-   "source_commit": "f9ca24834bc5895ed9fa2828f0e48faeee07cfae",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "ca465d1d6ff28aa1b582713945205266b964d8267c3141442adc0c5a518c9655",
    "first_install": true
   },
@@ -1604,7 +1604,7 @@
      "COMPONENT_ID": "string_ops"
     }
    },
-   "source_commit": "16e57e7a043b194447a609d37bf7bb76ce2017e5",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "681cb6e0a3429cd8ae94255d99454bd5af942b79f315ecf02fb9bc010936622d",
    "first_install": true
   },
@@ -1631,7 +1631,7 @@
      "COMPONENT_ID": "switch"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "56849e91407f4de9839b62a31634aa33a51d92b07777916cdd207e2c6ddfec98",
    "first_install": true
   },
@@ -1658,7 +1658,7 @@
      "COMPONENT_ID": "try_catch"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "023004c33aedef94e69bda592fcb78d6b900d53a2800c6d04b9b0d4f4fd538dd",
    "first_install": true
   },
@@ -1685,7 +1685,7 @@
      "COMPONENT_ID": "validate_json"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "534a6e193c3a83938dc05871dddd6b9893a2860ff575d87b14a8b25de02ee97b",
    "first_install": true
   },
@@ -1712,7 +1712,7 @@
      "COMPONENT_ID": "wait"
     }
    },
-   "source_commit": "78b63c959211c55991b0328f0562350b407b2a4c",
+   "source_commit": "8571ec6536c7f64bd87c49351bde1980eafe3e69",
    "source_content_sha256": "c424c7d0a7d8b444a7db062b2a4bab80b58474777696a89d1b9f9db63209e703",
    "first_install": true
   }
@@ -2104,9 +2104,9 @@
   }
  ],
  "installer": {
-  "version": "1.0.141"
+  "version": "1.0.142"
  },
  "payload_fingerprint": "ba5132d0feef89b47f4a97a628e76cfd2a91a7089dd28244e9bdb566b3736565",
  "fingerprint_daemon": "0.18.140",
- "fingerprint_apps": "eef2bc9b8f430926b86efe69c3786c70a48a8d8efceb60ede1d97ecc0dac9cad"
+ "fingerprint_apps": "119e9cfa6e7649df8d8dd8e4a259c1b26014f5c5ab07fcb4aa7e40501a07123d"
 }

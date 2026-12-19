@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // kbdb/src/transient-error.ts
 function isTransientD1Error(err) {
   const msg = err instanceof Error ? err.message : String(err);
-  return /overloaded|too many resources|resource(s)? consumed|timed? ?out|network connection lost|connection (reset|closed)|temporarily unavailable|storage operation exceeded|internal error while starting up/i.test(msg);
+  return /overloaded|too many resources|resource(s)? consumed|timed? ?out|network connection lost|connection (reset|closed)|temporarily unavailable|storage operation exceeded|internal error while starting up|request that has since ended|can never settle/i.test(msg);
 }
 var init_transient_error = __esm({
   "kbdb/src/transient-error.ts"() {
@@ -3889,6 +3889,9 @@ var init_maintenance_quota = __esm({
 });
 
 // kbdb/src/storage/gate.ts
+function isCrossRequestError(e) {
+  return /request that has since ended|can never settle|cross.?request/i.test(e instanceof Error ? e.message : String(e));
+}
 function clone(v) {
   try {
     return structuredClone(v);
@@ -3904,19 +3907,23 @@ function coalesceKey(consistency, sql, params) {
     return null;
   }
 }
+function isAccountingWrite(method, path) {
+  return method.toUpperCase() === "POST" && (path === "/recipe-stats/record" || path === "/execution-log/record");
+}
 function priorityFor(method, path, header) {
   if (header?.trim().toLowerCase() === "background") return "background";
   if (header?.trim().toLowerCase() === "interactive") return "interactive";
   void method;
   return BACKGROUND_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`)) ? "background" : "interactive";
 }
-var GATE_MAX_ACTIVE, GATE_MAX_BACKGROUND, GATE_MAX_WAIT_MS, GateTimeoutError, FrontGate, sharedGate, InFlightReads, sharedReads, PRIORITY_HEADER, BACKGROUND_PREFIXES;
+var GATE_MAX_ACTIVE, GATE_MAX_BACKGROUND, GATE_MAX_WAIT_MS, GATE_SLOT_LEASE_MS, GateTimeoutError, FrontGate, sharedGate, InFlightReads, sharedReads, PRIORITY_HEADER, BACKGROUND_PREFIXES, ACCOUNTING_GATE_WAIT_MS;
 var init_gate = __esm({
   "kbdb/src/storage/gate.ts"() {
     "use strict";
     GATE_MAX_ACTIVE = 4;
     GATE_MAX_BACKGROUND = 1;
     GATE_MAX_WAIT_MS = 8e3;
+    GATE_SLOT_LEASE_MS = 2e4;
     GateTimeoutError = class extends Error {
       constructor(waitedMs) {
         super(`kbdb front-door queue timed out after ${waitedMs}ms\uFF08\u77E5\u8B58\u5EAB\u6B63\u9580\u6392\u968A\u592A\u4E45\uFF09`);
@@ -3926,11 +3933,19 @@ var init_gate = __esm({
     FrontGate = class {
       active = 0;
       activeBackground = 0;
+      /** 每個呼叫端目前佔著幾個名額（#670 第六輪：公平分配）。 */
+      activeBy = /* @__PURE__ */ new Map();
+      /** 量測用：因為某個呼叫端佔太多名額而讓位給別人的次數。 */
+      yielded = 0;
       interactiveQ = [];
       backgroundQ = [];
       maxActive;
       maxBackground;
       maxWaitMs;
+      slotLeaseMs;
+      slots = /* @__PURE__ */ new Set();
+      /** 量測用：租約到期被收回的名額數（>0＝有請求拿了名額卻沒回來放，見 GATE_SLOT_LEASE_MS）。 */
+      leaseExpired = 0;
       /** 量測用：累計有幾句在閘內等過、最長等了多久（毫秒）。 */
       queued = 0;
       maxQueuedMs = 0;
@@ -3942,6 +3957,7 @@ var init_gate = __esm({
         this.maxActive = Math.max(1, o.maxActive ?? GATE_MAX_ACTIVE);
         this.maxBackground = Math.max(1, Math.min(this.maxActive, o.maxBackground ?? GATE_MAX_BACKGROUND));
         this.maxWaitMs = o.maxWaitMs ?? GATE_MAX_WAIT_MS;
+        this.slotLeaseMs = o.slotLeaseMs ?? GATE_SLOT_LEASE_MS;
       }
       get inFlight() {
         return this.active;
@@ -3964,41 +3980,87 @@ var init_gate = __esm({
         if (this.active >= this.effectiveMax) return false;
         return p === "interactive" || this.activeBackground < this.maxBackground;
       }
-      start(p) {
+      start(p, caller = null) {
         this.active++;
         if (p === "background") this.activeBackground++;
+        if (caller !== null) this.activeBy.set(caller, (this.activeBy.get(caller) ?? 0) + 1);
+        const slot = { priority: p, caller, at: Date.now(), released: false };
+        this.slots.add(slot);
+        return slot;
       }
-      done(p) {
+      /** 放掉一個名額（只生效一次；正常放與租約收回走同一條，所以不會重複扣）。 */
+      finish(slot, expired = false) {
+        if (slot.released) return;
+        slot.released = true;
+        this.slots.delete(slot);
+        if (expired) this.leaseExpired++;
         this.active--;
-        if (p === "background") this.activeBackground--;
-        this.pump();
+        if (slot.priority === "background") this.activeBackground--;
+        if (slot.caller !== null) {
+          const n2 = (this.activeBy.get(slot.caller) ?? 1) - 1;
+          if (n2 <= 0) this.activeBy.delete(slot.caller);
+          else this.activeBy.set(slot.caller, n2);
+        }
       }
-      /** 空出位置就依序放行：先人按的，再背景（背景受自己的上限限制）。 */
+      /** 收回過期的名額（租約）。回有沒有收回任何一個。 */
+      sweep(now = Date.now()) {
+        let any = false;
+        for (const slot of [...this.slots]) {
+          if (now - slot.at >= this.slotLeaseMs) {
+            this.finish(slot, true);
+            any = true;
+          }
+        }
+        if (any) this.pump();
+        return any;
+      }
+      /**
+       * 公平分配（#670 第六輪）：同一個呼叫端同時佔的名額上限＝名額的一半（至少 1）。
+       * 只在「有別的呼叫端在排隊」時才讓位——沒有別人在等就照舊全速（不浪費名額）。
+       * 所以一個批量讀的來源（例如巡警一口氣展開上百條讀）再怎麼多，排在它後面的別人，下一個空位就輪得到。
+       */
+      get perCallerMax() {
+        return Math.max(1, Math.floor(this.effectiveMax / 2));
+      }
+      pickFrom(q) {
+        if (q.length === 0) return -1;
+        const head = q[0];
+        if (head.caller === null || (this.activeBy.get(head.caller) ?? 0) < this.perCallerMax) return 0;
+        for (let i = 1; i < q.length; i++) {
+          const c = q[i].caller;
+          if (c === null || c !== head.caller && (this.activeBy.get(c) ?? 0) < this.perCallerMax) {
+            this.yielded++;
+            return i;
+          }
+        }
+        return 0;
+      }
+      /** 空出位置就依序放行：先人按的，再背景（背景受自己的上限限制）；同一優先序內，佔太多名額的來源讓位給別的來源。 */
       pump() {
         for (; ; ) {
           let w;
-          if (this.interactiveQ.length && this.canRun("interactive")) w = this.interactiveQ.shift();
-          else if (this.backgroundQ.length && this.canRun("background")) w = this.backgroundQ.shift();
+          if (this.interactiveQ.length && this.canRun("interactive")) {
+            const i = this.pickFrom(this.interactiveQ);
+            w = this.interactiveQ.splice(i, 1)[0];
+          } else if (this.backgroundQ.length && this.canRun("background")) {
+            const i = this.pickFrom(this.backgroundQ);
+            w = this.backgroundQ.splice(i, 1)[0];
+          }
           if (!w) return;
           if (w.timer !== null) clearTimeout(w.timer);
-          this.start(w.priority);
-          w.grant();
+          w.grant(this.start(w.priority, w.caller));
         }
       }
       /** 取得一個名額（等到有位置，或等太久丟 GateTimeoutError）。回傳放掉名額的函式，只會生效一次。 */
-      acquire(priority, maxWaitMs) {
-        const release = () => {
-          let released = false;
-          return () => {
-            if (!released) {
-              released = true;
-              this.done(priority);
-            }
-          };
+      acquire(priority, maxWaitMs, caller) {
+        const who = caller ?? null;
+        this.sweep();
+        const releaseOf = (slot) => () => {
+          this.finish(slot);
+          this.pump();
         };
         if (this.waiting === 0 && this.canRun(priority)) {
-          this.start(priority);
-          return Promise.resolve(release());
+          return Promise.resolve(releaseOf(this.start(priority, who)));
         }
         this.queued++;
         const t0 = Date.now();
@@ -4006,16 +4068,19 @@ var init_gate = __esm({
           const q = priority === "interactive" ? this.interactiveQ : this.backgroundQ;
           const w = {
             priority,
-            grant: () => {
+            caller: who,
+            grant: (slot) => {
               this.maxQueuedMs = Math.max(this.maxQueuedMs, Date.now() - t0);
-              resolve(release());
+              resolve(releaseOf(slot));
             },
             reject,
             timer: null
           };
           w.timer = setTimeout(() => {
+            this.sweep();
             const i = q.indexOf(w);
-            if (i >= 0) q.splice(i, 1);
+            if (i < 0) return;
+            q.splice(i, 1);
             this.timedOut++;
             this.maxQueuedMs = Math.max(this.maxQueuedMs, Date.now() - t0);
             reject(new GateTimeoutError(Date.now() - t0));
@@ -4025,12 +4090,12 @@ var init_gate = __esm({
         });
       }
       /** 排進閘、跑 fn、放掉名額。 */
-      async run(priority, fn, onWait, maxWaitMs) {
+      async run(priority, fn, onWait, maxWaitMs, caller) {
         const t0 = Date.now();
         const queuedBefore = this.queued;
         let release;
         try {
-          release = await this.acquire(priority, maxWaitMs);
+          release = await this.acquire(priority, maxWaitMs, caller);
         } catch (e) {
           onWait?.(Date.now() - t0, true);
           throw e;
@@ -4047,6 +4112,8 @@ var init_gate = __esm({
     InFlightReads = class {
       m = /* @__PURE__ */ new Map();
       hits = 0;
+      /** 量測用：加入的那一趟因為發出它的請求先結束而壞掉、改自己重讀的次數。 */
+      crossRequestRetries = 0;
       /** 寫入開始：後來才到的讀一律重打。 */
       invalidate() {
         this.m.clear();
@@ -4056,7 +4123,14 @@ var init_gate = __esm({
         const hit = this.m.get(key);
         if (hit) {
           this.hits++;
-          return clone(await hit);
+          try {
+            return clone(await hit);
+          } catch (e) {
+            if (!isCrossRequestError(e)) throw e;
+            if (this.m.get(key) === hit) this.m.delete(key);
+            this.crossRequestRetries++;
+            return fn();
+          }
         }
         const p = fn();
         this.m.set(key, p);
@@ -4078,8 +4152,14 @@ var init_gate = __esm({
       "/execution-log/cleanup",
       "/entries/fts-backfill",
       "/entries/backfill-library",
-      "/records/field-index"
+      "/records/field-index",
+      // 第十一輪（#670）：引擎每跑完一條工作流就 fire-and-forget 回寫的記帳——recipe 星數（每個用到的 recipe 一筆）與執行紀錄。
+      // stage 實量（一天）：recipe-stats 11,034 次寫入、正門累計排隊 1,593 秒（全來源最高），而它們以前是「人按的」車道，
+      // 與人按的留言／畫面讀取同級搶名額——重壓時使用者的讀被記帳擠到 8 秒逾時回 503。記帳沒有人在等，走背景車道（同時最多 1 句、人按的插前面）。
+      "/recipe-stats/record",
+      "/execution-log/record"
     ];
+    ACCOUNTING_GATE_WAIT_MS = 25e3;
   }
 });
 
@@ -4139,7 +4219,7 @@ function d1Port(d1, retry = {}, front) {
       front.stats.waitMs += ms;
       if (queued) front.stats.queued++;
     } : void 0;
-    return () => front.gate.run(priority, fn, onWait, front.maxWaitMs);
+    return () => front.gate.run(priority, fn, onWait, front.maxWaitMs, front.caller);
   };
   const readRetry = front ? { attempts: D1_FRONT_READ_ATTEMPTS, budgetMs: D1_FRONT_READ_BUDGET_MS, onTransient: () => front.gate.penalize(D1_OVERLOAD_PENALTY_MS), ...retry } : retry;
   const noteWrite = () => {
@@ -4198,7 +4278,7 @@ function dbOf(env) {
   }
   if (!env.DB) throw new Error("KBDB_STORAGE=d1 \u4F46\u6C92\u6709 DB \u7D81\u5B9A\uFF1A\u8ACB\u5728 wrangler.toml \u7D81\u5B9A D1\uFF0C\u6216\u6539\u7528 Node \u4E3B\u6A5F\u6A21\u5F0F\u7684 SQLite \u6A94\u5E95\u5EA7\u3002");
   const f = env.__kbdbFront;
-  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency, stats: f.stats, maxWaitMs: f.maxWaitMs } : void 0;
+  const front = f ? { gate: sharedGate, reads: sharedReads, priority: f.priority, consistency: f.consistency, stats: f.stats, maxWaitMs: f.maxWaitMs, caller: f.caller } : void 0;
   const key = env.DB;
   if (typeof key !== "object" || key === null) return d1Port(env.DB, {}, front);
   if (front) return d1Port(env.DB, {}, front);
@@ -5938,7 +6018,7 @@ var init_card_migrate = __esm({
   }
 });
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/compose.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/compose.js
 var compose = (middleware, onError, onNotFound) => {
   return (context, next) => {
     let index = -1;
@@ -5982,7 +6062,7 @@ var compose = (middleware, onError, onNotFound) => {
   };
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/http-exception.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/http-exception.js
 var HTTPException = class extends Error {
   res;
   status;
@@ -6015,10 +6095,10 @@ var HTTPException = class extends Error {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/request/constants.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/body.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/body.js
 var parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
   const { all = false, dot = false } = options;
   const headers = request instanceof HonoRequest ? request.raw.headers : request.headers;
@@ -6090,7 +6170,7 @@ var handleParsingNestedValues = (form, key, value) => {
   });
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/url.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/url.js
 var splitPath = (path) => {
   const paths = path.split("/");
   if (paths[0] === "") {
@@ -6294,7 +6374,7 @@ var getQueryParams = (url, key) => {
 };
 var decodeURIComponent_ = decodeURIComponent;
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/request.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/request.js
 var tryDecodeURIComponent = (str2) => tryDecode(str2, decodeURIComponent_);
 var HonoRequest = class {
   /**
@@ -6577,7 +6657,7 @@ var HonoRequest = class {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/html.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase = {
   Stringify: 1,
   BeforeStream: 2,
@@ -6619,7 +6699,7 @@ var resolveCallback = async (str2, phase, preserveCallbacks, context, buffer) =>
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/context.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/context.js
 var TEXT_PLAIN = "text/plain; charset=UTF-8";
 var setDefaultContentType = (contentType, headers) => {
   return {
@@ -7026,7 +7106,7 @@ var Context = class {
   };
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL = "ALL";
 var METHOD_NAME_ALL_LOWERCASE = "all";
 var METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -7034,10 +7114,10 @@ var MESSAGE_MATCHER_IS_ALREADY_BUILT = "Can not add a route since the matcher is
 var UnsupportedPathError = class extends Error {
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/constants.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER = "__COMPOSED_HANDLER";
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/hono-base.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/hono-base.js
 var notFoundHandler = (c) => {
   return c.text("404 Not Found", 404);
 };
@@ -7413,7 +7493,7 @@ var Hono = class _Hono {
   };
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/matcher.js
 var emptyParam = [];
 function match(method, path) {
   const matchers = this.buildAllMatchers();
@@ -7434,7 +7514,7 @@ function match(method, path) {
   return match2(method, path);
 }
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/node.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/node.js
 var LABEL_REG_EXP_STR = "[^/]+";
 var ONLY_WILDCARD_REG_EXP_STR = ".*";
 var TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -7542,7 +7622,7 @@ var Node = class _Node {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/trie.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie = class {
   #context = { varIndex: 0 };
   #root = new Node();
@@ -7598,7 +7678,7 @@ var Trie = class {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/router.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/reg-exp-router/router.js
 var nullMatcher = [/^$/, [], /* @__PURE__ */ Object.create(null)];
 var wildcardRegExpCache = /* @__PURE__ */ Object.create(null);
 function buildWildcardRegExp(path) {
@@ -7777,7 +7857,7 @@ var RegExpRouter = class {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/smart-router/router.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter = class {
   name = "SmartRouter";
   #routers = [];
@@ -7832,7 +7912,7 @@ var SmartRouter = class {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/trie-router/node.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams = /* @__PURE__ */ Object.create(null);
 var hasChildren = (children) => {
   for (const _ in children) {
@@ -8007,7 +8087,7 @@ var Node2 = class _Node2 {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/trie-router/router.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter = class {
   name = "TrieRouter";
   #node;
@@ -8029,7 +8109,7 @@ var TrieRouter = class {
   }
 };
 
-// kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/hono.js
+// ../../kbdb/node_modules/.pnpm/hono@4.12.23/node_modules/hono/dist/hono.js
 var Hono2 = class extends Hono {
   /**
    * Creates an instance of the Hono class.
@@ -8197,9 +8277,9 @@ async function defaultPlanProbe(db) {
   const r = await db.all("SELECT id FROM entries LIMIT 1");
   return Array.isArray(r.results);
 }
-async function ensurePlanProof(db, probe, now = Date.now()) {
+async function ensurePlanProof(db, probe, now = Date.now(), knownWritten = 0) {
   const today = todayUsage(now);
-  if (today.read < FREE_TIER_DAILY_ROWS_READ && today.written < FREE_TIER_DAILY_ROWS_WRITTEN) return;
+  if (today.read < FREE_TIER_DAILY_ROWS_READ && Math.max(today.written, knownWritten) < FREE_TIER_DAILY_ROWS_WRITTEN) return;
   const month = utcDay2(now).slice(0, 7);
   if (planProof && planProof.month === month && (planProof.paid || now - planProof.at < PLAN_PROBE_COOLDOWN_MS)) return;
   if (planProbing) return planProbing;
@@ -8210,7 +8290,7 @@ async function ensurePlanProof(db, probe, now = Date.now()) {
     } catch {
       ok = false;
     }
-    planProof = { month, paid: ok, at: now, usedRead: today.read, usedWritten: today.written };
+    planProof = { month, paid: ok, at: now, usedRead: today.read, usedWritten: Math.max(today.written, knownWritten) };
   })().finally(() => {
     planProbing = null;
   });
@@ -8904,6 +8984,12 @@ async function markBrakeNotified(db, id) {
 }
 function brakeBody(b) {
   return { success: false, error: "usage_brake", message: b.message, brake: b };
+}
+async function entryWriteBudgetNow(env, db) {
+  const budget = await entryWriteBudgetToday(env, db, judgePlan().plan === "paid");
+  if (budget.remaining > 0 || budget.used < FREE_TIER_DAILY_ROWS_WRITTEN) return budget;
+  await ensurePlanProof(db, env.__kbdbPlanProbe, Date.now(), budget.used);
+  return judgePlan().plan === "paid" ? entryWriteBudgetToday(env, db, true) : budget;
 }
 
 // kbdb/src/routes/entries.ts
@@ -12082,7 +12168,7 @@ recordRoutes.post("/", async (c) => {
     return c.json({ success: false, error: "entry_ids must be an object of {slot: entry_id}" }, 400);
   }
   if (!isSystemAssetOwner(body.owner_id)) {
-    const budget = await entryWriteBudgetToday(c.env, dbOf(c.env), judgePlan().plan === "paid");
+    const budget = await entryWriteBudgetNow(c.env, dbOf(c.env));
     if (budget.remaining <= 0) {
       return c.json(writeBudgetExhaustedBody(budget), 429);
     }
@@ -12120,7 +12206,7 @@ recordRoutes.post("/batch-write", async (c) => {
   const ownerId = typeof body.owner_id === "string" && body.owner_id ? body.owner_id : null;
   const hasPost = ops.some((o) => o.op === "post" || o.op === "node");
   if (hasPost && !isSystemAssetOwner(ownerId)) {
-    const budget = await entryWriteBudgetToday(c.env, dbOf(c.env), judgePlan().plan === "paid");
+    const budget = await entryWriteBudgetNow(c.env, dbOf(c.env));
     if (budget.remaining <= 0) return c.json(writeBudgetExhaustedBody(budget), 429);
   }
   const tally = { rowsWritten: 0 };
@@ -12632,7 +12718,7 @@ entityRoutes.post("/resolve", async (c) => {
   if (items.length === 0) return c.json({ success: false, error: "name (or items) required" }, 400);
   if (items.length > MAX_ITEMS) return c.json({ success: false, error: `items \u6700\u591A ${MAX_ITEMS} \u7B46` }, 400);
   if (!isSystemAssetOwner(owner)) {
-    const budget = await entryWriteBudgetToday(c.env, dbOf(c.env), judgePlan().plan === "paid");
+    const budget = await entryWriteBudgetNow(c.env, dbOf(c.env));
     if (budget.remaining <= 0) return c.json(writeBudgetExhaustedBody(budget), 429);
   }
   const tally = { rowsWritten: 0 };
@@ -14718,7 +14804,7 @@ var speedometer = async (c, next) => {
         gate_wait_ms: st?.waitMs ?? 0,
         rows_read: t.rowsRead,
         statements: t.statements,
-        gate: { in_flight: sharedGate.inFlight, waiting: sharedGate.waiting, queued_total: sharedGate.queued, timed_out_total: sharedGate.timedOut }
+        gate: { in_flight: sharedGate.inFlight, waiting: sharedGate.waiting, queued_total: sharedGate.queued, timed_out_total: sharedGate.timedOut, lease_expired_total: sharedGate.leaseExpired }
       })}`);
     }
     noteSource({
@@ -14790,6 +14876,10 @@ usageBrakeRoutes.get("/sources", async (c) => {
     queued_total: sharedGate.queued,
     max_queued_ms: sharedGate.maxQueuedMs,
     timed_out_total: sharedGate.timedOut,
+    per_caller_max: sharedGate.perCallerMax,
+    yielded_total: sharedGate.yielded,
+    lease_expired_total: sharedGate.leaseExpired,
+    slot_lease_ms: sharedGate.slotLeaseMs,
     coalesced_reads: sharedReads.hits
   };
   const scan_shapes = { rule: `SELECT \u8B80 \u2265 ${SCAN_MIN_ROWS} \u5217\u4E14 \u2265 \u56DE\u50B3\u5217\u6578 ${SCAN_RATIO} \u500D\uFF1B\u540D\u55AE\u4E0A\u7684\u53E5\u578B\u9032\u6B63\u9580\u6539\u8D70\u80CC\u666F\u8ECA\u9053`, items: listScanShapes() };
@@ -14993,6 +15083,14 @@ ${body}`);
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
   return "wb_" + [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
+var APP_METHOD = "APP";
+var APP_INFLIGHT_LEASE_MS = 5 * 6e4;
+var APP_CLAIM_LEASE_MS = 3 * 6e4;
+var APP_UID_STRIDE = 1e3;
+function appUid(createdAtMs, seq) {
+  return Math.floor(createdAtMs) * 1e3 + Math.abs(Math.floor(seq)) % 50 * 20;
+}
+var IDENTITY_TTL_MS = 10 * 6e4;
 var replayHandler = null;
 function setReplayHandler(h) {
   replayHandler = h;
@@ -15026,6 +15124,30 @@ function bufferStatus(env, id) {
 }
 function bufferSummary(env, owner) {
   return callDo(env, `/summary${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`);
+}
+function appIntake(env, e) {
+  return callDo(env, "/app-intake", { method: "POST", body: JSON.stringify(e) });
+}
+function appUidAlloc(env) {
+  return callDo(env, "/app-uid", { method: "POST", body: "{}" });
+}
+function appFinish(env, id, o) {
+  return callDo(env, "/app-finish", { method: "POST", body: JSON.stringify({ id, ...o }) });
+}
+function appClaim(env, max = 1) {
+  return callDo(env, "/app-claim", { method: "POST", body: JSON.stringify({ max }) });
+}
+function identityGet(env, k) {
+  return callDo(env, "/idc-get", { method: "POST", body: JSON.stringify({ k }) });
+}
+function identityPut(env, e) {
+  return callDo(env, "/idc-put", { method: "POST", body: JSON.stringify(e) });
+}
+function identityPurge(env, ns, login) {
+  return callDo(env, "/idc-purge", { method: "POST", body: JSON.stringify({ ns, login }) });
+}
+function identityDel(env, k) {
+  return callDo(env, "/idc-del", { method: "POST", body: JSON.stringify({ k }) });
 }
 function pendingRecord(env, recordId, owner) {
   return callDo(env, `/pending-record?record_id=${encodeURIComponent(recordId)}&owner=${encodeURIComponent(owner)}`);
@@ -15121,7 +15243,7 @@ var frontDoor = async (c, next) => {
   const method = c.req.method;
   const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER));
   const consistency = isReplicaReadable(method, path) ? sessionArgFor(method, path, c.req.header(BOOKMARK_HEADER)) : void 0;
-  c.env = { ...c.env, __kbdbFront: { priority, stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {}, ...wantsBuffer(env, method, path, (n2) => c.req.header(n2)) ? { maxWaitMs: BUFFERED_WRITE_GATE_WAIT_MS } : {} } };
+  c.env = { ...c.env, __kbdbFront: { priority, caller: (c.req.header("X-Arcrun-Caller") || "unknown").slice(0, 120), stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {}, ...wantsBuffer(env, method, path, (n2) => c.req.header(n2)) ? { maxWaitMs: BUFFERED_WRITE_GATE_WAIT_MS } : isAccountingWrite(method, path) ? { maxWaitMs: ACCOUNTING_GATE_WAIT_MS } : {} } };
   return next();
 };
 
@@ -15131,6 +15253,9 @@ init_gate();
 // kbdb/src/storage/write-buffer-do.ts
 var COLS = "seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, method TEXT NOT NULL, url TEXT NOT NULL, body TEXT NOT NULL, owner TEXT NOT NULL, caller TEXT NOT NULL, record_ids TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL";
 var MAKE_QUEUE = `CREATE TABLE IF NOT EXISTS wb (${COLS})`;
+var IDENTITY_STALE_GRACE_MS = 24 * 36e5;
+var MAKE_META = "CREATE TABLE IF NOT EXISTS wbm (k TEXT PRIMARY KEY, v INTEGER NOT NULL)";
+var MAKE_IDC = "CREATE TABLE IF NOT EXISTS idc (k TEXT PRIMARY KEY, ns TEXT NOT NULL, login TEXT NOT NULL, role TEXT NOT NULL, admin INTEGER NOT NULL, exp INTEGER NOT NULL)";
 var view = (r, withBody = false) => ({
   id: String(r.id),
   state: r.state,
@@ -15151,10 +15276,43 @@ var WriteBufferCore = class {
     this.now = now;
     this.q(MAKE_QUEUE);
     this.q("CREATE INDEX IF NOT EXISTS wb_state_seq ON wb(state, seq)");
+    this.q(MAKE_IDC);
+    this.q(MAKE_META);
+    if (!this.q("PRAGMA table_info(wb)").some((c) => c.name === "uid")) {
+      try {
+        this.q("ALTER TABLE wb ADD COLUMN uid INTEGER");
+      } catch (e) {
+        if (!/duplicate column/i.test(String(e))) throw e;
+      }
+    }
   }
   st;
   env;
   now;
+  /** 這一列發出去的編號起點。 */
+  uidOf(r) {
+    return r.uid == null ? appUid(Number(r.created_at), Number(r.seq)) : Number(r.uid);
+  }
+  /**
+   * 第十五輪：編號起點的配號器。單調遞增、永不回頭、永不重發：
+   *   uid ＝ max(現在毫秒×1000, 上一個發出的 uid 之後的下一個整千)，發了就記在 wbm（不是從現存的列推——列被刪、被清掉，配號紀錄還在）。
+   * 第十六輪：步距從 100 改成 1000，發出去的 uid 一律是 1000 的倍數，範圍只用該毫秒區塊的前半（尾數 0～499，APP_UID_SLOTS 以內）；
+   * 後半（尾數 500～999）留給「完全沒有配號可用」時工作流自己造的備用編號（prelude newNumId），兩邊在結構上不可能相交。
+   * 所以任何兩件登記（不論先後、同一毫秒、中間夾幾筆別的寫入、重送被刪掉重登、時鐘倒退）拿到的範圍都不重疊，
+   * 也與沒登記的寫入（Portal 人按、佇列沒綁）向這裡要的 uid（allocateUid）不重疊——全站只有這一個發號來源。
+   * 只有一顆佇列 DO（名字固定 main），配號就是這一個地方；沒有別的路徑能發 uid。
+   */
+  allocUid(t) {
+    let last = Number(this.q("SELECT v FROM wbm WHERE k = 'last_uid'")[0]?.v ?? 0);
+    if (!last) last = Number(this.q("SELECT MAX(created_at) AS m FROM wb WHERE method = ?", APP_METHOD)[0]?.m ?? 0) * 1e3 + 1e3;
+    const uid4 = Math.max(Math.floor(t) * 1e3, (Math.floor(last / APP_UID_STRIDE) + 1) * APP_UID_STRIDE);
+    this.q("INSERT OR REPLACE INTO wbm (k, v) VALUES ('last_uid', ?)", uid4);
+    return uid4;
+  }
+  /** 沒登記的寫入（Portal 人按、佇列沒綁、舊呼叫端）向同一個配號器要一段編號起點；不留任何列，只推進配號紀錄。 */
+  allocateUid() {
+    return { uid: this.allocUid(this.now()) };
+  }
   /** 本檔唯一的 SQL 出口。 */
   q(query, ...b) {
     return this.st.sql.exec(query, ...b).toArray();
@@ -15212,7 +15370,7 @@ var WriteBufferCore = class {
   }
   /** 鬧鐘對準「隊首那筆」；已經對準就不再寫（每次 setAlarm 都算一列寫入）。 */
   async schedule(_hint) {
-    const n2 = this.q("SELECT next_at AS n FROM wb WHERE state = 'queued' ORDER BY seq LIMIT 1")[0]?.n;
+    const n2 = this.q("SELECT next_at AS n FROM wb WHERE state = 'queued' AND method <> 'APP' ORDER BY seq LIMIT 1")[0]?.n;
     if (n2 == null) return;
     const at = Math.max(Number(n2), this.now());
     const cur = await this.st.getAlarm();
@@ -15230,7 +15388,7 @@ var WriteBufferCore = class {
     }
     for (let i = 0; i < maxItems; i++) {
       const t = this.now();
-      const r = this.q("SELECT * FROM wb WHERE state = 'queued' ORDER BY seq LIMIT 1")[0];
+      const r = this.q("SELECT * FROM wb WHERE state = 'queued' AND method <> 'APP' ORDER BY seq LIMIT 1")[0];
       if (!r) break;
       if (Number(r.next_at) > t) {
         await this.schedule(Number(r.next_at));
@@ -15268,8 +15426,103 @@ var WriteBufferCore = class {
       }
     }
     this.purge();
-    if (!busy && Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued'")[0]?.n ?? 0) > 0) await this.schedule(this.now() + 100);
+    if (!busy && Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued' AND method <> 'APP'")[0]?.n ?? 0) > 0) await this.schedule(this.now() + 100);
     return { done, failed, busy };
+  }
+  // ── AHub 寫入路由的整個請求（第七輪）：登記、取件、回報結果 ───────────────────────────────────
+  /** 登記一件 AHub 寫入。已有同一件事就不再登記，回它現在的狀態（同一個呼叫方重送同一件事，結果只有一筆）。 */
+  intakeApp(e) {
+    const t = this.now();
+    const ex = this.q("SELECT * FROM wb WHERE id = ? AND method = ?", e.id, APP_METHOD)[0];
+    if (ex) {
+      const stale = !!e.window_ms && t - Number(ex.created_at) > e.window_ms;
+      const retryable = ex.state === "failed";
+      if (!stale && !retryable) {
+        const ahead = ex.state === "queued" ? Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued' AND seq < ?", ex.seq)[0]?.n ?? 0) : 0;
+        return { id: e.id, state: ex.state, deduplicated: true, inflight: ex.state === "queued" && Number(ex.attempts) === 0 && Number(ex.next_at) > t && ex.last_error == null, result: ex.last_error == null ? null : String(ex.last_error), ahead, uid: this.uidOf(ex) };
+      }
+      this.q("DELETE FROM wb WHERE id = ?", e.id);
+    }
+    const queued = Number(this.q("SELECT COUNT(*) AS n FROM wb WHERE state = 'queued'")[0]?.n ?? 0);
+    if (queued >= MAX_QUEUED) return { error: "buffer_full" };
+    const uid4 = this.allocUid(t);
+    this.q(
+      "INSERT INTO wb (id, state, method, url, body, owner, caller, record_ids, attempts, next_at, created_at, updated_at, uid) VALUES (?,?,?,?,?,?,?,?,0,?,?,?,?)",
+      e.id,
+      "queued",
+      APP_METHOD,
+      e.name,
+      e.payload,
+      "",
+      "ahub",
+      "[]",
+      t + APP_INFLIGHT_LEASE_MS,
+      t,
+      t,
+      uid4
+    );
+    return { id: e.id, state: "new", deduplicated: false, inflight: true, result: null, ahead: queued, uid: uid4 };
+  }
+  /** 直接跑的人（或排程重跑的人）回報結果。 */
+  finishApp(id, o) {
+    const r = this.q("SELECT * FROM wb WHERE id = ? AND method = ?", id, APP_METHOD)[0];
+    if (!r) return { ok: false };
+    const t = this.now();
+    const note = (o.note ?? "").slice(0, 500);
+    if (o.kind === "done") this.q("UPDATE wb SET state='done', body='', last_error=?, updated_at=? WHERE id=?", note || "\u5DF2\u5BEB\u5165", t, id);
+    else if (o.kind === "drop") this.q("DELETE FROM wb WHERE id = ?", id);
+    else if (o.kind === "failed") this.q("UPDATE wb SET state='failed', body='', last_error=?, updated_at=? WHERE id=?", note || "\u5BEB\u5165\u88AB\u62D2\u7D55", t, id);
+    else if (o.kind === "held") {
+      if (t - Number(r.created_at) >= HOLD_MAX_AGE_MS) this.q("UPDATE wb SET state='failed', body='', last_error=?, updated_at=? WHERE id=?", `\u984D\u5EA6\u66AB\u6263\u8D85\u904E ${Math.round(HOLD_MAX_AGE_MS / 36e5)} \u5C0F\u6642\u4ECD\u672A\u6062\u5FA9\uFF1A${note}`.slice(0, 500), t, id);
+      else this.q("UPDATE wb SET last_error=?, next_at=?, updated_at=? WHERE id=?", note || "\u984D\u5EA6\u66AB\u6263", t + HOLD_RETRY_MS, t, id);
+    } else if (o.kind === "requeue") this.q("UPDATE wb SET last_error=?, next_at=?, updated_at=? WHERE id=?", note || "\u77E5\u8B58\u5EAB\u5FD9\uFF0C\u5DF2\u6392\u968A", t, t, id);
+    else {
+      const attempts = Number(r.attempts) + 1;
+      if (attempts >= MAX_ATTEMPTS) this.q("UPDATE wb SET state='failed', body='', attempts=?, last_error=?, updated_at=? WHERE id=?", attempts, `\u91CD\u8A66 ${attempts} \u6B21\u4ECD\u5FD9\uFF1A${note}`.slice(0, 500), t, id);
+      else this.q("UPDATE wb SET attempts=?, last_error=?, next_at=?, updated_at=? WHERE id=?", attempts, note || "\u77E5\u8B58\u5EAB\u5FD9", t + DRAIN_BACKOFF_MS[Math.min(attempts - 1, DRAIN_BACKOFF_MS.length - 1)], t, id);
+    }
+    return { ok: true };
+  }
+  /** 排程取件：最舊的、到期的幾件，各給一段租約（沒回報就當它掛了、之後可再取）。 */
+  claimApp(max = 1) {
+    const t = this.now();
+    const rows = this.q("SELECT * FROM wb WHERE state = 'queued' AND method = ? AND next_at <= ? ORDER BY attempts, seq LIMIT ?", APP_METHOD, t, Math.max(1, Math.min(max, 10)));
+    const items = [];
+    for (const r of rows) {
+      this.q("UPDATE wb SET next_at = ?, updated_at = ? WHERE id = ?", t + APP_CLAIM_LEASE_MS, t, r.id);
+      items.push({ id: String(r.id), name: String(r.url), payload: String(r.body), attempts: Number(r.attempts), uid: this.uidOf(r) });
+    }
+    return { items };
+  }
+  // ── 認人快取（第八輪）：KBDB 忙時收件仍認得出人 ─────────────────────────────────────────────
+  // 鍵是 HMAC(KBDB_INTERNAL_TOKEN, ns+token)（引擎算好才送來）；值只有 login／role／admin。沒有 token 原文、也沒有它的 sha256。
+  // 過了 exp（新鮮期）不刪：再留 IDENTITY_STALE_GRACE_MS 當「KBDB 忙、重驗不到」時的備用身分（stale:true）。撤銷照樣當場刪（idcPurge／idcDel）。
+  idcGet(k) {
+    const r = this.q("SELECT * FROM idc WHERE k = ?", k)[0];
+    if (!r) return { hit: false };
+    const t = this.now();
+    if (Number(r.exp) + IDENTITY_STALE_GRACE_MS <= t) {
+      this.q("DELETE FROM idc WHERE k = ?", k);
+      return { hit: false };
+    }
+    return { hit: true, stale: Number(r.exp) <= t, login: String(r.login), role: String(r.role), admin: Number(r.admin) === 1 };
+  }
+  idcPut(e) {
+    const t = this.now();
+    this.q("DELETE FROM idc WHERE exp <= ?", t - IDENTITY_STALE_GRACE_MS);
+    this.q("INSERT OR REPLACE INTO idc (k, ns, login, role, admin, exp) VALUES (?,?,?,?,?,?)", e.k, e.ns, e.login, e.role, e.admin ? 1 : 0, t + Math.max(1e3, e.ttl_ms));
+    return { ok: true };
+  }
+  idcDel(k) {
+    this.q("DELETE FROM idc WHERE k = ?", k);
+    return { ok: true };
+  }
+  /** 撤銷：這個租戶下 login 本人與 `login.` 開頭的子代理；login 空＝整個租戶。 */
+  idcPurge(ns, login) {
+    const before = Number(this.q("SELECT COUNT(*) AS n FROM idc WHERE ns = ?", ns)[0]?.n ?? 0);
+    if (!login) this.q("DELETE FROM idc WHERE ns = ?", ns);
+    else this.q("DELETE FROM idc WHERE ns = ? AND (login = ? OR substr(login, 1, ?) = ?)", ns, login, login.length + 1, login + ".");
+    return { purged: before - Number(this.q("SELECT COUNT(*) AS n FROM idc WHERE ns = ?", ns)[0]?.n ?? 0) };
   }
   async replay(handler, r) {
     const token = this.env.KBDB_INTERNAL_TOKEN;
@@ -15309,6 +15562,23 @@ var WriteBuffer = class {
     if (u.pathname.startsWith("/status/")) return json(this.core.status(decodeURIComponent(u.pathname.slice("/status/".length))));
     if (u.pathname === "/summary") return json(this.core.summary(u.searchParams.get("owner") || void 0));
     if (u.pathname === "/pending-record") return json(this.core.pendingRecord(u.searchParams.get("record_id") || "", u.searchParams.get("owner") || ""));
+    if (u.pathname === "/app-intake" && req.method === "POST") {
+      const r = this.core.intakeApp(await req.json());
+      return "error" in r ? json(r, 507) : json(r);
+    }
+    if (u.pathname === "/app-uid" && req.method === "POST") return json(this.core.allocateUid());
+    if (u.pathname === "/app-finish" && req.method === "POST") {
+      const b = await req.json();
+      return json(this.core.finishApp(b.id, b));
+    }
+    if (u.pathname === "/app-claim" && req.method === "POST") return json(this.core.claimApp(Number((await req.json().catch(() => ({}))).max ?? 1)));
+    if (u.pathname === "/idc-get" && req.method === "POST") return json(this.core.idcGet((await req.json()).k));
+    if (u.pathname === "/idc-put" && req.method === "POST") return json(this.core.idcPut(await req.json()));
+    if (u.pathname === "/idc-del" && req.method === "POST") return json(this.core.idcDel((await req.json()).k));
+    if (u.pathname === "/idc-purge" && req.method === "POST") {
+      const b = await req.json();
+      return json(this.core.idcPurge(b.ns, b.login));
+    }
     if (u.pathname === "/drain" && req.method === "POST") return json(await this.core.drain());
     return json({ error: "not_found" }, 404);
   }
@@ -15343,6 +15613,50 @@ app.use("*", async (c, next) => {
   }
   return next();
 });
+app.get("/write-buffer", async (c) => {
+  const s = await bufferSummary(c.env, c.req.query("owner_id") || void 0);
+  if (!s) return c.json({ success: true, enabled: false, message: "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u7D81\u5BEB\u5165\u7DE9\u885D\uFF08WRITE_BUFFER\uFF09\uFF0C\u5BEB\u5165\u5FD9\u6642\u7167\u820A\u56DE 503\u3002" });
+  return c.json({ success: true, enabled: true, ...s });
+});
+app.post("/write-buffer/app/intake", async (c) => {
+  const r = await appIntake(c.env, await c.req.json());
+  return r ? c.json({ success: !("error" in r), ...r }, "error" in r ? 507 : 200) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/uid", async (c) => {
+  const r = await appUidAlloc(c.env);
+  return r ? c.json({ success: true, ...r }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/finish", async (c) => {
+  const b = await c.req.json();
+  const r = await appFinish(c.env, b.id, b);
+  return r ? c.json({ success: r.ok }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/claim", async (c) => {
+  const r = await appClaim(c.env, Number((await c.req.json().catch(() => ({}))).max ?? 1));
+  return r ? c.json({ success: true, ...r }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/idc-get", async (c) => {
+  const r = await identityGet(c.env, (await c.req.json()).k);
+  return r ? c.json({ success: true, ...r }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/idc-put", async (c) => {
+  const r = await identityPut(c.env, await c.req.json());
+  return r ? c.json({ success: r.ok }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/idc-del", async (c) => {
+  const r = await identityDel(c.env, (await c.req.json()).k);
+  return r ? c.json({ success: r.ok }) : c.json({ success: false, enabled: false }, 503);
+});
+app.post("/write-buffer/app/idc-purge", async (c) => {
+  const b = await c.req.json();
+  const r = await identityPurge(c.env, b.ns, b.login ?? "");
+  return r ? c.json({ success: true, ...r }) : c.json({ success: false, enabled: false }, 503);
+});
+app.get("/write-buffer/:id", async (c) => {
+  const s = await bufferStatus(c.env, c.req.param("id"));
+  if (!s) return c.json({ success: false, enabled: false }, 404);
+  return c.json({ success: s.found, ...s }, s.found ? 200 : 404);
+});
 app.use("*", writeBuffer);
 app.use("*", replicaSession);
 app.use("*", frontDoor);
@@ -15365,16 +15679,6 @@ app.onError((err, c) => {
   return c.json({ success: false, error: "internal_error", message: err instanceof Error ? err.message : String(err) }, 500);
 });
 app.get("/", (c) => c.json({ service: "arcrun-kbdb", tier: "base", status: "ok" }));
-app.get("/write-buffer", async (c) => {
-  const s = await bufferSummary(c.env, c.req.query("owner_id") || void 0);
-  if (!s) return c.json({ success: true, enabled: false, message: "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u7D81\u5BEB\u5165\u7DE9\u885D\uFF08WRITE_BUFFER\uFF09\uFF0C\u5BEB\u5165\u5FD9\u6642\u7167\u820A\u56DE 503\u3002" });
-  return c.json({ success: true, enabled: true, ...s });
-});
-app.get("/write-buffer/:id", async (c) => {
-  const s = await bufferStatus(c.env, c.req.param("id"));
-  if (!s) return c.json({ success: false, enabled: false }, 404);
-  return c.json({ success: s.found, ...s }, s.found ? 200 : 404);
-});
 var HEALTH_CACHE_MS = 1e4;
 var healthCache = null;
 app.get("/health", async (c) => {
@@ -15394,7 +15698,9 @@ app.get("/health", async (c) => {
   const i = dbOf(c.env).info;
   const info = { driver: i?.driver ?? "d1", billing: i?.billing ?? "metered", ...i?.engine_version ? { engine_version: i.engine_version } : {} };
   return c.json(
-    { ok: healthy, status: healthy ? "ok" : "degraded", storage: info, data_layer: dataLayer, exec_log: execLog },
+    // write_buffer.bound：這台有沒有綁到寫入緩衝的 Durable Object（inkstone/Arcrun#670 第十輪）。沒綁＝忙時寫入沒有「先收下」可用，
+    // 只能回 503；stage 曾因此整整一天看起來一切正常卻一次都沒收下過（部署把 DO binding 洗掉了）。只回有沒有，不影響 ok／status。
+    { ok: healthy, status: healthy ? "ok" : "degraded", storage: info, data_layer: dataLayer, exec_log: execLog, write_buffer: { bound: !!c.env.WRITE_BUFFER && typeof c.env.WRITE_BUFFER.idFromName === "function" } },
     healthy ? 200 : 503
   );
 });

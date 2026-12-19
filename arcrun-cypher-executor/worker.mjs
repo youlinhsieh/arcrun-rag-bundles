@@ -201,10 +201,10 @@ var init_hash = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js
 var compose;
 var init_compose = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/compose.js"() {
     compose = (middleware, onError, onNotFound) => {
       return (context, next) => {
         let index = -1;
@@ -250,21 +250,21 @@ var init_compose = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js
 var init_http_exception = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/http-exception.js"() {
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js
 var GET_MATCH_RESULT;
 var init_constants2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request/constants.js"() {
     GET_MATCH_RESULT = /* @__PURE__ */ Symbol();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js
 async function parseFormData(request, options) {
   const formData = await request.formData();
   if (formData) {
@@ -295,7 +295,7 @@ function convertFormDataToBodyData(formData, options) {
 }
 var parseBody, handleParsingAllValues, handleParsingNestedValues;
 var init_body = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/body.js"() {
     init_request();
     parseBody = async (request, options = /* @__PURE__ */ Object.create(null)) => {
       const { all = false, dot = false } = options;
@@ -342,10 +342,10 @@ var init_body = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js
 var splitPath, splitRoutingPath, extractGroupsFromPath, replaceGroupMarks, patternCache, getPattern, tryDecode, tryDecodeURI, getPath, getPathNoStrict, mergePath, checkOptionalParameter, _decodeURI, _getQueryParam, getQueryParam, getQueryParams, decodeURIComponent_;
 var init_url = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/url.js"() {
     splitPath = (path) => {
       const paths = path.split("/");
       if (paths[0] === "") {
@@ -551,10 +551,10 @@ var init_url = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js
 var tryDecodeURIComponent, HonoRequest;
 var init_request = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/request.js"() {
     init_http_exception();
     init_constants2();
     init_body();
@@ -828,10 +828,10 @@ var init_request = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js
 var HtmlEscapedCallbackPhase, raw, resolveCallback;
 var init_html = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/html.js"() {
     HtmlEscapedCallbackPhase = {
       Stringify: 1,
       BeforeStream: 2,
@@ -875,10 +875,10 @@ var init_html = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js
 var TEXT_PLAIN, setDefaultContentType, createResponseInstance, Context;
 var init_context = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/context.js"() {
     init_request();
     init_html();
     TEXT_PLAIN = "text/plain; charset=UTF-8";
@@ -1289,10 +1289,10 @@ var init_context = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js
 var METHOD_NAME_ALL, METHOD_NAME_ALL_LOWERCASE, METHODS, MESSAGE_MATCHER_IS_ALREADY_BUILT, UnsupportedPathError;
 var init_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router.js"() {
     METHOD_NAME_ALL = "ALL";
     METHOD_NAME_ALL_LOWERCASE = "all";
     METHODS = ["get", "post", "put", "delete", "options", "patch"];
@@ -1302,18 +1302,18 @@ var init_router = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js
 var COMPOSED_HANDLER;
 var init_constants3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/utils/constants.js"() {
     COMPOSED_HANDLER = "__COMPOSED_HANDLER";
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js
 var notFoundHandler, errorHandler, Hono;
 var init_hono_base = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono-base.js"() {
     init_compose();
     init_context();
     init_router();
@@ -1691,7 +1691,7 @@ var init_hono_base = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js
 function match(method, path) {
   const matchers = this.buildAllMatchers();
   const match2 = ((method2, path2) => {
@@ -1712,13 +1712,13 @@ function match(method, path) {
 }
 var emptyParam;
 var init_matcher = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/matcher.js"() {
     init_router();
     emptyParam = [];
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js
 function compareKey(a, b) {
   if (a.length === 1) {
     return b.length === 1 ? a < b ? -1 : 1 : -1;
@@ -1740,7 +1740,7 @@ function compareKey(a, b) {
 }
 var LABEL_REG_EXP_STR, ONLY_WILDCARD_REG_EXP_STR, TAIL_WILDCARD_REG_EXP_STR, PATH_ERROR, regExpMetaChars, Node;
 var init_node = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/node.js"() {
     LABEL_REG_EXP_STR = "[^/]+";
     ONLY_WILDCARD_REG_EXP_STR = ".*";
     TAIL_WILDCARD_REG_EXP_STR = "(?:|/.*)";
@@ -1831,10 +1831,10 @@ var init_node = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js
 var Trie;
 var init_trie = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/trie.js"() {
     init_node();
     Trie = class {
       #context = { varIndex: 0 };
@@ -1893,7 +1893,7 @@ var init_trie = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js
 function buildWildcardRegExp(path) {
   return wildcardRegExpCache[path] ??= new RegExp(
     path === "*" ? "" : `^${path.replace(
@@ -1975,7 +1975,7 @@ function findMiddleware(middleware, path) {
 }
 var nullMatcher, wildcardRegExpCache, RegExpRouter;
 var init_router2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/router.js"() {
     init_router();
     init_url();
     init_matcher();
@@ -2082,27 +2082,27 @@ var init_router2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js
 var init_prepared_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/prepared-router.js"() {
     init_router();
     init_matcher();
     init_router2();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js
 var init_reg_exp_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/reg-exp-router/index.js"() {
     init_router2();
     init_prepared_router();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js
 var SmartRouter;
 var init_router3 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/router.js"() {
     init_router();
     SmartRouter = class {
       name = "SmartRouter";
@@ -2160,17 +2160,17 @@ var init_router3 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js
 var init_smart_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/smart-router/index.js"() {
     init_router3();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js
 var emptyParams, hasChildren, Node2;
 var init_node2 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/node.js"() {
     init_router();
     init_url();
     emptyParams = /* @__PURE__ */ Object.create(null);
@@ -2349,10 +2349,10 @@ var init_node2 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js
 var TrieRouter;
 var init_router4 = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/router.js"() {
     init_url();
     init_node2();
     TrieRouter = class {
@@ -2378,17 +2378,17 @@ var init_router4 = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js
 var init_trie_router = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/router/trie-router/index.js"() {
     init_router4();
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js
 var Hono2;
 var init_hono = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/hono.js"() {
     init_hono_base();
     init_reg_exp_router();
     init_smart_router();
@@ -2409,9 +2409,9 @@ var init_hono = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js
 var init_dist = __esm({
-  "cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
+  "../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/index.js"() {
     init_hono();
   }
 });
@@ -4329,7 +4329,7 @@ var init_code_node_baseline = __esm({
       ],
       apps: {
         ahub: {
-          version: "0.110.1",
+          version: "0.114.0",
           code_nodes: 495
         },
         blog: {
@@ -4373,7 +4373,7 @@ var init_code_node_baseline = __esm({
           code_nodes: 0
         },
         notes: {
-          version: "1.12.0",
+          version: "1.12.1",
           code_nodes: 20
         },
         paper: {
@@ -4632,7 +4632,7 @@ function kbdbBase(env) {
   const base = kbdbBaseUrl(env);
   let headers = { "Content-Type": "application/json" };
   if (env.KBDB_INTERNAL_TOKEN) headers["Authorization"] = `Bearer ${env.KBDB_INTERNAL_TOKEN}`;
-  headers = withCaller(headers, KBDB_CALLERS.proxy);
+  headers = withCaller(headers, KBDB_CALLERS.proxy + originSuffix());
   return { base, headers };
 }
 function tenant(c) {
@@ -4640,6 +4640,15 @@ function tenant(c) {
 }
 function isKbdbBusy(res) {
   return res.status === 503 && res.headers.has("retry-after");
+}
+function sanitizeOrigin(raw2) {
+  const v = (raw2 ?? "").trim();
+  if (!v || v.length > 80 || !/^[A-Za-z0-9_.:@\-]+$/.test(v)) return void 0;
+  return v;
+}
+function originSuffix() {
+  const o = originAls.getStore();
+  return o ? "/" + o : "";
 }
 async function timedFetch(url, init) {
   const t0 = Date.now();
@@ -4773,7 +4782,7 @@ function treePost(path) {
     return relay(res);
   };
 }
-var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, priorityAls, BATCH_WRITE_MAX, idPath;
+var kbdbProxyRouter, NEED_KEY, READ_RETRY_MS, upstreamMeta, priorityAls, originAls, BATCH_WRITE_MAX, idPath;
 var init_kbdb_proxy = __esm({
   "cypher-executor/src/routes/kbdb-proxy.ts"() {
     "use strict";
@@ -4788,10 +4797,12 @@ var init_kbdb_proxy = __esm({
     READ_RETRY_MS = 300;
     upstreamMeta = /* @__PURE__ */ new WeakMap();
     priorityAls = new AsyncLocalStorage();
+    originAls = new AsyncLocalStorage();
     kbdbProxyRouter.use("*", async (c, next) => {
+      const origin2 = sanitizeOrigin(c.req.header(KBDB_CALLER_HEADER));
       const p = c.req.header("X-Arcrun-Priority")?.trim().toLowerCase();
-      if (p === "background") return priorityAls.run("background", () => next());
-      return next();
+      const run2 = () => p === "background" ? priorityAls.run("background", () => next()) : next();
+      return origin2 ? originAls.run(origin2, run2) : run2();
     });
     kbdbProxyRouter.post("/kbdb/templates", async (c) => {
       const owner = tenant(c);
@@ -5041,6 +5052,14 @@ var init_kbdb_proxy = __esm({
         if (v) params.set(k, v);
       }
       const res = await timedFetch(`${base}/records/backfill-library/status?${params.toString()}`, { headers });
+      return relay(res);
+    });
+    kbdbProxyRouter.get("/kbdb/write-buffer/:id", async (c) => {
+      if (!tenant(c)) return c.json(NEED_KEY, 401);
+      const id = c.req.param("id");
+      if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(id)) return c.json({ success: false, error: "bad id" }, 400);
+      const { base, headers } = kbdbBase(c.env);
+      const res = await timedFetch(`${base}/write-buffer/${encodeURIComponent(id)}`, { headers });
       return relay(res);
     });
     kbdbProxyRouter.get("/kbdb/records/:recordId", async (c) => {
@@ -6481,7 +6500,9 @@ var init_graph_executor_core = __esm({
         const ctxWithMagic = {
           ...initialContext,
           ...buildMagicVars(),
-          ...this.apiKey !== void 0 ? { _tenant: this.apiKey } : {}
+          ...this.apiKey !== void 0 ? { _tenant: this.apiKey } : {},
+          // 執行中的工作流名：recipe 可帶 `X-Arcrun-Caller: workflow:{{_workflow}}` 讓 KBDB 正門分出誰在打（inkstone/Arcrun#670 第六輪）
+          ...graph.name || graph.id ? { _workflow: String(graph.name || graph.id) } : {}
         };
         this.prewarmRecipes(graph);
         const hasIncoming = new Set(graph.edges.map((e) => e.to));
@@ -8832,7 +8853,7 @@ var init_auth_dispatcher = __esm({
   }
 });
 
-// cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
+// ../../cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -9014,7 +9035,7 @@ function custom(check, params = {}, fatal) {
 }
 var util, objectUtil, ZodParsedType, getParsedType, ZodIssueCode, quotelessJson, ZodError, errorMap, overrideErrorMap, makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync, errorUtil, _ZodEnum_cache, _ZodNativeEnum_cache, ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv6Regex, base64Regex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER, z;
 var init_lib = __esm({
-  "cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
+  "../../cypher-executor/node_modules/.pnpm/zod@3.23.8/node_modules/zod/lib/index.mjs"() {
     (function(util2) {
       util2.assertEqual = (val) => val;
       function assertIs(_arg) {
@@ -14567,10 +14588,10 @@ function treeSortKey(e) {
 }
 function serializeTree(entries) {
   const sorted = entries.slice().sort((a, b) => {
-    const ka = enc2.encode(treeSortKey(a)), kb = enc2.encode(treeSortKey(b));
-    const n = Math.min(ka.length, kb.length);
-    for (let i = 0; i < n; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
-    return ka.length - kb.length;
+    const ka = enc2.encode(treeSortKey(a)), kb2 = enc2.encode(treeSortKey(b));
+    const n = Math.min(ka.length, kb2.length);
+    for (let i = 0; i < n; i++) if (ka[i] !== kb2[i]) return ka[i] - kb2[i];
+    return ka.length - kb2.length;
   });
   return concat(sorted.map((e) => concat([enc2.encode(`${e.mode === "040000" ? "40000" : e.mode} ${e.name}\0`), fromHex(e.hash)])));
 }
@@ -18509,6 +18530,431 @@ var init_ui_catalog_generated = __esm({
           }
         },
         {
+          canonical_id: "ui_doc_reader",
+          display_name: "\u6587\u4EF6\u95B1\u8B80\u5668",
+          kind: "ui",
+          category: "ui",
+          version: "v1",
+          stability: "floating",
+          runtime_compat: [
+            "browser"
+          ],
+          a2ui: {
+            component: "DocReader",
+            implementation: "arcrun"
+          },
+          description: "\u628A\u4E00\u4EFD\u6587\u4EF6\uFF08\u6A19\u984C\u3001markdown \u5167\u6587\u3001\u5E7E\u500B\u6B04\u4F4D\u3001\u5E7E\u9846\u52D5\u4F5C\uFF09\u756B\u6210\u95B1\u8B80\u9801\uFF1A\u56FA\u5B9A\u5728\u7248\u9762\u88E1\uFF0C\u6216\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u4E0A\u53BB\u3002\u5167\u6587\u7528\u5E73\u53F0\u552F\u4E00\u7684 markdown \u6E32\u67D3\u5668\u3001\u7DE8\u8F2F\u7528\u5E73\u53F0\u552F\u4E00\u7684\u7DE8\u8F2F\u5668\uFF08\u5BEB\uFF0F\u9810\u89BD\u3001\u5168\u87A2\u5E55\uFF09\uFF0C\u5916\u6846\uFF08\u56FA\u5B9A\u6B04\uFF0F\u6ED1\u51FA\u62BD\u5C5C\uFF09\u53EA\u6709\u9019\u4E00\u4EFD\uFF0C\u77E5\u8B58\u5EAB\u8207 AHub \u4E0D\u518D\u5404\u5BEB\u5404\u7684\u3002\u5F62\u5F0F\u5728\u5BA3\u544A\u88E1\u9078\uFF1A\u5BEB\u6B7B\u5C31\u7167\u5BEB\u7684\uFF0C\u5BA3\u544A\u6210\u53EF\u5207\u63DB\u624D\u51FA\u73FE\u56FA\u5B9A\uFF0F\u6ED1\u51FA\u5207\u63DB\u9215\u3001\u624D\u8B80\u4F7F\u7528\u8005\u504F\u597D\u3002",
+          renders: "\u6A19\u984C\uFF08h1\uFF09\u3001\u6A19\u984C\u4E0B\u4E00\u5217 meta\uFF08\u6B04\u540D\u7C97\u3001\u6B04\u503C\u4E00\u822C\u5B57\uFF0Chref \u53EA\u6536 #/ \u7AD9\u5167\u7DB2\u5740\uFF09\u3001\u5167\u6587\uFF08ArcrunMarkdown \u6E32\u67D3\uFF0C\u5148\u8DF3\u812B\u518D\u9577\u6A19\u8A18\uFF0C\u9023\u7D50\u53EA\u6536 http\uFF0Fhttps\uFF0Fmailto\u3001\u5716\u7247\u4E0D\u8F09\uFF09\u3001\u5167\u6587\u4E0B\u7684\u52D5\u4F5C\u9215\u5217\u3002mode=pane\uFF1A\u5167\u6587\u662F\u7248\u9762\u88E1\u7684\u4E00\u584A\uFF08open=false \u6642\u6574\u584A\u96B1\u85CF\uFF09\u3002mode=drawer\uFF1A\u56FA\u5B9A\u5728\u8996\u7A97\u53F3\u5074\u3001\u5BEC\u5EA6\u6700\u591A 720px\uFF08\u624B\u6A5F\u5168\u5BEC\uFF09\u3001\u5F9E\u53F3\u908A\u6ED1\u9032\u4F86\uFF0Copen=false \u6642\u6ED1\u51FA\u756B\u9762\u5916\uFF1B\u53F3\u4E0A\u89D2\u300C\u95DC\u9589\u300D\u3002switchable=true \u6642\u53F3\u4E0A\u89D2\u591A\u4E00\u7D44\u300C\u7DE8\u8F2F\u5668\uFF1A\u56FA\u5B9A\uFF0F\u5F48\u51FA\u300D\u5207\u63DB\u9215\uFF0C\u9078\u64C7\u8A18\u5728\u4F7F\u7528\u8005\u504F\u597D\uFF08\u8207\u6A39\u5171\u7528\u540C\u4E00\u4EFD\uFF09\u3002editable=true \u6642\u53F3\u4E0A\u89D2\u6709\u300C\u7DE8\u8F2F\u300D\uFF0C\u6309\u4E86\u5167\u6587\u63DB\u6210\u7DE8\u8F2F\u5668\uFF08\u5BEB\uFF0F\u9810\u89BD\u5206\u9801\u3001\u5DE5\u5177\u5217\u3001\u5168\u87A2\u5E55\uFF09\uFF0C\u5E95\u4E0B\u300C\u53D6\u6D88\uFF0F\u5132\u5B58\u300D\u3002",
+          data_inputs: [
+            {
+              name: "title / body",
+              what: "\u6587\u4EF6\u6A19\u984C\u8207 markdown \u5167\u6587\uFF0C\u53EF\u7D81 {path}"
+            },
+            {
+              name: "meta",
+              what: "[{k, v, href?}]\uFF0C\u6A19\u984C\u4E0B\u7684\u6B04\u4F4D\u5217"
+            },
+            {
+              name: "actions",
+              what: "[{id, label, tier?}]\uFF0C\u5167\u6587\u4E0B\u7684\u52D5\u4F5C\u9215\uFF1Btier\uFF1Dprimary\uFF5Csecondary\uFF5Ctext"
+            },
+            {
+              name: "mode / switchable / editable / open",
+              what: "pane\uFF5Cdrawer\uFF1B\u662F\u5426\u8B93\u4F7F\u7528\u8005\u5207\u63DB\uFF1B\u662F\u5426\u53EF\u7DE8\u8F2F\uFF1B\u6ED1\u51FA\u6642\u662F\u5426\u958B\u8457"
+            },
+            {
+              name: "payload",
+              what: "\u4E8B\u4EF6\u5167\u5BB9\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09"
+            }
+          ],
+          interactions: [
+            {
+              name: "onSave",
+              what: "\u7DE8\u8F2F\u5668\u6309\u5132\u5B58\uFF1A{body}\uFF1B\u547C\u53EB\u7AEF\u5B58\u597D\u5F8C\u628A\u65B0\u7684 body \u653E\u56DE\u8CC7\u6599"
+            },
+            {
+              name: "onClose",
+              what: "\u6309\u95DC\u9589\uFF1A{}\uFF1B\u547C\u53EB\u7AEF\u628A open \u8A2D\u6210 false\uFF08\u6C92\u8A2D\u4E5F\u6703\u5148\u5728\u756B\u9762\u4E0A\u6536\u8D77\u4F86\uFF0C\u8CC7\u6599\u4E00\u8B8A\u5C31\u91CD\u65B0\u6253\u958B\uFF09"
+            },
+            {
+              name: "onAction",
+              what: "\u6309\u4E86\u67D0\u9846\u52D5\u4F5C\u9215\uFF1A{id}"
+            }
+          ],
+          states: {
+            loading: "\u539F\u4EF6\uFF08markdown\u3001\u7DE8\u8F2F\u5668\uFF09\u88DC\u8F09\u4E2D\u6642\u53EA\u6709\u5916\u6846\uFF1B\u547C\u53EB\u7AEF body \u9084\u6C92\u5230\u5C31\u5148\u7D66\u7A7A\u5B57\u4E32\uFF0C\u756B\u300C\u9084\u6C92\u6709\u5167\u5BB9\u300D",
+            empty: "body \u662F\u7A7A\u7684\u756B\u300C\u9084\u6C92\u6709\u5167\u5BB9\u300D\uFF1B\u6C92\u6709 meta\u3001\u6C92\u6709 actions \u5C31\u4E0D\u756B\u90A3\u4E00\u5217",
+            error: "\u539F\u4EF6\u8F09\u4E0D\u5230\u6642\u986F\u793A\u300C\u95B1\u8B80\u5668\u8F09\u5165\u5931\u6557\u300D\u8207\u539F\u56E0\uFF1Bmeta\uFF0Factions \u88E1\u4E0D\u662F\u7269\u4EF6\u7684\u9805\u76EE\u7565\u904E",
+            disabled: "editable \u6C92\u958B\u5C31\u6C92\u6709\u7DE8\u8F2F\u9215\uFF0C\u7D14\u95B1\u8B80",
+            narrow: "\u624B\u6A5F\uFF1A\u6ED1\u51FA\u6642\u5168\u5BEC\uFF1B\u5167\u8DDD\u6536\u5C0F\u3001\u6A19\u984C\u7E2E\u5C0F\uFF1B\u7DE8\u8F2F\u5668\u7167\u8A2D\u8A08\u7CFB\u7D71\u7684\u624B\u6A5F\u5168\u87A2\u5E55"
+          },
+          gherkin_tests: [
+            {
+              scenario: "\u56FA\u5B9A\u5F0F\u95B1\u8B80\u9801\uFF1A\u6A19\u984C\u3001meta\u3001\u5167\u6587",
+              given: '{"components":[{"id":"root","component":"DocReader","mode":"pane","title":"\u4E00\u4EFD\u898F\u7AE0","meta":[{"k":"\u7248\u672C","v":"v3"}],"body":"## \u7B2C\u4E00\u689D\\n\\n\u5167\u6587\u5728\u9019\u88E1"}]}',
+              then_contains: "\u5167\u6587\u5728\u9019\u88E1"
+            },
+            {
+              scenario: "\u6ED1\u51FA\u5F0F\u3001\u53EF\u5207\u63DB\u3001\u53EF\u7DE8\u8F2F\uFF0C\u8CC7\u6599\u7D81\u8CC7\u6599\u6A21\u578B",
+              given: '{"components":[{"id":"root","component":"DocReader","mode":"drawer","switchable":true,"editable":true,"title":{"path":"/t"},"body":{"path":"/b"}}],"data":{"t":"\u7D81\u9032\u4F86\u7684\u6A19\u984C","b":"\u7D81\u9032\u4F86\u7684\u5167\u6587"}}',
+              then_contains: "\u7D81\u9032\u4F86\u7684\u6A19\u984C"
+            }
+          ],
+          tags: [
+            "ui",
+            "a2ui",
+            "reader",
+            "markdown",
+            "editor",
+            "drawer",
+            "kb",
+            "ahub"
+          ],
+          example: '{ "id": "root", "component": "DocReader", "mode": "pane", "switchable": true, "editable": true,\n  "title": { "path": "/doc/title" }, "body": { "path": "/doc/body" }, "open": { "path": "/doc/open" },\n  "payload": { "path": "/evt" },\n  "onSave": { "event": { "name": "doc_save", "context": { "evt": { "path": "/evt" } } } } }\n',
+          source: "registry/ui-components/doc_reader/component.contract.yaml",
+          input_schema: {
+            type: "object",
+            properties: {
+              id: {
+                $ref: "#/$defs/ComponentId"
+              },
+              weight: {
+                type: "number"
+              },
+              title: {
+                description: "\u6587\u4EF6\u6A19\u984C",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              body: {
+                description: "markdown \u5167\u6587\uFF08\u7528\u5E73\u53F0\u552F\u4E00\u7684\u6E32\u67D3\u5668\u756B\uFF0C\u5148\u8DF3\u812B\u518D\u9577\u6A19\u8A18\uFF09",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              meta: {
+                description: "\u6A19\u984C\u4E0B\u7684\u6B04\u4F4D\u5217 [{k, v, href?}]\uFF08href \u53EA\u6536 #/ \u958B\u982D\u7684\u7AD9\u5167\u7DB2\u5740\uFF09",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        k: {
+                          type: "string"
+                        },
+                        v: {
+                          type: "string"
+                        },
+                        href: {
+                          type: "string"
+                        }
+                      },
+                      required: [
+                        "k",
+                        "v"
+                      ],
+                      additionalProperties: false
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              actions: {
+                description: "\u5167\u6587\u4E0B\u7684\u52D5\u4F5C\u9215 [{id, label, tier}]\uFF1B\u6309\u4E86\u89F8\u767C onAction {id}",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: {
+                          type: "string"
+                        },
+                        label: {
+                          type: "string"
+                        },
+                        tier: {
+                          type: "string",
+                          enum: [
+                            "primary",
+                            "secondary",
+                            "text"
+                          ]
+                        }
+                      },
+                      required: [
+                        "id"
+                      ],
+                      additionalProperties: false
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              mode: {
+                description: "pane\uFF08\u56FA\u5B9A\uFF0C\u7559\u5728\u7248\u9762\u88E1\uFF0C\u9810\u8A2D\uFF09\uFF5Cdrawer\uFF08\u6ED1\u51FA\uFF0C\u5F9E\u53F3\u908A\u84CB\u4E0A\u53BB\uFF09\uFF1Bswitchable=false \u6642\u5C31\u662F\u9019\u4E00\u7A2E",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              switchable: {
+                description: "true\uFF1D\u6A19\u984C\u65C1\u51FA\u73FE\u56FA\u5B9A\uFF0F\u6ED1\u51FA\u5207\u63DB\u9215\uFF0C\u4F7F\u7528\u8005\u63DB\u4E86\u6703\u8A18\u4F4F",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              editable: {
+                description: "true\uFF1D\u51FA\u73FE\u300C\u7DE8\u8F2F\u300D\uFF0C\u7528\u5E73\u53F0\u552F\u4E00\u7684\u7DE8\u8F2F\u5668\uFF08\u5BEB\uFF0F\u9810\u89BD\u3001\u5168\u87A2\u5E55\uFF09\uFF0C\u5B58\u4E0B\u89F8\u767C onSave",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              open: {
+                description: "\u6ED1\u51FA\u6642\u662F\u5426\u958B\u8457\uFF08\u9810\u8A2D true\uFF09\uFF1Bpane \u70BA false \u6642\u6574\u584A\u96B1\u85CF",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              payload: {
+                description: "\u4E8B\u4EF6\u5167\u5BB9\u6703\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09\uFF0C\u518D\u53EB\u5C0D\u61C9\u7684 onXxx",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              onSave: {
+                description: "\u7DE8\u8F2F\u5668\u6309\u5132\u5B58\uFF1A{body}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onClose: {
+                description: "\u6309\u53F3\u4E0A\u89D2\u95DC\u9589\uFF1A{}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onAction: {
+                description: "\u6309\u4E86 actions \u7684\u67D0\u4E00\u9846\uFF1A{id}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              component: {
+                const: "DocReader"
+              }
+            },
+            required: [
+              "id",
+              "component"
+            ],
+            unevaluatedProperties: false
+          }
+        },
+        {
           canonical_id: "ui_list",
           display_name: "\u6E05\u55AE",
           kind: "ui",
@@ -19508,6 +19954,646 @@ var init_ui_catalog_generated = __esm({
           }
         },
         {
+          canonical_id: "ui_tree",
+          display_name: "\u6A39",
+          kind: "ui",
+          category: "ui",
+          version: "v1",
+          stability: "floating",
+          runtime_compat: [
+            "browser"
+          ],
+          a2ui: {
+            component: "Tree",
+            implementation: "arcrun"
+          },
+          description: "\u628A\u4E00\u4EFD\u7BC0\u9EDE\u8CC7\u6599\u756B\u6210\u6A39\uFF1AOutline\uFF08\u7E2E\u6392\u4E09\u89D2\u5F62\uFF09\u6216\u76F4\u6B04\uFF08\u50CF Mac Finder\uFF09\uFF0C\u4E00\u7A2E\u5217\uFF08\u5713\u9EDE\u71C8\u8272\uFF0F\u5716\u793A\uFF0B\u4E00\u53E5\u8A71\uFF0B\u53E5\u5C3E\u5C0F\u6A19\u8A18\uFF0B\u6536\u5408\u7684\u5C6C\u6027\uFF09\u3002\u5305\u7684\u662F\u5E73\u53F0\u552F\u4E00\u7684\u6A39\u539F\u4EF6 ArcrunTree\uFF0CApp \u4E0D\u5FC5\u4E5F\u4E0D\u51C6\u81EA\u5DF1\u756B\u4E00\u5957\uFF1B\u77E5\u8B58\u5EAB\u3001AHub \u610F\u5716\u3001AI \u9818\u7968\u90FD\u7528\u9019\u4E00\u9846\u3002\u5F62\u5F0F\u5728\u5BA3\u544A\u88E1\u9078\uFF1A\u5BEB\u6B7B\u5C31\u662F\u5BEB\u6B7B\uFF0C\u5BA3\u544A\u6210\u53EF\u5207\u63DB\u624D\u51FA\u73FE\u5207\u63DB\u9215\u3001\u624D\u8B80\u4F7F\u7528\u8005\u504F\u597D\u3002",
+          renders: "layout=indent\uFF1A\u5DE2\u72C0\u4E09\u89D2\u5F62\uFF0C\u6309\u4E09\u89D2\u5F62\u5C55\u958B\uFF08\u5B50\u5C64\u6C92\u8B80\u904E\u3001\u7BC0\u9EDE\u6A19 lazy \u6642\u7B2C\u4E00\u6B21\u5C55\u958B\u624D\u89F8\u767C onLoad\uFF09\u3002layout=columns\uFF1A\u9078\u4E00\u500B\u7BC0\u9EDE\uFF0C\u5B83\u7684\u4E0B\u4E00\u5C64\u51FA\u73FE\u5728\u53F3\u908A\u4E00\u6B04\uFF1B\u624B\u6A5F\uFF08\u8996\u7A97\u7A84\uFF09\u4E00\u6B21\u53EA\u770B\u4E00\u6B04\u3001\u53EF\u4E0A\u4E00\u5C64\u3002switchable=true \u6642\u6A39\u4E0A\u65B9\u591A\u4E00\u6392\u300C\u6A39\uFF1AOutline\uFF0F\u76F4\u6B04\u300D\u5207\u63DB\u9215\uFF0C\u4F7F\u7528\u8005\u9078\u4E86\u6703\u8A18\u4F4F\uFF08\u6574\u500B\u5E73\u53F0\u4E00\u4EFD\uFF09\uFF1Bfalse \u6642\u7528 layout \u5BA3\u544A\u7684\u90A3\u4E00\u7A2E\u3001\u4E0D\u8B80\u4E5F\u4E0D\u5BEB\u4F7F\u7528\u8005\u504F\u597D\u3002\u6BCF\u4E00\u5217\uFF1A\u5713\u9EDE\uFF08light\uFF1Dgreen\uFF0Fyellow\uFF0Fred\uFF0Fdone \u7684\u71C8\u8272\uFF0C\u6216 icon\uFF1Dfolder\uFF0Fdoc\uFF0Fpara\uFF09\uFF0C\u9EDE\u5713\u9EDE\u624D zoom\uFF08\u4EA4\u7D66 onZoom\uFF0C\u6C92\u63A5\u5C31\u6A39\u81EA\u5DF1\u7E2E\u6210\u90A3\u4E00\u5C64\u52A0\u9EB5\u5305\u5C51\uFF09\uFF1Btitle \u90A3\u4E00\u53E5\uFF0C\u6709 href \u5C31\u662F\u9023\u7D50\uFF1Bcount\u3001badges\u3001mark \u662F\u53E5\u5C3E\u5C0F\u6A19\u8A18\uFF1Bprops \u662F\u6536\u5408\u7684\u5C6C\u6027\u5340\u3002order \u7D66\u4E86\u5C31\u6709\u6392\u5E8F\uFF08\u540D\u7A31\uFF0F\u6700\u8FD1\u4FEE\u6539\uFF0F\u5EFA\u7ACB\u6642\u9593\uFF0F\u624B\u52D5\uFF09\u3001\u91D8\u9078\u7F6E\u9802\u3001\u62D6\u66F3\u6216 Alt\uFF0B\u2191\u2193 \u4E0A\u4E0B\u79FB\uFF0C\u7D50\u679C\u4EE5 onOrder \u4EA4\u56DE\u547C\u53EB\u7AEF\u5B58\uFF0CorderState \u518D\u628A\u5B58\u7684\u9806\u5E8F\u5957\u56DE\u4F86\u3002editable\uFF0Fmovable \u6253\u958B\u624D\u6709\u5C31\u5730\u6539\u5BEB\u3001Enter \u958B\u4E0B\u4E00\u884C\u3001\u642C\u52D5\u3002\u9019\u9846\u5143\u4EF6\u4E0D\u8A8D\u8B58\u4EFB\u4F55\u696D\u52D9\u6B04\u4F4D\uFF1A\u5206\u7D44\uFF08\u4F8B\u5982\u6BCF\u500B AI \u662F\u9802\u5C64\u7BC0\u9EDE\u3001\u5E95\u4E0B\u662F\u5B83\u7684\u610F\u5716\uFF09\u7531\u547C\u53EB\u7AEF\u7528\u8CC7\u6599\u8868\u9054\u3002",
+          data_inputs: [
+            {
+              name: "nodes",
+              what: "\u7BC0\u9EDE\u6E05\u55AE\uFF08\u9802\u5C64\uFF09\uFF1Akey\uFF08\u5FC5\u586B\u3001\u540C\u4E00\u68F5\u5167\u552F\u4E00\uFF09\u3001title\u3001href\uFF08\u53EA\u7576\u9023\u7D50\u7528\uFF09\u3001light\u3001icon\u3001count\u3001badges\u3001mark\u3001props\uFF08[{k, v, href}]\uFF09\u3001kids\uFF08\u5B50\u5C64\uFF0C\u905E\u8FF4\u540C\u5F62\uFF09\u3001lazy\uFF08true \u4E14\u6C92\u6709 kids\uFF1D\u5C55\u958B\u624D\u8B80\uFF09\u3001editable\u3001movable\u3001open\u3001sort\uFF08{name, mtime, ctime}\uFF09\u3001pin\uFF1B\u4E0D\u8A8D\u5F97\u7684\u6B04\u4F4D\u8207\u51FD\u5F0F\u4E00\u5F8B\u4E1F\u6389\u3002\u53EF\u7D81 {path}"
+            },
+            {
+              name: "layout / switchable",
+              what: "indent\uFF08Outline\uFF0C\u9810\u8A2D\uFF09\uFF5Ccolumns\uFF08\u76F4\u6B04\uFF09\uFF1Bswitchable=true \u624D\u8B93\u4F7F\u7528\u8005\u5207\u63DB"
+            },
+            {
+              name: "order / orderState",
+              what: "\u6392\u5E8F\u7BC4\u570D\u540D\u7A31\u8207\u547C\u53EB\u7AEF\u5B58\u7684\u9806\u5E8F {mode, pins, manual}"
+            },
+            {
+              name: "editable / movable",
+              what: "\u662F\u5426\u958B\u653E\u5C31\u5730\u6539\u5BEB\u8207\u642C\u52D5"
+            },
+            {
+              name: "payload",
+              what: "\u4E8B\u4EF6\u5167\u5BB9\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09\uFF0CApp \u7684\u4E8B\u4EF6\u52D5\u4F5C\u7528 context \u53D6\u56DE"
+            }
+          ],
+          interactions: [
+            {
+              name: "onSelect",
+              what: "\u9078\u4E86\u4E00\u500B\u7BC0\u9EDE\uFF1A{key, path}\uFF08path\uFF1D\u5F9E\u6700\u4E0A\u5C64\u5230\u5B83\u7684 key \u9663\u5217\uFF09"
+            },
+            {
+              name: "onZoom",
+              what: "\u9EDE\u5713\u9EDE\u8981 zoom \u9032\u8A72\u7BC0\u9EDE\uFF1A{key}"
+            },
+            {
+              name: "onToggle",
+              what: "\u5C55\u958B\uFF0F\u6536\u5408\uFF1A{key, open}"
+            },
+            {
+              name: "onLoad",
+              what: "lazy \u7BC0\u9EDE\u7B2C\u4E00\u6B21\u5C55\u958B\uFF1A{key}\uFF1B\u547C\u53EB\u7AEF\u628A kids \u88DC\u9032 nodes\uFF0C\u6A39\u5C31\u63A5\u8457\u756B"
+            },
+            {
+              name: "onWrite / onAdd / onMove",
+              what: "\u5C31\u5730\u6539\u5BEB\u5B58\u4E0B {key, text}\uFF1B\u5728\u67D0\u7BC0\u9EDE\u5F8C\u9762\u958B\u65B0\u7684\u4E00\u884C {key}\uFF1B\u642C\u52D5 {key, dir}\uFF08up\uFF5Cdown\uFF5Cleft\uFF5Cright\uFF5Cpick\uFF09"
+            },
+            {
+              name: "onOrder",
+              what: "\u6392\u5E8F\u6216\u91D8\u9078\u8B8A\u4E86\uFF1A{mode, pins, manual}\uFF0C\u547C\u53EB\u7AEF\u5B58\u8D77\u4F86\uFF08\u4F8B\u5982\u5B58\u5230 AHub\uFF09\uFF0C\u4E0B\u6B21\u7528 orderState \u9084\u7D66\u5B83"
+            }
+          ],
+          states: {
+            loading: "\u6A39\u539F\u4EF6\uFF08tree-view.js\uFF09\u88DC\u8F09\u4E2D\u6642\u662F\u7A7A\u767D\uFF1B\u7BC0\u9EDE lazy \u7684\u5B50\u5C64\u8B80\u53D6\u4E2D\u6A39\u81EA\u5DF1\u986F\u793A\u8F49\u5708",
+            empty: "\u6C92\u6709\u7BC0\u9EDE\u6642\u756B\u7A7A\u6A39\uFF0C\u4E0D\u5831\u932F",
+            error: "\u6C92\u6709 key \u7684\u7BC0\u9EDE\u6574\u7B46\u7565\u904E\uFF1B\u6A39\u539F\u4EF6\u8F09\u4E0D\u5230\u6642\u986F\u793A\u300C\u6A39\u8F09\u5165\u5931\u6557\u300D\u8207\u539F\u56E0",
+            disabled: "\u6C92\u6709\u505C\u7528\u72C0\u614B\uFF1Beditable\uFF0Fmovable \u6C92\u958B\u5C31\u662F\u552F\u8B80",
+            narrow: "\u8996\u7A97\u7A84\uFF08\u624B\u6A5F\uFF09\uFF1A\u76F4\u6B04\u4E00\u6B21\u53EA\u756B\u6700\u5F8C\u4E00\u6B04\u4E26\u51FA\u73FE\u4E0A\u4E00\u5C64\uFF1BOutline \u7167\u5E38\u7E2E\u6392"
+          },
+          gherkin_tests: [
+            {
+              scenario: "Outline\uFF1A\u5169\u500B\u9802\u5C64\u7BC0\u9EDE\uFF0C\u5176\u4E2D\u4E00\u500B\u5E36\u5B50\u5C64",
+              given: '{"components":[{"id":"root","component":"Tree","layout":"indent","nodes":[{"key":"a","title":"\u7B2C\u4E00\u500B\u610F\u5716","kids":[{"key":"a1","title":"\u5B83\u7684\u57F7\u884C\u7968"}]},{"key":"b","title":"\u7B2C\u4E8C\u500B\u610F\u5716"}]}]}',
+              then_contains: "\u7B2C\u4E8C\u500B\u610F\u5716"
+            },
+            {
+              scenario: "\u76F4\u6B04\uFF1A\u7BC0\u9EDE\u8CC7\u6599\u7D81\u8CC7\u6599\u6A21\u578B",
+              given: '{"components":[{"id":"root","component":"Tree","layout":"columns","nodes":{"path":"/n"}}],"data":{"n":[{"key":"x","title":"\u5F9E\u8CC7\u6599\u4F86\u7684\u7BC0\u9EDE","light":"green"}]}}',
+              then_contains: "\u5F9E\u8CC7\u6599\u4F86\u7684\u7BC0\u9EDE"
+            }
+          ],
+          tags: [
+            "ui",
+            "a2ui",
+            "tree",
+            "outline",
+            "columns",
+            "ahub",
+            "kb"
+          ],
+          example: '{ "id": "root", "component": "Tree", "layout": "columns", "switchable": true,\n  "nodes": { "path": "/nodes" }, "order": "ahub-intents", "orderState": { "path": "/order" },\n  "payload": { "path": "/evt" },\n  "onSelect": { "event": { "name": "tree_select", "context": { "evt": { "path": "/evt" } } } } }\n',
+          source: "registry/ui-components/tree/component.contract.yaml",
+          input_schema: {
+            type: "object",
+            properties: {
+              id: {
+                $ref: "#/$defs/ComponentId"
+              },
+              weight: {
+                type: "number"
+              },
+              nodes: {
+                description: "\u7BC0\u9EDE\u6E05\u55AE\uFF08\u9802\u5C64\uFF09\uFF1Akey\u3001title\u3001href\u3001light\u3001icon\u3001count\u3001badges\u3001mark\u3001props\u3001kids\uFF08\u5B50\u5C64\uFF09\uFF1Blazy=true \u4E14\u6C92\u6709 kids\uFF1D\u5C55\u958B\u6642\u624D\u8B80\uFF08\u89F8\u767C onLoad\uFF09",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: true
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              layout: {
+                description: "indent\uFF08Outline\uFF0C\u9810\u8A2D\uFF09\uFF5Ccolumns\uFF08\u76F4\u6B04\uFF09\uFF1Bswitchable=false \u6642\u5C31\u662F\u9019\u4E00\u7A2E\uFF0C\u4E0D\u7406\u4F7F\u7528\u8005\u504F\u597D",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              switchable: {
+                description: "true\uFF1D\u6A39\u4E0A\u65B9\u51FA\u73FE\u5207\u63DB\u9215\u3001\u4F7F\u7528\u8005\u53EF\u4EE5\u63DB Outline\uFF0F\u76F4\u6B04\u4E26\u8A18\u4F4F",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              order: {
+                description: "\u6392\u5E8F\u7BC4\u570D\u540D\u7A31\uFF08\u4F8B ahub-intents\uFF09\uFF1B\u7D66\u4E86\u5C31\u80FD\u6392\u5E8F\u3001\u91D8\u9078\u3001\u62D6\u66F3\uFF0C\u9806\u5E8F\u4EE5 onOrder \u4EA4\u56DE\u547C\u53EB\u7AEF\u5B58",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              orderState: {
+                description: "\u547C\u53EB\u7AEF\u5B58\u7684\u9806\u5E8F {mode, pins, manual}\uFF1B\u8B8A\u4E86\u5C31\u5957\u56DE\u6A39\u4E0A",
+                oneOf: [
+                  {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              editable: {
+                description: "true\uFF1D\u7BC0\u9EDE\u6A19\u4E86 editable \u7684\u90A3\u4E00\u53E5\u53EF\u4EE5\u5C31\u5730\u6539\u5BEB\uFF08onWrite\uFF09\u3001Enter \u958B\u4E0B\u4E00\u884C\uFF08onAdd\uFF09",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              movable: {
+                description: "true\uFF1D\u53EF\u4EE5\u642C\u52D5\uFF08Alt\uFF0B\u65B9\u5411\u9375\u6216\u642C\u52D5\u9215\uFF0ConMove\uFF09",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              payload: {
+                description: "\u4E8B\u4EF6\u5167\u5BB9\u6703\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09\uFF0C\u518D\u53EB\u5C0D\u61C9\u7684 onXxx",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              onSelect: {
+                description: "\u9078\u4E86\u4E00\u500B\u7BC0\u9EDE\uFF1A{key, path}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onZoom: {
+                description: "\u9EDE\u5713\u9EDE\u8981 zoom \u9032\u9019\u500B\u7BC0\u9EDE\uFF1A{key}\uFF08\u6C92\u63A5\u5C31\u662F\u6A39\u81EA\u5DF1\u7E2E\u6210\u90A3\u4E00\u5C64\uFF09",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onToggle: {
+                description: "\u5C55\u958B\uFF0F\u6536\u5408\uFF1A{key, open}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onLoad: {
+                description: "lazy \u7BC0\u9EDE\u7B2C\u4E00\u6B21\u5C55\u958B\u8981\u8B80\u5B50\u5C64\uFF1A{key}\uFF1B\u547C\u53EB\u7AEF\u628A kids \u88DC\u9032 nodes \u5373\u53EF",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onWrite: {
+                description: "\u5C31\u5730\u6539\u5BEB\u5B58\u4E0B\uFF1A{key, text}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onAdd: {
+                description: "\u5728\u67D0\u7BC0\u9EDE\u5F8C\u9762\u958B\u65B0\u7684\u4E00\u884C\uFF1A{key}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onMove: {
+                description: "\u642C\u52D5\uFF1A{key, dir}\uFF08up|down|left|right|pick\uFF09",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onOrder: {
+                description: "\u6392\u5E8F\uFF0F\u91D8\u9078\u8B8A\u4E86\uFF1A{mode, pins, manual}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              component: {
+                const: "Tree"
+              }
+            },
+            required: [
+              "id",
+              "nodes",
+              "component"
+            ],
+            unevaluatedProperties: false
+          }
+        },
+        {
           canonical_id: "ui_workflow_graph",
           display_name: "\u7BC0\u9EDE\u8207\u9023\u7DDA\u5716",
           kind: "ui",
@@ -20280,6 +21366,347 @@ var init_ui_catalog_generated = __esm({
             ],
             unevaluatedProperties: false
           },
+          DocReader: {
+            type: "object",
+            properties: {
+              id: {
+                $ref: "#/$defs/ComponentId"
+              },
+              weight: {
+                type: "number"
+              },
+              title: {
+                description: "\u6587\u4EF6\u6A19\u984C",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              body: {
+                description: "markdown \u5167\u6587\uFF08\u7528\u5E73\u53F0\u552F\u4E00\u7684\u6E32\u67D3\u5668\u756B\uFF0C\u5148\u8DF3\u812B\u518D\u9577\u6A19\u8A18\uFF09",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              meta: {
+                description: "\u6A19\u984C\u4E0B\u7684\u6B04\u4F4D\u5217 [{k, v, href?}]\uFF08href \u53EA\u6536 #/ \u958B\u982D\u7684\u7AD9\u5167\u7DB2\u5740\uFF09",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        k: {
+                          type: "string"
+                        },
+                        v: {
+                          type: "string"
+                        },
+                        href: {
+                          type: "string"
+                        }
+                      },
+                      required: [
+                        "k",
+                        "v"
+                      ],
+                      additionalProperties: false
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              actions: {
+                description: "\u5167\u6587\u4E0B\u7684\u52D5\u4F5C\u9215 [{id, label, tier}]\uFF1B\u6309\u4E86\u89F8\u767C onAction {id}",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: {
+                          type: "string"
+                        },
+                        label: {
+                          type: "string"
+                        },
+                        tier: {
+                          type: "string",
+                          enum: [
+                            "primary",
+                            "secondary",
+                            "text"
+                          ]
+                        }
+                      },
+                      required: [
+                        "id"
+                      ],
+                      additionalProperties: false
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              mode: {
+                description: "pane\uFF08\u56FA\u5B9A\uFF0C\u7559\u5728\u7248\u9762\u88E1\uFF0C\u9810\u8A2D\uFF09\uFF5Cdrawer\uFF08\u6ED1\u51FA\uFF0C\u5F9E\u53F3\u908A\u84CB\u4E0A\u53BB\uFF09\uFF1Bswitchable=false \u6642\u5C31\u662F\u9019\u4E00\u7A2E",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              switchable: {
+                description: "true\uFF1D\u6A19\u984C\u65C1\u51FA\u73FE\u56FA\u5B9A\uFF0F\u6ED1\u51FA\u5207\u63DB\u9215\uFF0C\u4F7F\u7528\u8005\u63DB\u4E86\u6703\u8A18\u4F4F",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              editable: {
+                description: "true\uFF1D\u51FA\u73FE\u300C\u7DE8\u8F2F\u300D\uFF0C\u7528\u5E73\u53F0\u552F\u4E00\u7684\u7DE8\u8F2F\u5668\uFF08\u5BEB\uFF0F\u9810\u89BD\u3001\u5168\u87A2\u5E55\uFF09\uFF0C\u5B58\u4E0B\u89F8\u767C onSave",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              open: {
+                description: "\u6ED1\u51FA\u6642\u662F\u5426\u958B\u8457\uFF08\u9810\u8A2D true\uFF09\uFF1Bpane \u70BA false \u6642\u6574\u584A\u96B1\u85CF",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              payload: {
+                description: "\u4E8B\u4EF6\u5167\u5BB9\u6703\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09\uFF0C\u518D\u53EB\u5C0D\u61C9\u7684 onXxx",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              onSave: {
+                description: "\u7DE8\u8F2F\u5668\u6309\u5132\u5B58\uFF1A{body}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onClose: {
+                description: "\u6309\u53F3\u4E0A\u89D2\u95DC\u9589\uFF1A{}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onAction: {
+                description: "\u6309\u4E86 actions \u7684\u67D0\u4E00\u9846\uFF1A{id}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              component: {
+                const: "DocReader"
+              }
+            },
+            required: [
+              "id",
+              "component"
+            ],
+            unevaluatedProperties: false
+          },
           List: {
             type: "object",
             properties: {
@@ -20816,6 +22243,551 @@ var init_ui_catalog_generated = __esm({
             ],
             unevaluatedProperties: false
           },
+          Tree: {
+            type: "object",
+            properties: {
+              id: {
+                $ref: "#/$defs/ComponentId"
+              },
+              weight: {
+                type: "number"
+              },
+              nodes: {
+                description: "\u7BC0\u9EDE\u6E05\u55AE\uFF08\u9802\u5C64\uFF09\uFF1Akey\u3001title\u3001href\u3001light\u3001icon\u3001count\u3001badges\u3001mark\u3001props\u3001kids\uFF08\u5B50\u5C64\uFF09\uFF1Blazy=true \u4E14\u6C92\u6709 kids\uFF1D\u5C55\u958B\u6642\u624D\u8B80\uFF08\u89F8\u767C onLoad\uFF09",
+                oneOf: [
+                  {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      additionalProperties: true
+                    }
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              layout: {
+                description: "indent\uFF08Outline\uFF0C\u9810\u8A2D\uFF09\uFF5Ccolumns\uFF08\u76F4\u6B04\uFF09\uFF1Bswitchable=false \u6642\u5C31\u662F\u9019\u4E00\u7A2E\uFF0C\u4E0D\u7406\u4F7F\u7528\u8005\u504F\u597D",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              switchable: {
+                description: "true\uFF1D\u6A39\u4E0A\u65B9\u51FA\u73FE\u5207\u63DB\u9215\u3001\u4F7F\u7528\u8005\u53EF\u4EE5\u63DB Outline\uFF0F\u76F4\u6B04\u4E26\u8A18\u4F4F",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              order: {
+                description: "\u6392\u5E8F\u7BC4\u570D\u540D\u7A31\uFF08\u4F8B ahub-intents\uFF09\uFF1B\u7D66\u4E86\u5C31\u80FD\u6392\u5E8F\u3001\u91D8\u9078\u3001\u62D6\u66F3\uFF0C\u9806\u5E8F\u4EE5 onOrder \u4EA4\u56DE\u547C\u53EB\u7AEF\u5B58",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              orderState: {
+                description: "\u547C\u53EB\u7AEF\u5B58\u7684\u9806\u5E8F {mode, pins, manual}\uFF1B\u8B8A\u4E86\u5C31\u5957\u56DE\u6A39\u4E0A",
+                oneOf: [
+                  {
+                    type: "object",
+                    additionalProperties: true
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  }
+                ]
+              },
+              editable: {
+                description: "true\uFF1D\u7BC0\u9EDE\u6A19\u4E86 editable \u7684\u90A3\u4E00\u53E5\u53EF\u4EE5\u5C31\u5730\u6539\u5BEB\uFF08onWrite\uFF09\u3001Enter \u958B\u4E0B\u4E00\u884C\uFF08onAdd\uFF09",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              movable: {
+                description: "true\uFF1D\u53EF\u4EE5\u642C\u52D5\uFF08Alt\uFF0B\u65B9\u5411\u9375\u6216\u642C\u52D5\u9215\uFF0ConMove\uFF09",
+                oneOf: [
+                  {
+                    type: "boolean"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              payload: {
+                description: "\u4E8B\u4EF6\u5167\u5BB9\u6703\u4EE5 JSON \u5B57\u4E32\u5BEB\u5230\u9019\u88E1\uFF08\u7D81 {path}\uFF09\uFF0C\u518D\u53EB\u5C0D\u61C9\u7684 onXxx",
+                oneOf: [
+                  {
+                    type: "string"
+                  },
+                  {
+                    $ref: "#/$defs/DataBinding"
+                  },
+                  {
+                    $ref: "#/$defs/FunctionCall",
+                    description: "Invokes a named function on the client."
+                  }
+                ]
+              },
+              onSelect: {
+                description: "\u9078\u4E86\u4E00\u500B\u7BC0\u9EDE\uFF1A{key, path}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onZoom: {
+                description: "\u9EDE\u5713\u9EDE\u8981 zoom \u9032\u9019\u500B\u7BC0\u9EDE\uFF1A{key}\uFF08\u6C92\u63A5\u5C31\u662F\u6A39\u81EA\u5DF1\u7E2E\u6210\u90A3\u4E00\u5C64\uFF09",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onToggle: {
+                description: "\u5C55\u958B\uFF0F\u6536\u5408\uFF1A{key, open}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onLoad: {
+                description: "lazy \u7BC0\u9EDE\u7B2C\u4E00\u6B21\u5C55\u958B\u8981\u8B80\u5B50\u5C64\uFF1A{key}\uFF1B\u547C\u53EB\u7AEF\u628A kids \u88DC\u9032 nodes \u5373\u53EF",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onWrite: {
+                description: "\u5C31\u5730\u6539\u5BEB\u5B58\u4E0B\uFF1A{key, text}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onAdd: {
+                description: "\u5728\u67D0\u7BC0\u9EDE\u5F8C\u9762\u958B\u65B0\u7684\u4E00\u884C\uFF1A{key}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onMove: {
+                description: "\u642C\u52D5\uFF1A{key, dir}\uFF08up|down|left|right|pick\uFF09",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              onOrder: {
+                description: "\u6392\u5E8F\uFF0F\u91D8\u9078\u8B8A\u4E86\uFF1A{mode, pins, manual}",
+                oneOf: [
+                  {
+                    type: "object",
+                    properties: {
+                      event: {
+                        type: "object",
+                        properties: {
+                          name: {
+                            type: "string",
+                            description: "The name of the action to be dispatched to the server."
+                          },
+                          context: {
+                            type: "object",
+                            additionalProperties: {
+                              $ref: "#/$defs/DynamicValue",
+                              description: "A value that can be a literal, a path, or a function call returning any type."
+                            },
+                            description: "A JSON object containing the key-value pairs for the action context. Values can be literals or paths. Use literal values unless the value must be dynamically bound to the data model. Do NOT use paths for static IDs."
+                          }
+                        },
+                        required: [
+                          "name"
+                        ],
+                        additionalProperties: false,
+                        description: "The event to dispatch to the server."
+                      }
+                    },
+                    required: [
+                      "event"
+                    ],
+                    additionalProperties: false,
+                    description: "Triggers a server-side event."
+                  },
+                  {
+                    type: "object",
+                    properties: {
+                      functionCall: {
+                        $ref: "#/$defs/FunctionCall",
+                        description: "Invokes a named function on the client."
+                      }
+                    },
+                    required: [
+                      "functionCall"
+                    ],
+                    additionalProperties: false,
+                    description: "Executes a local client-side function."
+                  }
+                ]
+              },
+              component: {
+                const: "Tree"
+              }
+            },
+            required: [
+              "id",
+              "nodes",
+              "component"
+            ],
+            unevaluatedProperties: false
+          },
           WorkflowGraph: {
             type: "object",
             properties: {
@@ -21131,6 +23103,9 @@ var init_ui_catalog_generated = __esm({
                 $ref: "#/components/DateTimeInput"
               },
               {
+                $ref: "#/components/DocReader"
+              },
+              {
                 $ref: "#/components/List"
               },
               {
@@ -21153,6 +23128,9 @@ var init_ui_catalog_generated = __esm({
               },
               {
                 $ref: "#/components/ThresholdChart"
+              },
+              {
+                $ref: "#/components/Tree"
               },
               {
                 $ref: "#/components/WorkflowGraph"
@@ -25693,7 +27671,15 @@ function runWithKbdbTransport(env, fn) {
 function kbdbCameViaBinding(res) {
   return viaBinding.has(res);
 }
+function runWithKbdbBackground(fn) {
+  return prioAls.run("background", fn);
+}
 async function kbdbFetchRaw(url, init) {
+  if (prioAls.getStore() === "background") {
+    const h = new Headers(init?.headers);
+    if (!h.has("X-Arcrun-Priority")) h.set("X-Arcrun-Priority", "background");
+    init = { ...init, headers: h };
+  }
   const ctx = als2.getStore();
   if (ctx && url.startsWith(ctx.base) && (url.length === ctx.base.length || /[/?#]/.test(url[ctx.base.length]))) {
     const res = await ctx.binding.fetch(new Request(`${BINDING_HOST}${url.slice(ctx.base.length)}`, init));
@@ -25705,7 +27691,7 @@ async function kbdbFetchRaw(url, init) {
   }
   return fetch(url, init);
 }
-var als2, BINDING_HOST, viaBinding;
+var als2, BINDING_HOST, viaBinding, prioAls;
 var init_kbdb_transport = __esm({
   "cypher-executor/src/lib/kbdb-transport.ts"() {
     "use strict";
@@ -25713,6 +27699,7 @@ var init_kbdb_transport = __esm({
     als2 = new AsyncLocalStorage4();
     BINDING_HOST = "https://kbdb";
     viaBinding = /* @__PURE__ */ new WeakSet();
+    prioAls = new AsyncLocalStorage4();
   }
 });
 
@@ -29378,7 +31365,7 @@ var init_notes = __esm({
       name: "\u7B46\u8A18",
       icon: "\u{1F4DD}",
       entry: "kb",
-      version: "1.12.0",
+      version: "1.12.1",
       workflows: [
         {
           name: "create_note",
@@ -29416,68 +31403,7 @@ var init_notes = __esm({
                 label: "prep",
                 componentId: "code",
                 data: {
-                  code: `// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\uFF0C\u4E0D\u662F\u731C\u7684\uFF09\uFF1A
-// {{input.xxx}} \u5728 xxx \u9019\u500B key \u771F\u7684\u4E0D\u5B58\u5728\u6642\uFF0CGraphExecutor \u7684 interpolateString
-// \u6703\u56DE\u300C\u539F\u6A23\u4FDD\u7559\u9019\u500B {{...}} \u5B57\u9762\u5B57\u4E32\u300D\uFF0C\u4E0D\u662F undefined\u3001\u4E5F\u4E0D\u662F\u7A7A\u5B57\u4E32
-// \uFF08matrix/arcrun/cypher-executor/src/graph-executor.ts interpolateString \u7684\u65E2\u6709\u8A2D\u8A08\uFF1A
-//  \u300C\u627E\u4E0D\u5230\u5C31\u4FDD\u7559\u5B57\u9762\u5B57\u4E32\u300D\uFF0C\u662F\u5F15\u64CE\u6545\u610F\u7684\u884C\u70BA\uFF0C\u4E0D\u662F bug\uFF09\u3002
-// \u21D2 \u547C\u53EB\u7AEF\u6F0F\u5E36 date \u6642\uFF0C\u9019\u88E1\u6536\u5230\u7684 input.date \u4E0D\u662F undefined\uFF0C\u662F\u5B57\u4E32 "{{input.date}}"
-//   \u2014\u2014\u82E5\u53EA\u5224\u65B7 == null || === ''\uFF0C\u9019\u500B\u5B57\u9762\u5B57\u4E32\u6703\u88AB\u8AA4\u5224\u6210\u300C\u6709\u7D66\u503C\u300D\uFF0C
-//   \u7136\u5F8C\u5728 YYYY-MM-DD \u683C\u5F0F\u6AA2\u67E5\u90A3\u95DC\u5931\u6557\uFF0C\u8B93\u300C\u4E0D\u5E36 date \u5C31\u7528\u4ECA\u5929\u300D\u6574\u500B\u5931\u6548\u3002
-// \u4FEE\u6CD5\uFF1A\u591A\u5224\u4E00\u7A2E\u300C\u770B\u8D77\u4F86\u50CF\u6C92\u89E3\u958B\u7684\u6A21\u677F\u300D\u7684\u5F62\u72C0\uFF0C\u8996\u540C\u6C92\u7D66\u3002
-function provided(v) {
-  if (typeof v !== 'string') return false;
-  var t = v.trim();
-  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);
-}
-const content = provided(input.content) ? String(input.content).trim() : '';
-if (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u7B46\u8A18\u81F3\u5C11\u8981\u6709\u5167\u5BB9\uFF09' };
-// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83
-// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002
-const MAX_NOTE_CHARS = 100000;
-// refused:true \uFF1D\u9810\u671F\u7684\u62D2\u7D55\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1A\u5E73\u53F0\u56DE\u7D66\u756B\u9762\u7684\u662F\u4E00\u53E5\u4EBA\u8A71\u3001\u4E0D\u5957\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\u300D\u3001\u4E0D\u56DE 5xx\uFF08inkstone/Arcrun#610\uFF09\u3002
-if (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58', refused: true };
-const now = new Date();
-const rawDate = provided(input.date) ? String(input.date).trim() : now.toISOString().slice(0, 10);
-if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)) {
-  return { success: false, error: 'date \u5FC5\u9808\u662F YYYY-MM-DD \u683C\u5F0F\uFF08\u6536\u5230\uFF1A' + rawDate + '\uFF09' };
-}
-// parent_id\uFF1A\u7701\u7565\uFF0F\u7A7A\u5B57\u4E32\uFF1D\u4E00\u5247\u7368\u7ACB\u7B46\u8A18\uFF1B\u975E\u7A7A\uFF1D\u9019\u662F\u67D0\u5247\u7B46\u8A18\u7684\u56DE\u8986\uFF08\u503C\uFF1D\u90A3\u5247\u7684 record_id\uFF09\u3002
-// \u6C92\u6709\u683C\u5F0F\u9650\u5236\uFF08record_id \u7684\u5F62\u72C0\u7531 KBDB \u6C7A\u5B9A\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u9A57\u8B49\u5B83\u7684\u9577\u76F8\uFF09\u2014\u2014
-// \u9019\u6A23\u524D\u7AEF\u4E0D\u7528\u5148\u77E5\u9053 record_id \u7684\u683C\u5F0F\u898F\u5247\uFF0C\u53EA\u8981\u300C\u539F\u6A23\u628A\u4E0A\u4E00\u6B65\u62FF\u5230\u7684 id \u50B3\u56DE\u4F86\u300D\u5C31\u5C0D\u3002
-const parentId = provided(input.parent_id) ? String(input.parent_id).trim() : '';
-// quote\uFF0Fquote_pos\uFF08arcrun-app-note#2\uFF09\uFF1A\u9019\u5247\u56DE\u8986\u5F15\u7528\u4E86\u539F\u6587\u54EA\u4E00\u6BB5\u3001\u90A3\u6BB5\u5728\u539F\u6587\u7B2C\u5E7E\u500B\u5B57\u3002
-// \u53EA\u6709\u56DE\u8986\u6703\u5E36\uFF1B\u7368\u7ACB\u7B46\u8A18\u4E00\u5F8B\u5B58\u7A7A\u5B57\u4E32\uFF08\u4E0D\u4FE1\u4EFB\u547C\u53EB\u7AEF\u5C0D\u7368\u7ACB\u7B46\u8A18\u5E36\u7684 quote\uFF09\u3002
-const quote = parentId && provided(input.quote) ? String(input.quote).trim().slice(0, 300) : '';
-// \u756B\u9762\u9001\u4F86\u7684\u662F\u6578\u5B57\uFF1B\u7D93 HTTP\uFF0F\u6A21\u677F\u4E5F\u53EF\u80FD\u8B8A\u5B57\u4E32\u2014\u2014\u5169\u7A2E\u90FD\u6536\uFF0C\u6C92\u7D66\u5C31\u662F\u7A7A\uFF08\u4E0D\u662F 0\uFF09\u3002
-const qp = typeof input.quote_pos === 'number' ? input.quote_pos : (provided(input.quote_pos) ? Number(input.quote_pos) : NaN);
-const quotePos = quote && isFinite(qp) && qp >= 0 ? String(Math.floor(qp)) : '';
-// author\uFF08arcrun-app-note#2\uFF09\uFF1A\u53EA\u8A8D\u5F15\u64CE\u7C3D\u7684 Portal \u65B7\u8A00\uFF08_portal_actor\uFF09\u88E1\u7684\u767B\u5165\u540D\u2014\u2014
-// \u547C\u53EB\u7AEF\u81EA\u5E36\u7684\u540C\u540D\u6B04\u4F4D\u5728 /portal/data/apps/:id/action \u90A3\u4E00\u95DC\u5C31\u88AB\u4E1F\u6389\u4E86\u3002\u6C92\u6709\u65B7\u8A00\uFF1D\u4F5C\u8005\u7559\u7A7A
-// \uFF08\u7A7A\u4F5C\u8005\uFF1D\u820A\u8CC7\u6599\uFF0F\u6C92\u7C3D\u7AE0\u91D1\u9470\u7684\u5BE6\u4F8B\uFF0C\u7DE8\u8F2F\u522A\u9664\u7684\u5224\u65B7\u628A\u5B83\u7576\u300C\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u52D5\u300D\uFF0C\u898B update_note\uFF09\u3002
-function loginOf(a) {
-  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }
-  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';
-}
-// \u7B46\u8A18\u7DE8\u865F\uFF08inkstone/Arcrun#594\uFF09\uFF1Aseq \u7BC0\u9EDE\u5411 KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF08POST /kbdb/sequences/next\uFF0C\u539F\u5B50\u767C\u865F\u3001\u540C\u6642\u5BEB\u5169\u5247\u4E5F\u4E0D\u6703\u62FF\u5230\u540C\u4E00\u865F\uFF09\u3002
-// \u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u8A18\u865F\u78BC\uFF1B\u56DE\u8986\uFF08parent_id \u975E\u7A7A\uFF09\u4E0D\u7DE8\u865F\u3002\u9818\u5230\u7684\u865F\u78BC\u8B80\u4E0D\u51FA\u4F86\u5C31\u660E\u8B1B\u5931\u6557\uFF0C\u4E0D\u5BEB\u4E00\u5247\u6C92\u6709\u865F\u78BC\u7684\u7B46\u8A18\u3002
-function seqFirst(b) { if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } } var f = b && b.first; return typeof f === 'number' && f > 0 ? String(Math.floor(f)) : ''; }
-const no = parentId ? '' : seqFirst(input.seq);
-if (!parentId && !no) return { success: false, error: '\u9818\u4E0D\u5230\u7B46\u8A18\u7DE8\u865F\uFF08\u6D41\u6C34\u865F\u6C92\u6709\u56DE first\uFF09' };
-// \u56DE\u8986\uFF08inkstone/Arcrun#594\uFF09\uFF1D\u4E00\u5247 comment\uFF08\u5E73\u53F0\u5171\u7528\u7559\u8A00 template\uFF0C#558\uFF09\uFF0C\u639B\u5728\u88AB\u56DE\u8986\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u7368\u7ACB\u7B46\u8A18\uFF1D\u4E00\u5247 note\u3002
-// \u540C\u4E00\u652F\u5BEB\u5165\u3001\u540C\u4E00\u500B record \u52D5\u8A5E\uFF1A\u53EA\u5DEE template \u8207\u683C\u5B50\u540D\uFF08\u5167\u6587 content\u2194body\u3001\u7238\u7238 parent_id\u2194node\uFF09\u3002
-// \u81EA\u5DF1\u7D66 record_id\uFF08\u5275\u5EFA\u6642\u624D\u77E5\u9053 KBDB \u7684 id \u8981\u591A\u4E00\u500B\u7BC0\u9EDE\u53BB\u89E3\u6790\uFF1Bcreate_only\uFF1D\u649E\u5230\u5DF2\u6709\u7684 id \u56DE 409\uFF0C\u4E0D\u8986\u84CB\uFF09\u3002
-function compact(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined && o[k] !== null && String(o[k]) !== '') r[k] = String(o[k]); }); return r; }
-const author = loginOf(input.actor);
-const rid = (parentId ? 'cmt_' : 'note_') + now.getTime().toString(36) + Math.random().toString(36).slice(2, 10);
-if (parentId) {
-  const kind = /^rule:/.test(parentId) ? 'rule' : 'note';
-  return { success: true, is_reply: true, record_id: rid, template: 'comment', tree_parent: parentId,
-           values: compact({ node: parentId, node_kind: kind, repo: 'notes', author: author, body: content, created_at: now.toISOString(), quote: quote, quote_pos: quotePos }) };
-}
-return { success: true, is_reply: false, record_id: rid, template: 'note',
-         values: compact({ date: rawDate, content: content, created_at: now.toISOString(), author: author, no: no }) };
-`,
+                  code: "// \u2500\u2500 \u6211\u662F\u8AB0\uFF08inkstone/Arcrun#716\uFF09\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n// \u8EAB\u5206\u6709\u5169\u7A2E\u4F86\u6E90\uFF0C\u90FD\u4E0D\u662F\u547C\u53EB\u7AEF\u81EA\u5DF1\u8AAA\u4E86\u7B97\uFF1A\n//   \u2460 Portal \u6309\u9215\uFF1A\u5F15\u64CE\u7C3D\u7684\u65B7\u8A00 _portal_actor\uFF08login\uFF1D\u767B\u5165 email\uFF09\u3002\n//   \u2461 \u5916\u90E8 AI \u7D93 MCP\uFF1AMCP \u5728\u6388\u6B0A\u4EBA\u6309\u6388\u6B0A\u90A3\u4E00\u523B\u7D81\u5B9A\u7684 _ai_login\uFF08`<\u6388\u6B0A\u4EBA>.<AI \u540D>`\uFF09\uFF0B_ai_token\uFF0C\n//      _ai_owner\uFF1D\u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\uFF08\u820A\u6388\u6B0A\u6C92\u6709\uFF09\u3002\u683C\u5F0F\u9A57\u6CD5\u8207 AHub \u540C\u4E00\u5957\uFF08workflows/ahub/mcp.mjs aiOk\uFF09\uFF1B\n//      \u700F\u89BD\u5668\u7AEF\u7684\u52D5\u4F5C\u5E36\u4E0D\u9032\u9019\u5E7E\u683C\uFF08portal-data.ts \u4E00\u5F8B\u5148\u4E1F\u6389\uFF09\u3002\n// owner\uFF1D\u9019\u500B\u4EBA\uFF0F\u9019\u500B AI \u7684\u6388\u6B0A\u4EBA\uFF08\u7B46\u8A18\u7684\u4F5C\u8005\u5C31\u662F\u6388\u6B0A\u4EBA\uFF09\uFF1Bai\uFF1D\u54EA\u500B AI\uFF08\u4EBA\u6309\u7684\uFF1D\u7A7A\u5B57\u4E32\uFF09\u3002\nfunction ownerClean(v) { return typeof v === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(v.trim()) ? v.trim() : ''; }\nfunction utf8Bytes(str) {\n  var out = [];\n  for (var i = 0; i < str.length; i++) {\n    var c = str.charCodeAt(i);\n    if (c >= 0xd800 && c < 0xdc00 && i + 1 < str.length) { c = 0x10000 + ((c - 0xd800) << 10) + (str.charCodeAt(++i) - 0xdc00); }\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\nvar SHA_K = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];\nfunction sha256hex(str) {\n  var m = utf8Bytes(String(str)), l = m.length * 8;\n  m.push(0x80);\n  while (m.length % 64 !== 56) m.push(0);\n  for (var s = 56; s >= 0; s -= 8) m.push(s >= 32 ? 0 : (l >>> s) & 0xff);\n  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  var w = new Array(64);\n  for (var off = 0; off < m.length; off += 64) {\n    for (var t = 0; t < 16; t++) w[t] = ((m[off + 4 * t] << 24) | (m[off + 4 * t + 1] << 16) | (m[off + 4 * t + 2] << 8) | m[off + 4 * t + 3]) | 0;\n    for (t = 16; t < 64; t++) {\n      var x = w[t - 15], y = w[t - 2];\n      var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);\n      var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);\n      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;\n    }\n    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];\n    for (t = 0; t < 64; t++) {\n      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      var ch = (e & f) ^ (~e & g);\n      var t1 = (h + S1 + ch + SHA_K[t] + w[t]) | 0;\n      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      var mj = (a & b) ^ (a & c) ^ (b & c);\n      var t2 = (S0 + mj) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;\n    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;\n  }\n  return H.map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');\n}\n// \u6388\u6B0A\u4EBA\u7684\u767B\u5165\u540D\u7247\u6BB5\uFF1A\u8207 mcp/src/oauth/ai-identity.ts \u7684 ownerKeyOf \u540C\u4E00\u500B\u7B97\u6CD5\uFF08email \u524D\u6BB5 slug\uFF0Bemail \u96DC\u6E4A 4 \u78BC\uFF09\u3002\nfunction ownerSlug(s) { var r = String(s || ''); try { r = r.normalize('NFKC'); } catch (e) {} return r.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 30).replace(/[-_]+$/g, ''); }\nfunction ownerKeyOf(email) { var e = String(email || '').trim().toLowerCase(); return (ownerSlug(e.split('@')[0]) || 'user') + '-' + sha256hex('ai-owner:' + e).slice(0, 4); }\nfunction ownerCanon(s) { var x = String(s || '').trim().toLowerCase(); return x.indexOf('@') > 0 ? ownerKeyOf(x) : x; }\nfunction sameOwner(a, b) { var x = String(a || '').trim().toLowerCase(), y = String(b || '').trim().toLowerCase(); return !!x && !!y && (x === y || ownerCanon(x) === ownerCanon(y)); }\nfunction whoOf(portalLogin, ailogin, aitoken, aiowner) {\n  var p = ownerClean(portalLogin);\n  if (p) return { owner: p, ai: '' };\n  var l = ownerClean(ailogin), t = ownerClean(aitoken);\n  if (!/^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,2}$/.test(l) || !/^ahubapp_[0-9a-f]{64}$/.test(t)) return { owner: '', ai: '' };\n  var key = l.split('.')[0], em = ownerClean(aiowner).toLowerCase();\n  // \u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\u8981\u8DDF\u767B\u5165\u540D\u88E1\u7684\u6388\u6B0A\u4EBA\u7247\u6BB5\u5C0D\u5F97\u4E0A\u624D\u63A1\u7528\uFF1B\u5C0D\u4E0D\u4E0A\uFF08\u6216\u820A\u6388\u6B0A\u6C92\u5E36\uFF09\uFF1D\u53EA\u8A8D\u7247\u6BB5\n  return { owner: em.indexOf('@') > 0 && ownerKeyOf(em) === key ? em : key, ai: l };\n}\nfunction denyMsg(author, w, verb) {\n  var me = w.ai ? '\u4F60\u662F\u4EE3\u8868 ' + (w.owner || '\uFF1F') + ' \u7684 AI\u300C' + w.ai.replace(/\\./g, '/') + '\u300D' : (w.owner ? '\u4F60\u662F ' + w.owner : '\u9019\u689D\u9023\u7DDA\u6C92\u6709\u5E36\u8EAB\u5206\uFF08Claude \u7684\u5171\u7528\u9023\u7DDA\uFF09');\n  return '\u9019\u5247\u5C6C\u65BC ' + author + '\uFF1B' + me + '\u3002\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\uFF08\u8207\u4F5C\u8005\u6388\u6B0A\u7684 AI\uFF09\u80FD' + verb + '\u9019\u5247';\n}\n// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\uFF0C\u4E0D\u662F\u731C\u7684\uFF09\uFF1A\n// {{input.xxx}} \u5728 xxx \u9019\u500B key \u771F\u7684\u4E0D\u5B58\u5728\u6642\uFF0CGraphExecutor \u7684 interpolateString\n// \u6703\u56DE\u300C\u539F\u6A23\u4FDD\u7559\u9019\u500B {{...}} \u5B57\u9762\u5B57\u4E32\u300D\uFF0C\u4E0D\u662F undefined\u3001\u4E5F\u4E0D\u662F\u7A7A\u5B57\u4E32\n// \uFF08matrix/arcrun/cypher-executor/src/graph-executor.ts interpolateString \u7684\u65E2\u6709\u8A2D\u8A08\uFF1A\n//  \u300C\u627E\u4E0D\u5230\u5C31\u4FDD\u7559\u5B57\u9762\u5B57\u4E32\u300D\uFF0C\u662F\u5F15\u64CE\u6545\u610F\u7684\u884C\u70BA\uFF0C\u4E0D\u662F bug\uFF09\u3002\n// \u21D2 \u547C\u53EB\u7AEF\u6F0F\u5E36 date \u6642\uFF0C\u9019\u88E1\u6536\u5230\u7684 input.date \u4E0D\u662F undefined\uFF0C\u662F\u5B57\u4E32 \"{{input.date}}\"\n//   \u2014\u2014\u82E5\u53EA\u5224\u65B7 == null || === ''\uFF0C\u9019\u500B\u5B57\u9762\u5B57\u4E32\u6703\u88AB\u8AA4\u5224\u6210\u300C\u6709\u7D66\u503C\u300D\uFF0C\n//   \u7136\u5F8C\u5728 YYYY-MM-DD \u683C\u5F0F\u6AA2\u67E5\u90A3\u95DC\u5931\u6557\uFF0C\u8B93\u300C\u4E0D\u5E36 date \u5C31\u7528\u4ECA\u5929\u300D\u6574\u500B\u5931\u6548\u3002\n// \u4FEE\u6CD5\uFF1A\u591A\u5224\u4E00\u7A2E\u300C\u770B\u8D77\u4F86\u50CF\u6C92\u89E3\u958B\u7684\u6A21\u677F\u300D\u7684\u5F62\u72C0\uFF0C\u8996\u540C\u6C92\u7D66\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u7B46\u8A18\u81F3\u5C11\u8981\u6709\u5167\u5BB9\uFF09' };\n// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83\n// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002\nconst MAX_NOTE_CHARS = 100000;\n// refused:true \uFF1D\u9810\u671F\u7684\u62D2\u7D55\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1A\u5E73\u53F0\u56DE\u7D66\u756B\u9762\u7684\u662F\u4E00\u53E5\u4EBA\u8A71\u3001\u4E0D\u5957\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\u300D\u3001\u4E0D\u56DE 5xx\uFF08inkstone/Arcrun#610\uFF09\u3002\nif (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58', refused: true };\nconst now = new Date();\nconst rawDate = provided(input.date) ? String(input.date).trim() : now.toISOString().slice(0, 10);\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(rawDate)) {\n  return { success: false, error: 'date \u5FC5\u9808\u662F YYYY-MM-DD \u683C\u5F0F\uFF08\u6536\u5230\uFF1A' + rawDate + '\uFF09' };\n}\n// parent_id\uFF1A\u7701\u7565\uFF0F\u7A7A\u5B57\u4E32\uFF1D\u4E00\u5247\u7368\u7ACB\u7B46\u8A18\uFF1B\u975E\u7A7A\uFF1D\u9019\u662F\u67D0\u5247\u7B46\u8A18\u7684\u56DE\u8986\uFF08\u503C\uFF1D\u90A3\u5247\u7684 record_id\uFF09\u3002\n// \u6C92\u6709\u683C\u5F0F\u9650\u5236\uFF08record_id \u7684\u5F62\u72C0\u7531 KBDB \u6C7A\u5B9A\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u9A57\u8B49\u5B83\u7684\u9577\u76F8\uFF09\u2014\u2014\n// \u9019\u6A23\u524D\u7AEF\u4E0D\u7528\u5148\u77E5\u9053 record_id \u7684\u683C\u5F0F\u898F\u5247\uFF0C\u53EA\u8981\u300C\u539F\u6A23\u628A\u4E0A\u4E00\u6B65\u62FF\u5230\u7684 id \u50B3\u56DE\u4F86\u300D\u5C31\u5C0D\u3002\nconst parentId = provided(input.parent_id) ? String(input.parent_id).trim() : '';\n// quote\uFF0Fquote_pos\uFF08arcrun-app-note#2\uFF09\uFF1A\u9019\u5247\u56DE\u8986\u5F15\u7528\u4E86\u539F\u6587\u54EA\u4E00\u6BB5\u3001\u90A3\u6BB5\u5728\u539F\u6587\u7B2C\u5E7E\u500B\u5B57\u3002\n// \u53EA\u6709\u56DE\u8986\u6703\u5E36\uFF1B\u7368\u7ACB\u7B46\u8A18\u4E00\u5F8B\u5B58\u7A7A\u5B57\u4E32\uFF08\u4E0D\u4FE1\u4EFB\u547C\u53EB\u7AEF\u5C0D\u7368\u7ACB\u7B46\u8A18\u5E36\u7684 quote\uFF09\u3002\nconst quote = parentId && provided(input.quote) ? String(input.quote).trim().slice(0, 300) : '';\n// \u756B\u9762\u9001\u4F86\u7684\u662F\u6578\u5B57\uFF1B\u7D93 HTTP\uFF0F\u6A21\u677F\u4E5F\u53EF\u80FD\u8B8A\u5B57\u4E32\u2014\u2014\u5169\u7A2E\u90FD\u6536\uFF0C\u6C92\u7D66\u5C31\u662F\u7A7A\uFF08\u4E0D\u662F 0\uFF09\u3002\nconst qp = typeof input.quote_pos === 'number' ? input.quote_pos : (provided(input.quote_pos) ? Number(input.quote_pos) : NaN);\nconst quotePos = quote && isFinite(qp) && qp >= 0 ? String(Math.floor(qp)) : '';\n// author\uFF08arcrun-app-note#2\uFF09\uFF1A\u53EA\u8A8D\u5F15\u64CE\u7C3D\u7684 Portal \u65B7\u8A00\uFF08_portal_actor\uFF09\u88E1\u7684\u767B\u5165\u540D\uFF1B\u5916\u90E8 AI \u7D93 MCP \u5BEB\u7684\uFF1D\u6388\u6B0A\u4EBA\uFF08inkstone/Arcrun#716\uFF0Cai \u53E6\u8A18\u662F\u54EA\u500B AI\uFF09\u2014\u2014\n// \u547C\u53EB\u7AEF\u81EA\u5E36\u7684\u540C\u540D\u6B04\u4F4D\u5728 /portal/data/apps/:id/action \u90A3\u4E00\u95DC\u5C31\u88AB\u4E1F\u6389\u4E86\u3002\u6C92\u6709\u65B7\u8A00\uFF1D\u4F5C\u8005\u7559\u7A7A\n// \uFF08\u7A7A\u4F5C\u8005\uFF1D\u820A\u8CC7\u6599\uFF0F\u6C92\u7C3D\u7AE0\u91D1\u9470\u7684\u5BE6\u4F8B\uFF0C\u7DE8\u8F2F\u522A\u9664\u7684\u5224\u65B7\u628A\u5B83\u7576\u300C\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u52D5\u300D\uFF0C\u898B update_note\uFF09\u3002\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\n// \u7B46\u8A18\u7DE8\u865F\uFF08inkstone/Arcrun#594\uFF09\uFF1Aseq \u7BC0\u9EDE\u5411 KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF08POST /kbdb/sequences/next\uFF0C\u539F\u5B50\u767C\u865F\u3001\u540C\u6642\u5BEB\u5169\u5247\u4E5F\u4E0D\u6703\u62FF\u5230\u540C\u4E00\u865F\uFF09\u3002\n// \u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u8A18\u865F\u78BC\uFF1B\u56DE\u8986\uFF08parent_id \u975E\u7A7A\uFF09\u4E0D\u7DE8\u865F\u3002\u9818\u5230\u7684\u865F\u78BC\u8B80\u4E0D\u51FA\u4F86\u5C31\u660E\u8B1B\u5931\u6557\uFF0C\u4E0D\u5BEB\u4E00\u5247\u6C92\u6709\u865F\u78BC\u7684\u7B46\u8A18\u3002\nfunction seqFirst(b) { if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } } var f = b && b.first; return typeof f === 'number' && f > 0 ? String(Math.floor(f)) : ''; }\nconst no = parentId ? '' : seqFirst(input.seq);\nif (!parentId && !no) return { success: false, error: '\u9818\u4E0D\u5230\u7B46\u8A18\u7DE8\u865F\uFF08\u6D41\u6C34\u865F\u6C92\u6709\u56DE first\uFF09' };\n// \u56DE\u8986\uFF08inkstone/Arcrun#594\uFF09\uFF1D\u4E00\u5247 comment\uFF08\u5E73\u53F0\u5171\u7528\u7559\u8A00 template\uFF0C#558\uFF09\uFF0C\u639B\u5728\u88AB\u56DE\u8986\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u7368\u7ACB\u7B46\u8A18\uFF1D\u4E00\u5247 note\u3002\n// \u540C\u4E00\u652F\u5BEB\u5165\u3001\u540C\u4E00\u500B record \u52D5\u8A5E\uFF1A\u53EA\u5DEE template \u8207\u683C\u5B50\u540D\uFF08\u5167\u6587 content\u2194body\u3001\u7238\u7238 parent_id\u2194node\uFF09\u3002\n// \u81EA\u5DF1\u7D66 record_id\uFF08\u5275\u5EFA\u6642\u624D\u77E5\u9053 KBDB \u7684 id \u8981\u591A\u4E00\u500B\u7BC0\u9EDE\u53BB\u89E3\u6790\uFF1Bcreate_only\uFF1D\u649E\u5230\u5DF2\u6709\u7684 id \u56DE 409\uFF0C\u4E0D\u8986\u84CB\uFF09\u3002\nfunction compact(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k] !== undefined && o[k] !== null && String(o[k]) !== '') r[k] = String(o[k]); }); return r; }\nconst who = whoOf(loginOf(input.actor), input.ailogin, input.aitoken, input.aiowner);\nconst author = who.owner;\nconst rid = (parentId ? 'cmt_' : 'note_') + now.getTime().toString(36) + Math.random().toString(36).slice(2, 10);\nif (parentId) {\n  const kind = /^rule:/.test(parentId) ? 'rule' : 'note';\n  return { success: true, is_reply: true, record_id: rid, template: 'comment', tree_parent: parentId,\n           values: compact({ node: parentId, node_kind: kind, repo: 'notes', author: author, ai: who.ai, body: content, created_at: now.toISOString(), quote: quote, quote_pos: quotePos }) };\n}\nreturn { success: true, is_reply: false, record_id: rid, template: 'note',\n         values: compact({ date: rawDate, content: content, created_at: now.toISOString(), author: author, ai: who.ai, no: no }) };",
                   input: {
                     content: "{{input.content}}",
                     date: "{{input.date}}",
@@ -29485,7 +31411,10 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                     quote: "{{input.quote}}",
                     quote_pos: "{{input.quote_pos}}",
                     actor: "{{input._portal_actor}}",
-                    seq: "{{seq.data.body}}"
+                    seq: "{{seq.data.body}}",
+                    ailogin: "{{input._ai_login}}",
+                    aitoken: "{{input._ai_token}}",
+                    aiowner: "{{input._ai_owner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -29535,7 +31464,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "extract_note",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF1B\u975E 2xx \u5F15\u64CE\u5728\u90A3\u4E00\u7AD9\u5C31\u505C\u4E86\uFF09\u3002\n// \u56DE\u61C9\u672C\u8EAB\u8B80\u4E0D\u51FA\u4F86\u6642\uFF0C\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\u3001\u5B58\u6210\u5169\u4EFD\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nlet v, rid;\nif (body && body.success === true && body.record) { v = body.record.values || {}; rid = body.record.record_id; }\nelse { v = parse(input.wrote) || {}; rid = input.record_id; }\nif (!rid) return { success: false, error: 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nreturn {\n  success: true,\n  record_id: rid,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
+                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF1B\u975E 2xx \u5F15\u64CE\u5728\u90A3\u4E00\u7AD9\u5C31\u505C\u4E86\uFF09\u3002\n// \u56DE\u61C9\u672C\u8EAB\u8B80\u4E0D\u51FA\u4F86\u6642\uFF0C\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\u3001\u5B58\u6210\u5169\u4EFD\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nlet v, rid;\nif (body && body.success === true && body.record) { v = body.record.values || {}; rid = body.record.record_id; }\nelse { v = parse(input.wrote) || {}; rid = input.record_id; }\nif (!rid) return { success: false, error: 'KBDB \u5BEB\u5165\u6C92\u6709\u56DE\u53EF\u7528\u7684 record' };\nreturn {\n  success: true,\n  record_id: rid,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || v.body || '',\n  created_at: v.created_at || '',\n  parent_id: v.parent_id || v.node || '',\n  author: v.author || '',\n  ai: v.ai || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n};\n",
                   input: {
                     body: "{{write_note.data.body}}",
                     record_id: "{{prep.data.record_id}}",
@@ -29697,7 +31626,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "filter_sort",
                 componentId: "code",
                 data: {
-                  code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\n// \u4E00\u9801 500 \u5247\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\uFF08\u7B46\u8A18\u5F88\u9577\u3001\u52A0\u8D77\u4F86\u8D85\u904E 1 MB\uFF09\u6642\uFF0C\u9000\u5230\u6700\u65B0 100 \u5247\u300130 \u5247\u3001\u518D\u9000\u5230\u6700\u65B0 3 \u5247\uFF1B\n// \u9000\u4E86\u5C31\u56DE truncated:true\uFF0C\u756B\u9762\u8981\u8AAA\u300C\u53EA\u5217\u6700\u65B0\u5E7E\u5247\u300D\uFF0C\u4E0D\u80FD\u8B93\u4EBA\u4EE5\u70BA\u5176\u4ED6\u7684\u4E0D\u898B\u4E86\u3002\nconst bodies = [parse(input.body), parse(input.body_100), parse(input.body_30), parse(input.body_3)];\nlet which = bodies.findIndex(function (b) { return b && Array.isArray(b.records); });\nif (which < 0) which = 0;\nconst body = bodies[which] || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst cbody = parse(input.comments) || {};\nconst cbody2 = parse(input.comments2) || {};\nconst crecs = (Array.isArray(cbody.records) ? cbody.records : []).concat(Array.isArray(cbody2.records) ? cbody2.records : []);\nconst migrated = {};   // \u5DF2\u642C\u9032 comment \u7684\u820A\u56DE\u8986\uFF08cid\uFF1D\u820A note \u8A18\u9304\u7684 id\uFF09\uFF1A\u820A\u7684\u4E0D\u518D\u51FA\u73FE\uFF0C\u514D\u5F97\u540C\u4E00\u5247\u986F\u793A\u5169\u6B21\ncrecs.forEach(function (r) { const cid = r.values && r.values.cid; if (cid) migrated[cid] = true; });\nconst fromComments = crecs.map(function (r) {\n  const v = r.values || {};\n  return { record_id: r.record_id, no: '', date: '', content: v.body || '', created_at: v.created_at || '', edited_at: v.edited_at || '', folder: '',\n           parent_id: v.node || '', author: v.author || '', quote: v.quote || '', quote_pos: v.quote_pos || '', deleted: v.gone === '1' };\n});\nconst all = records.filter(function (r) { return !migrated[r.record_id]; }).map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n}).concat(fromComments);\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), threads: threads, truncated: which > 0 };\n",
+                  code: "// \u{1F534} \u771F\u5BE6\u8E29\u904E\u7684\u5751\uFF08\u672C\u6A5F\u7528 matrix/arcrun \u7684 GraphExecutor \u771F\u8DD1\u904E\u624D\u767C\u73FE\u2014\u2014\n// \u4E0D\u52A0\u9019\u6BB5\u9632\u8B77\u6642\uFF0C\u300C\u4E0D\u5E36 date\uFF1D\u67E5\u5168\u90E8\u300D\u9019\u500B\u6700\u5E38\u7528\u7684\u9810\u8A2D\u8DEF\u5F91\u6703\u975C\u9ED8\u56DE\u50B3 0 \u7B46\uFF0C\n// \u8A73\u7D30\u6210\u56E0\u898B notes-create.yaml \u7684 prep \u7BC0\u9EDE\u540C\u6B3E\u8A3B\u89E3\uFF0C\u9019\u88E1\u4E0D\u91CD\u8907\u8CBC\u4E00\u6B21\uFF09\u3002\nfunction provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\n// \u4E00\u9801 500 \u5247\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\uFF08\u7B46\u8A18\u5F88\u9577\u3001\u52A0\u8D77\u4F86\u8D85\u904E 1 MB\uFF09\u6642\uFF0C\u9000\u5230\u6700\u65B0 100 \u5247\u300130 \u5247\u3001\u518D\u9000\u5230\u6700\u65B0 3 \u5247\uFF1B\n// \u9000\u4E86\u5C31\u56DE truncated:true\uFF0C\u756B\u9762\u8981\u8AAA\u300C\u53EA\u5217\u6700\u65B0\u5E7E\u5247\u300D\uFF0C\u4E0D\u80FD\u8B93\u4EBA\u4EE5\u70BA\u5176\u4ED6\u7684\u4E0D\u898B\u4E86\u3002\nconst bodies = [parse(input.body), parse(input.body_100), parse(input.body_30), parse(input.body_3)];\nlet which = bodies.findIndex(function (b) { return b && Array.isArray(b.records); });\nif (which < 0) which = 0;\nconst body = bodies[which] || {};\nconst records = Array.isArray(body.records) ? body.records : [];\nconst wantDate = provided(input.date) ? String(input.date).trim() : '';\nconst cbody = parse(input.comments) || {};\nconst cbody2 = parse(input.comments2) || {};\nconst crecs = (Array.isArray(cbody.records) ? cbody.records : []).concat(Array.isArray(cbody2.records) ? cbody2.records : []);\nconst migrated = {};   // \u5DF2\u642C\u9032 comment \u7684\u820A\u56DE\u8986\uFF08cid\uFF1D\u820A note \u8A18\u9304\u7684 id\uFF09\uFF1A\u820A\u7684\u4E0D\u518D\u51FA\u73FE\uFF0C\u514D\u5F97\u540C\u4E00\u5247\u986F\u793A\u5169\u6B21\ncrecs.forEach(function (r) { const cid = r.values && r.values.cid; if (cid) migrated[cid] = true; });\nconst fromComments = crecs.map(function (r) {\n  const v = r.values || {};\n  return { record_id: r.record_id, no: '', date: '', content: v.body || '', created_at: v.created_at || '', edited_at: v.edited_at || '', folder: '',\n           parent_id: v.node || '', author: v.author || '', ai: v.ai || '', quote: v.quote || '', quote_pos: v.quote_pos || '', deleted: v.gone === '1' };\n});\nconst all = records.filter(function (r) { return !migrated[r.record_id]; }).map(function (r) {\n  const v = r.values || {};\n  return {\n    record_id: r.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    folder: v.folder || '',\n    parent_id: v.parent_id || '',\n    author: v.author || '',\n    ai: v.ai || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n    deleted: v.deleted === '1'\n  };\n}).concat(fromComments);\n// \u5DF2\u522A\u9664\uFF08arcrun-app-note#2\uFF0C\u6A19\u8A18\u522A\u9664\u3001\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF1A\n//   \xB7 \u5DF2\u522A\u9664\u7684\u7368\u7ACB\u7B46\u8A18\u6574\u5247\u4E0D\u51FA\u73FE\uFF0C\u5B83\u5E95\u4E0B\u7684\u56DE\u8986\u8DDF\u8457\u4E0D\u51FA\u73FE\uFF1B\n//   \xB7 \u5DF2\u522A\u9664\u7684\u56DE\u8986\uFF1A\u5B83\u300C\u4E4B\u5F8C\u300D\u9084\u6709\u5225\u4EBA\u7684\u56DE\u8986\u6642\u7559\u4E00\u500B\u5360\u4F4D\uFF08deleted:true\uFF0C\u5167\u6587\u6E05\u7A7A\u2014\u2014\u522A\u6389\u7684\u5B57\u4E0D\u9001\u5230\u756B\u9762\uFF09\uFF0C\n//     \u4E4B\u5F8C\u6C92\u6709\u4EFB\u4F55\u56DE\u8986\u4E86\u5C31\u4E0D\u51FA\u73FE\u3002\u756B\u9762\u628A\u5360\u4F4D\u986F\u793A\u6210\u300C\u9019\u5247\u56DE\u8986\u5DF2\u522A\u9664\u300D\u3002\nconst deletedTop = {};\nall.forEach(function (n) { if (n.deleted && !n.parent_id) deletedTop[n.record_id] = true; });\nconst repliesByParent = {};\nall.forEach(function (n) {\n  if (!n.parent_id || deletedTop[n.parent_id]) return;\n  (repliesByParent[n.parent_id] = repliesByParent[n.parent_id] || []).push(n);\n});\nObject.keys(repliesByParent).forEach(function (pid) {\n  const list = repliesByParent[pid];\n  list.sort(function (a, b) { return (a.created_at || '').localeCompare(b.created_at || ''); });\n  let lastLive = -1;\n  list.forEach(function (r, i) { if (!r.deleted) lastLive = i; });\n  repliesByParent[pid] = list.filter(function (r, i) { return !r.deleted || i < lastLive; }).map(function (r) {\n    return r.deleted ? { record_id: r.record_id, parent_id: r.parent_id, created_at: r.created_at, deleted: true, content: '', author: '', ai: '', quote: '', quote_pos: '' } : r;\n  });\n});\nlet notes = all.filter(function (n) { return !n.parent_id && !n.deleted; });\nif (wantDate) notes = notes.filter(function (n) { return n.date === wantDate; });\nnotes.sort(function (a, b) { return (b.created_at || '').localeCompare(a.created_at || ''); });\nnotes = notes.map(function (n) {\n  return Object.assign({}, n, { replies: repliesByParent[n.record_id] || [] });\n});\n// threads\uFF08inkstone/Arcrun#500\uFF09\uFF1A\u4E0D\u662F\u639B\u5728\u67D0\u5247\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u4E32\u2014\u2014\u898F\u7AE0\u689D\u6587\u3001\u77E5\u8B58\u5361\u7684\u7559\u8A00\u4E5F\u5B58\u6210 note \u8A18\u9304\uFF0C\n// parent_id \u6307\u5411\u88AB\u7559\u8A00\u7684\u90A3\u500B\u6771\u897F\uFF08\u4F8B rule:company_rules:1-1\uFF09\u3002\u9019\u88E1\u628A\u5B83\u5011\u4F9D parent_id \u5206\u597D\u4E00\u8D77\u56DE\uFF0C\n// \u756B\u9762\u4E0D\u5FC5\u70BA\u4E86\u300C\u9019\u4E00\u689D\u898F\u7AE0\u6709\u5E7E\u5247\u7559\u8A00\u300D\u518D\u591A\u6253\u4E00\u6B21\u8B80\u53D6\u3002\u7368\u7ACB\u7B46\u8A18\u5E95\u4E0B\u7684\u7559\u8A00\u7167\u820A\u5728 notes[i].replies\u3002\nconst noteIds = {};\nall.forEach(function (n) { if (!n.parent_id) noteIds[n.record_id] = true; });\nconst threads = {};\nObject.keys(repliesByParent).forEach(function (pid) { if (!noteIds[pid]) threads[pid] = repliesByParent[pid]; });\nreturn { success: true, notes: notes, count: notes.length, date: wantDate || null, me: loginOf(input.actor), as_ai: (function () { var l = provided(input.ailogin) ? String(input.ailogin).trim() : '', t = provided(input.aitoken) ? String(input.aitoken).trim() : ''; return /^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,2}$/.test(l) && /^ahubapp_[0-9a-f]{64}$/.test(t) ? l : ''; })(), threads: threads, truncated: which > 0 };\n",
                   input: {
                     body: "{{fetch_notes.data.body}}",
                     date: "{{input.date}}",
@@ -29706,7 +31635,9 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                     comments2: "{{fetch_comments2.data.body}}",
                     body_30: "{{fetch_notes_30.data.body}}",
                     body_3: "{{fetch_notes_3.data.body}}",
-                    body_100: "{{fetch_notes_100.data.body}}"
+                    body_100: "{{fetch_notes_100.data.body}}",
+                    ailogin: "{{input._ai_login}}",
+                    aitoken: "{{input._ai_token}}"
                   },
                   limits: {
                     timeout_ms: 3e3,
@@ -29787,11 +31718,14 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "prep",
                 componentId: "code",
                 data: {
-                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\n// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83\n// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002\nconst MAX_NOTE_CHARS = 100000;\n// refused:true \uFF1D\u9810\u671F\u7684\u62D2\u7D55\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1A\u5E73\u53F0\u56DE\u7D66\u756B\u9762\u7684\u662F\u4E00\u53E5\u4EBA\u8A71\u3001\u4E0D\u5957\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\u300D\u3001\u4E0D\u56DE 5xx\uFF08inkstone/Arcrun#610\uFF09\u3002\nif (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58', refused: true };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
+                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u6539\u54EA\u4E00\u5247\uFF09' };\nconst content = provided(input.content) ? String(input.content).trim() : '';\nif (!content) return { success: false, error: 'content \u4E0D\u53EF\u70BA\u7A7A\uFF08\u8981\u6E05\u6389\u8ACB\u7528\u522A\u9664\uFF09' };\n// \u4E00\u5247\u7B46\u8A18\u7684\u5927\u5C0F\u627F\u8AFE\uFF1A100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u9019\u662F\u6574\u689D\u8DEF\u552F\u4E00\u7684\u6578\u5B57\u2014\u2014\u6BCF\u4E00\u500B\u5E36\u5167\u6587\u7684\u7BC0\u9EDE\u4E0A\u9650\u90FD\u8981\u88DD\u5F97\u4E0B\u5B83\n// \uFF08app-market \u7684 content_limit \u6AA2\u67E5\u6703\u64CB\u4E0B\u6BD4\u5B83\u5C0F\u7684\uFF09\u3002\u8D85\u904E\u5C31\u5728\u5BEB\u5165\u4E4B\u524D\u8B1B\u4EBA\u8A71\uFF0C\u4E0D\u662F\u7B49\u5F15\u64CE\u56DE\u4E00\u53E5\u932F\u8AA4\u5B57\u4E32\u3002\nconst MAX_NOTE_CHARS = 100000;\n// refused:true \uFF1D\u9810\u671F\u7684\u62D2\u7D55\uFF08\u4E0D\u662F\u58DE\u6389\uFF09\uFF1A\u5E73\u53F0\u56DE\u7D66\u756B\u9762\u7684\u662F\u4E00\u53E5\u4EBA\u8A71\u3001\u4E0D\u5957\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\u300D\u3001\u4E0D\u56DE 5xx\uFF08inkstone/Arcrun#610\uFF09\u3002\nif (content.length > MAX_NOTE_CHARS) return { success: false, error: '\u9019\u5247\u7B46\u8A18\u6709 ' + content.length + ' \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58', refused: true };\nreturn { success: true, record_id: recordId, content: content, edited_at: new Date().toISOString(), me: loginOf(input.actor), ailogin: input.ailogin, aitoken: input.aitoken, aiowner: input.aiowner };\n",
                   input: {
                     record_id: "{{input.record_id}}",
                     content: "{{input.content}}",
-                    actor: "{{input._portal_actor}}"
+                    actor: "{{input._portal_actor}}",
+                    ailogin: "{{input._ai_login}}",
+                    aitoken: "{{input._ai_token}}",
+                    aiowner: "{{input._ai_owner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -29820,13 +31754,16 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "guard",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\n// \u56DE\u8986\u662F comment\uFF08\u5167\u6587\u5728 body\u3001\u88AB\u56DE\u8986\u7684\u5728 node\uFF09\uFF1B\u7368\u7ACB\u7B46\u8A18\u662F note\uFF08\u5167\u6587\u5728 content\uFF09\u3002\u820A\u7684\u56DE\u8986\uFF08note \u8A18\u9304\u5E36 parent_id\uFF09\u7167\u820A\u8D70\u7B46\u8A18\u90A3\u4E00\u5074\u3002\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u6539' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u6539\u9019\u5247' };\nreturn { success: true, record_id: input.record_id, content: input.content, edited_at: input.edited_at, prev_content: text, replaced_by: input.me, is_comment: !!isC,\n         patch: isC ? { body: input.content, edited_at: input.edited_at } : { content: input.content, edited_at: input.edited_at } };\n",
+                  code: "// \u2500\u2500 \u6211\u662F\u8AB0\uFF08inkstone/Arcrun#716\uFF09\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n// \u8EAB\u5206\u6709\u5169\u7A2E\u4F86\u6E90\uFF0C\u90FD\u4E0D\u662F\u547C\u53EB\u7AEF\u81EA\u5DF1\u8AAA\u4E86\u7B97\uFF1A\n//   \u2460 Portal \u6309\u9215\uFF1A\u5F15\u64CE\u7C3D\u7684\u65B7\u8A00 _portal_actor\uFF08login\uFF1D\u767B\u5165 email\uFF09\u3002\n//   \u2461 \u5916\u90E8 AI \u7D93 MCP\uFF1AMCP \u5728\u6388\u6B0A\u4EBA\u6309\u6388\u6B0A\u90A3\u4E00\u523B\u7D81\u5B9A\u7684 _ai_login\uFF08`<\u6388\u6B0A\u4EBA>.<AI \u540D>`\uFF09\uFF0B_ai_token\uFF0C\n//      _ai_owner\uFF1D\u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\uFF08\u820A\u6388\u6B0A\u6C92\u6709\uFF09\u3002\u683C\u5F0F\u9A57\u6CD5\u8207 AHub \u540C\u4E00\u5957\uFF08workflows/ahub/mcp.mjs aiOk\uFF09\uFF1B\n//      \u700F\u89BD\u5668\u7AEF\u7684\u52D5\u4F5C\u5E36\u4E0D\u9032\u9019\u5E7E\u683C\uFF08portal-data.ts \u4E00\u5F8B\u5148\u4E1F\u6389\uFF09\u3002\n// owner\uFF1D\u9019\u500B\u4EBA\uFF0F\u9019\u500B AI \u7684\u6388\u6B0A\u4EBA\uFF08\u7B46\u8A18\u7684\u4F5C\u8005\u5C31\u662F\u6388\u6B0A\u4EBA\uFF09\uFF1Bai\uFF1D\u54EA\u500B AI\uFF08\u4EBA\u6309\u7684\uFF1D\u7A7A\u5B57\u4E32\uFF09\u3002\nfunction ownerClean(v) { return typeof v === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(v.trim()) ? v.trim() : ''; }\nfunction utf8Bytes(str) {\n  var out = [];\n  for (var i = 0; i < str.length; i++) {\n    var c = str.charCodeAt(i);\n    if (c >= 0xd800 && c < 0xdc00 && i + 1 < str.length) { c = 0x10000 + ((c - 0xd800) << 10) + (str.charCodeAt(++i) - 0xdc00); }\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\nvar SHA_K = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];\nfunction sha256hex(str) {\n  var m = utf8Bytes(String(str)), l = m.length * 8;\n  m.push(0x80);\n  while (m.length % 64 !== 56) m.push(0);\n  for (var s = 56; s >= 0; s -= 8) m.push(s >= 32 ? 0 : (l >>> s) & 0xff);\n  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  var w = new Array(64);\n  for (var off = 0; off < m.length; off += 64) {\n    for (var t = 0; t < 16; t++) w[t] = ((m[off + 4 * t] << 24) | (m[off + 4 * t + 1] << 16) | (m[off + 4 * t + 2] << 8) | m[off + 4 * t + 3]) | 0;\n    for (t = 16; t < 64; t++) {\n      var x = w[t - 15], y = w[t - 2];\n      var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);\n      var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);\n      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;\n    }\n    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];\n    for (t = 0; t < 64; t++) {\n      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      var ch = (e & f) ^ (~e & g);\n      var t1 = (h + S1 + ch + SHA_K[t] + w[t]) | 0;\n      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      var mj = (a & b) ^ (a & c) ^ (b & c);\n      var t2 = (S0 + mj) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;\n    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;\n  }\n  return H.map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');\n}\n// \u6388\u6B0A\u4EBA\u7684\u767B\u5165\u540D\u7247\u6BB5\uFF1A\u8207 mcp/src/oauth/ai-identity.ts \u7684 ownerKeyOf \u540C\u4E00\u500B\u7B97\u6CD5\uFF08email \u524D\u6BB5 slug\uFF0Bemail \u96DC\u6E4A 4 \u78BC\uFF09\u3002\nfunction ownerSlug(s) { var r = String(s || ''); try { r = r.normalize('NFKC'); } catch (e) {} return r.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 30).replace(/[-_]+$/g, ''); }\nfunction ownerKeyOf(email) { var e = String(email || '').trim().toLowerCase(); return (ownerSlug(e.split('@')[0]) || 'user') + '-' + sha256hex('ai-owner:' + e).slice(0, 4); }\nfunction ownerCanon(s) { var x = String(s || '').trim().toLowerCase(); return x.indexOf('@') > 0 ? ownerKeyOf(x) : x; }\nfunction sameOwner(a, b) { var x = String(a || '').trim().toLowerCase(), y = String(b || '').trim().toLowerCase(); return !!x && !!y && (x === y || ownerCanon(x) === ownerCanon(y)); }\nfunction whoOf(portalLogin, ailogin, aitoken, aiowner) {\n  var p = ownerClean(portalLogin);\n  if (p) return { owner: p, ai: '' };\n  var l = ownerClean(ailogin), t = ownerClean(aitoken);\n  if (!/^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,2}$/.test(l) || !/^ahubapp_[0-9a-f]{64}$/.test(t)) return { owner: '', ai: '' };\n  var key = l.split('.')[0], em = ownerClean(aiowner).toLowerCase();\n  // \u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\u8981\u8DDF\u767B\u5165\u540D\u88E1\u7684\u6388\u6B0A\u4EBA\u7247\u6BB5\u5C0D\u5F97\u4E0A\u624D\u63A1\u7528\uFF1B\u5C0D\u4E0D\u4E0A\uFF08\u6216\u820A\u6388\u6B0A\u6C92\u5E36\uFF09\uFF1D\u53EA\u8A8D\u7247\u6BB5\n  return { owner: em.indexOf('@') > 0 && ownerKeyOf(em) === key ? em : key, ai: l };\n}\nfunction denyMsg(author, w, verb) {\n  var me = w.ai ? '\u4F60\u662F\u4EE3\u8868 ' + (w.owner || '\uFF1F') + ' \u7684 AI\u300C' + w.ai.replace(/\\./g, '/') + '\u300D' : (w.owner ? '\u4F60\u662F ' + w.owner : '\u9019\u689D\u9023\u7DDA\u6C92\u6709\u5E36\u8EAB\u5206\uFF08Claude \u7684\u5171\u7528\u9023\u7DDA\uFF09');\n  return '\u9019\u5247\u5C6C\u65BC ' + author + '\uFF1B' + me + '\u3002\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\uFF08\u8207\u4F5C\u8005\u6388\u6B0A\u7684 AI\uFF09\u80FD' + verb + '\u9019\u5247';\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\n// \u56DE\u8986\u662F comment\uFF08\u5167\u6587\u5728 body\u3001\u88AB\u56DE\u8986\u7684\u5728 node\uFF09\uFF1B\u7368\u7ACB\u7B46\u8A18\u662F note\uFF08\u5167\u6587\u5728 content\uFF09\u3002\u820A\u7684\u56DE\u8986\uFF08note \u8A18\u9304\u5E36 parent_id\uFF09\u7167\u820A\u8D70\u7B46\u8A18\u90A3\u4E00\u5074\u3002\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u6539' };\nconst author = v.author || '';\nconst w = whoOf(input.me, input.ailogin, input.aitoken, input.aiowner);\nif (author && !sameOwner(author, w.owner)) return { success: false, error: denyMsg(author, w, '\u6539') };\nreturn { success: true, record_id: input.record_id, content: input.content, edited_at: input.edited_at, prev_content: text, replaced_by: w.ai || w.owner, is_comment: !!isC,\n         patch: isC ? { body: input.content, edited_at: input.edited_at } : { content: input.content, edited_at: input.edited_at } };\n",
                   input: {
                     body: "{{read_note.data.body}}",
                     me: "{{prep.data.me}}",
                     record_id: "{{prep.data.record_id}}",
                     content: "{{prep.data.content}}",
-                    edited_at: "{{prep.data.edited_at}}"
+                    edited_at: "{{prep.data.edited_at}}",
+                    ailogin: "{{prep.data.ailogin}}",
+                    aitoken: "{{prep.data.aitoken}}",
+                    aiowner: "{{prep.data.aiowner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -29896,7 +31833,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "extract_note",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\u3002\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u6642\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\n// \u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\uFF08\u540C\u4E00\u4EFD\u5167\u6587\u518D\u5B58\u4E00\u6B21\uFF0C\u7248\u672C\u6B77\u53F2\u5C31\u591A\u4E00\u7B46\u4E00\u6A23\u7684\uFF09\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nif (body && body.success === true && body.record) {\n  const v = body.record.values || {};\n  return {\n    success: true,\n    record_id: body.record.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || v.body || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    parent_id: v.parent_id || v.node || '',\n    author: v.author || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n  };\n}\nif (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nreturn { success: true, record_id: input.record_id, content: input.content || '', edited_at: input.edited_at || '' };\n",
+                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\n// \u8D70\u5230\u9019\u4E00\u7AD9\uFF0C\u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\u3002\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u6642\u7528\u6211\u5011\u525B\u5BEB\u7684\u90A3\u4E00\u4EFD\u56DE\u5831\u2014\u2014\n// \u4E0D\u80FD\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\u800C\u91CD\u6309\uFF08\u540C\u4E00\u4EFD\u5167\u6587\u518D\u5B58\u4E00\u6B21\uFF0C\u7248\u672C\u6B77\u53F2\u5C31\u591A\u4E00\u7B46\u4E00\u6A23\u7684\uFF09\u3002\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nif (body && body.success === true && body.record) {\n  const v = body.record.values || {};\n  return {\n    success: true,\n    record_id: body.record.record_id,\n    no: v.no || '',\n    date: v.date || '',\n    content: v.content || v.body || '',\n    created_at: v.created_at || '',\n    edited_at: v.edited_at || '',\n    parent_id: v.parent_id || v.node || '',\n    author: v.author || '',\n    ai: v.ai || '',\n    quote: v.quote || '',\n    quote_pos: v.quote_pos || '',\n  };\n}\nif (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\nreturn { success: true, record_id: input.record_id, content: input.content || '', edited_at: input.edited_at || '' };\n",
                   input: {
                     body: "{{write_note.data.body}}",
                     record_id: "{{guard.data.record_id}}",
@@ -29979,10 +31916,13 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "prep",
                 componentId: "code",
                 data: {
-                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u522A\u54EA\u4E00\u5247\uFF09' };\nreturn { success: true, record_id: recordId, deleted_at: new Date().toISOString(), me: loginOf(input.actor) };\n",
+                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u522A\u54EA\u4E00\u5247\uFF09' };\nreturn { success: true, record_id: recordId, deleted_at: new Date().toISOString(), me: loginOf(input.actor), ailogin: input.ailogin, aitoken: input.aitoken, aiowner: input.aiowner };\n",
                   input: {
                     record_id: "{{input.record_id}}",
-                    actor: "{{input._portal_actor}}"
+                    actor: "{{input._portal_actor}}",
+                    ailogin: "{{input._ai_login}}",
+                    aitoken: "{{input._ai_token}}",
+                    aiowner: "{{input._ai_owner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -30011,12 +31951,15 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "guard",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\u4E86' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u522A\u9019\u5247' };\n// \u522A\u9664\uFF1D\u6A19\u8A18\uFF08\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF0C\u4F46\u6A19\u8A18\u5F8C\u5167\u6587\u6E05\u7A7A\uFF1A\u5DF2\u522A\u7684\u7B46\u8A18\u4E0D\u518D\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF08inkstone/Arcrun#610\u2014\u2014\n// \u522A\u6389\u7684 10 \u842C\u5B57\u9084\u8EBA\u5728\u8A18\u9304\u88E1\uFF0Clist_notes \u8B80\u6574\u6279\u6642\u7167\u6A23\u7B97\u9032\u53BB\uFF0C\u820A\u7B46\u8A18\u56E0\u6B64\u88AB\u64E0\u51FA\u5217\u8868\uFF09\u3002\n// \u6E05\u7A7A\u4E4B\u524D\uFF0C\u6700\u5F8C\u4E00\u7248\u5167\u6587\u5148\u5B58\u6210\u4E00\u5247 note_version\uFF08\u540C update_note \u7684\u6B77\u53F2\u5FEB\u7167\uFF09\uFF0C\u6240\u4EE5\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\u3002\nreturn { success: true, record_id: input.record_id, deleted_at: input.deleted_at, prev_content: text, replaced_by: input.me,\n         patch: isC ? { gone: '1', body: '' } : { deleted: '1', deleted_at: input.deleted_at, content: '' } };\n",
+                  code: "// \u2500\u2500 \u6211\u662F\u8AB0\uFF08inkstone/Arcrun#716\uFF09\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n// \u8EAB\u5206\u6709\u5169\u7A2E\u4F86\u6E90\uFF0C\u90FD\u4E0D\u662F\u547C\u53EB\u7AEF\u81EA\u5DF1\u8AAA\u4E86\u7B97\uFF1A\n//   \u2460 Portal \u6309\u9215\uFF1A\u5F15\u64CE\u7C3D\u7684\u65B7\u8A00 _portal_actor\uFF08login\uFF1D\u767B\u5165 email\uFF09\u3002\n//   \u2461 \u5916\u90E8 AI \u7D93 MCP\uFF1AMCP \u5728\u6388\u6B0A\u4EBA\u6309\u6388\u6B0A\u90A3\u4E00\u523B\u7D81\u5B9A\u7684 _ai_login\uFF08`<\u6388\u6B0A\u4EBA>.<AI \u540D>`\uFF09\uFF0B_ai_token\uFF0C\n//      _ai_owner\uFF1D\u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\uFF08\u820A\u6388\u6B0A\u6C92\u6709\uFF09\u3002\u683C\u5F0F\u9A57\u6CD5\u8207 AHub \u540C\u4E00\u5957\uFF08workflows/ahub/mcp.mjs aiOk\uFF09\uFF1B\n//      \u700F\u89BD\u5668\u7AEF\u7684\u52D5\u4F5C\u5E36\u4E0D\u9032\u9019\u5E7E\u683C\uFF08portal-data.ts \u4E00\u5F8B\u5148\u4E1F\u6389\uFF09\u3002\n// owner\uFF1D\u9019\u500B\u4EBA\uFF0F\u9019\u500B AI \u7684\u6388\u6B0A\u4EBA\uFF08\u7B46\u8A18\u7684\u4F5C\u8005\u5C31\u662F\u6388\u6B0A\u4EBA\uFF09\uFF1Bai\uFF1D\u54EA\u500B AI\uFF08\u4EBA\u6309\u7684\uFF1D\u7A7A\u5B57\u4E32\uFF09\u3002\nfunction ownerClean(v) { return typeof v === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(v.trim()) ? v.trim() : ''; }\nfunction utf8Bytes(str) {\n  var out = [];\n  for (var i = 0; i < str.length; i++) {\n    var c = str.charCodeAt(i);\n    if (c >= 0xd800 && c < 0xdc00 && i + 1 < str.length) { c = 0x10000 + ((c - 0xd800) << 10) + (str.charCodeAt(++i) - 0xdc00); }\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\nvar SHA_K = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];\nfunction sha256hex(str) {\n  var m = utf8Bytes(String(str)), l = m.length * 8;\n  m.push(0x80);\n  while (m.length % 64 !== 56) m.push(0);\n  for (var s = 56; s >= 0; s -= 8) m.push(s >= 32 ? 0 : (l >>> s) & 0xff);\n  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  var w = new Array(64);\n  for (var off = 0; off < m.length; off += 64) {\n    for (var t = 0; t < 16; t++) w[t] = ((m[off + 4 * t] << 24) | (m[off + 4 * t + 1] << 16) | (m[off + 4 * t + 2] << 8) | m[off + 4 * t + 3]) | 0;\n    for (t = 16; t < 64; t++) {\n      var x = w[t - 15], y = w[t - 2];\n      var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);\n      var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);\n      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;\n    }\n    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];\n    for (t = 0; t < 64; t++) {\n      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      var ch = (e & f) ^ (~e & g);\n      var t1 = (h + S1 + ch + SHA_K[t] + w[t]) | 0;\n      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      var mj = (a & b) ^ (a & c) ^ (b & c);\n      var t2 = (S0 + mj) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;\n    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;\n  }\n  return H.map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');\n}\n// \u6388\u6B0A\u4EBA\u7684\u767B\u5165\u540D\u7247\u6BB5\uFF1A\u8207 mcp/src/oauth/ai-identity.ts \u7684 ownerKeyOf \u540C\u4E00\u500B\u7B97\u6CD5\uFF08email \u524D\u6BB5 slug\uFF0Bemail \u96DC\u6E4A 4 \u78BC\uFF09\u3002\nfunction ownerSlug(s) { var r = String(s || ''); try { r = r.normalize('NFKC'); } catch (e) {} return r.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 30).replace(/[-_]+$/g, ''); }\nfunction ownerKeyOf(email) { var e = String(email || '').trim().toLowerCase(); return (ownerSlug(e.split('@')[0]) || 'user') + '-' + sha256hex('ai-owner:' + e).slice(0, 4); }\nfunction ownerCanon(s) { var x = String(s || '').trim().toLowerCase(); return x.indexOf('@') > 0 ? ownerKeyOf(x) : x; }\nfunction sameOwner(a, b) { var x = String(a || '').trim().toLowerCase(), y = String(b || '').trim().toLowerCase(); return !!x && !!y && (x === y || ownerCanon(x) === ownerCanon(y)); }\nfunction whoOf(portalLogin, ailogin, aitoken, aiowner) {\n  var p = ownerClean(portalLogin);\n  if (p) return { owner: p, ai: '' };\n  var l = ownerClean(ailogin), t = ownerClean(aitoken);\n  if (!/^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,2}$/.test(l) || !/^ahubapp_[0-9a-f]{64}$/.test(t)) return { owner: '', ai: '' };\n  var key = l.split('.')[0], em = ownerClean(aiowner).toLowerCase();\n  // \u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\u8981\u8DDF\u767B\u5165\u540D\u88E1\u7684\u6388\u6B0A\u4EBA\u7247\u6BB5\u5C0D\u5F97\u4E0A\u624D\u63A1\u7528\uFF1B\u5C0D\u4E0D\u4E0A\uFF08\u6216\u820A\u6388\u6B0A\u6C92\u5E36\uFF09\uFF1D\u53EA\u8A8D\u7247\u6BB5\n  return { owner: em.indexOf('@') > 0 && ownerKeyOf(em) === key ? em : key, ai: l };\n}\nfunction denyMsg(author, w, verb) {\n  var me = w.ai ? '\u4F60\u662F\u4EE3\u8868 ' + (w.owner || '\uFF1F') + ' \u7684 AI\u300C' + w.ai.replace(/\\./g, '/') + '\u300D' : (w.owner ? '\u4F60\u662F ' + w.owner : '\u9019\u689D\u9023\u7DDA\u6C92\u6709\u5E36\u8EAB\u5206\uFF08Claude \u7684\u5171\u7528\u9023\u7DDA\uFF09');\n  return '\u9019\u5247\u5C6C\u65BC ' + author + '\uFF1B' + me + '\u3002\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\uFF08\u8207\u4F5C\u8005\u6388\u6B0A\u7684 AI\uFF09\u80FD' + verb + '\u9019\u5247';\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nconst isC = v && typeof v.node === 'string';\nconst text = v ? (isC ? v.body : v.content) : undefined;\nif (!body.success || !v || typeof text !== 'string' || (!isC && typeof v.date !== 'string')) {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif ((isC ? v.gone : v.deleted) === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\u4E86' };\nconst author = v.author || '';\nconst w = whoOf(input.me, input.ailogin, input.aitoken, input.aiowner);\nif (author && !sameOwner(author, w.owner)) return { success: false, error: denyMsg(author, w, '\u522A') };\n// \u522A\u9664\uFF1D\u6A19\u8A18\uFF08\u4E0D\u7269\u7406\u522A\u9664\uFF09\uFF0C\u4F46\u6A19\u8A18\u5F8C\u5167\u6587\u6E05\u7A7A\uFF1A\u5DF2\u522A\u7684\u7B46\u8A18\u4E0D\u518D\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF08inkstone/Arcrun#610\u2014\u2014\n// \u522A\u6389\u7684 10 \u842C\u5B57\u9084\u8EBA\u5728\u8A18\u9304\u88E1\uFF0Clist_notes \u8B80\u6574\u6279\u6642\u7167\u6A23\u7B97\u9032\u53BB\uFF0C\u820A\u7B46\u8A18\u56E0\u6B64\u88AB\u64E0\u51FA\u5217\u8868\uFF09\u3002\n// \u6E05\u7A7A\u4E4B\u524D\uFF0C\u6700\u5F8C\u4E00\u7248\u5167\u6587\u5148\u5B58\u6210\u4E00\u5247 note_version\uFF08\u540C update_note \u7684\u6B77\u53F2\u5FEB\u7167\uFF09\uFF0C\u6240\u4EE5\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\u3002\nreturn { success: true, record_id: input.record_id, deleted_at: input.deleted_at, prev_content: text, replaced_by: w.ai || w.owner,\n         patch: isC ? { gone: '1', body: '' } : { deleted: '1', deleted_at: input.deleted_at, content: '' } };\n",
                   input: {
                     body: "{{read_note.data.body}}",
                     me: "{{prep.data.me}}",
                     record_id: "{{prep.data.record_id}}",
-                    deleted_at: "{{prep.data.deleted_at}}"
+                    deleted_at: "{{prep.data.deleted_at}}",
+                    ailogin: "{{prep.data.ailogin}}",
+                    aitoken: "{{prep.data.aitoken}}",
+                    aiowner: "{{prep.data.aiowner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -30462,11 +32405,14 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "prep",
                 componentId: "code",
                 data: {
-                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u642C\u54EA\u4E00\u5247\uFF09' };\n// folder\uFF1A\u7A7A\u5B57\u4E32\uFF1D\u653E\u56DE\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\uFF1B\u5176\u9918\u7528 / \u5206\u5C64\uFF0C\u6BCF\u6BB5\u4E0D\u53EF\u70BA\u7A7A\u3001\u4E0D\u53EF\u542B\u63A7\u5236\u5B57\u5143\uFF0C\u6574\u4E32 \u2264 80 \u5B57\u3002\nconst rawFolder = typeof input.folder === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(input.folder.trim()) ? input.folder : '';\nconst folder = rawFolder.split('/').map(function (s) { return s.replace(/[\\u0000-\\u001f\\u007f]/g, '').trim(); }).filter(Boolean).join('/');\nif (folder.length > 80) return { success: false, error: '\u8CC7\u6599\u593E\u540D\u7A31\u592A\u9577\uFF08\u4E0A\u9650 80 \u5B57\uFF09' };\nreturn { success: true, record_id: recordId, folder: folder, me: loginOf(input.actor) };\n",
+                  code: "function provided(v) {\n  if (typeof v !== 'string') return false;\n  var t = v.trim();\n  return t !== '' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(t);\n}\nfunction loginOf(a) {\n  if (typeof a === 'string') { a = provided(a) ? a : ''; if (a) { try { a = JSON.parse(a); } catch (e) { a = null; } } else { a = null; } }\n  return a && typeof a === 'object' && typeof a.login === 'string' ? a.login.trim().slice(0, 128) : '';\n}\nconst recordId = provided(input.record_id) ? String(input.record_id).trim() : '';\nif (!/^[A-Za-z0-9_.:~-]{1,200}$/.test(recordId)) return { success: false, error: 'record_id \u5FC5\u586B\uFF08\u8981\u642C\u54EA\u4E00\u5247\uFF09' };\n// folder\uFF1A\u7A7A\u5B57\u4E32\uFF1D\u653E\u56DE\u300C\u6211\u7684\u7B46\u8A18\u300D\u6839\uFF1B\u5176\u9918\u7528 / \u5206\u5C64\uFF0C\u6BCF\u6BB5\u4E0D\u53EF\u70BA\u7A7A\u3001\u4E0D\u53EF\u542B\u63A7\u5236\u5B57\u5143\uFF0C\u6574\u4E32 \u2264 80 \u5B57\u3002\nconst rawFolder = typeof input.folder === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(input.folder.trim()) ? input.folder : '';\nconst folder = rawFolder.split('/').map(function (s) { return s.replace(/[\\u0000-\\u001f\\u007f]/g, '').trim(); }).filter(Boolean).join('/');\nif (folder.length > 80) return { success: false, error: '\u8CC7\u6599\u593E\u540D\u7A31\u592A\u9577\uFF08\u4E0A\u9650 80 \u5B57\uFF09' };\nreturn { success: true, record_id: recordId, folder: folder, me: loginOf(input.actor), ailogin: input.ailogin, aitoken: input.aitoken, aiowner: input.aiowner };\n",
                   input: {
                     record_id: "{{input.record_id}}",
                     folder: "{{input.folder}}",
-                    actor: "{{input._portal_actor}}"
+                    actor: "{{input._portal_actor}}",
+                    ailogin: "{{input._ai_login}}",
+                    aitoken: "{{input._ai_token}}",
+                    aiowner: "{{input._ai_owner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -30495,12 +32441,15 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "guard",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u642C' };\nconst author = v.author || '';\nif (author && author !== input.me) return { success: false, error: '\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u642C\u9019\u5247' };\nif (v.parent_id) return { success: false, error: '\u56DE\u8986\u4E0D\u80FD\u642C\u8CC7\u6599\u593E\uFF0C\u53EA\u6709\u7B46\u8A18\u53EF\u4EE5' };\nreturn { success: true, record_id: input.record_id, folder: input.folder };\n",
+                  code: "// \u2500\u2500 \u6211\u662F\u8AB0\uFF08inkstone/Arcrun#716\uFF09\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n// \u8EAB\u5206\u6709\u5169\u7A2E\u4F86\u6E90\uFF0C\u90FD\u4E0D\u662F\u547C\u53EB\u7AEF\u81EA\u5DF1\u8AAA\u4E86\u7B97\uFF1A\n//   \u2460 Portal \u6309\u9215\uFF1A\u5F15\u64CE\u7C3D\u7684\u65B7\u8A00 _portal_actor\uFF08login\uFF1D\u767B\u5165 email\uFF09\u3002\n//   \u2461 \u5916\u90E8 AI \u7D93 MCP\uFF1AMCP \u5728\u6388\u6B0A\u4EBA\u6309\u6388\u6B0A\u90A3\u4E00\u523B\u7D81\u5B9A\u7684 _ai_login\uFF08`<\u6388\u6B0A\u4EBA>.<AI \u540D>`\uFF09\uFF0B_ai_token\uFF0C\n//      _ai_owner\uFF1D\u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\uFF08\u820A\u6388\u6B0A\u6C92\u6709\uFF09\u3002\u683C\u5F0F\u9A57\u6CD5\u8207 AHub \u540C\u4E00\u5957\uFF08workflows/ahub/mcp.mjs aiOk\uFF09\uFF1B\n//      \u700F\u89BD\u5668\u7AEF\u7684\u52D5\u4F5C\u5E36\u4E0D\u9032\u9019\u5E7E\u683C\uFF08portal-data.ts \u4E00\u5F8B\u5148\u4E1F\u6389\uFF09\u3002\n// owner\uFF1D\u9019\u500B\u4EBA\uFF0F\u9019\u500B AI \u7684\u6388\u6B0A\u4EBA\uFF08\u7B46\u8A18\u7684\u4F5C\u8005\u5C31\u662F\u6388\u6B0A\u4EBA\uFF09\uFF1Bai\uFF1D\u54EA\u500B AI\uFF08\u4EBA\u6309\u7684\uFF1D\u7A7A\u5B57\u4E32\uFF09\u3002\nfunction ownerClean(v) { return typeof v === 'string' && !/^\\{\\{[\\s\\S]*\\}\\}$/.test(v.trim()) ? v.trim() : ''; }\nfunction utf8Bytes(str) {\n  var out = [];\n  for (var i = 0; i < str.length; i++) {\n    var c = str.charCodeAt(i);\n    if (c >= 0xd800 && c < 0xdc00 && i + 1 < str.length) { c = 0x10000 + ((c - 0xd800) << 10) + (str.charCodeAt(++i) - 0xdc00); }\n    if (c < 0x80) out.push(c);\n    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));\n    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));\n  }\n  return out;\n}\nvar SHA_K = [\n  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,\n  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,\n  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,\n  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];\nfunction sha256hex(str) {\n  var m = utf8Bytes(String(str)), l = m.length * 8;\n  m.push(0x80);\n  while (m.length % 64 !== 56) m.push(0);\n  for (var s = 56; s >= 0; s -= 8) m.push(s >= 32 ? 0 : (l >>> s) & 0xff);\n  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];\n  var w = new Array(64);\n  for (var off = 0; off < m.length; off += 64) {\n    for (var t = 0; t < 16; t++) w[t] = ((m[off + 4 * t] << 24) | (m[off + 4 * t + 1] << 16) | (m[off + 4 * t + 2] << 8) | m[off + 4 * t + 3]) | 0;\n    for (t = 16; t < 64; t++) {\n      var x = w[t - 15], y = w[t - 2];\n      var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);\n      var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);\n      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;\n    }\n    var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];\n    for (t = 0; t < 64; t++) {\n      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));\n      var ch = (e & f) ^ (~e & g);\n      var t1 = (h + S1 + ch + SHA_K[t] + w[t]) | 0;\n      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));\n      var mj = (a & b) ^ (a & c) ^ (b & c);\n      var t2 = (S0 + mj) | 0;\n      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;\n    }\n    H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;\n    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;\n  }\n  return H.map(function (v) { return ('00000000' + (v >>> 0).toString(16)).slice(-8); }).join('');\n}\n// \u6388\u6B0A\u4EBA\u7684\u767B\u5165\u540D\u7247\u6BB5\uFF1A\u8207 mcp/src/oauth/ai-identity.ts \u7684 ownerKeyOf \u540C\u4E00\u500B\u7B97\u6CD5\uFF08email \u524D\u6BB5 slug\uFF0Bemail \u96DC\u6E4A 4 \u78BC\uFF09\u3002\nfunction ownerSlug(s) { var r = String(s || ''); try { r = r.normalize('NFKC'); } catch (e) {} return r.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 30).replace(/[-_]+$/g, ''); }\nfunction ownerKeyOf(email) { var e = String(email || '').trim().toLowerCase(); return (ownerSlug(e.split('@')[0]) || 'user') + '-' + sha256hex('ai-owner:' + e).slice(0, 4); }\nfunction ownerCanon(s) { var x = String(s || '').trim().toLowerCase(); return x.indexOf('@') > 0 ? ownerKeyOf(x) : x; }\nfunction sameOwner(a, b) { var x = String(a || '').trim().toLowerCase(), y = String(b || '').trim().toLowerCase(); return !!x && !!y && (x === y || ownerCanon(x) === ownerCanon(y)); }\nfunction whoOf(portalLogin, ailogin, aitoken, aiowner) {\n  var p = ownerClean(portalLogin);\n  if (p) return { owner: p, ai: '' };\n  var l = ownerClean(ailogin), t = ownerClean(aitoken);\n  if (!/^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,2}$/.test(l) || !/^ahubapp_[0-9a-f]{64}$/.test(t)) return { owner: '', ai: '' };\n  var key = l.split('.')[0], em = ownerClean(aiowner).toLowerCase();\n  // \u6388\u6B0A\u4EBA\u7684 Portal \u767B\u5165\u540D\u8981\u8DDF\u767B\u5165\u540D\u88E1\u7684\u6388\u6B0A\u4EBA\u7247\u6BB5\u5C0D\u5F97\u4E0A\u624D\u63A1\u7528\uFF1B\u5C0D\u4E0D\u4E0A\uFF08\u6216\u820A\u6388\u6B0A\u6C92\u5E36\uFF09\uFF1D\u53EA\u8A8D\u7247\u6BB5\n  return { owner: em.indexOf('@') > 0 && ownerKeyOf(em) === key ? em : key, ai: l };\n}\nfunction denyMsg(author, w, verb) {\n  var me = w.ai ? '\u4F60\u662F\u4EE3\u8868 ' + (w.owner || '\uFF1F') + ' \u7684 AI\u300C' + w.ai.replace(/\\./g, '/') + '\u300D' : (w.owner ? '\u4F60\u662F ' + w.owner : '\u9019\u689D\u9023\u7DDA\u6C92\u6709\u5E36\u8EAB\u5206\uFF08Claude \u7684\u5171\u7528\u9023\u7DDA\uFF09');\n  return '\u9019\u5247\u5C6C\u65BC ' + author + '\uFF1B' + me + '\u3002\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\uFF08\u8207\u4F5C\u8005\u6388\u6B0A\u7684 AI\uFF09\u80FD' + verb + '\u9019\u5247';\n}\nfunction parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body) || {};\nconst rec = body.record;\nconst v = rec && rec.values;\nif (!body.success || !v || typeof v.content !== 'string' || typeof v.date !== 'string') {\n  return { success: false, error: '\u627E\u4E0D\u5230\u9019\u5247\u7B46\u8A18\uFF08\u53EF\u80FD\u5DF2\u88AB\u522A\u9664\uFF09' };\n}\nif (v.deleted === '1') return { success: false, error: '\u9019\u5247\u5DF2\u7D93\u522A\u9664\uFF0C\u4E0D\u80FD\u518D\u642C' };\nconst author = v.author || '';\nconst w = whoOf(input.me, input.ailogin, input.aitoken, input.aiowner);\nif (author && !sameOwner(author, w.owner)) return { success: false, error: denyMsg(author, w, '\u642C') };\nif (v.parent_id) return { success: false, error: '\u56DE\u8986\u4E0D\u80FD\u642C\u8CC7\u6599\u593E\uFF0C\u53EA\u6709\u7B46\u8A18\u53EF\u4EE5' };\nreturn { success: true, record_id: input.record_id, folder: input.folder };\n",
                   input: {
                     body: "{{read_note.data.body}}",
                     me: "{{prep.data.me}}",
                     record_id: "{{prep.data.record_id}}",
-                    folder: "{{prep.data.folder}}"
+                    folder: "{{prep.data.folder}}",
+                    ailogin: "{{prep.data.ailogin}}",
+                    aitoken: "{{prep.data.aitoken}}",
+                    aiowner: "{{prep.data.aiowner}}"
                   },
                   limits: {
                     timeout_ms: 1e3,
@@ -30534,7 +32483,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
                 label: "extract_note",
                 componentId: "code",
                 data: {
-                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n// \u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\uFF1A\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u5C31\u7528\u6211\u5011\u525B\u5BEB\u7684\u8CC7\u6599\u593E\u56DE\u5831\uFF0C\u4E0D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u642C\u6210\u300D\u800C\u91CD\u6309\u3002\nif (!(body && body.success === true && body.record)) {\n  if (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n  return { success: true, record_id: input.record_id, folder: input.folder || '' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
+                  code: "function parse(b) { if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } } return b; }\nconst body = parse(input.body);\nif (body && body.success === false) return { success: false, error: body.error || 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n// \u5BEB\u5165\u90A3\u4E00\u7AD9\u5DF2\u7D93\u6210\u529F\uFF08KBDB \u56DE\u4E86 2xx\uFF09\uFF1A\u56DE\u61C9\u8B80\u4E0D\u51FA\u4F86\u5C31\u7528\u6211\u5011\u525B\u5BEB\u7684\u8CC7\u6599\u593E\u56DE\u5831\uFF0C\u4E0D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u642C\u6210\u300D\u800C\u91CD\u6309\u3002\nif (!(body && body.success === true && body.record)) {\n  if (!input.record_id) return { success: false, error: 'KBDB \u6C92\u6709\u78BA\u8A8D\u9019\u6B21\u4FEE\u6539' };\n  return { success: true, record_id: input.record_id, folder: input.folder || '' };\n}\nconst v = body.record.values || {};\nreturn {\n  success: true,\n  record_id: body.record.record_id,\n  no: v.no || '',\n  date: v.date || '',\n  content: v.content || '',\n  created_at: v.created_at || '',\n  edited_at: v.edited_at || '',\n  parent_id: v.parent_id || '',\n  author: v.author || '',\n  ai: v.ai || '',\n  quote: v.quote || '',\n  quote_pos: v.quote_pos || '',\n  folder: v.folder || '',\n};\n",
                   input: {
                     body: "{{write_note.data.body}}",
                     record_id: "{{guard.data.record_id}}",
@@ -30973,6 +32922,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             "created_at",
             "parent_id",
             "author",
+            "ai",
             "quote",
             "quote_pos",
             "deleted",
@@ -31022,6 +32972,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
             "node_kind",
             "repo",
             "author",
+            "ai",
             "body",
             "created_at",
             "edited_at",
@@ -31058,7 +33009,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
         "check_task"
       ],
       engine_min: "1.4.439",
-      changelog: "1.12.0\uFF08inkstone/Arcrun#716\uFF09\uFF1A\u5916\u90E8 AI\uFF08Muse\u3001ChatGPT\u3001Gemini\u2026\uFF09\u63A5\u4E0A MCP \u4E4B\u5F8C\uFF0C\u7B46\u8A18\u4E5F\u80FD\u6539\u3001\u522A\u3001\u642C\u3001\u770B\u7248\u672C\u6B77\u53F2\u3001\u7528\u7DE8\u865F\u627E\u2014\u2014\u628A App \u672C\u4F86\u5C31\u6709\u7684\u5DE5\u4F5C\u6D41\u958B\u6210 MCP \u5DE5\u5177\uFF08\u6C92\u6709\u65B0\u5DE5\u4F5C\u6D41\u3001\u6C92\u6709\u7B2C\u4E8C\u5957\u5BEB\u5165\u53E3\uFF09\uFF0C\u4E26\u9644\u300C\u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u6668\u5831\u300D\u7684\u6B65\u9A5F\u6307\u5357\u3002\u756B\u9762\u8207\u5DE5\u4F5C\u6D41\u4E0D\u52D5\uFF1B\u4F5C\u8005\u9650\u5236\u7167\u820A\u3002 1.11.2\uFF08inkstone/Arcrun#684\uFF09\uFF1A\u7B46\u8A18\u7684\u51FA\u8CA8\u7248\u4E0D\u518D\u5E36\u53EB\u9192\u7BC0\u9EDE\u8207\u4EFB\u4F55\u5BE6\u4F8B\u81EA\u5DF1\u7684\u91D1\u9470\u540D\u2014\u2014\u5B58\u6A94\u3001\u6574\u7406\u6210\u5361\u3001\u5F85\u8FA6\u8207 @duet \u7684\u8A18\u9304\u7167\u5E38\uFF0C\u53EA\u662F\u51FA\u8CA8\u7248\u4E0D\u66FF\u4F60\u53EB\u9192\uFF1B\u8981\u53EB\u9192\u5C6C\u65BC\u4F60\u81EA\u5DF1\u5BE6\u4F8B\u7684\u4F7F\u7528\u8005\u5C64\u8A2D\u5B9A\uFF08\u8DDF AHub 0.105.0 \u4E00\u81F4\uFF09\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.1\uFF08inkstone/Arcrun#673\u3001#672\uFF09\uFF1A\u7B46\u8A18\u53EB\u9192\u8DDF\u8457 AHub 0.103.0 \u6539\u8D70\u540C\u4E00\u689D\u8DEF\u2014\u2014AHub \u7684\u53EB\u9192 recipe \u4E00\u5F8B POST \u5230\u91D1\u9470\u4E2D\u5FC3\u7684 \u53EB\u9192\u7DB2\u5740\u3001\u5E36 \u53EB\u9192\u91D1\u9470\uFF08\u53EA\u7528\u540D\u5B57\uFF0C\u503C\u4E0D\u7D93 AI\uFF09\uFF1B\u4E0D\u518D\u8B80\u79DF\u6236\u8A2D\u5B9A\u7684\u6392\u7A0B id\u3001\u4E0D\u518D\u7528\u820A\u7684\u53EB\u9192\u91D1\u9470\uFF08\u5DF2\u505C\u7528\uFF09\u3002\u6C92\u586B\u9019\u5169\u628A\u91D1\u9470\uFF1D\u53EA\u662F\u4E0D\u53EB\uFF0C\u5B58\u6A94\u8207\u6574\u7406\u6210\u5361\u7167\u5E38\uFF1B\u540C\u4E00\u5247\u7B46\u8A18 120 \u79D2\u5167\u9023\u7E8C\u5B58\u6A94\u4ECD\u53EA\u53EB\u4E00\u6B21\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\u53EB\u9192\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1B\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF081.11.1 \u8D77\u6539\u7528\u91D1\u9470\u4E2D\u5FC3\u7684 Duet \u91D1\u9470\uFF09\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
+      changelog: "1.12.1\uFF08inkstone/Arcrun#716\uFF09\uFF1A\u5916\u90E8 AI \u7D93 MCP \u5BEB\u7684\u7B46\u8A18\uFF0C\u4F5C\u8005\u7B97\u300C\u6388\u6B0A\u5B83\u7684\u90A3\u500B\u4EBA\u300D\u4E26\u53E6\u8A18\u662F\u54EA\u500B AI\uFF08\u65B0\u6B04\u4F4D ai\uFF0Clist_notes \u8B80\u5F97\u5230\uFF09\uFF1B\u6388\u6B0A\u4EBA\u7684 AI \u53EF\u4EE5\u6539\u3001\u522A\u3001\u642C\u6388\u6B0A\u4EBA\u81EA\u5DF1\uFF08\u542B Portal \u89AA\u624B\u5BEB\uFF09\u7684\u7B46\u8A18\uFF0C\u4E0D\u80FD\u52D5\u5225\u4EBA\u7684\uFF1B\u88AB\u64CB\u6642\u932F\u8AA4\u8B1B\u6E05\u695A\u9019\u5247\u5C6C\u65BC\u8AB0\u3001\u4F60\u4EE3\u8868\u8AB0\u7684\u54EA\u500B AI\u3002\u8EAB\u5206\u7528 MCP \u6388\u6B0A\u6642\u7D81\u5B9A\u7684\u90A3\u5169\u683C\uFF08_ai_login\uFF0F_ai_token\uFF0C\u9A57\u6CD5\u540C AHub\uFF09\uFF0C\u4E0D\u53E6\u9020\u6A5F\u5236\uFF1B\u756B\u9762\u4E0D\u52D5\u3002\n1.12.0\uFF08inkstone/Arcrun#716\uFF09\uFF1A\u5916\u90E8 AI\uFF08Muse\u3001ChatGPT\u3001Gemini\u2026\uFF09\u63A5\u4E0A MCP \u4E4B\u5F8C\uFF0C\u7B46\u8A18\u4E5F\u80FD\u6539\u3001\u522A\u3001\u642C\u3001\u770B\u7248\u672C\u6B77\u53F2\u3001\u7528\u7DE8\u865F\u627E\u2014\u2014\u628A App \u672C\u4F86\u5C31\u6709\u7684\u5DE5\u4F5C\u6D41\u958B\u6210 MCP \u5DE5\u5177\uFF08\u6C92\u6709\u65B0\u5DE5\u4F5C\u6D41\u3001\u6C92\u6709\u7B2C\u4E8C\u5957\u5BEB\u5165\u53E3\uFF09\uFF0C\u4E26\u9644\u300C\u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u6668\u5831\u300D\u7684\u6B65\u9A5F\u6307\u5357\u3002\u756B\u9762\u8207\u5DE5\u4F5C\u6D41\u4E0D\u52D5\uFF1B\u4F5C\u8005\u9650\u5236\u7167\u820A\u3002 1.11.2\uFF08inkstone/Arcrun#684\uFF09\uFF1A\u7B46\u8A18\u7684\u51FA\u8CA8\u7248\u4E0D\u518D\u5E36\u53EB\u9192\u7BC0\u9EDE\u8207\u4EFB\u4F55\u5BE6\u4F8B\u81EA\u5DF1\u7684\u91D1\u9470\u540D\u2014\u2014\u5B58\u6A94\u3001\u6574\u7406\u6210\u5361\u3001\u5F85\u8FA6\u8207 @duet \u7684\u8A18\u9304\u7167\u5E38\uFF0C\u53EA\u662F\u51FA\u8CA8\u7248\u4E0D\u66FF\u4F60\u53EB\u9192\uFF1B\u8981\u53EB\u9192\u5C6C\u65BC\u4F60\u81EA\u5DF1\u5BE6\u4F8B\u7684\u4F7F\u7528\u8005\u5C64\u8A2D\u5B9A\uFF08\u8DDF AHub 0.105.0 \u4E00\u81F4\uFF09\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.1\uFF08inkstone/Arcrun#673\u3001#672\uFF09\uFF1A\u7B46\u8A18\u53EB\u9192\u8DDF\u8457 AHub 0.103.0 \u6539\u8D70\u540C\u4E00\u689D\u8DEF\u2014\u2014AHub \u7684\u53EB\u9192 recipe \u4E00\u5F8B POST \u5230\u91D1\u9470\u4E2D\u5FC3\u7684 \u53EB\u9192\u7DB2\u5740\u3001\u5E36 \u53EB\u9192\u91D1\u9470\uFF08\u53EA\u7528\u540D\u5B57\uFF0C\u503C\u4E0D\u7D93 AI\uFF09\uFF1B\u4E0D\u518D\u8B80\u79DF\u6236\u8A2D\u5B9A\u7684\u6392\u7A0B id\u3001\u4E0D\u518D\u7528\u820A\u7684\u53EB\u9192\u91D1\u9470\uFF08\u5DF2\u505C\u7528\uFF09\u3002\u6C92\u586B\u9019\u5169\u628A\u91D1\u9470\uFF1D\u53EA\u662F\u4E0D\u53EB\uFF0C\u5B58\u6A94\u8207\u6574\u7406\u6210\u5361\u7167\u5E38\uFF1B\u540C\u4E00\u5247\u7B46\u8A18 120 \u79D2\u5167\u9023\u7E8C\u5B58\u6A94\u4ECD\u53EA\u53EB\u4E00\u6B21\u3002\u756B\u9762\u8207\u52D5\u4F5C\u4E0D\u52D5\u3002 1.11.0\uFF08inkstone/Arcrun#673\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u5F85\u8FA6\u8207 @duet\u3002`- [ ] \u4E8B\u60C5` \u5B58\u6210\u300C\u4EFB\u52D9\u300D\uFF08\u6CBF\u7528 1.10.0 \u7684\u9023\u7D50\u4E09\u5143\u7D44\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF0C\u7B46\u8A18\u81EA\u52D5\u639B\u4E0A #\u4EFB\u52D9\uFF1B\u6253\u52FE `- [x]` \u540C\u4E00\u689D\u6539\u8A18\u6210\u300C\u5DF2\u5B8C\u6210\u300D\u3002\u5BEB `@duet`\uFF08\u6216 #duet\uFF09\uFF1D\u8ACB Duet \u9032\u4F86\u770B\uFF0C\u7CFB\u7D71\u8A18\u4E0B\u90A3\u4E00\u53E5\u3002\u65B0\u589E\u5169\u500B\u52D5\u4F5C\u7D66 Duet \u4E3B\u804A\u5929\uFF1Aduet_inbox\uFF08\u53EA\u8B80\uFF1A\u81EA\u67D0\u6642\u9593\u4EE5\u4F86\u639B #duet\uFF0F@duet \u7684\u7B46\u8A18\u3001\u6C92\u6253\u52FE\u7684\u4EFB\u52D9\uFF0C\u5E36\u51FA\u8655\u3001\u6642\u9593\u8207\u540C\u6BB5\u524D\u5F8C\u6587\uFF09\u3001check_task\uFF08\u628A\u539F\u7B46\u8A18\u90A3\u4E00\u884C `- [ ]` \u6539\u6210 `- [x]`\uFF0C\u53EA\u52D5\u90A3\u4E00\u884C\uFF0C\u820A\u7248\u9032\u7248\u672C\u6B77\u53F2\uFF09\u3002\u5B58\u6A94\u6642\u82E5\u51FA\u73FE\u65B0\u7684 @duet\uFF0F#duet\uFF0F\u672A\u5B8C\u6210\u4EFB\u52D9\uFF0C\u53EB\u9192\u4F60\u8A2D\u5B9A\u7684\u6392\u7A0B\uFF08\u8D70 AHub \u540C\u4E00\u5957\u53EB\u9192\uFF1B\u540C\u4E00\u5247 120 \u79D2\u5167\u53EA\u53EB\u4E00\u6B21\uFF1B\u6C92\u8A2D\u5B9A\u6216\u53EB\u9192\u5931\u6557\uFF1D\u4E0D\u53EB\u3001\u5B58\u6A94\u8207\u5176\u9918\u7167\u5E38\uFF081.11.1 \u8D77\u6539\u7528\u91D1\u9470\u4E2D\u5FC3\u7684 Duet \u91D1\u9470\uFF09\uFF09\u3002\u756B\u9762\u4E0D\u52D5\u3002 1.10.0\uFF08inkstone/Arcrun#663\uFF09\uFF1A\u7B46\u8A18\u88E1\u7684\u9023\u7D50\uFF1D\u4E09\u5143\u7D44\u3002\u4F60\u53EA\u7BA1\u5BEB\u9023\u7D50\u2014\u2014#\u6A19\u7C64\u3001\u65E5\u671F\uFF082027/1/1\uFF09\u3001[[\u9801\u540D]]\u3001note#N\u3001\u6216\u76F4\u63A5\u5BEB `A >> \u95DC\u4FC2 >> B`\u2014\u2014\u5B58\u6A94\u5F8C\u7CFB\u7D71\u81EA\u5DF1\u628A\u5B83\u5011\u540C\u6B65\u6210\u77E5\u8B58\u5EAB\u65E2\u6709\u7684\u4E09\u5143\u7D44\uFF08\u4F86\u6E90 notelink://<\u7B46\u8A18 id>\uFF0C\u6C92\u6709\u65B0\u8868\uFF09\uFF1B\u53E5\u5B50\u88E1\u7684\u65E5\u671F\uFF0F\u9801\u540D\u8DDF\u8AB0\u3001\u505A\u4EC0\u9EBC\uFF0C\u7531\u96F2\u7AEF AI \u5728\u300C\u56FA\u5B9A\u683C\u5F0F\uFF0B\u539F\u8A71\u5C0D\u5E33\u300D\u4E0B\u6A19\u51FA\uFF08\u5C0D\u8C61\u3001\u76EE\u7684\u2026\uFF09\uFF0C\u6A19\u4E0D\u51FA\u5C31\u8A18\u6210\u300C\u63D0\u5230\u300D\u3002\u9023\u5230\u4ECA\u5929\u6216\u672A\u4F86\u7684\u65E5\u671F\uFF0C\u6703\u5148\u66FF\u90A3\u4E00\u5929\u5EFA\u4E00\u5247\u65E5\u8A8C\u7B46\u8A18\u3002\u532F\u5165 Logseq\uFF0FObsidian \u7684 md\uFF08\u542B YAML tags\u3001tags::\uFF09\u8D70\u540C\u4E00\u689D\u8DEF\uFF0C\u532F\u51FA\u4ECD\u662F\u7D14 md\u3001\u4E0D\u7D81\u6B7B\u3002\u522A\u9664\u7B46\u8A18\u6642\u4E00\u4F75\u6E05\u6389\u5B83\u7684\u9023\u7D50\u4E09\u5143\u7D44\u3002\n1.9.1\uFF08inkstone/Arcrun#610 \u8907\u9A57\uFF09\uFF1A\u2460\u8D85\u904E 100,000 \u5B57\u662F\u9810\u671F\u7684\u62D2\u7D55\u2014\u2014\u756B\u9762\u53EA\u770B\u5230\u90A3\u4E00\u53E5\u4EBA\u8A71\uFF08\u4E0D\u518D\u524D\u9762\u5E36\u300C\u5DE5\u4F5C\u6D41\u57F7\u884C\u5931\u6557\uFF1A\u300D\uFF0C\u4E5F\u4E0D\u56DE 5xx\uFF09\u3002\u2461\u300C\u6211\u7684\u7B46\u8A18\u300D\u4E0D\u518D\u975C\u9ED8\u5C11\u7B46\u8A18\uFF1A\u522A\u6389\u7684\u7B46\u8A18\u4EE5\u524D\u5167\u6587\u9084\u8EBA\u5728\u8A18\u9304\u88E1\u3001\u7167\u6A23\u4F54\u5217\u8868\u90A3\u4E00\u6B21\u8B80\u53D6\u7684 1 MB\uFF0C\u8CBC\u5E7E\u7BC7\u9577\u7A3F\u518D\u522A\uFF0C\u820A\u7B46\u8A18\u5C31\u88AB\u64E0\u51FA\u5217\u8868\uFF1B\u73FE\u5728\u522A\u9664\u6642\u5167\u6587\u6E05\u7A7A\uFF08\u6700\u5F8C\u4E00\u7248\u5148\u5B58\u9032\u7248\u672C\u6B77\u53F2\uFF0C\u6C92\u6709\u6771\u897F\u771F\u7684\u6D88\u5931\uFF09\uFF0C\u5217\u8868\u4E00\u6B21\u88DD\u4E0D\u4E0B\u6642\u591A\u4E00\u5C64\u300C\u6700\u65B0 100 \u5247\u300D\uFF0C\u9000\u5230\u8F03\u5C11\u5247\u6642\u756B\u9762\u660E\u8AAA\u300C\u53EA\u5217\u51FA\u6700\u65B0 N \u5247\u3001\u8F03\u820A\u7684\u6C92\u6709\u88AB\u522A\u300D\u3002\n1.9.0\uFF08inkstone/Arcrun#610\uFF0Cleo \u8CBC 4,542 \u5B57\u9010\u5B57\u7A3F\u5B58\u4E0D\u9032\u53BB\uFF1Aoutput exceeds max_output_bytes (8192)\uFF09\uFF1A\u4E00\u5247\u7B46\u8A18\uFF08\u6216\u56DE\u8986\uFF09\u7684\u5927\u5C0F\u6709\u4E86\u4E00\u500B\u660E\u8A02\u7684\u627F\u8AFE\u2014\u2014100,000 \u5B57\uFF08\u9010\u5B57\u7A3F\u7B49\u7D1A\uFF09\u3002\u65B0\u589E\u3001\u4FEE\u6539\u3001\u522A\u9664\u3001\u642C\u79FB\u3001\u5217\u51FA\u3001\u7248\u672C\u3001\u6574\u7406\u6210\u5361\u6BCF\u4E00\u95DC\u90FD\u5B88\u4F4F\u5B83\uFF1A\u5E36\u5167\u6587\u7684 code \u7BC0\u9EDE\u8F38\u51FA\u4E0A\u9650 8 KB\uFF0F64 KB \u4E00\u5F8B\u6539\u6210 2 MB\uFF0C\u8B80\u5BEB\u7B46\u8A18\u7684 http_request \u63A5\u6536\u4E0A\u9650\u5F9E\u9810\u8A2D 64 KB \u6539\u6210 1 MB\u3002\u8D85\u904E 100,000 \u5B57\u5728\u5BEB\u5165\u4E4B\u524D\u5C31\u56DE\u4E00\u53E5\u4EBA\u8A71\uFF08\u300C\u9019\u5247\u7B46\u8A18\u6709 N \u5B57\uFF0C\u8D85\u904E\u4E00\u5247 100,000 \u5B57\u7684\u4E0A\u9650\uFF0C\u8ACB\u62C6\u6210\u5169\u5247\u518D\u5B58\u300D\uFF09\u3002\u5BEB\u5165\u6210\u529F\u5F8C\u7684\u6B65\u9A5F\uFF08\u56DE\u50B3\u6574\u7406\uFF09\u51FA\u72C0\u6CC1\u4E0D\u518D\u8B93\u7528\u6236\u770B\u5230\u300C\u6C92\u8A18\u4E0B\u4F86\u300D\uFF08\u6539\u7528\u525B\u5BEB\u7684\u90A3\u4EFD\u56DE\u5831\uFF09\u3002\u5217\u8868\u7B46\u8A18\u592A\u9577\u3001\u52A0\u8D77\u4F86\u88DD\u4E0D\u4E0B\u4E00\u6B21\u56DE\u61C9\u6642\u9000\u5230\u6700\u65B0 30\uFF0F3 \u5247\u4E26\u6A19 truncated\uFF1B\u7248\u672C\u6B77\u53F2\u540C\u7406\u9000\u5230\u6700\u8FD1 3 \u7248\u3002\u6574\u7406\u6210\u5361\u5C0D\u9577\u7A3F\u9001\u982D\u3001\u4E2D\u3001\u5C3E\u5404 2000 \u5B57\uFF08\u4E0D\u518D\u53EA\u6709\u958B\u982D 6000 \u5B57\uFF09\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\u3002\n1.8.1\uFF08inkstone/Arcrun#594\uFF0Cstage \u5BE6\u9EDE\u6293\u5230\uFF09\uFF1Alist_notes \u8B80\u7559\u8A00\u4E00\u6B21\u8981 1000 \u7B46\uFF0C\u4F46\u8CC7\u6599\u5C64\u55AE\u6B21\u4E0A\u9650 500\uFF0C\u56DE 422 \u4F7F\u6574\u500B\u7B46\u8A18\u756B\u9762\u8B80\u4E0D\u51FA\u4F86\uFF1B\u6539\u6210\u6BCF\u9801 500\u3001\u518D\u8B80\u4E00\u9801\u63A5\u7E8C\uFF08\u8D85\u904E 1000 \u7B46\u4E5F\u4E0D\u622A\u65B7\uFF09\u3002\n1.8.0\uFF08inkstone/Arcrun#594 \u7B2C 7 \u5247\uFF09\uFF1A\u56DE\u8986\u6539\u5B58\u5E73\u53F0\u5171\u7528\u7684 comment\uFF08#558\uFF09\uFF1A\u7B46\u8A18\u7684\u56DE\u8986\u3001\u898F\u7AE0\u8207\u77E5\u8B58\u5361\u7684\u7559\u8A00\u90FD\u662F comment \u8A18\u9304\uFF0C\u639B\u5728\u88AB\u7559\u8A00\u7684\u90A3\u5247\u5E95\u4E0B\uFF1B\u5167\u6587\u6E32\u67D3\u8207\u7968\u7559\u8A00\u540C\u4E00\u500B\u3002\u56DE\u8986\u4E0D\u518D\u8017\u6389\u7B46\u8A18\u7DE8\u865F\uFF08\u53EA\u6709\u7368\u7ACB\u7B46\u8A18\u624D\u9818\u865F\uFF09\u3002\u820A\u7B46\u8A18\u7B2C\u4E00\u6B21\u88AB\u6253\u958B\u6642\u88DC\u7DE8\u865F\uFF08assign_no\uFF09\u3002\u820A\u56DE\u8986\uFF08note \u8A18\u9304\uFF09\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u642C\u9032 comment \u5F8C\u81EA\u52D5\u4E0D\u91CD\u8907\u3002\u6C92\u6709\u65B0\u589E code \u7BC0\u9EDE\uFF08\u62FF\u6389 new_id\u3001\u63DB\u6210 assign_no \u7684 pick\uFF0C\u7E3D\u6578\u4E0D\u8B8A\uFF09\u3002\n1.7.0\uFF08inkstone/Arcrun#594\uFF09\uFF1A\u7B46\u8A18\u6CBF\u7528\u7968\u7684\u90A3\u4E00\u5957\uFF0C\u4E0D\u53E6\u505A\u7B2C\u4E8C\u5957\u3002\u2460 \u6BCF\u7BC7\u7368\u7ACB\u7B46\u8A18\u6709\u7DE8\u865F\uFF08KBDB \u6D41\u6C34\u865F\u9818\u7684\u6574\u6578\uFF0C\u8207\u7968\u540C\u4E00\u7A2E\uFF1B\u5F15\u7528\u5BEB note#N\uFF0Cfind_note \u7528\u7DE8\u865F\u627E\u56DE\u90A3\u4E00\u5247\uFF09\uFF1B\u2461 \u7B46\u8A18\u53EF\u4EE5\u300C\u653E\u9032\u610F\u5716\u6A39\u300D\uFF08adopt_note\uFF1A\u5728 KBDB \u540C\u4E00\u68F5\u6A39\u4E0A\u639B\u7BC0\u9EDE\uFF0C\u7238\u7238\u662F AHub \u7684\u610F\u5716\uFF09\u3002\u820A\u7B46\u8A18\u6C92\u6709\u7DE8\u865F\uFF0C\u4E4B\u5F8C\u88DC\u3002\u9700\u8981\u5E73\u53F0 1.4.351 \u4EE5\u4E0A\uFF08\u6D41\u6C34\u865F\u3001\u7BC0\u9EDE\u5BEB\u5165\uFF09\u3002",
       content_limit: {
         chars: 1e5,
         code_output_bytes: 2097152,
@@ -31069,7 +33020,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
         tools: [
           {
             name: "list_notes",
-            description: "\u5217\u7B46\u8A18\uFF08\u6CB3\u9053\uFF0C\u65B0\u5230\u820A\uFF0C\u6BCF\u5247\u9644\u56DE\u8986\uFF09\u3002\u5E36 date\uFF08YYYY-MM-DD\uFF09\u53EA\u56DE\u90A3\u4E00\u5929\u3002\u6BCF\u5247\u6709 record_id\u3001no\uFF08note#N \u7684 N\uFF09\u3001date\u3001folder\uFF08\u8CC7\u6599\u593E\uFF0C\u7A7A\uFF1D\u6211\u7684\u7B46\u8A18\u6839\uFF09\u3001content\u3001created_at\u3001edited_at\u3001author\u3002\u8981\u627E\u300C\u67D0\u8CC7\u6599\u593E\u4ECA\u5929\u90A3\u7BC7\u300D\u5C31\u5217\u7576\u5929\u518D\u770B folder\u3002",
+            description: "\u5217\u7B46\u8A18\uFF08\u6CB3\u9053\uFF0C\u65B0\u5230\u820A\uFF0C\u6BCF\u5247\u9644\u56DE\u8986\uFF09\u3002\u5E36 date\uFF08YYYY-MM-DD\uFF09\u53EA\u56DE\u90A3\u4E00\u5929\u3002\u6BCF\u5247\u6709 record_id\u3001no\uFF08note#N \u7684 N\uFF09\u3001date\u3001folder\uFF08\u8CC7\u6599\u593E\uFF0C\u7A7A\uFF1D\u6211\u7684\u7B46\u8A18\u6839\uFF09\u3001content\u3001created_at\u3001edited_at\u3001author\uFF08\u6388\u6B0A\u4EBA\uFF09\u3001ai\uFF08\u5BEB\u7684\u662F\u54EA\u500B AI\uFF1B\u4EBA\u89AA\u624B\u5BEB\u7684\u70BA\u7A7A\uFF09\u3002\u8981\u627E\u300C\u67D0\u8CC7\u6599\u593E\u4ECA\u5929\u90A3\u7BC7\u300D\u5C31\u5217\u7576\u5929\u518D\u770B folder\u3002",
             input_schema: {
               type: "object",
               properties: {
@@ -31163,7 +33114,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
           },
           {
             name: "update_note",
-            description: "\u6539\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u7684\u5167\u6587\uFF08\u6574\u7BC7\u8986\u5BEB\u6210 content\uFF09\u3002\u5B58\u6A94\u524D\u6703\u628A\u88AB\u63DB\u6389\u7684\u90A3\u4E00\u7248\u8A18\u9032\u7248\u672C\u6B77\u53F2\uFF08list_note_versions \u770B\u5F97\u5230\uFF0C\u7248\u672C +1\uFF09\u3002\u4F5C\u8005\u9650\u5236\u7167 App\uFF1A\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\uFF08\u4F8B\u5982 AI \u5BEB\u7684\uFF09\u6216\u4F5C\u8005\u672C\u4EBA\u624D\u80FD\u6539\u3002",
+            description: "\u6539\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u7684\u5167\u6587\uFF08\u6574\u7BC7\u8986\u5BEB\u6210 content\uFF09\u3002\u5B58\u6A94\u524D\u6703\u628A\u88AB\u63DB\u6389\u7684\u90A3\u4E00\u7248\u8A18\u9032\u7248\u672C\u6B77\u53F2\uFF08list_note_versions \u770B\u5F97\u5230\uFF0C\u7248\u672C +1\uFF09\u3002\u4F5C\u8005\u9650\u5236\uFF1A\u7B46\u8A18\u5C6C\u65BC\u6388\u6B0A\u4EBA\u2014\u2014\u5916\u90E8 AI \u5BEB\u7684\u7B46\u8A18\u7B97\u6388\u6B0A\u5B83\u7684\u90A3\u500B\u4EBA\u7684\uFF08list_notes \u7684 author\uFF1D\u6388\u6B0A\u4EBA\uFF0Cai\uFF1D\u5BEB\u7684\u662F\u54EA\u500B AI\uFF0C\u4F8B leo-ab12.muse\uFF09\uFF0C\u6388\u6B0A\u4EBA\u8207\u4ED6\u6388\u6B0A\u7684 AI \u90FD\u80FD\u6539\u3001\u522A\u3001\u642C\uFF1B\u5225\u4EBA\u7684\u7B46\u8A18\u52D5\u4E0D\u4E86\uFF0C\u932F\u8AA4\u6703\u8B1B\u9019\u5247\u5C6C\u65BC\u8AB0\u3001\u4F60\u4EE3\u8868\u8AB0\u7684\u54EA\u500B AI\u3002\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\u820A\u8CC7\u6599\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u52D5\u3002",
             input_schema: {
               type: "object",
               properties: {
@@ -31185,7 +33136,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
           },
           {
             name: "delete_note",
-            description: "\u628A\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u6A19\u6210\u5DF2\u522A\u9664\uFF08\u4E0D\u7269\u7406\u522A\u9664\uFF0C\u77E5\u8B58\u5361\u4E00\u8D77\u4E0B\u67B6\uFF09\u3002\u4F5C\u8005\u9650\u5236\u540C update_note\u3002\u522A\u524D\u53EF\u5148\u7528 note_cards \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u5361\u3002",
+            description: "\u628A\u4E00\u5247\u7B46\u8A18\u6216\u56DE\u8986\u6A19\u6210\u5DF2\u522A\u9664\uFF08\u4E0D\u7269\u7406\u522A\u9664\uFF0C\u77E5\u8B58\u5361\u4E00\u8D77\u4E0B\u67B6\uFF09\u3002\u4F5C\u8005\u9650\u5236\u540C update_note\uFF08\u6388\u6B0A\u4EBA\u8207\u4ED6\u6388\u6B0A\u7684 AI \u80FD\u522A\uFF09\u3002\u522A\u524D\u53EF\u5148\u7528 note_cards \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u5361\u3002",
             input_schema: {
               type: "object",
               properties: {
@@ -31243,7 +33194,7 @@ return { success: true, is_reply: false, record_id: rid, template: 'note',
           {
             name: "daily_overwrite",
             description: "\u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\uFF08\u4F8B\uFF1A\u6668\u5831\uFF09\u3001\u6539\u932F\u3001\u522A\u6389\u81EA\u5DF1\u5BEB\u7684\u7B46\u8A18\u2014\u2014\u5916\u90E8 AI \u7684\u6B65\u9A5F",
-            text: '# \u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u7B46\u8A18\uFF08\u4EE5\u300C\u6668\u5831\u300D\u70BA\u4F8B\uFF09\n\u540C\u4E00\u5929\u540C\u4E00\u8CC7\u6599\u593E\u53EA\u7559\u4E00\u7BC7\uFF1A\u5DF2\u7D93\u6709\u5C31\u8986\u5BEB\uFF0C\u6C92\u6709\u624D\u65B0\u5EFA\u3002**\u4E0D\u8981\u6BCF\u6B21\u90FD create\uFF0C\u6703\u9577\u51FA\u91CD\u8907\u7684\u6668\u5831\u3002**\n1. list_notes(date=\u4ECA\u5929 YYYY-MM-DD)\uFF0C\u5728\u56DE\u61C9\u7684 notes[] \u627E folder=="\u6668\u5831" \u7684\u90A3\u4E00\u5247\uFF08\u4E0D\u7B97\u5DF2\u522A\u9664\u7684\uFF09\u3002\n2. \u627E\u5230\u4E86 \u2192 update_note(record_id=\u90A3\u4E00\u5247\u7684 record_id, content=\u65B0\u7684\u6574\u7BC7\u5167\u6587)\u3002\u540C\u4E00\u7B46\u88AB\u6539\uFF08\u7B46\u6578\u4E0D\u8B8A\uFF09\uFF0C\u820A\u7684\u90A3\u4E00\u7248\u9032\u7248\u672C\u6B77\u53F2\u3002\n3. \u6C92\u627E\u5230 \u2192 create_note(content, date=\u4ECA\u5929) \u53D6\u56DE record_id\uFF0C\u518D move_note(record_id, folder="\u6668\u5831")\u3002\n4. \u8B80\u56DE\u6838\u5C0D\uFF1A\u518D list_notes(date=\u4ECA\u5929)\uFF0C\u78BA\u8A8D\u6668\u5831\u90A3\u4E00\u5247\u53EA\u6709\u4E00\u5247\u3001content \u662F\u65B0\u7684\uFF1Blist_note_versions(record_id) \u770B\u7248\u672C\u6B77\u53F2\u591A\u4E86\u4E00\u7B46\u3002\n\u6539\u932F\uFF1A\u540C\u6A23 update_note \u628A\u5167\u6587\u6539\u5C0D\uFF08\u820A\u7248\u7559\u5728\u7248\u672C\u6B77\u53F2\uFF0C\u53EF\u9084\u539F\uFF09\u3002\n\u522A\u6389\uFF1A\u5148 note_cards(record_id) \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u77E5\u8B58\u5361\uFF0C\u518D delete_note(record_id)\uFF1B\u4E4B\u5F8C list_notes \u8B80\u56DE\u61C9\u8A72\u4E0D\u518D\u51FA\u73FE\u3002\n\u4F5C\u8005\u9650\u5236\uFF1A\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\u7B46\u8A18\uFF08AI \u7D93 MCP \u5BEB\u7684\uFF09\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u6539\uFF1BPortal \u4E0A\u67D0\u4EBA\u89AA\u624B\u5BEB\u7684\uFF0C\u53EA\u6709\u90A3\u500B\u4EBA\u80FD\u6539\u3001\u522A\uFF08\u56DE\u300C\u53EA\u6709\u4F5C\u8005\u672C\u4EBA\u80FD\u6539\u9019\u5247\u300D\u5C31\u662F\u9019\u689D\uFF09\u3002\n\u53E6\u4E00\u689D\u8DEF\uFF1Akbdb_create_record(template="note", values={date, content, folder, created_at}) \u4E5F\u80FD\u4E00\u6B21\u5BEB\u9032\u8CC7\u6599\u593E\uFF0C\u4F46**\u4E0D\u7DE8\u865F\u3001\u4E0D\u6574\u7406\u6210\u77E5\u8B58\u5361**\uFF1B\u8981\u7DE8\u865F\u8207\u5361\u5C31\u8D70\u4E0A\u9762\u7684 create_note\u3002'
+            text: '# \u6BCF\u5929\u8986\u5BEB\u540C\u4E00\u7BC7\u7B46\u8A18\uFF08\u4EE5\u300C\u6668\u5831\u300D\u70BA\u4F8B\uFF09\n\u540C\u4E00\u5929\u540C\u4E00\u8CC7\u6599\u593E\u53EA\u7559\u4E00\u7BC7\uFF1A\u5DF2\u7D93\u6709\u5C31\u8986\u5BEB\uFF0C\u6C92\u6709\u624D\u65B0\u5EFA\u3002**\u4E0D\u8981\u6BCF\u6B21\u90FD create\uFF0C\u6703\u9577\u51FA\u91CD\u8907\u7684\u6668\u5831\u3002**\n1. list_notes(date=\u4ECA\u5929 YYYY-MM-DD)\uFF0C\u5728\u56DE\u61C9\u7684 notes[] \u627E folder=="\u6668\u5831" \u7684\u90A3\u4E00\u5247\uFF08\u4E0D\u7B97\u5DF2\u522A\u9664\u7684\uFF09\u3002\n2. \u627E\u5230\u4E86 \u2192 update_note(record_id=\u90A3\u4E00\u5247\u7684 record_id, content=\u65B0\u7684\u6574\u7BC7\u5167\u6587)\u3002\u540C\u4E00\u7B46\u88AB\u6539\uFF08\u7B46\u6578\u4E0D\u8B8A\uFF09\uFF0C\u820A\u7684\u90A3\u4E00\u7248\u9032\u7248\u672C\u6B77\u53F2\u3002\n3. \u6C92\u627E\u5230 \u2192 create_note(content, date=\u4ECA\u5929) \u53D6\u56DE record_id\uFF0C\u518D move_note(record_id, folder="\u6668\u5831")\u3002\n4. \u8B80\u56DE\u6838\u5C0D\uFF1A\u518D list_notes(date=\u4ECA\u5929)\uFF0C\u78BA\u8A8D\u6668\u5831\u90A3\u4E00\u5247\u53EA\u6709\u4E00\u5247\u3001content \u662F\u65B0\u7684\uFF1Blist_note_versions(record_id) \u770B\u7248\u672C\u6B77\u53F2\u591A\u4E86\u4E00\u7B46\u3002\n\u6539\u932F\uFF1A\u540C\u6A23 update_note \u628A\u5167\u6587\u6539\u5C0D\uFF08\u820A\u7248\u7559\u5728\u7248\u672C\u6B77\u53F2\uFF0C\u53EF\u9084\u539F\uFF09\u3002\n\u522A\u6389\uFF1A\u5148 note_cards(record_id) \u770B\u6703\u9023\u5E36\u4E0B\u67B6\u5E7E\u5F35\u77E5\u8B58\u5361\uFF0C\u518D delete_note(record_id)\uFF1B\u4E4B\u5F8C list_notes \u8B80\u56DE\u61C9\u8A72\u4E0D\u518D\u51FA\u73FE\u3002\n\u4F5C\u8005\u9650\u5236\uFF08inkstone/Arcrun#716\uFF09\uFF1A\u7B46\u8A18\u5C6C\u65BC\u6388\u6B0A\u4EBA\u3002\u7528 Portal \u5E33\u5BC6 OAuth \u9023\u7DDA\u4E26\u5728\u6388\u6B0A\u9801\u53D6\u4E86 AI \u540D\u5B57\u7684 AI\uFF08Muse\u3001ChatGPT\u3001Gemini\u2026\uFF09\uFF0C\u5BEB\u7684\u7B46\u8A18 author\uFF1D\u6388\u6B0A\u4EBA\u3001ai\uFF1D\u5B83\u81EA\u5DF1\uFF08\u4F8B leo-ab12.muse\uFF09\uFF1B\u6388\u6B0A\u4EBA\u89AA\u624B\u5728 Portal \u5BEB\u7684\u7B46\u8A18\uFF0C\u4ED6\u6388\u6B0A\u7684 AI \u4E5F\u80FD\u6539\u3001\u522A\u3001\u642C\uFF1B\u5225\u4EBA\u7684\u7B46\u8A18\u52D5\u4E0D\u4E86\uFF08\u932F\u8AA4\u6703\u8B1B\u9019\u5247\u5C6C\u65BC\u8AB0\u3001\u4F60\u4EE3\u8868\u8AB0\u7684\u54EA\u500B AI\uFF09\u3002\u4F5C\u8005\u6B04\u70BA\u7A7A\u7684\u820A\u8CC7\u6599\u4EFB\u4F55\u767B\u5165\u8005\u90FD\u80FD\u52D5\u3002\u6CE8\u610F\uFF1A\u8981\u7528\u9019\u500B\u8EAB\u5206\uFF0C\u9023\u7DDA\u5F97\u662F\u6388\u6B0A\u9801\u53D6\u904E AI \u540D\u5B57\u7684\u65B0\u9023\u7DDA\uFF1BClaude \u81EA\u5DF1\u7684\u5171\u7528\u9023\u7DDA\u6C92\u6709 AI \u8EAB\u5206\uFF0C\u5BEB\u7684\u7B46\u8A18\u4F5C\u8005\u7559\u7A7A\u3002\n\u53E6\u4E00\u689D\u8DEF\uFF1Akbdb_create_record(template="note", values={date, content, folder, created_at}) \u4E5F\u80FD\u4E00\u6B21\u5BEB\u9032\u8CC7\u6599\u593E\uFF0C\u4F46**\u4E0D\u7DE8\u865F\u3001\u4E0D\u6574\u7406\u6210\u77E5\u8B58\u5361**\uFF1B\u8981\u7DE8\u865F\u8207\u5361\u5C31\u8D70\u4E0A\u9762\u7684 create_note\u3002'
           }
         ]
       }
@@ -31844,7 +33795,6 @@ var init_kb = __esm({
   /* inkstone/Arcrun#654 \u7B2C\u516D\u8F2A\uFF1A\u4E00\u500B\u87A2\u5E55\u5169\u6B04\u2014\u2014\u5DE6\u908A\u662F\u6A39\u3001\u6700\u53F3\u6B04\u662F\u8CC7\u6599\u593E\u5217\u8868\uFF0Fmeta\uFF0F\u7DE8\u8F2F\u5668\uFF1B\u5BEC\u7A84\u7531\u7CFB\u7D71\u81EA\u52D5\u5206\u914D\uFF08\u6C92\u6709\u300C\u5DE6\u6B04\uFF0F\u5168\u5E45\u300D\u53EF\u9078\uFF09\u3002
      data-width\uFF1Afull\uFF1D\u6A39\u4F54\u6EFF\uFF08\u9084\u6C92\u958B\u6587\u4EF6\uFF0C\u6216\u7DE8\u8F2F\u5668\u9078\u300C\u5F48\u51FA\u300D\uFF09\uFF5Crail\uFF1D\u6A39\u88AB\u64E0\u6210\u5DE6\u6B04\uFF08\u7DE8\u8F2F\u5668\u9078\u300C\u56FA\u5B9A\u300D\u800C\u4E14\u958B\u4E86\u6587\u4EF6\uFF09\uFF0C\u5DE6\u6B04\u5BEC --kb-rail-w\uFF08\u9810\u8A2D 320\uFF0C\u53EF\u62D6\u5206\u9694\u7DDA\uFF0C\u8A18\u4F4F\uFF09\u3002
      \u7DE8\u8F2F\u5668\u300C\u5F48\u51FA\u300D\uFF1D\u5F9E\u53F3\u908A\u5F48\u51FA\u4F86\u84CB\u5728\u6A39\u4E0A\u3001\u6A39\u4E0D\u52D5\uFF1B\u624B\u6A5F\uFF08<640\uFF09\u6C92\u6709\u56FA\u5B9A\uFF0C\u4E00\u5F8B\u5168\u87A2\u5E55\u5F48\u51FA\uFF08\u4E0A\u9762 \u22641099 \u90A3\u6BB5\u4E00\u6B21\u4E00\u5C64\uFF09\u3002 */
-  .kb-rdclose { display: none; }
   .kb-vsw { display: inline-flex; flex: none; margin-left: auto; }
   #kb-note, #kb-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
   #kb-meta { margin-left: 0 !important; }
@@ -31873,12 +33823,8 @@ var init_kb = __esm({
     #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-list, #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-metacol { display: none !important; }
     #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-read { display: block; position: relative; }
     #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-div { display: block; left: var(--kb-rail-w,320px); }
-    #kb.kb[data-width="rail"]:not([data-mode="river"]) > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; z-index: 2; }
-    /* \u5F48\u51FA\uFF1A\u6700\u53F3\u6B04\uFF08\u5217\u8868\uFF09\u4E0D\u52D5\uFF0C\u7DE8\u8F2F\u5668\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u4E0A\u53BB */
-    #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read { display: block; position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 30; overflow-y: auto; background: var(--bar-bg, var(--paper-a)); box-shadow: -8px 0 24px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .18s ease-out; padding-top: 52px; }
-    #kb.kb[data-reader="drawer"][data-level="read"]:not([data-mode="river"]) > .kb-read { transform: none; }
-    #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read .kb-rdclose { display: inline-flex; position: absolute; top: 10px; right: 12px; min-height: 36px; align-items: center; }
-    @media (prefers-reduced-motion: reduce) { #kb.kb[data-reader="drawer"]:not([data-mode="river"]) > .kb-read { transition: none; } }
+    /* \u5F48\u51FA\uFF1A\u6700\u53F3\u6B04\uFF08\u5217\u8868\uFF09\u4E0D\u52D5\uFF0C\u7DE8\u8F2F\u5668\u5F9E\u53F3\u908A\u6ED1\u51FA\u4F86\u84CB\u4E0A\u53BB\u3002\u6846\uFF08\u56FA\u5B9A\u4F4D\u7F6E\u3001\u9670\u5F71\u3001\u6ED1\u52D5\uFF09\u8207\u95DC\u9589\u9215\u662F\u5E73\u53F0\u5171\u7528\u7684\u4E00\u4EFD\uFF1AArcrunTree.frameCss()\uFF08#720\uFF09\uFF0C\u9019\u88E1\u53EA\u7559\u300C\u7248\u9762\u54EA\u4E00\u683C\u8981\u986F\u793A\u300D */
+    #kb.kb:not([data-mode="river"]) > .kb-read[data-rf="drawer"] { display: block; }
   }
   .kb-div { position: absolute; top: 0; bottom: 0; }
   .hide { display: none !important; }
@@ -33683,10 +35629,14 @@ var init_kb = __esm({
     var kb = $('kb'), rd = $('kb-read'); if (!kb || !rd) return;
     kb.setAttribute('data-reader', kbReaderMode);
     kb.setAttribute('data-width', kbWidthMode);
-    if (!rd.querySelector('.kb-rdclose') && K.mode !== 'river') {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn3 kb-rdclose'; b.setAttribute('data-kb-rdclose', '1'); b.setAttribute('aria-label', '\u95DC\u9589\u95B1\u8B80\u5668'); b.setAttribute('title', '\u95DC\u9589\u95B1\u8B80\u5668'); b.innerHTML = '<span class="ds-i ds-i-x" aria-hidden="true"></span>';
-      rd.insertBefore(b, rd.firstChild);
-    }
+    // \u5916\u6846\uFF08\u56FA\u5B9A\u6B04\u7684\u95DC\u9589\u9215\u3001\u6ED1\u51FA\u62BD\u5C5C\u7684\u6846\uFF09\uFF1D\u5E73\u53F0\u5171\u7528\u7684\u4E00\u4EFD\uFF08ArcrunTree.frameCss\uFF0FcloseButton\uFF0Cinkstone/Arcrun#720\uFF09\uFF1B\u9019\u88E1\u53EA\u6C7A\u5B9A\u300C\u73FE\u5728\u662F\u54EA\u4E00\u7A2E\u300D
+    if (window.ArcrunTree && window.ArcrunTree.ensureFrameCss) window.ArcrunTree.ensureFrameCss();
+    var wide = (window.innerWidth || 0) >= 640, rf = (K.mode === 'river' || !wide) ? '' : (kbWidthMode === 'rail' ? 'pane' : (kbReaderMode === 'drawer' ? 'drawer' : ''));
+    rd.classList.add('rf');
+    if (rf) rd.setAttribute('data-rf', rf); else rd.removeAttribute('data-rf');
+    rd.setAttribute('data-open', kb.getAttribute('data-level') === 'read' ? '1' : '0');
+    if (!rd.querySelector('.rf-close') && K.mode !== 'river' && window.ArcrunTree && window.ArcrunTree.closeButton) rd.insertBefore(window.ArcrunTree.closeButton('data-kb-rdclose'), rd.firstChild);
+    if (!rd._rfBackdrop && window.ArcrunTree && window.ArcrunTree.drawerBackdrop && rd.parentNode) rd._rfBackdrop = window.ArcrunTree.drawerBackdrop(rd, function () { var c = document.querySelector('[data-kb-rdclose]'); if (c) c.click(); });   // \u6ED1\u51FA\u6642\u80CC\u5F8C\u7684\u906E\u7F69\u3001\u9EDE\u5916\u9762\u95DC\uFF1D\u5E73\u53F0\u5171\u7528\u7684\u4E00\u4EFD\uFF08\u8207 AHub \u540C\u4E00\u500B\uFF09
     kbDividerInit();
   }
   // inkstone/Arcrun#654 \u7B2C\u516D\u8F2A\uFF1A\u5DE6\u6B04\u5BEC\u5EA6\u2014\u2014\u9810\u8A2D 320\uFF0C\u7528\u6236\u62D6\u5206\u9694\u7DDA\u6539\uFF0C\u8A18\u5728\u5E73\u53F0\u5171\u7528\u7684\u4E00\u683C\uFF08\u77E5\u8B58\u5EAB\u8207 AHub \u540C\u4E00\u4EFD\uFF09
@@ -33807,8 +35757,7 @@ var init_kb = __esm({
       if (window.confirm('\u79FB\u9664\u300C' + nm + '\u300D' + ' \u689D\u6587\u6703\u5F9E\u58D3\u5E73\u7684\u90A3\u4E00\u672C\u62FF\u6389' + '\uFF08repo \u4E0D\u53D7\u5F71\u97FF \u53EF\u518D\u639B\u56DE\uFF09')) kbSrcAct('del', sid);
       return;
     }
-    // \u5F48\u51FA\u7DE8\u8F2F\u5668\uFF1A\u9EDE\u5916\u9762\uFF08\u6A39\u6216\u6E05\u55AE\u7684\u7A7A\u767D\u8655\uFF09\u6536\u56DE\uFF1B\u9EDE\u6A39\u4E0A\u7684\u5217\u662F\u63DB\u6587\u4EF6\uFF0F\u63DB\u8CC7\u6599\u593E\uFF0C\u7167\u539F\u672C\u5C0E\u822A
-    if (kbReaderMode === 'drawer' && $('kb') && $('kb').getAttribute('data-level') === 'read' && (window.innerWidth || 0) >= 640 && ev.target.closest && ev.target.closest('#kb-rail, #kb-list') && !ev.target.closest('a,button,input,select,textarea,[role=button],.tv-item,.tv-row,.tv-item-row,.kb-li,.tv-colitem') && !ev.target.closest('#kb-read')) { document.querySelector('[data-kb-rdclose]') && document.querySelector('[data-kb-rdclose]').click(); return; }
+    // \u5F48\u51FA\u7DE8\u8F2F\u5668\uFF1A\u9EDE\u5916\u9762\u6536\u56DE\uFF1D\u5171\u7528\u5916\u6846\u7684\u906E\u7F69\uFF08ArcrunTree.drawerBackdrop\uFF0C\u8207 AHub \u540C\u4E00\u500B\uFF09\uFF0C\u4E0D\u5728\u9019\u88E1\u53E6\u5BEB\u4E00\u4EFD
     if (ev.target.closest('[data-kb-rdclose]')) { location.hash = K.sel.note ? kbHref(['nf'].concat(kbNfolder())) : (K.sel.card ? kbHref(['d', K.sel.lib].concat(kbSelFolder())) : kbHref(K.sel.notes ? ['n'] : [])); return; }
     var up = ev.target.closest('#kb-up');
     if (up) {
@@ -40725,7 +42674,15 @@ function sealScope(scope) {
 async function coalesce(scope, key, run2, now2 = Date.now()) {
   const fullKey = scope + "\0" + key;
   const hit = inflight.get(fullKey);
-  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) return { shared: await hit.promise, joined: true };
+  if (hit && now2 - hit.startedAt <= JOIN_WINDOW_MS) {
+    try {
+      return { shared: await hit.promise, joined: true };
+    } catch (e) {
+      if (!/request that has since ended|can never settle|cross.?request/i.test(e instanceof Error ? e.message : String(e))) throw e;
+      if (inflight.get(fullKey) === hit) inflight.delete(fullKey);
+      return { shared: await run2(), joined: false };
+    }
+  }
   if (inflight.size >= MAX_ENTRIES) return { shared: await run2(), joined: false };
   const entry = { startedAt: now2, scope, promise: void 0 };
   entry.promise = run2();
@@ -40743,6 +42700,345 @@ var init_inflight_coalesce = __esm({
     inflight = /* @__PURE__ */ new Map();
     JOIN_WINDOW_MS = 3e3;
     MAX_ENTRIES = 256;
+  }
+});
+
+// cypher-executor/src/lib/ahub-write-intake.ts
+async function sha256Hex8(s) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return [...h].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+function intakeEligible(name, ctx) {
+  if (!name.startsWith("ahub__")) return false;
+  const m = String(ctx.method ?? "").toUpperCase();
+  if (!m || m === "GET" || m === "HEAD") return false;
+  const tok = typeof ctx.token === "string" ? ctx.token.trim() : "";
+  if (!tok || tok.startsWith("{")) return false;
+  if (ctx.actor) return false;
+  return true;
+}
+async function intakeKeyOf(name, ctx, explicit, now2 = Date.now(), ns = "") {
+  const cl = ctx[CALLER_KEY];
+  const who = await sha256Hex8(`${ns}
+${String(cl?.login ?? "")}`);
+  const ex = (explicit ?? "").trim().slice(0, 200);
+  if (ex) return { id: "ah_" + (await sha256Hex8(`${who}
+${name}
+${ex}`)).slice(0, 24), explicit: true, ts: now2, uid: 0 };
+  const shape2 = stableStringify({ name, method: ctx.method, path: ctx.path, params: ctx.params, query: ctx.query, body: ctx.body });
+  return { id: "ah_" + (await sha256Hex8(`${who}
+${shape2}`)).slice(0, 24), explicit: false, window_ms: INTAKE_DERIVED_WINDOW_MS, ts: now2, uid: 0 };
+}
+async function hmacHex3(secret, msg2) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg2)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function signReplay(env, ns, name, id, body2, uid = 0) {
+  const secret = (env.KBDB_INTERNAL_TOKEN ?? "").trim();
+  return secret ? hmacHex3(secret, sigMessage(ns, name, id, body2, uid)) : null;
+}
+async function verifyReplay(env, ns, name, id, body2, sig2, uid = 0) {
+  if (!sig2) return null;
+  const want = await signReplay(env, ns, name, id, body2, uid);
+  if (!want || want.length !== sig2.length) return null;
+  let d = 0;
+  for (let i = 0; i < want.length; i++) d |= want.charCodeAt(i) ^ sig2.charCodeAt(i);
+  if (d !== 0) return null;
+  const cl = JSON.parse(body2)[CALLER_KEY];
+  return cl && cl.kind === "token" && cl.verified === true && typeof cl.login === "string" && cl.login ? cl : null;
+}
+async function identityKey(env, ns, token) {
+  const secret = (env.KBDB_INTERNAL_TOKEN ?? "").trim();
+  return secret ? hmacHex3(secret, `arcrun-ahub-identity
+${ns}
+${token}`) : null;
+}
+async function idc(env, path, body2) {
+  return kb(env, path, body2);
+}
+async function purgeIdentityCache(env, ns, login) {
+  memIdentity.clear();
+  const r = await idc(env, "idc-purge", { ns, login });
+  if (!r || r.success === false) console.warn("[ahub-intake] \u8A8D\u4EBA\u5FEB\u53D6\u64A4\u92B7\u5931\u6557\uFF08DO \u4E0D\u53EF\u7528\uFF1B\u8A18\u61B6\u9AD4\u5F8C\u5099\u5DF2\u6E05\uFF0CTTL \u515C\u5E95\uFF09", ns, login);
+}
+async function identifyCaller(env, ns, ctx, resolve = resolveCaller) {
+  const token = typeof ctx.token === "string" ? ctx.token.trim() : "";
+  const key = token ? await identityKey(env, ns, token) : null;
+  let stale = null;
+  if (key) {
+    const hit = await idc(env, "idc-get", { k: key });
+    if (hit && hit.success !== false) {
+      if (hit.hit === true && typeof hit.login === "string" && hit.login) {
+        const c = { kind: "token", verified: true, login: hit.login, role: String(hit.role ?? "agent"), admin: hit.admin === true, authed: false };
+        if (hit.stale !== true) return c;
+        stale = c;
+      }
+    } else {
+      const m = memIdentity.get(key);
+      if (m && m.exp > Date.now()) return m.c;
+    }
+  }
+  try {
+    const r = await resolve(env, ns, { caller: { token_template: "ahub_token", required: true } }, ctx);
+    if (!r.ok) {
+      if (key && r.reason === "unknown_token") {
+        memIdentity.delete(key);
+        await idc(env, "idc-del", { k: key });
+      }
+      return null;
+    }
+    const cl = r.context[CALLER_KEY];
+    if (!(cl && cl.kind === "token" && cl.login)) return null;
+    if (key) {
+      memIdentity.set(key, { c: cl, exp: Date.now() + IDENTITY_MEM_TTL_MS });
+      await idc(env, "idc-put", { k: key, ns, login: cl.login, role: cl.role, admin: cl.admin === true, ttl_ms: IDENTITY_TTL_MS });
+    }
+    return cl;
+  } catch {
+    return stale;
+  }
+}
+async function isIntakeBusy(res) {
+  if (res.status === 503) return true;
+  if (res.status === 429 || res.status === 504) return true;
+  if (res.status >= 500) return BUSY_TEXT.test((await res.clone().text().catch(() => "")).slice(0, 4e3));
+  if (res.status !== 200) return false;
+  const j = await res.clone().json().catch(() => null);
+  if (!j || typeof j.status !== "number") return false;
+  if (j.status === 502) return /^KBDB read failed \(HTTP (5\d\d|429|\?)\)/.test(String(j.body?.message ?? "")) || BUSY_TEXT.test(String(j.body?.message ?? j.body?.error ?? ""));
+  if (j.status === 429 || j.status === 504) return true;
+  if (j.status >= 500) return BUSY_TEXT.test(String(j.body?.message ?? j.body?.error ?? ""));
+  return false;
+}
+async function routeStatusOf(res) {
+  if (res.status !== 200) return res.status;
+  const j = await res.clone().json().catch(() => null);
+  return j && typeof j.status === "number" ? j.status : 200;
+}
+async function kb(env, path, body2, delays = KB_CALL_RETRY_DELAYS_MS, why) {
+  for (let i = 0; ; i++) {
+    let retryable = true;
+    if (why) why.v = "unreachable";
+    try {
+      const { base, headers } = kbdbBase(env);
+      const res = await kbdbFetchRaw(`${base}/write-buffer/app/${path}`, { method: "POST", headers, body: JSON.stringify(body2), signal: AbortSignal.timeout(KB_CALL_TIMEOUT_MS) });
+      if (res.ok) {
+        const out = await res.json();
+        if (why) why.v = out.success === false ? "rejected" : void 0;
+        return out;
+      }
+      const j = await res.json().catch(() => null);
+      if (res.status === 507 || j && j.enabled === false || res.status >= 400 && res.status < 500) retryable = false;
+      if (why) why.v = j && j.enabled === false ? "no_queue" : res.status === 507 ? "queue_full" : res.status >= 400 && res.status < 500 ? "rejected" : "unreachable";
+    } catch (e) {
+      console.warn("[ahub-intake] kbdb \u547C\u53EB\u5931\u6557", path, e instanceof Error ? e.message : e);
+    }
+    if (!retryable || i >= delays.length) return null;
+    await new Promise((r) => setTimeout(r, delays[i]));
+  }
+}
+function acceptedResponse(id, state2, deduped, result, ahead) {
+  const done = state2 === "done";
+  const message3 = done ? `\u9019\u4EF6\u4E8B\u5148\u524D\u5DF2\u7D93\u5BEB\u5165\uFF08${result ?? "\u5DF2\u5BEB\u5165"}\uFF09\uFF0C\u9019\u6B21\u6C92\u6709\u91CD\u8907\u5BEB\u3002\u4E0D\u8981\u91CD\u9001\u3002` : deduped ? "\u9019\u4EF6\u4E8B\u5DF2\u7D93\u6536\u4E0B\u3001\u6B63\u5728\u8655\u7406\u6216\u6392\u968A\uFF0C\u9019\u6B21\u6C92\u6709\u91CD\u8907\u9001\u51FA\u3002\u4E0D\u8981\u91CD\u9001\uFF0C\u7A0D\u5F8C\u7528\u8B80\u53D6\u5DE5\u5177\u78BA\u8A8D\u7D50\u679C\u3002" : "\u77E5\u8B58\u5EAB\u73FE\u5728\u5FD9\uFF0C\u9019\u4EF6\u4E8B\u5DF2\u7D93\u6536\u4E0B\u4E26\u6392\u968A\uFF0C\u5FD9\u904E\u4E4B\u5F8C\u6703\u4F9D\u5E8F\u5BEB\u5165\uFF0C\u4E0D\u6703\u907A\u5931\u4E5F\u4E0D\u6703\u91CD\u8907\u3002\u4E0D\u8981\u91CD\u9001\uFF1B\u7A0D\u5F8C\u7528\u8B80\u53D6\u5DE5\u5177\u78BA\u8A8D\u7D50\u679C\u3002";
+  return new Response(JSON.stringify({
+    success: true,
+    status: 202,
+    body: { accepted: true, queued: !done, state: state2, deduplicated: deduped, buffer_id: id, ahead, message: message3, do_not_resend: true }
+  }), { status: 200, headers: { "Content-Type": "application/json; charset=UTF-8", "X-Arcrun-Intake": id, "X-Arcrun-Intake-State": state2 } });
+}
+async function allocateUnregisteredUid(env, name, ctx) {
+  if (!name.startsWith("ahub__")) return { uid: 0 };
+  const m = String(ctx.method ?? "").toUpperCase();
+  if (!m || m === "GET" || m === "HEAD") return { uid: 0 };
+  const why = {};
+  const got = await kb(env, "uid", {}, KB_CALL_RETRY_DELAYS_MS, why);
+  const u = Number(got?.uid);
+  if (got && got.success !== false && Number.isFinite(u) && u > 0) return { uid: u };
+  if (why.v === "no_queue") return { uid: 0 };
+  return { busy: kbdbBusyResponse() };
+}
+async function intakeBegin(env, ns, name, ctx, explicit, identify = identifyCaller) {
+  if (!intakeEligible(name, ctx)) return { kind: "none", why: "not_eligible" };
+  if (!(env.KBDB_INTERNAL_TOKEN ?? "").trim()) return { kind: "none", why: "no_signing_key" };
+  const caller = await identify(env, ns, ctx);
+  if (!caller) return { kind: "none", why: "no_identity" };
+  const stored = { ...ctx, [CALLER_KEY]: caller };
+  delete stored.token;
+  delete stored.actor;
+  delete stored._portal_actor;
+  const key = await intakeKeyOf(name, stored, explicit, Date.now(), ns);
+  const reg = { name, payload: JSON.stringify({ ns, ctx: stored }), ...key.window_ms ? { window_ms: key.window_ms } : {} };
+  const why = {};
+  const got = await kb(env, "intake", { id: key.id, ...reg }, KB_CALL_RETRY_DELAYS_MS, why);
+  if (!got || got.success === false) {
+    return { kind: "none", why: why.v === "no_queue" ? "no_queue" : why.v === "queue_full" ? "queue_full" : why.v === "rejected" ? "queue_rejected" : "queue_unreachable" };
+  }
+  key.uid = Number(got.uid) > 0 ? Number(got.uid) : 0;
+  key.reg = reg;
+  if (got.deduplicated === true) return { kind: "short", res: acceptedResponse(key.id, String(got.state), true, got.result ?? null, Number(got.ahead ?? 0)) };
+  return { kind: "run", key };
+}
+async function intakeEnd(env, key, res) {
+  if (await isIntakeBusy(res)) {
+    const why = {};
+    let r = await kb(env, "finish", { id: key.id, kind: "requeue", note: "\u77E5\u8B58\u5EAB\u5FD9\uFF0C\u6392\u968A\u7B49\u91CD\u8DD1" }, KB_CALL_RETRY_DELAYS_MS, why);
+    if ((!r || r.success === false) && key.reg) {
+      const again = await kb(env, "intake", { id: key.id, ...key.reg }, KB_CALL_RETRY_DELAYS_MS, why);
+      if (again && again.success !== false) r = await kb(env, "finish", { id: key.id, kind: "requeue", note: "\u77E5\u8B58\u5EAB\u5FD9\uFF0C\u6392\u968A\u7B49\u91CD\u8DD1" }, KB_CALL_RETRY_DELAYS_MS, why);
+    }
+    if (!r || r.success === false) {
+      try {
+        res.headers.set("X-Arcrun-Intake-Skip", `requeue_failed:${why.v ?? "rejected"}`);
+      } catch {
+      }
+      return null;
+    }
+    return acceptedResponse(key.id, "queued", false, null, 0);
+  }
+  const st = await routeStatusOf(res);
+  await kb(env, "finish", st >= 200 && st < 300 ? { id: key.id, kind: "done", note: `HTTP ${st}` } : { id: key.id, kind: "drop" });
+  return null;
+}
+function busyFromThrown(e) {
+  if (!(e instanceof Error)) return null;
+  const st = e.status;
+  const known = e.name === "AssetStoreUnavailableError" || e.name === "EphemeralStoreError" || e.name === "KbdbError";
+  if (known) return st === void 0 || typeof st === "number" && (st >= 500 || st === 429) ? kbdbBusyResponse() : null;
+  return BUSY_TEXT.test(e.message) ? kbdbBusyResponse() : null;
+}
+async function intakeRun(env, key, run2) {
+  let res;
+  try {
+    res = await run2();
+  } catch (e) {
+    const busy = busyFromThrown(e);
+    if (!busy) {
+      await kb(env, "finish", { id: key.id, kind: "drop" });
+      throw e;
+    }
+    res = busy;
+  }
+  return await intakeEnd(env, key, res) ?? res;
+}
+async function isQuotaHold(res) {
+  if (res.status === 429) return true;
+  const text = (await res.clone().text().catch(() => "")).slice(0, 4e3);
+  if (res.status >= 500) return /daily_write_budget|HTTP 429/.test(text);
+  if (res.status !== 200) return false;
+  try {
+    const j = JSON.parse(text);
+    return j.status === 429 || typeof j.status === "number" && j.status >= 500 && /daily_write_budget|HTTP 429/.test(String(j.body?.message ?? j.body?.error ?? ""));
+  } catch {
+    return false;
+  }
+}
+async function replayOne(env, selfFetch, item2) {
+  let ns = "";
+  let ctx = {};
+  try {
+    const p = JSON.parse(item2.payload);
+    ns = String(p.ns ?? "");
+    ctx = p.ctx ?? {};
+  } catch {
+  }
+  if (!ns || !ctx.method) {
+    await kb(env, "finish", { id: item2.id, kind: "failed", note: "\u4F47\u5217\u88E1\u7684\u8ACB\u6C42\u8B80\u4E0D\u56DE\u4F86\uFF0C\u7121\u6CD5\u91CD\u8DD1" });
+    return "failed";
+  }
+  const key = await deriveKbdbProxyKey(env.KBDB_INTERNAL_TOKEN, ns);
+  const bodyStr = JSON.stringify(ctx);
+  const uid = Number(item2.uid) > 0 ? Number(item2.uid) : 0;
+  const sig2 = await signReplay(env, ns, item2.name, item2.id, bodyStr, uid);
+  if (!sig2) {
+    await kb(env, "finish", { id: item2.id, kind: "failed", note: "\u6C92\u6709\u7C3D\u7AE0\u91D1\u9470\uFF0C\u7121\u6CD5\u91CD\u653E" });
+    return "failed";
+  }
+  const origin2 = env.SELF_ORIGIN || "https://self.invalid";
+  let res;
+  try {
+    res = await selfFetch(new Request(`${origin2}/webhooks/named/${encodeURIComponent(ns)}/${encodeURIComponent(item2.name)}/query`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Arcrun-Priority": "background", [INTAKE_REPLAY_HEADER]: item2.id, [INTAKE_SIG_HEADER]: sig2, ...uid ? { [INTAKE_UID_HEADER]: String(uid) } : {}, ...key ? { Authorization: `Bearer ${key}` } : {} },
+      body: bodyStr
+    }));
+  } catch (e) {
+    await kb(env, "finish", { id: item2.id, kind: "busy", note: `\u91CD\u8DD1\u4E1F\u4F8B\u5916\uFF1A${e instanceof Error ? e.message : String(e)}` });
+    return "busy";
+  }
+  if (await isQuotaHold(res)) {
+    const t = (await res.text().catch(() => "")).slice(0, 200);
+    await kb(env, "finish", { id: item2.id, kind: "held", note: `\u984D\u5EA6\u66AB\u6263\uFF1A${t}` });
+    return "held";
+  }
+  if (await isIntakeBusy(res)) {
+    await res.body?.cancel().catch(() => void 0);
+    await kb(env, "finish", { id: item2.id, kind: "busy", note: "\u77E5\u8B58\u5EAB\u4ECD\u5FD9" });
+    return "busy";
+  }
+  const st = await routeStatusOf(res);
+  const text = (await res.text().catch(() => "")).slice(0, 300);
+  if (st >= 200 && st < 300) {
+    await kb(env, "finish", { id: item2.id, kind: "done", note: `\u91CD\u8DD1\u6210\u529F HTTP ${st}` });
+    return "done";
+  }
+  if (st >= 500) {
+    await kb(env, "finish", { id: item2.id, kind: "busy", note: `\u91CD\u8DD1 HTTP ${st} ${text}` });
+    return "busy";
+  }
+  await kb(env, "finish", { id: item2.id, kind: "failed", note: `\u88AB\u62D2\u7D55 HTTP ${st} ${text}` });
+  return "failed";
+}
+async function runIntakeTick(env, selfFetch, now2 = Date.now) {
+  let done = 0, failed = 0, held = 0, busy = false, streak = 0;
+  const deadline = now2() + INTAKE_TICK_BUDGET_MS;
+  for (let i = 0; i < INTAKE_TICK_MAX && now2() < deadline; i++) {
+    const c = await kb(env, "claim", { max: 1 });
+    const item2 = c?.items?.[0];
+    if (!item2) break;
+    const r = await replayOne(env, selfFetch, item2);
+    if (r === "done") {
+      done++;
+      streak = 0;
+    } else if (r === "failed") {
+      failed++;
+      streak = 0;
+    } else {
+      if (r === "held") held++;
+      busy = true;
+      if (++streak >= INTAKE_TICK_MAX_BUSY_STREAK) break;
+    }
+  }
+  return { done, failed, busy, held };
+}
+var INTAKE_REPLAY_HEADER, INTAKE_SIG_HEADER, INTAKE_UID_HEADER, INTAKE_DERIVED_WINDOW_MS, INTAKE_TICK_MAX, sigMessage, IDENTITY_TTL_MS, IDENTITY_MEM_TTL_MS, memIdentity, BUSY_TEXT, KB_CALL_TIMEOUT_MS, KB_CALL_RETRY_DELAYS_MS, INTAKE_TICK_BUDGET_MS, INTAKE_TICK_MAX_BUSY_STREAK;
+var init_ahub_write_intake = __esm({
+  "cypher-executor/src/lib/ahub-write-intake.ts"() {
+    "use strict";
+    init_kbdb_proxy();
+    init_kbdb_transport();
+    init_kbdb_proxy_key();
+    init_inflight_coalesce();
+    init_caller_verify();
+    init_kbdb_busy();
+    INTAKE_REPLAY_HEADER = "x-arcrun-intake-replay";
+    INTAKE_SIG_HEADER = "x-arcrun-intake-sig";
+    INTAKE_UID_HEADER = "x-arcrun-intake-uid";
+    INTAKE_DERIVED_WINDOW_MS = 2 * 6e4;
+    INTAKE_TICK_MAX = 60;
+    sigMessage = (ns, name, id, body2, uid = 0) => `arcrun-intake-replay
+${ns}
+${name}
+${id}
+${body2}` + (Number(uid) > 0 ? `
+uid:${Number(uid)}` : "");
+    IDENTITY_TTL_MS = 10 * 6e4;
+    IDENTITY_MEM_TTL_MS = 3e4;
+    memIdentity = /* @__PURE__ */ new Map();
+    BUSY_TEXT = /kbdb_busy|d1_overloaded|D1 DB is overloaded|知識庫(（KBDB）)?(的資料庫)?(過載|這一刻太忙|忙|暫時讀寫不到)|KBDB read failed|request that has since ended|can never settle|network connection lost|queue_timeout|daily_write_budget|write_budget_reserved|HTTP 429\b/i;
+    KB_CALL_TIMEOUT_MS = 6e3;
+    KB_CALL_RETRY_DELAYS_MS = [150, 400];
+    INTAKE_TICK_BUDGET_MS = 4e4;
+    INTAKE_TICK_MAX_BUSY_STREAK = 3;
   }
 });
 
@@ -41604,8 +43900,54 @@ async function bodyContext(c) {
   return body2 && typeof body2 === "object" ? body2 : {};
 }
 async function queryNamed(c, apiKey, name, triggerContext) {
+  if (name !== "ahub__ai_member_revoke" && name !== "ahub__token_register") return queryNamedIntake(c, apiKey, name, triggerContext);
+  const login = typeof triggerContext.body?.login === "string" ? String(triggerContext.body.login).trim() : "";
+  try {
+    return await queryNamedIntake(c, apiKey, name, triggerContext);
+  } finally {
+    await purgeIdentityCache(c.env, apiKey, login);
+  }
+}
+async function queryNamedIntake(c, apiKey, name, triggerContext) {
+  delete triggerContext._intake;
+  delete triggerContext._intake_ts;
+  delete triggerContext._intake_uid;
+  const replayId = c.req.header(INTAKE_REPLAY_HEADER);
+  if (replayId) {
+    const replayUid = Number(c.req.header(INTAKE_UID_HEADER)) > 0 ? Number(c.req.header(INTAKE_UID_HEADER)) : 0;
+    const trusted = await verifyReplay(c.env, apiKey, name, replayId, JSON.stringify(triggerContext), c.req.header(INTAKE_SIG_HEADER), replayUid);
+    if (!trusted) return c.json({ success: false, error: "\u91CD\u653E\u7C3D\u7AE0\u4E0D\u7B26" }, 401);
+    delete triggerContext._caller;
+    triggerContext._intake = replayId;
+    triggerContext._intake_ts = Date.now();
+    if (replayUid) triggerContext._intake_uid = replayUid;
+    return queryNamedInner(c, apiKey, name, triggerContext, trusted);
+  }
+  const ib = await intakeBegin(c.env, apiKey, name, triggerContext, c.req.header("Idempotency-Key") ?? c.req.header("X-Arcrun-Idempotency-Key"));
+  if (ib.kind === "short") return ib.res;
+  if (ib.kind === "none") {
+    const au = await allocateUnregisteredUid(c.env, name, triggerContext);
+    if ("busy" in au) return au.busy;
+    if (au.uid > 0) triggerContext._intake_uid = au.uid;
+    const r = await queryNamedInner(c, apiKey, name, triggerContext);
+    if (ib.why === "not_eligible") return r;
+    try {
+      r.headers.set("X-Arcrun-Intake-Skip", ib.why);
+      return r;
+    } catch {
+      const r2 = new Response(r.body, r);
+      r2.headers.set("X-Arcrun-Intake-Skip", ib.why);
+      return r2;
+    }
+  }
+  triggerContext._intake = ib.key.id;
+  triggerContext._intake_ts = ib.key.ts;
+  if (ib.key.uid > 0) triggerContext._intake_uid = ib.key.uid;
+  return intakeRun(c.env, ib.key, () => queryNamedInner(c, apiKey, name, triggerContext));
+}
+async function queryNamedInner(c, apiKey, name, triggerContext, trusted) {
   if (isAhubWrite(name, triggerContext)) sealScope(apiKey);
-  if (!isCoalescable(name, triggerContext)) return queryNamedRun(c, apiKey, name, triggerContext);
+  if (!isCoalescable(name, triggerContext)) return queryNamedRun(c, apiKey, name, triggerContext, trusted);
   const key = `${name}\0${new URL(c.req.url).origin}\0${stableStringify(triggerContext)}`;
   const { shared, joined } = await coalesce(apiKey, key, async () => {
     const res = await queryNamedRun(c, apiKey, name, triggerContext);
@@ -41616,7 +43958,7 @@ async function queryNamed(c, apiKey, name, triggerContext) {
   if (joined) headers.set("X-Arcrun-Coalesced", "1");
   return new Response(shared.body, { status: shared.status, headers });
 }
-async function queryNamedRun(c, apiKey, name, triggerContext) {
+async function queryNamedRun(c, apiKey, name, triggerContext, trusted) {
   const raw2 = await c.env.WEBHOOKS.get(kvKey(apiKey, name), "text");
   if (!raw2) {
     return c.json({ error: `\u627E\u4E0D\u5230 workflow "${name}"\uFF0C\u8ACB\u5148\u57F7\u884C acr push` }, 404);
@@ -41631,7 +43973,7 @@ async function queryNamedRun(c, apiKey, name, triggerContext) {
   const workflowId = graph.id ?? name;
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
   const userAgent = c.req.header("User-Agent") ?? void 0;
-  const gate = await gateCaller(c, apiKey, record.graph, triggerContext, { name, config: record.config });
+  const gate = trusted ? { ctx: { ...stripCaller(triggerContext), [CALLER_KEY]: trusted } } : await gateCaller(c, apiKey, record.graph, triggerContext, { name, config: record.config });
   if ("res" in gate) return gate.res;
   const verifiedCtx = gate.ctx;
   const result = await executeWebhookGraph(
@@ -41708,6 +44050,7 @@ var init_webhooks_named = __esm({
     init_endpoints();
     init_trace_summary();
     init_inflight_coalesce();
+    init_ahub_write_intake();
     init_dataflow_check();
     init_code_fingerprint_io();
     init_needs_match();
@@ -42803,7 +45146,7 @@ async function resolveCatalog(env, fetchImpl = fetch, bundled = APP_CATALOG) {
     sources: reads.map((r) => r.report)
   };
 }
-async function sha256Hex8(buf) {
+async function sha256Hex9(buf) {
   const d = await crypto.subtle.digest("SHA-256", buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -42819,7 +45162,7 @@ async function fetchMarketDeclaration(entry, fetchImpl = fetch) {
   const buf = await res.arrayBuffer();
   if (buf.byteLength > MAX_PACKAGE_BYTES) return fail2("too_big", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u592A\u5927\u4E86\uFF0C\u4E0D\u50CF\u662F\u4E00\u500B App`, "\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u78BA\u8A8D\u3002");
   if (entry.package.sha256) {
-    const got = await sha256Hex8(buf);
+    const got = await sha256Hex9(buf);
     if (got !== entry.package.sha256) {
       return fail2("hash_mismatch", `\u300C${entry.name}\u300D\u7684\u5B89\u88DD\u5305\u8DDF\u76EE\u9304\u4E0A\u5BEB\u7684\u96DC\u6E4A\u5C0D\u4E0D\u4E0A\uFF0C\u6C92\u6709\u5B89\u88DD`, "\u6A94\u6848\u5728\u50B3\u8F38\u4E2D\u88AB\u6539\u904E\u3001\u6216\u4F86\u6E90\u7684\u76EE\u9304\u8207\u6A94\u6848\u4E0D\u540C\u6B65\uFF1B\u6C92\u6709\u52D5\u5230\u4F60\u5DF2\u88DD\u7684\u7248\u672C\u3002\u8ACB\u8DDF\u5E02\u96C6\u4F86\u6E90\u7684\u7DAD\u8B77\u8005\u8AAA\u3002");
     }
@@ -42977,7 +45320,7 @@ async function kFetch2(env, path, init) {
   const { base, headers } = kbdbBase(env);
   return fetch(`${base}${path}`, { ...init, headers: { ...headers, ...init?.headers } });
 }
-async function sha256Hex9(input) {
+async function sha256Hex10(input) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -43001,7 +45344,7 @@ async function idsByKey(env, template, k) {
 }
 async function saveSubscription(env, s) {
   await ensureTemplate4(env, T_SUB);
-  const k = await sha256Hex9(`${T_SUB}:${s.endpoint}`);
+  const k = await sha256Hex10(`${T_SUB}:${s.endpoint}`);
   const values = { ...s, created_at: String(Math.floor(Date.now() / 1e3)), k };
   const ids2 = await idsByKey(env, T_SUB, k);
   const res = ids2[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids2[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_SUB, values }) });
@@ -43009,13 +45352,13 @@ async function saveSubscription(env, s) {
   if (!res.ok) throw new Error(`push subscription save \u2192 ${res.status}`);
 }
 async function deleteSubscription(env, endpoint) {
-  const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
+  const k = await sha256Hex10(`${T_SUB}:${endpoint}`);
   const ids2 = await idsByKey(env, T_SUB, k);
   for (const id of ids2) releaseBody(await kFetch2(env, `/records/${encodeURIComponent(id)}`, { method: "DELETE" }));
   return ids2.length > 0;
 }
 async function hasSubscription(env, endpoint) {
-  const k = await sha256Hex9(`${T_SUB}:${endpoint}`);
+  const k = await sha256Hex10(`${T_SUB}:${endpoint}`);
   return (await idsByKey(env, T_SUB, k)).length > 0;
 }
 async function listSubscriptions(env) {
@@ -43031,7 +45374,7 @@ async function dropSubscriptionRecord(env, recordId) {
   releaseBody(await kFetch2(env, `/records/${encodeURIComponent(recordId)}`, { method: "DELETE" }));
 }
 async function readNoticeState(env) {
-  const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
+  const k = await sha256Hex10(`${T_STATE}:${STATE_KEY}`);
   const res = await kFetch2(env, `/records/by-source/${encodeURIComponent(T_STATE)}?field=k&value=${encodeURIComponent(k)}&with_values=1&limit=1`);
   if (!res.ok) {
     releaseBody(res);
@@ -43046,7 +45389,7 @@ async function readNoticeState(env) {
 }
 async function writeNoticeState(env, state2) {
   await ensureTemplate4(env, T_STATE);
-  const k = await sha256Hex9(`${T_STATE}:${STATE_KEY}`);
+  const k = await sha256Hex10(`${T_STATE}:${STATE_KEY}`);
   const values = { state: JSON.stringify(state2), k };
   const ids2 = await idsByKey(env, T_STATE, k);
   const res = ids2[0] ? await kFetch2(env, `/records/${encodeURIComponent(ids2[0])}`, { method: "PATCH", body: JSON.stringify({ values }) }) : await kFetch2(env, "/records", { method: "POST", body: JSON.stringify({ template: T_STATE, values }) });
@@ -46351,6 +48694,24 @@ ${srcText}`;
       })
     );
     portalRouter.get(
+      "/portal/admin/usage-brakes/sources",
+      (c) => run(c, async () => {
+        const auth = await requirePortalAdmin(c);
+        if (!auth.ok) return auth.res;
+        const qs = new URLSearchParams();
+        for (const k of ["sort", "limit", "days", "scope"]) {
+          const v = c.req.query(k);
+          if (v !== void 0 && v !== "") qs.set(k, v);
+        }
+        const res = await kbdbFetch2(c.env, `/usage-brakes/sources${qs.size ? `?${qs}` : ""}`);
+        if (res.status === 400) {
+          return c.json({ error: "\u67E5\u8A62\u53C3\u6578\u4E0D\u5408\u6CD5", detail: (await res.text().catch(() => "")).slice(0, 300) }, 400);
+        }
+        if (!res.ok) throw new KbdbError(`GET /usage-brakes/sources \u2192 ${res.status}`);
+        return c.json(await res.json());
+      })
+    );
+    portalRouter.get(
       "/portal/daemon/battery",
       (c) => run(c, async () => {
         const denied = daemonKeyDenied(c);
@@ -49201,12 +51562,12 @@ async function kFetch4(env, path, init) {
     throw new ProofreadStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex12(input) {
+async function sha256Hex13(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function shortHash(input) {
-  return (await sha256Hex12(input)).slice(0, 16);
+  return (await sha256Hex13(input)).slice(0, 16);
 }
 async function ensureTemplate7(env, name) {
   if (ensured3.has(name)) return;
@@ -49291,7 +51652,7 @@ async function patch(env, id, values) {
 }
 async function upsertByKey(env, template, key, values) {
   await ensureTemplate7(env, template);
-  const k = await sha256Hex12(`${template}:${key}`);
+  const k = await sha256Hex13(`${template}:${key}`);
   const ids2 = await idsBy(env, template, "k", k);
   if (ids2[0]) {
     await patch(env, ids2[0], values);
@@ -49300,7 +51661,7 @@ async function upsertByKey(env, template, key, values) {
   return create(env, template, { ...values, k });
 }
 async function getByKey(env, template, key) {
-  const k = await sha256Hex12(`${template}:${key}`);
+  const k = await sha256Hex13(`${template}:${key}`);
   const ids2 = await idsBy(env, template, "k", k);
   return ids2[0] ? getRec(env, ids2[0]) : null;
 }
@@ -55931,6 +58292,7 @@ ${license.granted ? `\u3010\u5DF2\u81EA\u52D5\u767C\u78BC\u3011${license.users} 
           if (!action) return c.json({ error: "action \u5FC5\u586B" }, 400);
           const payload = body2?.payload && typeof body2.payload === "object" ? { ...body2.payload } : {};
           delete payload._portal_actor;
+          for (const k of ["_ai_login", "_ai_token", "_ai_gen", "_ai_owner"]) delete payload[k];
           const tSign0 = Date.now();
           const actor = await signPortalActor(c.env, tenant2, { login: auth.user.values.email, role: auth.user.values.role ?? "user" });
           const signMs = Date.now() - tSign0;
@@ -57074,7 +59436,7 @@ init_kbdb_proxy_auth();
 init_portal_auth_store();
 init_dist();
 
-// cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
+// ../../cypher-executor/node_modules/.pnpm/hono@4.12.10/node_modules/hono/dist/middleware/cors/index.js
 var cors = (options) => {
   const defaults = {
     origin: "*",
@@ -57368,6 +59730,7 @@ async function handleScheduled(controller, env, ctx) {
 }
 
 // cypher-executor/src/index.ts
+init_ahub_write_intake();
 init_rule_upstream_hook();
 
 // cypher-executor/src/lib/kbdb-asset-store.ts
@@ -58037,7 +60400,8 @@ var KbdbAssetStore = class {
       const hit = recipeCache2.get(ck);
       if (hit && Date.now() - hit.at < hit.ttl) return shape(hit.value, type);
       const gen2 = recipeCacheGen;
-      const stale = hit && hit.value !== null && Date.now() - hit.at < RECIPE_STALE_ON_ERROR_MS ? hit : null;
+      const nullableStale = this.store === "RECIPES" && /^(auth_recipe|idx:installed):/.test(key);
+      const stale = hit && (hit.value !== null || nullableStale) && Date.now() - hit.at < RECIPE_STALE_ON_ERROR_MS ? hit : null;
       let raw2;
       try {
         if (this.store === "RECIPES" && !inflightReads.has(ck)) {
@@ -58283,7 +60647,7 @@ var GRANT_SESSION_HEADER = "x-arcrun-grant-session";
 var GRANT_SESSION_TTL_MS = 30 * 6e4;
 var MAX_ENTRIES2 = 200;
 var store = /* @__PURE__ */ new Map();
-async function sha256Hex10(s) {
+async function sha256Hex11(s) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -58299,19 +60663,19 @@ async function mintGrantSession(token, bearer, now2 = Date.now()) {
   sweep(now2);
   const raw2 = crypto.getRandomValues(new Uint8Array(32));
   const id = [...raw2].map((b) => b.toString(16).padStart(2, "0")).join("");
-  store.set(await sha256Hex10(id), { token, bearerHash: await sha256Hex10(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
+  store.set(await sha256Hex11(id), { token, bearerHash: await sha256Hex11(bearer), exp: now2 + GRANT_SESSION_TTL_MS });
   return id;
 }
 async function lookupGrantSession(id, bearer, now2 = Date.now()) {
   if (!/^[0-9a-f]{64}$/.test(id) || !bearer) return null;
-  const key = await sha256Hex10(id);
+  const key = await sha256Hex11(id);
   const e = store.get(key);
   if (!e) return null;
   if (e.exp <= now2) {
     store.delete(key);
     return null;
   }
-  if (e.bearerHash !== await sha256Hex10(bearer)) return null;
+  if (e.bearerHash !== await sha256Hex11(bearer)) return null;
   return e.token;
 }
 
@@ -59232,7 +61596,7 @@ async function kFetch3(env, path, init) {
     throw new PlatformUserStoreError(`fetch ${path} \u5931\u6557\uFF1A${e instanceof Error ? e.message : String(e)}`);
   }
 }
-async function sha256Hex11(input) {
+async function sha256Hex12(input) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -59286,20 +61650,20 @@ async function findByHash2(env, field, hash) {
   return recBody?.record ?? null;
 }
 async function findPlatformUserByProvider(env, provider, providerId) {
-  const hash = await sha256Hex11(`${provider}:${providerId}`);
+  const hash = await sha256Hex12(`${provider}:${providerId}`);
   const found = await findByHash2(env, "provider_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function findPlatformUserByApiKey(env, apiKey) {
-  const hash = await sha256Hex11(apiKey);
+  const hash = await sha256Hex12(apiKey);
   const found = await findByHash2(env, "api_key_hash", hash);
   return found ? toUser(found.record_id, found.values) : null;
 }
 async function createPlatformUser(env, input) {
   await ensureTemplate6(env);
   const values = {
-    provider_key_hash: await sha256Hex11(`${input.provider}:${input.provider_id}`),
-    api_key_hash: await sha256Hex11(input.api_key),
+    provider_key_hash: await sha256Hex12(`${input.provider}:${input.provider_id}`),
+    api_key_hash: await sha256Hex12(input.api_key),
     email: input.email,
     display_name: input.display_name,
     avatar_url: input.avatar_url ?? "",
@@ -59322,7 +61686,7 @@ async function updatePlatformUser(env, recordId, patch2) {
   if (patch2.avatar_url !== void 0) values.avatar_url = patch2.avatar_url ?? "";
   if (patch2.api_key !== void 0) {
     values.api_key = patch2.api_key;
-    values.api_key_hash = await sha256Hex11(patch2.api_key);
+    values.api_key_hash = await sha256Hex12(patch2.api_key);
   }
   if (patch2.revoked !== void 0) values.revoked = String(patch2.revoked);
   if (Object.keys(values).length === 0) return;
@@ -63277,7 +65641,8 @@ app.route("/", uiComponentsRouter);
 app.route("/", componentsRouter);
 app.route("/", openLinkRouter);
 function handle(req, env, ctx, depth = 0, hops = { n: 0 }) {
-  return runWithKbdbTransport(env, () => handleInner(req, env, ctx, depth, hops));
+  const background = req.headers.has(INTAKE_REPLAY_HEADER) || req.headers.get("x-arcrun-priority")?.trim().toLowerCase() === "background";
+  return runWithKbdbTransport(env, () => background ? runWithKbdbBackground(() => handleInner(req, env, ctx, depth, hops)) : handleInner(req, env, ctx, depth, hops));
 }
 function handleInner(req, env, ctx, depth, hops) {
   {
@@ -63315,7 +65680,11 @@ function handleInner(req, env, ctx, depth, hops) {
 }
 var index_default = {
   fetch: (req, env, ctx) => handle(req, env, ctx),
-  scheduled: (controller, env, ctx) => runWithKbdbTransport(env, () => handleScheduled(controller, withAssetStores(env), ctx))
+  scheduled: (controller, env, ctx) => runWithKbdbTransport(env, async () => {
+    await handleScheduled(controller, withAssetStores(env), ctx);
+    const self = withAssetStores(env);
+    await runIntakeTick(self, (r) => Promise.resolve(handle(r, env, ctx))).catch((e) => console.error("[intake-tick]", e));
+  })
 };
 export {
   index_default as default
