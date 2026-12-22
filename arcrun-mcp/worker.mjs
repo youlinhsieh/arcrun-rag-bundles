@@ -9023,7 +9023,8 @@ async function portalFetch(env, session, path, opts = {}) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${session}`,
       // inkstone/Arcrun#485：App 使用者層的修改紀錄要寫得出「是 AI 經 MCP 改的」（署名仍是授權它的登入者）。
-      "X-Arcrun-By": "MCP(AI)"
+      "X-Arcrun-By": "MCP(AI)",
+      ...opts.headers ?? {}
     },
     body: opts.body !== void 0 ? JSON.stringify(opts.body) : void 0
   });
@@ -9062,6 +9063,15 @@ async function portalError(res, what) {
       ["\u4E0D\u7528\u91CD\u65B0\u9023\u7DDA\u6216\u91CD\u65B0\u6388\u6B0A\uFF1B\u7B49\u5E7E\u79D2\u5F8C\u518D\u8A66\u4E00\u6B21", "\u82E5\u6301\u7E8C\u51FA\u73FE\uFF0C\u901A\u77E5\u7DAD\u904B\uFF1A\u77E5\u8B58\u5EAB\uFF08D1\uFF09\u53EF\u80FD\u6B63\u5728\u904E\u8F09"],
       detail
     );
+  }
+  if (res.status === 403 || res.status === 409) {
+    try {
+      const j = JSON.parse(detail);
+      if (j && (j.code === "template_edit_off" || j.code === "owned_by_app") && typeof j.error === "string" && j.error) {
+        return errorResponse(String(j.code), `${what}\u88AB\u64CB\u4E0B\uFF1A${j.error}`, typeof j.hint === "string" && j.hint ? [j.hint] : [], detail);
+      }
+    } catch {
+    }
   }
   if (res.status === 403) {
     return errorResponse(
@@ -32134,6 +32144,49 @@ function registerGetUiComponent(server, env, partnerToken) {
   );
 }
 
+// mcp/src/oauth/ai-identity.ts
+var PART_MAX = 30;
+function slugPart(s) {
+  return String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, PART_MAX).replace(/[-_]+$/g, "");
+}
+async function ownerKeyOf(email2) {
+  const e = String(email2 ?? "").trim().toLowerCase();
+  const local = slugPart(e.split("@")[0]) || "user";
+  return `${local}-${(await sha256Hex("ai-owner:" + e)).slice(0, 4)}`;
+}
+function aiPartOf(name) {
+  return slugPart(name) || "ai";
+}
+function isClaudeName(name) {
+  return /^\s*claude/i.test(name ?? "");
+}
+function aiLoginOf(g, sub) {
+  const base = `${g.owner}.${aiPartOf(g.name)}`;
+  const s = slugPart(sub ?? "");
+  return s ? `${base}.${s}` : base;
+}
+async function hmacHex(secret, msg) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function aiTokenOf(env, ns, login, grant) {
+  if (!env.KBDB_INTERNAL_TOKEN) return null;
+  return "ahubapp_" + await hmacHex(env.KBDB_INTERNAL_TOKEN, `arcrun-ai-identity/v1
+${ns}
+${login}
+${grant}`);
+}
+async function aiGenOf(grant) {
+  return (await sha256Hex("ai-gen:" + grant)).slice(0, 12);
+}
+async function aiCallFields(env, ns, g, sub) {
+  if (!g) return null;
+  const login = aiLoginOf(g, sub);
+  const tok = await aiTokenOf(env, ns, login, g.grant);
+  return tok ? { _ai_login: login, _ai_token: tok, _ai_gen: await aiGenOf(g.grant), ...g.owner_email ? { _ai_owner: g.owner_email } : {} } : null;
+}
+
 // mcp/src/tools/kbdb_data.ts
 var OWNER_IGNORED_HINT = "owner_id \u5728\u767B\u5165\u8EAB\u5206\u4E0B\u4E0D\u751F\u6548\uFF1A\u67E5\u8A62\u7BC4\u570D\u7531\u4F60\u7684\u5E33\u865F\u6B0A\u9650\u6C7A\u5B9A\uFF08\u8207\u4F60\u5728 portal \u7DB2\u9801\u770B\u5230\u7684\u4E00\u81F4\uFF09";
 function registerAllKbdbDataTools(server, env, identity) {
@@ -32223,7 +32276,9 @@ function registerCreateRecord(server, env, identity) {
       try {
         const res = identity.kind === "portal" ? await portalFetch(env, identity.portal.session, "/portal/data/records", {
           method: "POST",
-          body: { template, values }
+          body: { template, values },
+          // 引擎寫筆記時的 ai 欄（作者一律是授權人，見 portal-data.ts）
+          ...identity.ai ? { headers: { "X-Arcrun-Ai": aiLoginOf(identity.ai) } } : {}
         }) : await kbdbFetch(env, "/records", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -33982,49 +34037,6 @@ function registerAllTools(server, env, orgNamespace, partnerToken, identity) {
   registerWhoami(server, env, orgNamespace, identity);
 }
 
-// mcp/src/oauth/ai-identity.ts
-var PART_MAX = 30;
-function slugPart(s) {
-  return String(s ?? "").normalize("NFKC").toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, PART_MAX).replace(/[-_]+$/g, "");
-}
-async function ownerKeyOf(email2) {
-  const e = String(email2 ?? "").trim().toLowerCase();
-  const local = slugPart(e.split("@")[0]) || "user";
-  return `${local}-${(await sha256Hex("ai-owner:" + e)).slice(0, 4)}`;
-}
-function aiPartOf(name) {
-  return slugPart(name) || "ai";
-}
-function isClaudeName(name) {
-  return /^\s*claude/i.test(name ?? "");
-}
-function aiLoginOf(g, sub) {
-  const base = `${g.owner}.${aiPartOf(g.name)}`;
-  const s = slugPart(sub ?? "");
-  return s ? `${base}.${s}` : base;
-}
-async function hmacHex(secret, msg) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg)));
-  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-async function aiTokenOf(env, ns, login, grant) {
-  if (!env.KBDB_INTERNAL_TOKEN) return null;
-  return "ahubapp_" + await hmacHex(env.KBDB_INTERNAL_TOKEN, `arcrun-ai-identity/v1
-${ns}
-${login}
-${grant}`);
-}
-async function aiGenOf(grant) {
-  return (await sha256Hex("ai-gen:" + grant)).slice(0, 12);
-}
-async function aiCallFields(env, ns, g, sub) {
-  if (!g) return null;
-  const login = aiLoginOf(g, sub);
-  const tok = await aiTokenOf(env, ns, login, g.grant);
-  return tok ? { _ai_login: login, _ai_token: tok, _ai_gen: await aiGenOf(g.grant), ...g.owner_email ? { _ai_owner: g.owner_email } : {} } : null;
-}
-
 // mcp/src/tools/app_tools.ts
 var MCP_TOOLS_REGISTERED_PER_APP = 29;
 var CATALOG_TTL_MS = 6e4;
@@ -34116,6 +34128,18 @@ function applyToolMap(map2, args) {
 function dropUnderscore(o) {
   return Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith("_")));
 }
+function workflowError(js) {
+  let cur = js;
+  for (let i = 0; i < 3 && isObj(cur); i++) {
+    if (cur.success === false) {
+      const e = cur.error;
+      if (typeof e === "string" && e.trim()) return e.trim();
+      if (isObj(e) && typeof e.message === "string" && e.message.trim()) return e.message.trim();
+    }
+    cur = cur.data;
+  }
+  return null;
+}
 async function callAppTool(env, ns, app2, tool, args, caller, ai) {
   const url = `http://cypher-executor/webhooks/named/${encodeURIComponent(ns)}/${encodeURIComponent(tool.wf_key)}/query`;
   let res;
@@ -34144,6 +34168,8 @@ async function callAppTool(env, ns, app2, tool, args, caller, ai) {
   } catch {
   }
   if (!res.ok) {
+    const wfErr = workflowError(js);
+    if (wfErr) return errorResponse(`app_http_${res.status}`, wfErr, [], (typeof js === "string" ? js : JSON.stringify(js)).slice(0, 600));
     return errorResponse(
       res.status === 404 ? "app_workflow_missing" : `app_http_${res.status}`,
       res.status === 404 ? `${app2.app_name} \u7684\u5DE5\u4F5C\u6D41 ${tool.wf_key} \u4E0D\u5728\u9019\u53F0\u5BE6\u4F8B\u4E0A\u2014\u2014App \u53EF\u80FD\u5DF2\u79FB\u9664\u6216\u88DD\u58DE\u4E86\u3002` : `${app2.app_name} \u56DE HTTP ${res.status}\u3002`,
