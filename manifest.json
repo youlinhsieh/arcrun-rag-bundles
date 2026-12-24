@@ -1,8 +1,8 @@
 {
  "schema": 2,
- "release": "1.4.477",
- "fingerprint": "e275523072420f302b7dc94aba454c8bbe43b942fdcf88657c2a8d56a2f5b778",
- "built": "2026-12-21",
+ "release": "1.4.486",
+ "fingerprint": "02aeeaf185194347ce91239504726fa03391bf4bff4ed99e180783585f304d3d",
+ "built": "2026-12-24",
  "source": "Arcrun@9deee1ba9f01",
  "daemon": {
   "version": "0.18.141",
@@ -2108,5 +2108,5 @@
  },
  "payload_fingerprint": "ba5132d0feef89b47f4a97a628e76cfd2a91a7089dd28244e9bdb566b3736565",
  "fingerprint_daemon": "0.18.141",
- "fingerprint_apps": "c56717313c15501396652afa4b42468ad479a03439c401a6687959c0b558b2c1"
+ "fingerprint_apps": "67e65a223200eb61929584b352fbd3203f46fdff3bb9fb80b36d0636764b3eb5"
 }
