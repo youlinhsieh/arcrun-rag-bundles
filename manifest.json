@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.486",
- "fingerprint": "02aeeaf185194347ce91239504726fa03391bf4bff4ed99e180783585f304d3d",
+ "release": "1.4.488",
+ "fingerprint": "34d3846bf366725b2b42c37f638b5737a9cdd5240337606aeddc036989ee58d5",
  "built": "2026-12-24",
- "source": "Arcrun@9deee1ba9f01",
+ "source": "Arcrun@a67481cc4591",
  "daemon": {
   "version": "0.18.141",
   "built": "20261219-1830",
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3302869,
+   "js_bytes": 3304807,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -285,10 +285,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "9deee1ba9f01f5f084bfc95896724b8d81fe655e",
-   "source_content_sha256": "872d2cf77f22c8789cf948fd8582a1206b8257b8e294f78c92fa0c6eecdfec8a",
-   "sha256": "872d2cf77f22c8789cf948fd8582a1206b8257b8e294f78c92fa0c6eecdfec8a",
-   "bytes": 3302869
+   "source_commit": "a67481cc4591b78f9f75eeeb0c85ebd249f934a6",
+   "source_content_sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
+   "sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
+   "bytes": 3304807
   },
   {
    "name": "arcrun-date-ops",
@@ -1099,7 +1099,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3302869,
+   "js_bytes": 3304807,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1151,8 +1151,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "9deee1ba9f01f5f084bfc95896724b8d81fe655e",
-   "source_content_sha256": "872d2cf77f22c8789cf948fd8582a1206b8257b8e294f78c92fa0c6eecdfec8a",
+   "source_commit": "a67481cc4591b78f9f75eeeb0c85ebd249f934a6",
+   "source_content_sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
    "first_install": true
   },
   {

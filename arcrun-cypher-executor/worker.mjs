@@ -29161,6 +29161,58 @@ function isTransientWorkersAiError(message3) {
 function workersAiBackoffMs(attempt, rand = Math.random) {
   return (attempt === 1 ? 1e3 : 3e3) + Math.floor(rand() * 250);
 }
+function isStreamUnsupportedError(message3) {
+  return /stream/i.test(message3) && /(not\s+support|unsupported|invalid|not\s+allowed|cannot|can't)/i.test(message3);
+}
+function sseDeltaText(data) {
+  if (!data || typeof data !== "object") return "";
+  const o = data;
+  if (o.error) {
+    const err3 = o.error;
+    throw new Error(`Workers AI \u4E32\u6D41\u4E2D\u65B7\uFF1A${typeof err3 === "string" ? err3 : JSON.stringify(err3)}`);
+  }
+  const choice = Array.isArray(o.choices) ? o.choices[0] : void 0;
+  if (choice) {
+    const delta = choice.delta;
+    if (typeof delta?.content === "string") return delta.content;
+    if (typeof choice.text === "string") return choice.text;
+    return "";
+  }
+  return typeof o.response === "string" ? o.response : "";
+}
+async function collectWorkersAiStream(raw2) {
+  if (!raw2 || typeof raw2.getReader !== "function") return raw2;
+  const reader = raw2.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let text = "";
+  const eat = (line) => {
+    const l = line.trim();
+    if (!l.startsWith("data:")) return;
+    const d = l.slice(5).trim();
+    if (!d || d === "[DONE]") return;
+    let j;
+    try {
+      j = JSON.parse(d);
+    } catch {
+      return;
+    }
+    text += sseDeltaText(j);
+  };
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: !done });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      eat(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+    }
+    if (done) break;
+  }
+  buf += decoder.decode();
+  if (buf) eat(buf);
+  return { response: text };
+}
 async function runExtractAi(env, tenant2, config, req) {
   const t0 = Date.now();
   const r = await runExtractAiRaw(env, tenant2, config, req);
@@ -29206,11 +29258,18 @@ async function runExtractAiRaw(env, tenant2, config, req) {
     }
     const model2 = req.model || config.model || recipe.endpoint;
     let lastError = "";
+    let streaming = req.extra?.stream === void 0;
     for (let attempt = 1; attempt <= WORKERS_AI_MAX_ATTEMPTS; attempt++) {
       try {
-        return { ok: true, out: await binding.run(model2, payload), model: model2, provider: recipe.canonical_id };
+        const raw2 = await binding.run(model2, streaming ? { ...payload, stream: true } : payload);
+        const out = await collectWorkersAiStream(raw2);
+        return { ok: true, out, model: model2, provider: recipe.canonical_id };
       } catch (e) {
         lastError = e instanceof Error ? e.message : String(e);
+        if (streaming && isStreamUnsupportedError(lastError) && attempt < WORKERS_AI_MAX_ATTEMPTS) {
+          streaming = false;
+          continue;
+        }
         if (!isTransientWorkersAiError(lastError) || attempt === WORKERS_AI_MAX_ATTEMPTS) break;
         await sleep2(workersAiBackoffMs(attempt));
       }
