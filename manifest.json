@@ -5,12 +5,12 @@
  "built": "2026-12-24",
  "source": "Arcrun@a67481cc4591",
  "daemon": {
-  "version": "0.18.141",
-  "built": "20261219-1830",
-  "notes": "直接下載的 Windows 版不再自己換檔，按「檢查更新」會帶你到 Microsoft Store",
+  "version": "0.18.155",
+  "built": "20261225-1337",
+  "notes": "裝好就看到公司 Portal；長文件壞掉自己重問只補缺段",
   "mac": {
-   "file": "daemon/Arcrun-0.18.141.dmg",
-   "sha256": "a46184e40e8438cd2c1070a640cdcea6161f636bb35a54fb4e73fce01a47a312"
+   "file": "daemon/Arcrun-0.18.155.dmg",
+   "sha256": "4f7f3e494171cfca09e7ca0455031794162bffce800e618c4c1c1ab2ba474d9f"
   },
   "win": {
    "file": "daemon/Arcrun-win-0.18.141.exe",
