@@ -4957,6 +4957,7 @@ __export(embed_exports, {
   reconcileEmbedGeneration: () => reconcileEmbedGeneration,
   relativeMinScore: () => relativeMinScore,
   semanticSearch: () => semanticSearch,
+  suppliedVectorFor: () => suppliedVectorFor,
   syncVectorIndex: () => syncVectorIndex
 });
 function relativeMinScore(topScore) {
@@ -4965,6 +4966,21 @@ function relativeMinScore(topScore) {
 function embedModel(env) {
   const m = (env.EMBED_MODEL ?? "").trim();
   return m || embedProviderOf(env)?.defaultModel || DEFAULT_EMBED_MODEL;
+}
+async function suppliedVectorFor(env, text, supplied) {
+  if (!supplied || supplied.model !== embedModel(env) || !Array.isArray(supplied.items)) return void 0;
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  const h = [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  const hit = supplied.items.find((x) => x.h === h);
+  if (!hit) return void 0;
+  try {
+    const bytes = Uint8Array.from(atob(hit.v), (c) => c.charCodeAt(0));
+    if (bytes.byteLength !== supplied.dims * 4) return void 0;
+    const vec = [...new Float32Array(bytes.buffer)];
+    return vec.every(Number.isFinite) ? vec : void 0;
+  } catch {
+    return void 0;
+  }
 }
 function embedEnabled(env) {
   return !!(vectorsOf(env) && embedProviderOf(env));
@@ -9847,7 +9863,7 @@ async function deleteStale(env, db, owner, pageName, prefix, keep) {
   return stale.length;
 }
 async function fillCardPassages(env, db, input) {
-  const res = { status: "skipped", passages_total: 0, passages_written: 0, passages_up_to_date: 0, passages_deleted: 0, embed_failed: 0 };
+  const res = { status: "skipped", passages_total: 0, passages_written: 0, passages_up_to_date: 0, passages_deleted: 0, embed_failed: 0, vectors_supplied: 0 };
   const owner = (input.owner_id ?? "").trim();
   const library = (input.library ?? "").trim() || "kb";
   const pageName = (input.page_name ?? "").trim();
@@ -9918,7 +9934,9 @@ async function fillCardPassages(env, db, input) {
       })
     });
     try {
-      await embedOnWrite(env, e);
+      const vec = await suppliedVectorFor(env, p.content, input.vectors);
+      await embedOnWrite(env, e, vec ? { vec } : {});
+      if (vec) res.vectors_supplied++;
     } catch {
       res.embed_failed++;
     }
@@ -11173,7 +11191,9 @@ entryRoutes.get("/search", async (c) => {
         return { ...e, score: h.score };
       })
     )).filter((e) => e !== null);
+    const beforeTemplateFilter = entries2.length;
     if (template) entries2 = entries2.filter((e) => e.templates.includes(template));
+    const templateFiltered = beforeTemplateFilter - entries2.length;
     if (!include_deprecated) {
       entries2 = entries2.filter((e) => {
         const dep = isDeprecatedEntry(e);
@@ -11240,6 +11260,10 @@ entryRoutes.get("/search", async (c) => {
           admin_hint = `owner_id=${owner_id ?? "(all)"} \u5DF2\u6709 ${status.embedded} \u7B46\u5D4C\u5165\u8CC7\u6599\uFF0C\u4F46\u672C\u6B21\u67E5\u8A62\u5728 Vectorize \u7AEF\u96F6\u547D\u4E2D\uFF08\u542B embed.ts \u7D55\u5C0D\u9580\u6ABB\u904E\u6FFE\uFF09\u3002`;
           if (status.pending > 0) fireAndForget(c, backfillEmbeddings(c.env, { owner_id, limit: 100 }));
         }
+      } else if (templateFiltered > 0 && orphanIds.length === 0 && deprecatedIds.length === 0) {
+        empty_reason = "no_match";
+        capability_hint = "\u6C92\u6709\u627E\u5230\u7B26\u5408\u7684\u5167\u5BB9\uFF0C\u63DB\u500B\u8AAA\u6CD5\u6216\u66F4\u5177\u9AD4\u7684\u95DC\u9375\u5B57\u518D\u8A66\u8A66\u770B\u3002";
+        admin_hint = `Vectorize \u547D\u4E2D ${hits.length} \u7B46\uFF0C\u4F46 template=${template} \u6FFE\u6389 ${templateFiltered} \u7B46\u5F8C\u70BA 0\uFF1B\u975E stale_index\uFF08\u7121\u5B64\u5152/\u4E0B\u67B6\uFF09\u3002workflow \u641C\u5C0B\u61C9\u5408\u4F75 keyword\uFF08Arcrun#839\uFF09\u3002`;
       } else {
         empty_reason = "stale_index";
         capability_hint = "\u9019\u6B21\u6BD4\u5C0D\u5230\u7684\u5167\u5BB9\u6E90\u982D\u5DF2\u7D93\u88AB\u79FB\u9664\u6216\u4E0B\u67B6\u4E86\uFF0C\u6240\u4EE5\u6C92\u6709\u53EF\u986F\u793A\u7684\u7D50\u679C\u3002\u7CFB\u7D71\u5DF2\u81EA\u52D5\u6E05\u7406\u904E\u671F\u7D22\u5F15\uFF08\u6211\u5011\u7684\u554F\u984C\uFF0C\u4F60\u4E0D\u7528\u505A\u4EFB\u4F55\u4E8B\uFF09\uFF0C\u63DB\u500B\u95DC\u9375\u5B57\u5C31\u80FD\u6B63\u5E38\u641C\u3002";
@@ -11590,7 +11614,8 @@ entryRoutes.post("/card-passages", async (c) => {
     page_name: String(body.page_name ?? ""),
     source_path: String(body.source_path ?? ""),
     card_hash: String(body.card_hash ?? ""),
-    card_content: String(body.card_content ?? "")
+    card_content: String(body.card_content ?? ""),
+    ...body.vectors && typeof body.vectors === "object" ? { vectors: body.vectors } : {}
   });
   return c.json({ success: true, ...result });
 });

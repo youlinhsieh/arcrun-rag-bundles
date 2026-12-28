@@ -1,9 +1,9 @@
 {
  "schema": 2,
- "release": "1.4.488",
- "fingerprint": "34d3846bf366725b2b42c37f638b5737a9cdd5240337606aeddc036989ee58d5",
- "built": "2026-12-24",
- "source": "Arcrun@a67481cc4591",
+ "release": "1.4.498",
+ "fingerprint": "816c5e561aa853f7e86f7feb56e2c24a9ee09e4356f0265762b7442cca234f31",
+ "built": "2026-12-28",
+ "source": "Arcrun@1fda5da43870",
  "daemon": {
   "version": "0.18.155",
   "built": "20261225-1337",
@@ -233,7 +233,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3304807,
+   "js_bytes": 4081180,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -285,10 +285,10 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "a67481cc4591b78f9f75eeeb0c85ebd249f934a6",
-   "source_content_sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
-   "sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
-   "bytes": 3304807
+   "source_commit": "1fda5da43870df16a2483cedaeb5e28a72346805",
+   "source_content_sha256": "12e35bfa09fb89ecfe0bb52ceb54dd5910f3077508416b1abcfeea5b5c7f8afc",
+   "sha256": "12e35bfa09fb89ecfe0bb52ceb54dd5910f3077508416b1abcfeea5b5c7f8afc",
+   "bytes": 4081180
   },
   {
    "name": "arcrun-date-ops",
@@ -503,7 +503,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 677650,
+   "js_bytes": 679386,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -539,10 +539,10 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
-   "source_content_sha256": "a41afc314fddd7ec68fbff0d0b08fe9415010e671bdd9d7b06a261ab64f99690",
-   "sha256": "a41afc314fddd7ec68fbff0d0b08fe9415010e671bdd9d7b06a261ab64f99690",
-   "bytes": 677650
+   "source_commit": "869fba2dd6aee16eb558e843e9793fab43710f0c",
+   "source_content_sha256": "2a0c32448e0f4d9b71dcb2d0a2e02db9ed924b2f41369374c5ecac18f8494d7d",
+   "sha256": "2a0c32448e0f4d9b71dcb2d0a2e02db9ed924b2f41369374c5ecac18f8494d7d",
+   "bytes": 679386
   },
   {
    "name": "arcrun-mcp",
@@ -571,7 +571,7 @@
     ],
     "vars": {}
    },
-   "source_commit": "9deee1ba9f01f5f084bfc95896724b8d81fe655e",
+   "source_commit": "db679a7eceb5326b5c2a9073276df175630dc971",
    "source_content_sha256": "5302af114c493f7801ddd2a86c92d222b16f35c7b8b0e0c6c94d3b8f67786df9",
    "sha256": "5302af114c493f7801ddd2a86c92d222b16f35c7b8b0e0c6c94d3b8f67786df9",
    "bytes": 1894653
@@ -1099,7 +1099,7 @@
    "name": "arcrun-cypher-executor",
    "main_module": "worker.mjs",
    "main_file": "arcrun-cypher-executor/worker.mjs",
-   "js_bytes": 3304807,
+   "js_bytes": 4081180,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1151,8 +1151,8 @@
    "stripped": {
     "services": 13
    },
-   "source_commit": "a67481cc4591b78f9f75eeeb0c85ebd249f934a6",
-   "source_content_sha256": "89eb4dc18ee5a15a68f087055e446b78cee80f37131c16a99707c42b9fc2eb51",
+   "source_commit": "1fda5da43870df16a2483cedaeb5e28a72346805",
+   "source_content_sha256": "12e35bfa09fb89ecfe0bb52ceb54dd5910f3077508416b1abcfeea5b5c7f8afc",
    "first_install": true
   },
   {
@@ -1354,7 +1354,7 @@
    "name": "arcrun-kbdb",
    "main_module": "worker.mjs",
    "main_file": "arcrun-kbdb/worker.mjs",
-   "js_bytes": 677650,
+   "js_bytes": 679386,
    "modules": [],
    "compat_date": "2025-02-19",
    "compat_flags": [
@@ -1390,8 +1390,8 @@
      "ENVIRONMENT": "production"
     }
    },
-   "source_commit": "45303db844f0f9c6d8b2b9aa1dc63223cf22c66d",
-   "source_content_sha256": "a41afc314fddd7ec68fbff0d0b08fe9415010e671bdd9d7b06a261ab64f99690",
+   "source_commit": "869fba2dd6aee16eb558e843e9793fab43710f0c",
+   "source_content_sha256": "2a0c32448e0f4d9b71dcb2d0a2e02db9ed924b2f41369374c5ecac18f8494d7d",
    "first_install": true
   },
   {
@@ -1421,7 +1421,7 @@
     ],
     "vars": {}
    },
-   "source_commit": "9deee1ba9f01f5f084bfc95896724b8d81fe655e",
+   "source_commit": "db679a7eceb5326b5c2a9073276df175630dc971",
    "source_content_sha256": "5302af114c493f7801ddd2a86c92d222b16f35c7b8b0e0c6c94d3b8f67786df9",
    "first_install": true
   },
@@ -2107,6 +2107,6 @@
   "version": "1.0.143"
  },
  "payload_fingerprint": "ba5132d0feef89b47f4a97a628e76cfd2a91a7089dd28244e9bdb566b3736565",
- "fingerprint_daemon": "0.18.141",
- "fingerprint_apps": "67e65a223200eb61929584b352fbd3203f46fdff3bb9fb80b36d0636764b3eb5"
+ "fingerprint_daemon": "0.18.155",
+ "fingerprint_apps": "2ebcf521f214d7c566d284ce4d51ce5cd76c304daa6f5f749738cd6678481bd7"
 }
