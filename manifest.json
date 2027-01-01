@@ -7,7 +7,7 @@
  "daemon": {
   "version": "0.18.155",
   "built": "20261225-1337",
-  "notes": "裝好就看到公司 Portal",
+  "notes": "裝好就看到公司的 Portal，重送商店用的新版號・長文件讀到一半壞掉也會自己重問、只補缺的段落，不再整份停住",
   "mac": {
    "file": "daemon/Arcrun-0.18.155.dmg",
    "sha256": "4f7f3e494171cfca09e7ca0455031794162bffce800e618c4c1c1ab2ba474d9f"
