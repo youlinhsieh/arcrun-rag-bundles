@@ -75,6 +75,7 @@ function bump(s, f) {
   s.gate_wait_ms += f.gateWaitMs;
   s.gate_wait_max_ms = Math.max(s.gate_wait_max_ms, f.gateWaitMs);
   s.gate_queued += f.gateQueued;
+  s.read_hits += f.readHits ?? 0;
   if (f.status === 503) {
     s.status_503++;
     s.last_503_reason = f.busyReason ?? "unknown";
@@ -89,7 +90,7 @@ function noteSource(f, now = Date.now()) {
     let p = pending.get(pk);
     if (!p) {
       const [, c, o] = pk.split("");
-      p = { day, caller: c, op: o, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, last_503_reason: null, since: new Date(now).toISOString() };
+      p = { day, caller: c, op: o, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, read_hits: 0, status_503: 0, status_429: 0, last_503_reason: null, since: new Date(now).toISOString() };
       pending.set(pk, p);
     }
     bump(p, f);
@@ -117,6 +118,7 @@ function noteSource(f, now = Date.now()) {
       gate_wait_ms: 0,
       gate_wait_max_ms: 0,
       gate_queued: 0,
+      read_hits: 0,
       status_503: 0,
       status_429: 0,
       last_503_reason: null,
@@ -159,6 +161,7 @@ function restorePending(items) {
     p.gate_wait_ms += it.gate_wait_ms;
     p.gate_wait_max_ms = Math.max(p.gate_wait_max_ms, it.gate_wait_max_ms);
     p.gate_queued += it.gate_queued;
+    p.read_hits += it.read_hits ?? 0;
     p.status_503 += it.status_503;
     p.status_429 += it.status_429;
     p.last_503_reason = p.last_503_reason ?? it.last_503_reason;
@@ -170,7 +173,7 @@ function listSources(sort = "requests", limit = 50) {
 function listCallers(sort = "requests", limit = 50) {
   const m = /* @__PURE__ */ new Map();
   for (const s of sources.values()) {
-    const c = m.get(s.caller) ?? { ...s, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0 };
+    const c = m.get(s.caller) ?? { ...s, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, read_hits: 0, status_429: 0, status_503: 0 };
     c.requests += s.requests;
     c.rows_read += s.rows_read;
     c.rows_written += s.rows_written;
@@ -179,6 +182,7 @@ function listCallers(sort = "requests", limit = 50) {
     c.gate_wait_ms += s.gate_wait_ms;
     c.gate_wait_max_ms = Math.max(c.gate_wait_max_ms, s.gate_wait_max_ms);
     c.gate_queued += s.gate_queued;
+    c.read_hits += s.read_hits;
     c.status_503 += s.status_503;
     c.status_429 += s.status_429;
     m.set(s.caller, c);
@@ -1394,6 +1398,447 @@ var init_library_map_store = __esm({
   }
 });
 
+// kbdb/src/actions/library-index.ts
+function glossOf(block) {
+  if (!block) return null;
+  const lines = String(block).split("\n");
+  const body = lines.filter((l) => !GLOSS_HEADINGS.some((h) => l.trim().startsWith(h))).map((l) => l.trim()).filter(Boolean);
+  if (body.length === 0) return null;
+  const text = body.join(" ").replace(/\s+/g, " ").trim();
+  return text || null;
+}
+async function listLibraryCards(db, f) {
+  const library = f.library;
+  const owner = f.owner_id ?? "";
+  const limit = Math.min(Math.max(f.limit ?? DEFAULT_CARD_LIMIT, 1), MAX_CARD_LIMIT);
+  const glossLike = GLOSS_HEADINGS.map(() => "content LIKE ?").join(" OR ");
+  const glossParams = GLOSS_HEADINGS.map((h) => `${h}%`);
+  const blockTpl = await templateIdByName(db, "block");
+  if (!blockTpl) return { library, cards: [], total: 0, has_index_card: false };
+  const members = membersOf(blockTpl, f.owner_id);
+  const byIndex = !!f.owner_id && library !== "" && library !== UNLABELLED_LIBRARY;
+  const from = byIndex ? "entries" : members.from;
+  const fromParams = byIndex ? [] : members.params;
+  const where = byIndex ? `WHERE owner_id = ?
+       AND ${ENTRY_LIBRARY_EXPR} = ?
+       AND page_name IS NOT NULL AND page_name != ''
+       AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+       AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+       AND EXISTS (SELECT 1 FROM entries bt WHERE bt.src_id = entries.id AND +bt.rel_id = '${SYS_BELONGS}' AND +bt.dst_id = ?)` : `WHERE page_name IS NOT NULL AND page_name != ''
+       AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+       AND (? = '' OR owner_id = ?)
+       AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+       AND ${ENTRY_LIBRARY} = ?`;
+  const whereParams = byIndex ? [owner, library, blockTpl] : [owner, owner, library];
+  const storedTotal = f.owner_id ? (await readCardTallies(db, f.owner_id)).get(library) ?? 0 : null;
+  const [rowsRes, countRow, indexRow] = await Promise.all([
+    db.all(
+      `SELECT
+           page_name,
+           COUNT(*) AS block_count,
+           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
+           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
+           MAX(json_extract(metadata_json, '$.source')) AS source,
+           MAX(updated_at) AS updated_at,
+           MAX(parent_id) AS parent_id,
+           MIN(id) AS entry_id
+         FROM ${from}
+         ${where}
+         GROUP BY page_name
+         ORDER BY MAX(updated_at) DESC, page_name ASC
+         LIMIT ?`,
+      [...glossParams, ...fromParams, ...whereParams, limit]
+    ),
+    storedTotal !== null ? Promise.resolve({ total: storedTotal }) : db.first(`SELECT COUNT(DISTINCT page_name) AS total FROM ${from} ${where}`, [...fromParams, ...whereParams]),
+    // 🔴 目錄卡在不在，**不能靠掃上面那一頁**——它照 updated_at 排序，
+    //    目錄卡很可能不在前 limit 名內 ⇒ 那樣會回報「沒有目錄」而其實有，
+    //    而這個欄位正是呼叫端用來決定「要不要退回導出清單」的開關。
+    //    它只有一張、名字固定，所以用卡名直接問一次（EXISTS，成本可忽略）。
+    //    🔴 #393：改按頁名索引直接問（命中的只有各庫那一張 00-INDEX），不再從整個 owner 的成員名單走起。
+    db.first(
+      `SELECT 1 AS hit FROM entries
+        WHERE page_name = ? AND src_id IS NULL AND (? = '' OR owner_id = ?)
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND ${ENTRY_LIBRARY} = ?
+          AND ${belongsToSql()}
+        LIMIT 1`,
+      [INDEX_CARD_NAME, owner, owner, library, blockTpl]
+    )
+  ]);
+  const cards = (rowsRes.results ?? []).map((r) => ({
+    page_name: r.page_name,
+    block_count: Number(r.block_count) || 0,
+    gloss: glossOf(r.gloss_block),
+    source_path: r.source_path ?? null,
+    source: r.source ?? null,
+    updated_at: Number(r.updated_at) || 0,
+    parent_id: r.parent_id ?? null,
+    entry_id: r.entry_id ?? null
+  }));
+  return {
+    library,
+    cards,
+    total: countRow?.total ?? cards.length,
+    has_index_card: !!indexRow
+  };
+}
+async function listRecentCards(db, f) {
+  const asked = [...new Set(f.libraries.map((l) => l.trim()).filter((l) => l !== ""))];
+  const wantGeneral = asked.includes(UNLABELLED_LIBRARY);
+  const libs = asked.filter((l) => l !== UNLABELLED_LIBRARY).slice(0, MAX_RECENT_LIBRARIES);
+  const limit = Math.min(Math.max(f.limit ?? DEFAULT_CARD_LIMIT, 1), MAX_CARD_LIMIT);
+  const since = Math.max(0, Math.floor(f.since));
+  const blockTpl = await templateIdByName(db, "block");
+  if (!blockTpl || libs.length === 0 && !wantGeneral) return { cards: [], truncated: false, since };
+  const glossLike = GLOSS_HEADINGS.map(() => "content LIKE ?").join(" OR ");
+  const glossParams = GLOSS_HEADINGS.map((h) => `${h}%`);
+  const rows = [];
+  if (libs.length > 0) {
+    const res = await db.all(
+      `SELECT
+           ${ENTRY_LIBRARY_EXPR} AS library,
+           page_name,
+           COUNT(*) AS block_count,
+           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
+           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
+           MAX(json_extract(metadata_json, '$.source')) AS source,
+           MAX(updated_at) AS updated_at,
+           MAX(parent_id) AS parent_id,
+           MIN(id) AS entry_id
+         FROM entries
+        WHERE owner_id = ?
+          AND ${ENTRY_LIBRARY_EXPR} IN (${libs.map(() => "?").join(",")})
+          AND created_at >= ?
+          AND page_name IS NOT NULL AND page_name != ''
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries bt WHERE bt.src_id = entries.id AND +bt.rel_id = '${SYS_BELONGS}' AND +bt.dst_id = ?)
+        GROUP BY ${ENTRY_LIBRARY_EXPR}, page_name
+        ORDER BY MAX(updated_at) DESC, page_name ASC
+        LIMIT ?`,
+      [...glossParams, f.owner_id, ...libs, since, blockTpl, limit + 1]
+    );
+    rows.push(...res.results ?? []);
+  }
+  if (wantGeneral) {
+    const res = await db.all(
+      `SELECT
+           '${UNLABELLED_LIBRARY}' AS library,
+           page_name,
+           COUNT(*) AS block_count,
+           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
+           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
+           MAX(json_extract(metadata_json, '$.source')) AS source,
+           MAX(updated_at) AS updated_at,
+           MAX(parent_id) AS parent_id,
+           MIN(id) AS entry_id
+         FROM entries
+        WHERE owner_id = ?
+          AND created_at >= ?
+          AND ${ENTRY_LIBRARY} = '${UNLABELLED_LIBRARY}'
+          AND page_name IS NOT NULL AND page_name != ''
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries bt WHERE bt.src_id = entries.id AND +bt.rel_id = '${SYS_BELONGS}' AND +bt.dst_id = ?)
+        GROUP BY page_name
+        ORDER BY MAX(updated_at) DESC, page_name ASC
+        LIMIT ?`,
+      [...glossParams, f.owner_id, since, blockTpl, limit + 1]
+    );
+    rows.push(...res.results ?? []);
+  }
+  rows.sort((a, b) => (Number(b.updated_at) || 0) - (Number(a.updated_at) || 0) || (a.page_name < b.page_name ? -1 : a.page_name > b.page_name ? 1 : 0));
+  const cards = rows.slice(0, limit).map((r) => ({
+    library: r.library,
+    page_name: r.page_name,
+    block_count: Number(r.block_count) || 0,
+    gloss: glossOf(r.gloss_block),
+    source_path: r.source_path ?? null,
+    source: r.source ?? null,
+    updated_at: Number(r.updated_at) || 0,
+    parent_id: r.parent_id ?? null,
+    entry_id: r.entry_id ?? null
+  }));
+  return { cards, truncated: rows.length > limit, since };
+}
+async function assertCursorBoundary(db, owner, cur) {
+  if (!cur) return;
+  const hit = await db.first(
+    "SELECT 1 AS hit FROM entries WHERE rowid = ? AND created_at = ? AND owner_id = ?",
+    [cur.rowid, cur.ts, owner]
+  );
+  if (!hit) throw new CursorError("bad_cursor");
+}
+function cursorKey(ts, rowid) {
+  return `${String(ts).padStart(12, "0")}${String(rowid).padStart(16, "0")}`;
+}
+function encodeCursor(ts, rowid) {
+  return btoa(JSON.stringify({ v: 1, created_at: ts, rowid })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeCursor(raw2) {
+  let o;
+  try {
+    o = JSON.parse(atob(raw2.replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    throw new CursorError("bad_cursor");
+  }
+  const r = o;
+  if (!r || r.v !== 1 || !Number.isInteger(r.created_at) || !Number.isInteger(r.rowid) || r.created_at < 0 || r.rowid < 0) throw new CursorError("bad_cursor");
+  return { ts: r.created_at, rowid: r.rowid };
+}
+async function listLibraryCardsPage(db, f) {
+  const limit = f.limit ?? DEFAULT_PAGE_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) throw new RangeError(`limit \u8981\u662F 1\uFF5E${MAX_PAGE_LIMIT} \u7684\u6574\u6578`);
+  const library = f.library;
+  const owner = f.owner_id ?? "";
+  const cur = f.cursor ? decodeCursor(f.cursor) : null;
+  const indexable = !!owner && library !== "" && library !== UNLABELLED_LIBRARY;
+  if (!indexable) {
+    if (cur) throw new CursorError("bad_cursor");
+    const r = await listLibraryCards(db, { library, owner_id: f.owner_id, limit });
+    return { library, items: r.cards, next_cursor: null, has_more: false, limit, total: r.total, has_index_card: r.has_index_card, paged: false };
+  }
+  await assertCursorBoundary(db, owner, cur);
+  const blockTpl = await templateIdByName(db, "block");
+  const total = (await readCardTallies(db, owner)).get(library) ?? 0;
+  if (!blockTpl) return { library, items: [], next_cursor: null, has_more: false, limit, total: 0, has_index_card: false, paged: true };
+  const scanCap = limit * PAGE_SCAN_FACTOR;
+  const keyset = cur ? "AND (created_at, rowid) < (?, ?)" : "";
+  const keysetParams = cur ? [cur.ts, cur.rowid] : [];
+  const scan = await db.all(
+    `SELECT rowid AS rid, created_at, page_name
+         FROM entries
+        WHERE owner_id = ?
+          AND ${ENTRY_LIBRARY_EXPR} = ?
+          ${keyset}
+          AND page_name IS NOT NULL AND page_name != ''
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries mb WHERE mb.src_id = entries.id AND +mb.rel_id = '${SYS_BELONGS}' AND +mb.dst_id = ?)
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ?`,
+    [owner, library, ...keysetParams, blockTpl, scanCap + 1]
+  );
+  const rows = scan.results ?? [];
+  const chosen = [];
+  const seen = /* @__PURE__ */ new Set();
+  let consumed = 0;
+  let cutByLimit = false;
+  for (const r of rows.slice(0, scanCap)) {
+    if (!seen.has(r.page_name)) {
+      if (seen.size >= limit) {
+        cutByLimit = true;
+        break;
+      }
+      seen.add(r.page_name);
+      chosen.push(r.page_name);
+    }
+    consumed++;
+  }
+  const hasMore = cutByLimit || rows.length > scanCap;
+  const last = consumed > 0 ? rows[consumed - 1] : null;
+  const nextCursor = hasMore && last ? encodeCursor(last.created_at, last.rid) : null;
+  let items = [];
+  if (chosen.length > 0) {
+    const glossLike = GLOSS_HEADINGS.map(() => "content LIKE ?").join(" OR ");
+    const glossParams = GLOSS_HEADINGS.map((h) => `${h}%`);
+    const agg = await db.all(
+      `SELECT
+           page_name,
+           COUNT(*) AS block_count,
+           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
+           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
+           MAX(json_extract(metadata_json, '$.source')) AS source,
+           MAX(updated_at) AS updated_at,
+           MAX(parent_id) AS parent_id,
+           MIN(id) AS entry_id,
+           MAX(printf('%012d%016d', created_at, rowid)) AS newest_key
+         FROM entries
+        WHERE page_name IN (${chosen.map(() => "?").join(",")})
+          AND +owner_id = ?
+          AND +${ENTRY_LIBRARY_EXPR} = ?
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries mb WHERE mb.src_id = entries.id AND +mb.rel_id = '${SYS_BELONGS}' AND +mb.dst_id = ?)
+        GROUP BY page_name`,
+      [...glossParams, ...chosen, owner, library, blockTpl]
+    );
+    const prevKey = cur ? cursorKey(cur.ts, cur.rowid) : null;
+    const byName = new Map((agg.results ?? []).map((r) => [r.page_name, r]));
+    items = chosen.map((n2) => byName.get(n2)).filter((r) => !!r && (prevKey === null || r.newest_key < prevKey)).map((r) => ({
+      page_name: r.page_name,
+      block_count: Number(r.block_count) || 0,
+      gloss: glossOf(r.gloss_block),
+      source_path: r.source_path ?? null,
+      source: r.source ?? null,
+      updated_at: Number(r.updated_at) || 0,
+      parent_id: r.parent_id ?? null,
+      entry_id: r.entry_id ?? null
+    }));
+  }
+  let hasIndexCard = false;
+  if (!cur) {
+    const ix = await db.first(
+      `SELECT 1 AS hit FROM entries
+        WHERE page_name = ? AND src_id IS NULL AND owner_id = ?
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND ${ENTRY_LIBRARY} = ?
+          AND ${belongsToSql()}
+        LIMIT 1`,
+      [INDEX_CARD_NAME, owner, library, blockTpl]
+    );
+    hasIndexCard = !!ix;
+  }
+  return { library, items, next_cursor: nextCursor, has_more: hasMore, limit, total, has_index_card: hasIndexCard, paged: true };
+}
+async function listRecentCardsPage(db, f) {
+  const limit = f.limit ?? DEFAULT_PAGE_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) throw new RangeError(`limit \u8981\u662F 1\uFF5E${MAX_PAGE_LIMIT} \u7684\u6574\u6578`);
+  const asked = [...new Set(f.libraries.map((l) => l.trim()).filter((l) => l !== ""))];
+  const wantGeneral = asked.includes(UNLABELLED_LIBRARY);
+  const libs = asked.filter((l) => l !== UNLABELLED_LIBRARY).slice(0, MAX_RECENT_LIBRARIES);
+  const since = Math.max(0, Math.floor(f.since));
+  const until = f.until !== void 0 && Number.isFinite(f.until) && f.until > 0 ? Math.floor(f.until) : null;
+  const cur = f.cursor ? decodeCursor(f.cursor) : null;
+  await assertCursorBoundary(db, f.owner_id, cur);
+  const blockTpl = await templateIdByName(db, "block");
+  const empty = { items: [], next_cursor: null, has_more: false, limit, since };
+  if (!blockTpl || libs.length === 0 && !wantGeneral) return empty;
+  const scanCap = limit * PAGE_SCAN_FACTOR;
+  const keyset = cur ? "AND (created_at, rowid) < (?, ?)" : "";
+  const keysetParams = cur ? [cur.ts, cur.rowid] : [];
+  const all = [];
+  for (const lib of libs) {
+    const r = await db.all(
+      `SELECT rowid AS rid, created_at, page_name, ${ENTRY_LIBRARY_EXPR} AS library
+         FROM entries
+        WHERE owner_id = ?
+          AND ${ENTRY_LIBRARY_EXPR} = ?
+          AND created_at >= ?
+          ${until !== null ? "AND created_at < ?" : ""}
+          ${keyset}
+          AND page_name IS NOT NULL AND page_name != ''
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries mb WHERE mb.src_id = entries.id AND +mb.rel_id = '${SYS_BELONGS}' AND +mb.dst_id = ?)
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ?`,
+      [f.owner_id, lib, since, ...until !== null ? [until] : [], ...keysetParams, blockTpl, scanCap + 1]
+    );
+    all.push(...r.results ?? []);
+  }
+  if (wantGeneral) {
+    const r = await db.all(
+      `SELECT rowid AS rid, created_at, page_name, '${UNLABELLED_LIBRARY}' AS library
+         FROM entries
+        WHERE owner_id = ?
+          AND created_at >= ?
+          ${until !== null ? "AND created_at < ?" : ""}
+          ${keyset}
+          AND ${ENTRY_LIBRARY} = '${UNLABELLED_LIBRARY}'
+          AND page_name IS NOT NULL AND page_name != ''
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries mb WHERE mb.src_id = entries.id AND +mb.rel_id = '${SYS_BELONGS}' AND +mb.dst_id = ?)
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ?`,
+      [f.owner_id, since, ...until !== null ? [until] : [], ...keysetParams, blockTpl, scanCap + 1]
+    );
+    all.push(...r.results ?? []);
+  }
+  all.sort((a, b) => b.created_at - a.created_at || b.rid - a.rid);
+  const rows = all.slice(0, scanCap + 1);
+  const chosen = /* @__PURE__ */ new Map();
+  let consumed = 0;
+  let cutByLimit = false;
+  for (const r of rows.slice(0, scanCap)) {
+    const k = `${r.library}\0${r.page_name}`;
+    if (!chosen.has(k)) {
+      if (chosen.size >= limit) {
+        cutByLimit = true;
+        break;
+      }
+      chosen.set(k, { library: r.library, page_name: r.page_name });
+    }
+    consumed++;
+  }
+  const hasMore = cutByLimit || rows.length > scanCap;
+  const last = consumed > 0 ? rows[consumed - 1] : null;
+  const nextCursor = hasMore && last ? encodeCursor(last.created_at, last.rid) : null;
+  if (chosen.size === 0) return { items: [], next_cursor: nextCursor, has_more: hasMore, limit, since };
+  const glossLike = GLOSS_HEADINGS.map(() => "content LIKE ?").join(" OR ");
+  const glossParams = GLOSS_HEADINGS.map((h) => `${h}%`);
+  const names = [...new Set([...chosen.values()].map((c) => c.page_name))];
+  const chosenLibs = [...new Set([...chosen.values()].map((c) => c.library))];
+  const aggRows = [];
+  for (let i = 0; i < names.length; i += 40) {
+    const part = names.slice(i, i + 40);
+    const agg = await db.all(
+      `SELECT
+           ${ENTRY_LIBRARY} AS library,
+           page_name,
+           COUNT(*) AS block_count,
+           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
+           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
+           MAX(json_extract(metadata_json, '$.source')) AS source,
+           MAX(updated_at) AS updated_at,
+           MAX(parent_id) AS parent_id,
+           MIN(id) AS entry_id,
+           MAX(printf('%012d%016d', created_at, rowid)) AS newest_key
+         FROM entries
+        WHERE page_name IN (${part.map(() => "?").join(",")})
+          AND +owner_id = ?
+          AND +${ENTRY_LIBRARY} IN (${chosenLibs.map(() => "?").join(",")})
+          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
+          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
+          AND EXISTS (SELECT 1 FROM entries mb WHERE mb.src_id = entries.id AND +mb.rel_id = '${SYS_BELONGS}' AND +mb.dst_id = ?)
+        GROUP BY ${ENTRY_LIBRARY}, page_name`,
+      [...glossParams, ...part, f.owner_id, ...chosenLibs, blockTpl]
+    );
+    aggRows.push(...agg.results ?? []);
+  }
+  const prevKey = cur ? cursorKey(cur.ts, cur.rowid) : null;
+  const byKey = new Map(aggRows.map((r) => [`${r.library}\0${r.page_name}`, r]));
+  const items = [];
+  for (const k of chosen.keys()) {
+    const r = byKey.get(k);
+    if (!r || prevKey !== null && !(r.newest_key < prevKey)) continue;
+    items.push({
+      library: r.library,
+      page_name: r.page_name,
+      block_count: Number(r.block_count) || 0,
+      gloss: glossOf(r.gloss_block),
+      source_path: r.source_path ?? null,
+      source: r.source ?? null,
+      updated_at: Number(r.updated_at) || 0,
+      parent_id: r.parent_id ?? null,
+      entry_id: r.entry_id ?? null
+    });
+  }
+  return { items, next_cursor: nextCursor, has_more: hasMore, limit, since };
+}
+var DEFAULT_CARD_LIMIT, MAX_CARD_LIMIT, GLOSS_HEADINGS, INDEX_CARD_NAME, MAX_RECENT_LIBRARIES, DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, PAGE_SCAN_FACTOR, CursorError;
+var init_library_index = __esm({
+  "kbdb/src/actions/library-index.ts"() {
+    "use strict";
+    init_library_predicate();
+    init_kind();
+    init_library_map_store();
+    DEFAULT_CARD_LIMIT = 200;
+    MAX_CARD_LIMIT = 500;
+    GLOSS_HEADINGS = ["## \u6458\u8981", "## \u4E00\u53E5\u8A71\u5B9A\u7FA9"];
+    INDEX_CARD_NAME = "00-INDEX";
+    MAX_RECENT_LIBRARIES = 60;
+    DEFAULT_PAGE_LIMIT = 30;
+    MAX_PAGE_LIMIT = 100;
+    PAGE_SCAN_FACTOR = 8;
+    CursorError = class extends Error {
+    };
+  }
+});
+
 // kbdb/src/actions/template-guard.ts
 function editDistance(a, b, cap) {
   if (Math.abs(a.length - b.length) > cap) return cap + 1;
@@ -1535,7 +1980,7 @@ async function searchTemplates(db, query, limit = 8) {
   const qTokens = tokenize(query);
   if (qTokens.length === 0) return [];
   const res = await db.all("SELECT id, name, description, slots_json FROM templates");
-  const hits = [];
+  const hits2 = [];
   for (const t of res.results ?? []) {
     const slots = parseSlots(t.slots_json);
     const nameT = new Set(tokenize(t.name.replace(/[_-]+/g, " ")));
@@ -1548,10 +1993,10 @@ async function searchTemplates(db, query, limit = 8) {
       if (slotT.has(q)) score += 1;
     }
     if (score === 0) continue;
-    hits.push({ id: t.id, name: t.name, description: t.description ?? null, slots, similarity: 0, score: Math.round(score / (qTokens.length * 3) * 100) / 100 });
+    hits2.push({ id: t.id, name: t.name, description: t.description ?? null, slots, similarity: 0, score: Math.round(score / (qTokens.length * 3) * 100) / 100 });
   }
-  hits.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  return hits.slice(0, limit);
+  hits2.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return hits2.slice(0, limit);
 }
 var SHAPE_SIMILARITY_THRESHOLD, SHAPE_MIN_SLOTS, DuplicateTemplateShapeError, normSlot;
 var init_template_shape = __esm({
@@ -1798,6 +2243,7 @@ __export(record_crud_exports, {
   getRecord: () => getRecord,
   getRecords: () => getRecords,
   getTemplate: () => getTemplate,
+  hydrateChildValues: () => hydrateChildValues,
   hydrateRecordValues: () => hydrateRecordValues,
   isRelationSlot: () => isRelationSlot,
   kindTemplateId: () => kindTemplateId,
@@ -1808,6 +2254,7 @@ __export(record_crud_exports, {
   planUpdateRecord: () => planUpdateRecord,
   relationCellIds: () => relationCellIds,
   searchByTemplate: () => searchByTemplate,
+  searchByTemplateCursor: () => searchByTemplateCursor,
   searchByTemplatePage: () => searchByTemplatePage,
   updateRecord: () => updateRecord,
   updateTemplate: () => updateTemplate
@@ -2238,6 +2685,7 @@ async function updateRecord(db, recordId, values, opts) {
 async function planUpdateRecord(db, recordId, values, opts) {
   const ci = await cardIdentity(db, recordId);
   if (ci) {
+    if (opts?.expectedOwner !== void 0 && ci.row.owner_id !== opts.expectedOwner) return null;
     opts?.onOwner?.(ci.row.owner_id ?? null);
     return planUpdateCard(db, ci, values);
   }
@@ -2257,6 +2705,7 @@ async function planUpdateRecord(db, recordId, values, opts) {
   if (!belongs) return null;
   const templateId = belongs.dst_id;
   const recordOwnerId = identity?.owner_id ?? null;
+  if (opts?.expectedOwner !== void 0 && recordOwnerId !== opts.expectedOwner) return null;
   opts?.onOwner?.(recordOwnerId);
   const tpl = await getTemplate(db, templateId);
   const mapBefore = tpl && isMapTrackedTemplate(tpl.name) ? await getRecord(db, recordId) : null;
@@ -2282,7 +2731,19 @@ async function planUpdateRecord(db, recordId, values, opts) {
   const updates = [];
   for (const [slot, content] of Object.entries(canon)) {
     const entryIds = slotToEntries.get(slot);
-    if (entryIds && entryIds.length > 0) {
+    if (entryIds && entryIds.length > 0 && opts?.detach) {
+      for (const entryId of entryIds) {
+        if (entryCurrent.get(entryId) === content) continue;
+        const valueId = uid("e");
+        updates.push(entryRowStatement({ id: valueId, content, owner_id: recordOwnerId, refs_json: "[]", tags_json: "[]" }));
+        updates.push({ sql: `UPDATE entries SET dst_id = ?, updated_at = unixepoch() WHERE src_id = ? AND dst_id = ?`, params: [valueId, recordId, entryId] });
+        updates.push({
+          sql: `DELETE FROM entries WHERE id = ?1 AND substr(id, 1, 4) <> 'sys_' AND metadata_json IS NULL AND page_name IS NULL
+        AND NOT EXISTS (SELECT 1 FROM entries WHERE dst_id = ?1) AND NOT EXISTS (SELECT 1 FROM entries WHERE src_id = ?1)`,
+          params: [entryId]
+        });
+      }
+    } else if (entryIds && entryIds.length > 0) {
       for (const entryId of entryIds) {
         if (entryCurrent.get(entryId) === content) continue;
         updates.push({ sql: `UPDATE entries SET content = ?, updated_at = unixepoch() WHERE id = ?`, params: [content, entryId] });
@@ -2453,6 +2914,35 @@ async function searchByTemplatePage(db, template, owner_id, limit = 100, offset 
   if (ids.length === 0) return { records: [], total, totalExact };
   return { records: await hydrateRecordValues(db, tpl.id, ids, slots), total, totalExact };
 }
+async function searchByTemplateCursor(db, template, owner_id, limit, cursor, slots) {
+  const tpl = await getTemplate(db, template);
+  if (!tpl) return { records: [], next_cursor: null, has_more: false, templateExists: false };
+  const cap = Math.min(Math.max(limit, 1), 500);
+  const cur = cursor ? decodeCursor(cursor) : null;
+  const card = isCardTemplate(tpl);
+  if (cur) {
+    const hit = card ? await db.first("SELECT 1 AS hit FROM entries WHERE rowid = ? AND created_at = ? AND tpl_id = ?", [cur.rowid, cur.ts, tpl.id]) : await db.first(`SELECT 1 AS hit FROM entries WHERE rowid = ? AND created_at = ? AND rel_id = '${SYS_BELONGS}' AND dst_id = ?`, [cur.rowid, cur.ts, tpl.id]);
+    if (!hit) throw new CursorError("bad_cursor");
+  }
+  const keyset = cur ? " AND (created_at, rowid) < (?, ?)" : "";
+  const kp = cur ? [cur.ts, cur.rowid] : [];
+  const ownerClause2 = owner_id ? " AND +owner_id = ?" : "";
+  const op = owner_id ? [owner_id] : [];
+  const res = card ? await db.all(
+    `SELECT id AS rid_, created_at, rowid AS rid FROM entries WHERE tpl_id = ?${ownerClause2}${keyset} ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+    [tpl.id, ...op, ...kp, cap + 1]
+  ) : await db.all(
+    `SELECT src_id AS rid_, created_at, rowid AS rid FROM entries WHERE rel_id = '${SYS_BELONGS}' AND dst_id = ?${ownerClause2}${keyset} ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+    [tpl.id, ...op, ...kp, cap + 1]
+  );
+  const rows = res.results ?? [];
+  const hasMore = rows.length > cap;
+  const page = rows.slice(0, cap);
+  const last = page[page.length - 1];
+  const next = hasMore && last ? encodeCursor(last.created_at, last.rid) : null;
+  if (page.length === 0) return { records: [], next_cursor: null, has_more: false };
+  return { records: await hydrateRecordValues(db, tpl.id, page.map((r) => r.rid_), slots), next_cursor: next, has_more: hasMore };
+}
 async function hydrateRecordValues(db, tplId, ids, slots) {
   const cardTpl = await getTemplateById(db, tplId);
   if (isCardTemplate(cardTpl)) {
@@ -2483,6 +2973,46 @@ async function hydrateRecordValues(db, tplId, ids, slots) {
     for (const r of cellRes.results ?? []) {
       const rec = byId.get(r.record_id);
       if (rec) putCell(rec.values, r.slot, r.content);
+    }
+    for (const r of identRes.results ?? []) {
+      const rec = byId.get(r.id);
+      if (rec) rec.owner_id = r.owner_id;
+    }
+  }
+  return ids.map((id) => byId.get(id)).filter((r) => !!r);
+}
+async function hydrateChildValues(db, tplId, ids, owner) {
+  const tpl = await getTemplateById(db, tplId);
+  const known = /* @__PURE__ */ new Map();
+  if (tpl) for (const s of JSON.parse(tpl.slots_json)) known.set(fieldEntryId(tplId, s), s);
+  const byId = /* @__PURE__ */ new Map();
+  for (const id of ids) byId.set(id, { record_id: id, template_id: tplId, values: {}, owner_id: owner ?? null });
+  const batch = 90;
+  for (let i = 0; i < ids.length; i += batch) {
+    const chunk = ids.slice(i, i + batch);
+    const ph = chunk.map(() => "?").join(",");
+    const [cellRes, identRes] = await Promise.all([
+      db.all(
+        `SELECT r.src_id AS record_id, r.rel_id AS rel_id, v.content AS content
+           FROM entries r
+           JOIN entries v ON r.dst_id = v.id
+           WHERE r.src_id IN (${ph}) AND r.rel_id != '${SYS_BELONGS}'`,
+        [...chunk]
+      ),
+      owner === void 0 ? db.all(`SELECT id, owner_id FROM entries WHERE id IN (${ph})`, [...chunk]) : Promise.resolve({ results: [] })
+    ]);
+    const cells = cellRes.results ?? [];
+    const unknown = [...new Set(cells.filter((c) => !known.has(c.rel_id)).map((c) => c.rel_id))];
+    const extra = /* @__PURE__ */ new Map();
+    for (let j = 0; j < unknown.length; j += batch) {
+      const u = unknown.slice(j, j + batch);
+      const r = await db.all(`SELECT id, content FROM entries WHERE id IN (${u.map(() => "?").join(",")})`, [...u]);
+      for (const x of r.results ?? []) extra.set(x.id, x.content);
+    }
+    for (const c of cells) {
+      const slot = known.get(c.rel_id) ?? extra.get(c.rel_id);
+      const rec = byId.get(c.record_id);
+      if (rec && slot !== void 0) putCell(rec.values, slot, c.content);
     }
     for (const r of identRes.results ?? []) {
       const rec = byId.get(r.id);
@@ -2522,14 +3052,17 @@ async function deleteRecord(db, recordId) {
   if (mapTpl && mapBefore) await noteRecordWrite(db, mapTpl.name, mapBefore.owner_id, mapBefore.values, null);
   return true;
 }
-async function editRelation(db, recordId, slot, edit) {
-  const plan = await planEditRelation(db, recordId, slot, edit);
+async function editRelation(db, recordId, slot, edit, opts) {
+  const plan = await planEditRelation(db, recordId, slot, edit, opts);
   return plan ? runPlan(db, plan) : null;
 }
 async function planEditRelation(db, recordId, slot, edit, opts) {
   const ci = await cardIdentity(db, recordId);
   const belongs = ci ? null : await recordBelongs(db, recordId);
   if (!ci && !belongs) return null;
+  const identity = ci ? ci.row : await db.first("SELECT owner_id FROM entries WHERE id = ?", [recordId]);
+  const ownerId = identity?.owner_id ?? null;
+  if (opts?.expectedOwner !== void 0 && ownerId !== opts.expectedOwner) return null;
   const tpl = ci ? ci.tpl : await getTemplate(db, belongs.dst_id);
   if (!tpl) return null;
   if (!isRelationSlot(slot)) throw new Error(`not a relation slot (name must end with []): ${slot}`);
@@ -2550,8 +3083,6 @@ async function planEditRelation(db, recordId, slot, edit, opts) {
     return planEditCardRelation(db, ci, slot, add2, remove);
   }
   const relId = fieldEntryId(tpl.id, slot);
-  const identity = await db.first("SELECT owner_id FROM entries WHERE id = ?", [recordId]);
-  const ownerId = identity?.owner_id ?? null;
   opts?.onOwner?.(ownerId);
   const stmts = [];
   if (remove.length > 0) {
@@ -2593,6 +3124,7 @@ var init_record_crud = __esm({
     init_kind();
     init_entity_canon();
     init_library_predicate();
+    init_library_index();
     init_library_map_store();
     init_template_guard();
     init_template_shape();
@@ -2664,10 +3196,10 @@ function brakeKnownDisabled() {
 async function brakeEnabled(db) {
   return (await getBrakeSettings(db)).brake_enabled;
 }
-async function setBrakeEnabled(db, enabled, by, now = Date.now()) {
+async function setBrakeEnabled(db, enabled2, by, now = Date.now()) {
   await ensureSettingsTemplate(db);
   const values = {
-    brake_enabled: String(enabled),
+    brake_enabled: String(enabled2),
     updated_at: new Date(now).toISOString(),
     updated_by: (by || "manual").slice(0, 120)
   };
@@ -3058,6 +3590,22 @@ async function getEntry(db, id) {
   const row = await db.first("SELECT * FROM entries WHERE id = ?", [id]);
   if (!row) return null;
   return (await withTemplates(db, [row]))[0];
+}
+async function getEntries(db, ids) {
+  const uniq2 = [...new Set(ids)];
+  const rows = [];
+  for (let i = 0; i < uniq2.length; i += 90) {
+    const chunk = uniq2.slice(i, i + 90);
+    const res = await db.all(
+      `SELECT * FROM entries WHERE id IN (${chunk.map(() => "?").join(",")})`,
+      [...chunk]
+    );
+    rows.push(...res.results ?? []);
+  }
+  const out = /* @__PURE__ */ new Map();
+  if (rows.length === 0) return out;
+  for (const e of await withTemplates(db, rows)) out.set(String(e.id), e);
+  return out;
 }
 function eqTerm(column, exactKeyPresent) {
   return exactKeyPresent ? `+${column} = ?` : `${column} = ?`;
@@ -3574,13 +4122,13 @@ async function searchEntries(db, q, owner_id, template, limit = 50, library, sou
   const candidateRange = `rowid IN (${layers.map(() => "SELECT rowid FROM (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? LIMIT ?)").join(" UNION ")})`;
   const candidateParams = layers.flatMap((m) => [m, FTS_CANDIDATE_LIMIT]);
   const candidateRes = await stmt(candidateRange, candidateParams, true).all();
-  const hits = candidateRes.results ?? [];
+  const hits2 = candidateRes.results ?? [];
   if (cutoffRowid > backfillCursor) {
-    const seen = new Set(hits.map((e) => e.id));
+    const seen = new Set(hits2.map((e) => e.id));
     const mergeIn = (rows) => {
       for (const row of rows) if (!seen.has(row.id)) {
         seen.add(row.id);
-        hits.push(row);
+        hits2.push(row);
       }
     };
     const { near, sweep } = planResidualWindow(backfillCursor, cutoffRowid, RESIDUAL_SCAN_CAP, nowMs);
@@ -3590,9 +4138,9 @@ async function searchEntries(db, q, owner_id, template, limit = 50, library, sou
       const sweepRes = await stmt(`(rowid > ${Math.trunc(sweep.lower)} AND rowid <= ${Math.trunc(sweep.upper)})`, [], true).all();
       mergeIn(sweepRes.results ?? []);
     }
-    hits.sort((a, b) => b.match_score - a.match_score || (b.updated_at ?? 0) - (a.updated_at ?? 0));
+    hits2.sort((a, b) => b.match_score - a.match_score || (b.updated_at ?? 0) - (a.updated_at ?? 0));
   }
-  return withTemplates(db, applyRelativeCut(hits.slice(0, capped)));
+  return withTemplates(db, applyRelativeCut(hits2.slice(0, capped)));
 }
 var IDENTITY_COLUMNS, UnscopedListError, LIVE_BY_SOURCE, MAX_LIKE_Q_BYTES, MAX_LIKE_TERMS, utf8Len, LIKE_ESCAPE, CONTENT_LIKE, likeBytes, likePattern, MAX_SEARCH_TERMS, MAX_TERM_WEIGHT, KEYWORD_RELATIVE_CUT, CJK_STOP_CHARS, ASCII_STOP_WORDS, isCjkChar, isWordChar, FTS_WINDOW, MAX_FTS_WINDOWS, FTS_CANDIDATE_LIMIT, SHORT_QUERY_SCAN_CAP, SHORT_QUERY_OWNER_CAP, RESIDUAL_SCAN_CAP, RESIDUAL_SWEEP_ROTATION_PERIOD_MS, FTS_MIGRATION_CUTOFF_ID, NOT_DEPRECATED_PREDICATE;
 var init_entry_crud = __esm({
@@ -3854,6 +4402,7 @@ function writeBudgetExhaustedBody(budget) {
 function withWriteTally(db, tally) {
   const port = {
     [SQL_PORT]: true,
+    info: db.info,
     async all(sql, params) {
       const r = await db.all(sql, params);
       tally.rowsWritten += Number(r.meta?.rows_written ?? 0);
@@ -3889,6 +4438,9 @@ var init_maintenance_quota = __esm({
 });
 
 // kbdb/src/storage/gate.ts
+function constraintSatisfies(have, want) {
+  return have === want;
+}
 function isCrossRequestError(e) {
   return /request that has since ended|can never settle|cross.?request/i.test(e instanceof Error ? e.message : String(e));
 }
@@ -3899,24 +4451,25 @@ function clone(v) {
     return v;
   }
 }
-function coalesceKey(consistency, sql, params) {
-  if (!consistency) return null;
-  try {
-    return `${consistency}${sql}${JSON.stringify(params ?? [])}`;
-  } catch {
-    return null;
-  }
-}
 function isAccountingWrite(method, path) {
-  return method.toUpperCase() === "POST" && (path === "/recipe-stats/record" || path === "/execution-log/record");
+  return method.toUpperCase() === "POST" && (path === "/recipe-stats/record" || path === "/execution-log/record" || path === "/accounting/flush");
 }
-function priorityFor(method, path, header) {
+function isWideReadCaller(caller) {
+  if (!caller) return false;
+  const c = caller.startsWith("cypher-kbdb-proxy/") ? caller.slice("cypher-kbdb-proxy/".length) : caller;
+  return WIDE_READ_CALLER_ROUTES.includes(c);
+}
+function isReadRequest(method, path) {
+  const m = method.toUpperCase();
+  return m === "GET" || m === "HEAD" || m === "POST" && /\/(batch-get|search|query)$/.test(path);
+}
+function priorityFor(method, path, header, caller) {
   if (header?.trim().toLowerCase() === "background") return "background";
   if (header?.trim().toLowerCase() === "interactive") return "interactive";
-  void method;
+  if (isWideReadCaller(caller) && isReadRequest(method, path)) return "background";
   return BACKGROUND_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`)) ? "background" : "interactive";
 }
-var GATE_MAX_ACTIVE, GATE_MAX_BACKGROUND, GATE_MAX_WAIT_MS, GATE_SLOT_LEASE_MS, GateTimeoutError, FrontGate, sharedGate, InFlightReads, sharedReads, PRIORITY_HEADER, BACKGROUND_PREFIXES, ACCOUNTING_GATE_WAIT_MS;
+var GATE_MAX_ACTIVE, GATE_MAX_BACKGROUND, GATE_MAX_WAIT_MS, GATE_SLOT_LEASE_MS, GateTimeoutError, FrontGate, sharedGate, READ_CACHE_TTL_MS, InFlightReads, sharedReads, PRIORITY_HEADER, BACKGROUND_PREFIXES, ACCOUNTING_GATE_WAIT_MS, WIDE_READ_CALLER_ROUTES, WIDE_READ_GATE_WAIT_MS;
 var init_gate = __esm({
   "kbdb/src/storage/gate.ts"() {
     "use strict";
@@ -3964,6 +4517,20 @@ var init_gate = __esm({
       }
       get waiting() {
         return this.interactiveQ.length + this.backgroundQ.length;
+      }
+      /**
+       * 唯讀快照（Arcrun#873 派工 B）：此刻誰佔著名額、誰在排隊（依呼叫端名字計數，null 記成 'unknown'）。
+       * 只拿來在 503 的 [kbdb busy] 日誌裡點名「當時占住的是誰」——純記憶體讀，不查 D1、不改任何排隊或合併行為。
+       * 只回前 8 名，免得日誌行過長。
+       */
+      occupancy() {
+        const top = (m) => Object.fromEntries([...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 8));
+        const wait = /* @__PURE__ */ new Map();
+        for (const w of [...this.interactiveQ, ...this.backgroundQ]) {
+          const k = w.caller ?? "unknown";
+          wait.set(k, (wait.get(k) ?? 0) + 1);
+        }
+        return { active: top(this.activeBy), waiting: top(wait) };
       }
       /**
        * D1 剛回過載：這個 isolate 暫時把同時送進 D1 的名額減半（至少 1）持續 ms 毫秒，讓 D1 喘氣，
@@ -4109,34 +4676,42 @@ var init_gate = __esm({
       }
     };
     sharedGate = new FrontGate();
+    READ_CACHE_TTL_MS = 0;
     InFlightReads = class {
       m = /* @__PURE__ */ new Map();
       hits = 0;
-      /** 量測用：加入的那一趟因為發出它的請求先結束而壞掉、改自己重讀的次數。 */
+      /** Kept for diagnostics; completed answer cache is intentionally disabled. */
+      cacheHits = 0;
       crossRequestRetries = 0;
-      /** 寫入開始：後來才到的讀一律重打。 */
+      /** Legacy setting retained so operators can inspect it; never retains answers. */
+      ttlMs = READ_CACHE_TTL_MS;
+      /** Writes invalidate the current in-flight lookup; late reads cannot reinsert. */
       invalidate() {
         this.m.clear();
       }
-      async share(key, fn) {
+      drop(key, e) {
+        if (this.m.get(key) === e) this.m.delete(key);
+      }
+      async share(key, fn, want, hooks = {}) {
         if (key === null) return fn();
         const hit = this.m.get(key);
-        if (hit) {
+        if (hit && constraintSatisfies(hit.c, want)) {
           this.hits++;
           try {
-            return clone(await hit);
-          } catch (e) {
-            if (!isCrossRequestError(e)) throw e;
-            if (this.m.get(key) === hit) this.m.delete(key);
+            const v = clone(await hit.p);
+            hooks.onHit?.("coalesced");
+            return hooks.asHit ? hooks.asHit(v) : v;
+          } catch (e2) {
+            if (!isCrossRequestError(e2)) throw e2;
+            this.drop(key, hit);
             this.crossRequestRetries++;
             return fn();
           }
         }
         const p = fn();
-        this.m.set(key, p);
-        const drop = () => {
-          if (this.m.get(key) === p) this.m.delete(key);
-        };
+        const e = { c: want, p };
+        this.m.set(key, e);
+        const drop = () => this.drop(key, e);
         p.then(drop, drop);
         return p;
       }
@@ -4157,9 +4732,13 @@ var init_gate = __esm({
       // stage 實量（一天）：recipe-stats 11,034 次寫入、正門累計排隊 1,593 秒（全來源最高），而它們以前是「人按的」車道，
       // 與人按的留言／畫面讀取同級搶名額——重壓時使用者的讀被記帳擠到 8 秒逾時回 503。記帳沒有人在等，走背景車道（同時最多 1 句、人按的插前面）。
       "/recipe-stats/record",
-      "/execution-log/record"
+      "/execution-log/record",
+      // #873：記帳批次的那一趟合併寫（寫入緩衝 DO 的鬧鐘送來），一樣是背景。
+      "/accounting/flush"
     ];
     ACCOUNTING_GATE_WAIT_MS = 25e3;
+    WIDE_READ_CALLER_ROUTES = ["workflow:ahub__board", "workflow:ahub__issue_search"];
+    WIDE_READ_GATE_WAIT_MS = 2e4;
   }
 });
 
@@ -4205,6 +4784,20 @@ async function withReadRetry(fn, o) {
   }
   throw last;
 }
+function readScopeId(o) {
+  let id = readScopes.get(o);
+  if (id === void 0) {
+    id = ++readScopeSeq;
+    readScopes.set(o, id);
+  }
+  return id;
+}
+function scopedReadKey(front, raw2, kind, stmts) {
+  if (!front?.consistency || typeof raw2 !== "object" || raw2 === null || typeof raw2.getBookmark === "function") return null;
+  const safe = (v) => v === null || typeof v === "string" || typeof v === "boolean" || typeof v === "number" && Number.isFinite(v) && !Object.is(v, -0);
+  if (!stmts.every((s) => Array.from(s.params ?? []).every(safe))) return null;
+  return JSON.stringify([readScopeId(front), readScopeId(raw2), front.consistency, kind, stmts.map((s) => [s.sql, s.params ?? []])]);
+}
 function d1Port(d1, retry = {}, front) {
   if (isSqlPort(d1)) return d1;
   const raw2 = d1;
@@ -4225,6 +4818,12 @@ function d1Port(d1, retry = {}, front) {
   const noteWrite = () => {
     if (front) front.reads.invalidate();
   };
+  const shareHooks = (withMeta) => ({
+    onHit: front?.stats ? () => {
+      front.stats.readHits = (front.stats.readHits ?? 0) + 1;
+    } : void 0,
+    ...withMeta ? { asHit: (v) => zeroMeta(v) } : {}
+  });
   const port = {
     [SQL_PORT]: true,
     info: D1_INFO,
@@ -4232,28 +4831,36 @@ function d1Port(d1, retry = {}, front) {
       const run = gated(() => stmt(sql, params).all(), [sql]);
       if (!isReadSql(sql)) {
         noteWrite();
-        const r = await run();
-        return { results: r.results ?? [], meta: metaOf(r.meta) };
+        try {
+          const r = await run();
+          return { results: r.results ?? [], meta: metaOf(r.meta) };
+        } finally {
+          noteWrite();
+        }
       }
       const go = async () => {
         const r = await withReadRetry(run, readRetry);
         return { results: r.results ?? [], meta: metaOf(r.meta) };
       };
-      return front ? front.reads.share(coalesceKey(front.consistency, sql, params), go) : go();
+      return front ? front.reads.share(scopedReadKey(front, raw2, "all", [{ sql, params }]), go, void 0, shareHooks(true)) : go();
     },
     first(sql, params) {
       const run = gated(() => stmt(sql, params).first(), [sql]);
       if (!isReadSql(sql)) {
         noteWrite();
-        return run();
+        return run().finally(noteWrite);
       }
       const go = () => withReadRetry(run, readRetry);
-      return front ? front.reads.share(coalesceKey(front.consistency, `first:${sql}`, params), go) : go();
+      return front ? front.reads.share(scopedReadKey(front, raw2, "first", [{ sql, params }]), go, void 0, shareHooks(false)) : go();
     },
     async run(sql, params) {
       noteWrite();
-      const r = await gated(() => stmt(sql, params).run(), [sql])();
-      return { meta: metaOf(r.meta) };
+      try {
+        const r = await gated(() => stmt(sql, params).run(), [sql])();
+        return { meta: metaOf(r.meta) };
+      } finally {
+        noteWrite();
+      }
     },
     async batch(stmts) {
       const run = gated(() => raw2.batch(stmts.map((s) => stmt(s.sql, s.params))), stmts.map((x) => x.sql));
@@ -4263,11 +4870,23 @@ function d1Port(d1, retry = {}, front) {
         const out = allReads ? await withReadRetry(run, readRetry) : await run();
         return out.map((r) => ({ results: r.results ?? [], meta: metaOf(r.meta) }));
       };
-      if (!front || !allReads) return go();
-      return front.reads.share(coalesceKey(front.consistency, `batch:${stmts.map((s) => s.sql).join("")}`, stmts.map((s) => s.params ?? [])), go);
+      if (!front || !allReads) return go().finally(() => {
+        if (!allReads) noteWrite();
+      });
+      return front.reads.share(scopedReadKey(front, raw2, "batch", stmts), go, void 0, shareHooks(true));
     }
   };
   return port;
+}
+function zeroMeta(v) {
+  const z = (r) => {
+    if (r && typeof r === "object" && "meta" in r) {
+      const m = r.meta ?? {};
+      return { ...r, meta: { ...m, rows_read: 0, rows_written: 0 } };
+    }
+    return r;
+  };
+  return Array.isArray(v) ? v.map(z) : z(v);
 }
 function dbOf(env) {
   if (env.__kbdbDb) return env.__kbdbDb;
@@ -4305,7 +4924,7 @@ function execLogDbOf(env) {
   }
   return p;
 }
-var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, D1_FRONT_READ_ATTEMPTS, D1_FRONT_READ_BUDGET_MS, D1_FRONT_READ_MAX_ATTEMPTS, D1_OVERLOAD_PENALTY_MS, cache;
+var D1_INFO, D1_READ_TIMEOUT_MS, D1_READ_ATTEMPTS, D1_RETRY_BACKOFF_MS, READ_SQL, D1_FRONT_READ_ATTEMPTS, D1_FRONT_READ_BUDGET_MS, D1_FRONT_READ_MAX_ATTEMPTS, D1_OVERLOAD_PENALTY_MS, readScopes, readScopeSeq, cache;
 var init_d1 = __esm({
   "kbdb/src/storage/d1.ts"() {
     "use strict";
@@ -4313,7 +4932,7 @@ var init_d1 = __esm({
     init_port();
     init_front_stats();
     init_gate();
-    D1_INFO = { driver: "d1", billing: "metered" };
+    D1_INFO = { driver: "d1", billing: "metered", atomic_accounting_batch: true };
     D1_READ_TIMEOUT_MS = 1e4;
     D1_READ_ATTEMPTS = 2;
     D1_RETRY_BACKOFF_MS = 150;
@@ -4322,6 +4941,8 @@ var init_d1 = __esm({
     D1_FRONT_READ_BUDGET_MS = 12e3;
     D1_FRONT_READ_MAX_ATTEMPTS = 10;
     D1_OVERLOAD_PENALTY_MS = 3e3;
+    readScopes = /* @__PURE__ */ new WeakMap();
+    readScopeSeq = 0;
     cache = /* @__PURE__ */ new WeakMap();
   }
 });
@@ -4370,6 +4991,65 @@ async function fieldIndexRecordIds(db, relIds, value, owner, limit) {
   }
   if (limit === void 0 || ids.length <= limit) return { ids, exhausted: true };
   return { ids: ids.slice(0, limit), exhausted: false };
+}
+async function countByFieldValue(db, template, field, value, owner, cap) {
+  const tpl = await getTemplate(db, template);
+  if (!tpl) return null;
+  if (tpl.card_format === 1) return { count: 0, capped: false, indexed: false };
+  const rel = fieldEntryId(tpl.id, field);
+  if (!await fieldIndexReady(db, [rel])) return { count: 0, capped: false, indexed: false };
+  const r = await fieldIndexRecordIds(db, [rel], value, owner, cap);
+  return { count: r.ids.length, capped: !r.exhausted, indexed: true };
+}
+async function distinctByField(db, template, field, owner, cap, maxValues, prefix = "") {
+  const tpl = await getTemplate(db, template);
+  if (!tpl) return null;
+  if (tpl.card_format === 1) return { values: [], truncated: false, indexed: false };
+  const rel = fieldEntryId(tpl.id, field);
+  if (!await fieldIndexReady(db, [rel])) return { values: [], truncated: false, indexed: false };
+  const ownerSql = owner !== void 0 ? " AND owner = ?" : "";
+  const values = [];
+  let from = prefix;
+  for (; ; ) {
+    const next = await db.all(
+      `SELECT MIN(value) AS v FROM field_value_index WHERE rel_id = ? AND value >= ?${ownerSql}`,
+      owner !== void 0 ? [rel, from, owner] : [rel, from]
+    );
+    const v = next.results?.[0]?.v;
+    if (v === null || v === void 0 || prefix && !v.startsWith(prefix)) return { values, truncated: false, indexed: true };
+    if (values.length >= maxValues) return { values, truncated: true, indexed: true };
+    const cnt = await db.all(
+      `SELECT COUNT(*) AS n FROM (SELECT 1 FROM field_value_index WHERE rel_id = ? AND value = ?${ownerSql} LIMIT ?)`,
+      owner !== void 0 ? [rel, v, owner, cap + 1] : [rel, v, cap + 1]
+    );
+    const n2 = Number(cnt.results?.[0]?.n ?? 0);
+    const top = await db.all(
+      `SELECT record_id FROM field_value_index WHERE rel_id = ? AND value = ?${ownerSql} ORDER BY seq DESC LIMIT 1`,
+      owner !== void 0 ? [rel, v, owner] : [rel, v]
+    );
+    values.push({ value: v, count: Math.min(n2, cap), capped: n2 > cap, newest_record_id: top.results?.[0]?.record_id ?? "" });
+    from = v + "\0";
+  }
+}
+async function childrenByParent(db, childTemplate, slot, parentIds, owner, perParentCap) {
+  const tpl = await getTemplate(db, childTemplate);
+  if (!tpl) return { indexed: true, found: false, children: {}, capped: [] };
+  const rel = fieldEntryId(tpl.id, slot);
+  if (tpl.card_format === 1 || !await fieldIndexReady(db, [rel])) return { indexed: false, found: true, children: {}, capped: [] };
+  const idsByParent = {};
+  const capped = [];
+  for (const pid of parentIds) {
+    const r = await fieldIndexRecordIds(db, [rel], pid, owner, perParentCap);
+    if (r.ids.length) idsByParent[pid] = r.ids;
+    if (!r.exhausted) capped.push(pid);
+  }
+  const all = [...new Set(Object.values(idsByParent).flat())];
+  const recs = [];
+  for (let i = 0; i < all.length; i += 40) recs.push(...await hydrateChildValues(db, tpl.id, all.slice(i, i + 40), owner));
+  const byId = new Map(recs.map((r) => [r.record_id, r]));
+  const children = {};
+  for (const [pid, ids] of Object.entries(idsByParent)) children[pid] = ids.map((id) => byId.get(id)).filter((r) => !!r);
+  return { indexed: true, found: true, children, capped };
 }
 async function enableFieldIndex(db, template, slots) {
   const tpl = await getTemplate(db, template);
@@ -4505,6 +5185,31 @@ async function recordIdsByFieldValue(db, tplId, fields, value, owner_id) {
   }
   return [...recordIdSet];
 }
+async function recordIdsByFieldValueForSource(db, tplId, fields, value, owner_id) {
+  if (!value || fields.length === 0) return [];
+  const indexed = fields.map((f) => fieldEntryId(tplId, f));
+  if (await fieldIndexReady(db, indexed)) return (await fieldIndexRecordIds(db, indexed, value, owner_id)).ids;
+  const hot = await db.all(`SELECT id FROM entries WHERE content = ? LIMIT ${HOT_VALUE_CELLS + 1}`, [value]);
+  if ((hot.results ?? []).length <= HOT_VALUE_CELLS) return recordIdsByFieldValue(db, tplId, fields, value, owner_id);
+  const mem = await db.all(
+    `SELECT src_id FROM entries WHERE dst_id = ? AND rel_id = '${SYS_BELONGS}' LIMIT ${MEMBER_DRIVEN_MAX + 1}`,
+    [tplId]
+  );
+  const members = (mem.results ?? []).map((r) => r.src_id);
+  if (members.length > MEMBER_DRIVEN_MAX) return recordIdsByFieldValue(db, tplId, fields, value, owner_id);
+  const relPh = indexed.map(() => "?").join(",");
+  const out = /* @__PURE__ */ new Set();
+  for (const chunk of chunkForD1(members, indexed.length + 1 + (owner_id ? 2 : 0))) {
+    const srcPh = chunk.map(() => "?").join(",");
+    const sql = owner_id ? `SELECT DISTINCT r.src_id AS record_id FROM entries r CROSS JOIN entries v ON v.id = r.dst_id
+         WHERE r.src_id IN (${srcPh}) AND r.rel_id IN (${relPh}) AND v.content = ? AND +r.owner_id = ? AND (v.owner_id = ? OR v.owner_id IS NULL)` : `SELECT DISTINCT r.src_id AS record_id FROM entries r CROSS JOIN entries v ON v.id = r.dst_id
+         WHERE r.src_id IN (${srcPh}) AND r.rel_id IN (${relPh}) AND v.content = ?`;
+    const params = owner_id ? [...chunk, ...indexed, value, owner_id, owner_id] : [...chunk, ...indexed, value];
+    const rows = await db.all(sql, params);
+    for (const r of rows.results ?? []) out.add(r.record_id);
+  }
+  return [...out];
+}
 async function findTripletEdgesByNode(db, templateIdOrName, fields, nodeValue, owner_id, libraries) {
   if (!nodeValue || fields.length === 0) return [];
   const tpl = await getTemplate(db, templateIdOrName);
@@ -4612,6 +5317,85 @@ async function recordsByFieldValuePage(db, template, field, value, owner_id, lim
   if (exhausted) return { records, total: ordered.length, totalExact: true };
   return { records, total: Math.max(ordered.length, Math.max(offset, 0) + page.length) + 1, totalExact: false };
 }
+async function recordsByFieldValueCursor(db, template, field, value, owner_id, limit, cursor, slots) {
+  const tpl = await getTemplate(db, template);
+  if (!tpl) return null;
+  if (isCardTemplate(tpl)) return { unsupported: "card_template" };
+  const cur = cursor ? decodeCursor(cursor) : null;
+  if (cur && cur.ts !== 0) throw new CursorError("bad_cursor");
+  const relId = fieldEntryId(tpl.id, field);
+  if (!await fieldIndexReady(db, [relId])) return { unsupported: "index_not_ready" };
+  const cap = Math.min(Math.max(limit, 1), 500);
+  const params = [relId, value];
+  let sql = `SELECT record_id, seq FROM field_value_index WHERE rel_id = ? AND value = ?`;
+  if (owner_id !== void 0) {
+    sql += ` AND owner = ?`;
+    params.push(owner_id);
+  }
+  if (cur) {
+    sql += ` AND seq < ?`;
+    params.push(cur.rowid);
+  }
+  sql += ` ORDER BY seq DESC LIMIT ?`;
+  params.push(cap + 1);
+  const res = await db.all(sql, params);
+  const rows = res.results ?? [];
+  const hasMore = rows.length > cap;
+  const page = rows.slice(0, cap);
+  if (page.length === 0) return { records: [], next_cursor: null, has_more: false };
+  const last = page[page.length - 1];
+  const records = await hydrateRecordValues(db, tpl.id, page.map((r) => r.record_id), slots);
+  return { records, next_cursor: hasMore ? encodeCursor(0, last.seq) : null, has_more: hasMore };
+}
+async function recordsByContainsPage(db, template, q, inFields, owner_id, filter, limit, offset, slots, cellCap = CONTAINS_CELL_CAP) {
+  const tpl = await getTemplate(db, template);
+  if (!tpl) return { applied: false, reason: "template_missing" };
+  if (isCardTemplate(tpl)) return { applied: false, reason: "card_template" };
+  if ([...q].length < CONTAINS_MIN_CHARS) return { applied: false, reason: "short_query" };
+  if (/[\r\n]/.test(q)) return { applied: false, reason: "multiline_query" };
+  const known = JSON.parse(tpl.slots_json);
+  if (inFields.length === 0 || inFields.some((f) => !known.includes(f)) || filter && !known.includes(filter.field)) return { applied: false, reason: "bad_field" };
+  const st = await readFtsMigrationState(db);
+  if (st.cutoffRowid > st.backfillCursor) return { applied: false, reason: "fts_backfill_incomplete" };
+  const phrase = `"${q.replace(/"/g, '""')}"`;
+  const hitRows = await db.all(`SELECT rowid FROM entries_fts WHERE entries_fts MATCH ? LIMIT ?`, [phrase, cellCap + 1]);
+  const hitIds = (hitRows.results ?? []).map((r) => r.rowid);
+  if (hitIds.length > cellCap) return { applied: false, reason: "too_many_hits" };
+  const fieldIds = inFields.map((f) => fieldEntryId(tpl.id, f));
+  const recordIdSet = /* @__PURE__ */ new Set();
+  for (const chunk of chunkForD1(hitIds, fieldIds.length + (owner_id ? 1 : 0))) {
+    const ph = chunk.map(() => "?").join(",");
+    const relPh = fieldIds.map(() => "?").join(",");
+    const rows = await db.all(
+      `SELECT DISTINCT r.src_id AS record_id FROM entries c JOIN entries r ON r.dst_id = c.id
+       WHERE c.rowid IN (${ph}) AND r.rel_id IN (${relPh})${owner_id ? " AND +r.owner_id = ?" : ""}`,
+      [...chunk, ...fieldIds, ...owner_id ? [owner_id] : []]
+    );
+    for (const r of rows.results ?? []) recordIdSet.add(r.record_id);
+  }
+  const ids0 = [...recordIdSet];
+  const keep = /* @__PURE__ */ new Set();
+  for (const chunk of chunkForD1(ids0, 2)) {
+    const ph = chunk.map(() => "?").join(",");
+    const rows = await db.all(
+      `SELECT DISTINCT src_id FROM entries WHERE src_id IN (${ph}) AND +rel_id = '${SYS_BELONGS}' AND +dst_id = ?`,
+      [...chunk, tpl.id]
+    );
+    for (const r of rows.results ?? []) keep.add(r.src_id);
+  }
+  let ids = ids0.filter((id) => keep.has(id));
+  if (filter && ids.length > 0) {
+    const vals = await hydrateRecordValues(db, tpl.id, ids, [filter.field]);
+    const ok = new Set(vals.filter((r) => String(r.values[filter.field] ?? "") === filter.value).map((r) => r.record_id));
+    ids = ids.filter((id) => ok.has(id));
+  }
+  if (ids.length === 0) return { applied: true, records: [], total: 0, totalExact: true, hits: hitIds.length };
+  const meta = await identityMeta(db, ids);
+  const ordered = orderNewestFirst(ids, meta);
+  const page = ordered.slice(Math.max(offset, 0), Math.max(offset, 0) + Math.max(limit, 0));
+  const records = await hydrateRecordValues(db, tpl.id, page, slots);
+  return { applied: true, records, total: ordered.length, totalExact: true, hits: hitIds.length };
+}
 function orderNewestFirst(ids, meta) {
   return [...ids].sort((a, b) => {
     const ma = meta.get(a);
@@ -4671,16 +5455,22 @@ async function identityMeta(db, ids) {
   }
   return out;
 }
-var D1_MAX_BOUND_PARAMS;
+var D1_MAX_BOUND_PARAMS, HOT_VALUE_CELLS, MEMBER_DRIVEN_MAX, CONTAINS_MIN_CHARS, CONTAINS_CELL_CAP;
 var init_graph_query = __esm({
   "kbdb/src/actions/graph-query.ts"() {
     "use strict";
     init_record_crud();
     init_card_row();
     init_field_index();
+    init_library_index();
+    init_entry_crud();
     init_library_predicate();
     init_entity_canon();
     D1_MAX_BOUND_PARAMS = 90;
+    HOT_VALUE_CELLS = 500;
+    MEMBER_DRIVEN_MAX = 500;
+    CONTAINS_MIN_CHARS = 3;
+    CONTAINS_CELL_CAP = 4e3;
   }
 });
 
@@ -5414,19 +6204,19 @@ async function embedSelfTest(env, opts = {}) {
   if (!sample) {
     return { enabled: true, tested: false, passed: null, note: "\u53D6\u6A23\u5361\u7247\u5167\u5BB9\u70BA\u7A7A\uFF0C\u8DF3\u904E\u81EA\u6211\u6AA2\u67E5" };
   }
-  let hits;
+  let hits2;
   try {
-    hits = await semanticSearch(env, sample, { owner_id: opts.owner_id, topK: 10, min_score: 0 });
+    hits2 = await semanticSearch(env, sample, { owner_id: opts.owner_id, topK: 10, min_score: 0 });
   } catch (e) {
     if (e instanceof EmbedQueryFailedError) {
       return { enabled: true, tested: false, passed: null, note: `\u81EA\u6211\u6AA2\u67E5\u6C92\u8DD1\u6210\uFF1A${e.message}\uFF08\u8A9E\u7FA9\u641C\u5C0B\u6B64\u523B\u540C\u6A23\u6703\u6545\u969C\uFF0C\u591A\u534A\u662F Workers AI \u984D\u5EA6\u6216\u670D\u52D9\u554F\u984C\uFF09` };
     }
     throw e;
   }
-  if (hits === null) {
+  if (hits2 === null) {
     return { enabled: false, tested: false, passed: null, note: "embed \u6A21\u7D44\u56DE\u5831\u672A\u958B\uFF08binding \u6AA2\u67E5\u671F\u9593\u6D88\u5931\uFF0C\u7F55\u898B\uFF09" };
   }
-  const passed = hits.some((h) => h.id === row.id);
+  const passed = hits2.some((h) => h.id === row.id);
   return {
     enabled: true,
     tested: true,
@@ -9075,93 +9865,7 @@ function topPages(entries, limit) {
 
 // kbdb/src/routes/entries.ts
 init_library_predicate();
-
-// kbdb/src/actions/library-index.ts
-init_library_predicate();
-init_kind();
-init_library_map_store();
-var DEFAULT_CARD_LIMIT = 200;
-var MAX_CARD_LIMIT = 500;
-var GLOSS_HEADINGS = ["## \u6458\u8981", "## \u4E00\u53E5\u8A71\u5B9A\u7FA9"];
-var INDEX_CARD_NAME = "00-INDEX";
-function glossOf(block) {
-  if (!block) return null;
-  const lines = String(block).split("\n");
-  const body = lines.filter((l) => !GLOSS_HEADINGS.some((h) => l.trim().startsWith(h))).map((l) => l.trim()).filter(Boolean);
-  if (body.length === 0) return null;
-  const text = body.join(" ").replace(/\s+/g, " ").trim();
-  return text || null;
-}
-async function listLibraryCards(db, f) {
-  const library = f.library;
-  const owner = f.owner_id ?? "";
-  const limit = Math.min(Math.max(f.limit ?? DEFAULT_CARD_LIMIT, 1), MAX_CARD_LIMIT);
-  const glossLike = GLOSS_HEADINGS.map(() => "content LIKE ?").join(" OR ");
-  const glossParams = GLOSS_HEADINGS.map((h) => `${h}%`);
-  const blockTpl = await templateIdByName(db, "block");
-  if (!blockTpl) return { library, cards: [], total: 0, has_index_card: false };
-  const members = membersOf(blockTpl, f.owner_id);
-  const where = `WHERE page_name IS NOT NULL AND page_name != ''
-       AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
-       AND (? = '' OR owner_id = ?)
-       AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
-       AND ${ENTRY_LIBRARY} = ?`;
-  const whereParams = [owner, owner, library];
-  const storedTotal = f.owner_id ? (await readCardTallies(db, f.owner_id)).get(library) ?? 0 : null;
-  const [rowsRes, countRow, indexRow] = await Promise.all([
-    db.all(
-      `SELECT
-           page_name,
-           COUNT(*) AS block_count,
-           MAX(CASE WHEN ${glossLike} THEN content END) AS gloss_block,
-           MAX(json_extract(metadata_json, '$.source_path')) AS source_path,
-           MAX(json_extract(metadata_json, '$.source')) AS source,
-           MAX(updated_at) AS updated_at,
-           MAX(parent_id) AS parent_id,
-           MIN(id) AS entry_id
-         FROM ${members.from}
-         ${where}
-         GROUP BY page_name
-         ORDER BY MAX(updated_at) DESC, page_name ASC
-         LIMIT ?`,
-      [...glossParams, ...members.params, ...whereParams, limit]
-    ),
-    storedTotal !== null ? Promise.resolve({ total: storedTotal }) : db.first(`SELECT COUNT(DISTINCT page_name) AS total FROM ${members.from} ${where}`, [...members.params, ...whereParams]),
-    // 🔴 目錄卡在不在，**不能靠掃上面那一頁**——它照 updated_at 排序，
-    //    目錄卡很可能不在前 limit 名內 ⇒ 那樣會回報「沒有目錄」而其實有，
-    //    而這個欄位正是呼叫端用來決定「要不要退回導出清單」的開關。
-    //    它只有一張、名字固定，所以用卡名直接問一次（EXISTS，成本可忽略）。
-    //    🔴 #393：改按頁名索引直接問（命中的只有各庫那一張 00-INDEX），不再從整個 owner 的成員名單走起。
-    db.first(
-      `SELECT 1 AS hit FROM entries
-        WHERE page_name = ? AND src_id IS NULL AND (? = '' OR owner_id = ?)
-          AND COALESCE(json_extract(metadata_json, '$.kind'), '') != 'library_map'
-          AND COALESCE(json_extract(metadata_json, '$.status'), '') != 'deprecated'
-          AND ${ENTRY_LIBRARY} = ?
-          AND ${belongsToSql()}
-        LIMIT 1`,
-      [INDEX_CARD_NAME, owner, owner, library, blockTpl]
-    )
-  ]);
-  const cards = (rowsRes.results ?? []).map((r) => ({
-    page_name: r.page_name,
-    block_count: Number(r.block_count) || 0,
-    gloss: glossOf(r.gloss_block),
-    source_path: r.source_path ?? null,
-    source: r.source ?? null,
-    updated_at: Number(r.updated_at) || 0,
-    parent_id: r.parent_id ?? null,
-    entry_id: r.entry_id ?? null
-  }));
-  return {
-    library,
-    cards,
-    total: countRow?.total ?? cards.length,
-    has_index_card: !!indexRow
-  };
-}
-
-// kbdb/src/routes/entries.ts
+init_library_index();
 init_embed();
 init_select();
 
@@ -9394,19 +10098,19 @@ async function selectLibrariesForQuestion(db, question, opts = {}) {
   const maps = await readStoredMaps(db, owner);
   const allMaps = maps.map(toRow).sort((a, b) => a.library.localeCompare(b.library));
   const considered = allMaps.length;
-  const hits = /* @__PURE__ */ new Map();
+  const hits2 = /* @__PURE__ */ new Map();
   for (const m of maps) {
     for (const e of m.entities) {
       if ([...e.name].length < 2) continue;
       const n2 = e.name.normalize("NFKC").toLowerCase();
       if (!(qNorm.includes(n2) || qLen >= 2 && n2.includes(qNorm))) continue;
-      const cur = hits.get(m.library) ?? { entities: /* @__PURE__ */ new Set(), score: 0 };
+      const cur = hits2.get(m.library) ?? { entities: /* @__PURE__ */ new Set(), score: 0 };
       cur.entities.add(e.name);
       cur.score += 1 + Math.log(1 + e.degree);
-      hits.set(m.library, cur);
+      hits2.set(m.library, cur);
     }
   }
-  let libraries = [...hits.entries()].map(([library, v]) => ({
+  let libraries = [...hits2.entries()].map(([library, v]) => ({
     library,
     score: Math.round(v.score * 100) / 100,
     matched_entities: [...v.entities].slice(0, 8),
@@ -10488,8 +11192,8 @@ async function findEntity(db, owner, rawName) {
 }
 async function attachAlias(db, tplId, owner, entityId, aliasName, library) {
   const aid = await aliasIdOf(owner, aliasName);
-  const same = await db.first(`SELECT e.id AS id FROM entries e WHERE e.id = ? AND ${isEntityExpr("e.id")}`, [await entityIdOf(owner, aliasName), tplId]);
-  if (same) return same.id === entityId;
+  const same2 = await db.first(`SELECT e.id AS id FROM entries e WHERE e.id = ? AND ${isEntityExpr("e.id")}`, [await entityIdOf(owner, aliasName), tplId]);
+  if (same2) return same2.id === entityId;
   const aliasTpl = await ensureAliasTemplate(db);
   await insertEntryRow(db, { id: aid, content: aliasName, owner_id: owner, ...library ? { metadata_json: JSON.stringify({ library }) } : {} }, { ignore: true });
   await insertBelongs(db, aid, aliasTpl, owner);
@@ -11031,8 +11735,59 @@ entryRoutes.post("/kb-tree-backfill", async (c) => {
   }
 });
 entryRoutes.get("/library-cards", async (c) => {
+  const librariesRaw = c.req.query("libraries");
+  if (librariesRaw !== void 0) {
+    const owner = c.req.query("owner_id") || "";
+    const since = Number(c.req.query("since"));
+    if (!owner) return c.json({ success: false, error: "owner_id required" }, 400);
+    if (!Number.isFinite(since) || since <= 0) return c.json({ success: false, error: "since required\uFF08unix \u79D2\uFF1B\u6700\u8FD1\u65B0\u9032\u7684\u5361\u4E00\u5B9A\u8981\u6709\u6642\u9593\u7BC4\u570D\uFF09" }, 400);
+    const cursorQ = c.req.query("cursor");
+    if (cursorQ !== void 0) {
+      const lq = c.req.query("limit");
+      try {
+        const page = await listRecentCardsPage(dbOf(c.env), {
+          owner_id: owner,
+          libraries: librariesRaw.split(","),
+          since,
+          until: c.req.query("until") ? Number(c.req.query("until")) : void 0,
+          limit: lq === void 0 || lq === "" ? void 0 : Number(lq),
+          cursor: cursorQ || null
+        });
+        return c.json({ success: true, ...page, count: page.items.length });
+      } catch (e) {
+        if (e instanceof CursorError) return c.json({ success: false, error: "bad_cursor", message: "\u6E38\u6A19\u683C\u5F0F\u4E0D\u5C0D\u6216\u5DF2\u5931\u6548\uFF0C\u8ACB\u5F9E\u7B2C\u4E00\u6279\u91CD\u8B80" }, 400);
+        if (e instanceof RangeError) return c.json({ success: false, error: e.message }, 400);
+        throw e;
+      }
+    }
+    const lr = Number(c.req.query("limit"));
+    const r = await listRecentCards(dbOf(c.env), {
+      owner_id: owner,
+      libraries: librariesRaw.split(","),
+      since,
+      limit: Number.isFinite(lr) && lr > 0 ? Math.floor(lr) : void 0
+    });
+    return c.json({ success: true, ...r, count: r.cards.length, total: r.cards.length });
+  }
   const library = c.req.query("library") || "";
   if (!library.trim()) return c.json({ success: false, error: "library required" }, 400);
+  const cursorRaw = c.req.query("cursor");
+  if (cursorRaw !== void 0) {
+    const lraw = c.req.query("limit");
+    try {
+      const page = await listLibraryCardsPage(dbOf(c.env), {
+        library,
+        owner_id: c.req.query("owner_id") || void 0,
+        limit: lraw === void 0 || lraw === "" ? void 0 : Number(lraw),
+        cursor: cursorRaw || null
+      });
+      return c.json({ success: true, ...page, count: page.items.length });
+    } catch (e) {
+      if (e instanceof CursorError) return c.json({ success: false, error: "bad_cursor", message: "\u6E38\u6A19\u683C\u5F0F\u4E0D\u5C0D\u6216\u5DF2\u5931\u6548\uFF0C\u8ACB\u5F9E\u7B2C\u4E00\u6279\u91CD\u8B80" }, 400);
+      if (e instanceof RangeError) return c.json({ success: false, error: e.message }, 400);
+      throw e;
+    }
+  }
   const limitRaw = Number(c.req.query("limit"));
   const result = await listLibraryCards(dbOf(c.env), {
     library,
@@ -11124,9 +11879,9 @@ entryRoutes.get("/search", async (c) => {
   if (mode === "semantic") {
     const requestedTopK = top_k ?? 20;
     const fetchTopK = include_deprecated && !template ? requestedTopK : Math.min(requestedTopK * 3, 100);
-    let hits;
+    let hits2;
     try {
-      hits = await semanticSearch(c.env, q, {
+      hits2 = await semanticSearch(c.env, q, {
         owner_id,
         source,
         library,
@@ -11166,7 +11921,7 @@ entryRoutes.get("/search", async (c) => {
       }
       throw e;
     }
-    if (hits === null) {
+    if (hits2 === null) {
       const entries3 = await searchEntries(dbOf(c.env), q, owner_id, template, void 0, library, source, include_deprecated);
       return c.json({
         success: true,
@@ -11181,16 +11936,16 @@ entryRoutes.get("/search", async (c) => {
     }
     const orphanIds = [];
     const deprecatedIds = [];
-    let entries2 = (await Promise.all(
-      hits.map(async (h) => {
-        const e = await getEntry(dbOf(c.env), h.id);
-        if (!e) {
-          orphanIds.push(h.id);
-          return null;
-        }
-        return { ...e, score: h.score };
-      })
-    )).filter((e) => e !== null);
+    const hitEntries = await getEntries(dbOf(c.env), hits2.map((h) => h.id));
+    let entries2 = [];
+    for (const h of hits2) {
+      const e = hitEntries.get(h.id);
+      if (!e) {
+        orphanIds.push(h.id);
+        continue;
+      }
+      entries2.push({ ...e, score: h.score });
+    }
     const beforeTemplateFilter = entries2.length;
     if (template) entries2 = entries2.filter((e) => e.templates.includes(template));
     const templateFiltered = beforeTemplateFilter - entries2.length;
@@ -11243,7 +11998,7 @@ entryRoutes.get("/search", async (c) => {
       let empty_reason;
       let capability_hint;
       let admin_hint;
-      if (hits.length === 0) {
+      if (hits2.length === 0) {
         const status = await backfillStatus(c.env, { owner_id });
         if (status.embedded === 0 && status.pending > 0) {
           empty_reason = "no_index";
@@ -11263,11 +12018,11 @@ entryRoutes.get("/search", async (c) => {
       } else if (templateFiltered > 0 && orphanIds.length === 0 && deprecatedIds.length === 0) {
         empty_reason = "no_match";
         capability_hint = "\u6C92\u6709\u627E\u5230\u7B26\u5408\u7684\u5167\u5BB9\uFF0C\u63DB\u500B\u8AAA\u6CD5\u6216\u66F4\u5177\u9AD4\u7684\u95DC\u9375\u5B57\u518D\u8A66\u8A66\u770B\u3002";
-        admin_hint = `Vectorize \u547D\u4E2D ${hits.length} \u7B46\uFF0C\u4F46 template=${template} \u6FFE\u6389 ${templateFiltered} \u7B46\u5F8C\u70BA 0\uFF1B\u975E stale_index\uFF08\u7121\u5B64\u5152/\u4E0B\u67B6\uFF09\u3002workflow \u641C\u5C0B\u61C9\u5408\u4F75 keyword\uFF08Arcrun#839\uFF09\u3002`;
+        admin_hint = `Vectorize \u547D\u4E2D ${hits2.length} \u7B46\uFF0C\u4F46 template=${template} \u6FFE\u6389 ${templateFiltered} \u7B46\u5F8C\u70BA 0\uFF1B\u975E stale_index\uFF08\u7121\u5B64\u5152/\u4E0B\u67B6\uFF09\u3002workflow \u641C\u5C0B\u61C9\u5408\u4F75 keyword\uFF08Arcrun#839\uFF09\u3002`;
       } else {
         empty_reason = "stale_index";
         capability_hint = "\u9019\u6B21\u6BD4\u5C0D\u5230\u7684\u5167\u5BB9\u6E90\u982D\u5DF2\u7D93\u88AB\u79FB\u9664\u6216\u4E0B\u67B6\u4E86\uFF0C\u6240\u4EE5\u6C92\u6709\u53EF\u986F\u793A\u7684\u7D50\u679C\u3002\u7CFB\u7D71\u5DF2\u81EA\u52D5\u6E05\u7406\u904E\u671F\u7D22\u5F15\uFF08\u6211\u5011\u7684\u554F\u984C\uFF0C\u4F60\u4E0D\u7528\u505A\u4EFB\u4F55\u4E8B\uFF09\uFF0C\u63DB\u500B\u95DC\u9375\u5B57\u5C31\u80FD\u6B63\u5E38\u641C\u3002";
-        admin_hint = `Vectorize \u547D\u4E2D ${hits.length} \u7B46\uFF0C\u4F46 hydrate \u5F8C\u5168\u90E8\u662F\u5DF2\u4E0B\u67B6\u6216\u627E\u4E0D\u5230\u5C0D\u61C9\u8CC7\u6599\uFF08\u5B64\u5152\u5411\u91CF\uFF09\uFF0C\u975E\u5206\u6578\u9580\u6ABB\u9020\u6210\u2014\u2014\u76F8\u5C0D\u9580\u6ABB\u6578\u5B78\u4E0A\u4E0D\u53EF\u80FD\u780D\u5149\u975E\u7A7A\u7D50\u679C\uFF08cut<=top\uFF09\u3002\u672C\u6B21\u5DF2\u80CC\u666F\u89F8\u767C\u5411\u91CF\u6E05\u7406\uFF08deleteByIds\uFF09\u3002`;
+        admin_hint = `Vectorize \u547D\u4E2D ${hits2.length} \u7B46\uFF0C\u4F46 hydrate \u5F8C\u5168\u90E8\u662F\u5DF2\u4E0B\u67B6\u6216\u627E\u4E0D\u5230\u5C0D\u61C9\u8CC7\u6599\uFF08\u5B64\u5152\u5411\u91CF\uFF09\uFF0C\u975E\u5206\u6578\u9580\u6ABB\u9020\u6210\u2014\u2014\u76F8\u5C0D\u9580\u6ABB\u6578\u5B78\u4E0A\u4E0D\u53EF\u80FD\u780D\u5149\u975E\u7A7A\u7D50\u679C\uFF08cut<=top\uFF09\u3002\u672C\u6B21\u5DF2\u80CC\u666F\u89F8\u767C\u5411\u91CF\u6E05\u7406\uFF08deleteByIds\uFF09\u3002`;
       }
       return c.json({
         success: true,
@@ -11518,7 +12273,8 @@ entryRoutes.post("/:id/move", async (c) => {
 });
 entryRoutes.get("/:id", async (c) => {
   const entry = await getEntry(dbOf(c.env), c.req.param("id"));
-  if (!entry) return c.json({ success: false, error: "not found" }, 404);
+  const expectedOwner = c.req.query("owner_id") || void 0;
+  if (!entry || expectedOwner !== void 0 && entry.owner_id !== expectedOwner) return c.json({ success: false, error: "not found" }, 404);
   return c.json({ success: true, entry });
 });
 entryRoutes.patch("/deprecate-by-library", async (c) => {
@@ -11752,6 +12508,7 @@ templateRoutes.delete("/:idOrName", async (c) => {
 
 // kbdb/src/routes/records.ts
 init_record_crud();
+init_library_index();
 init_template_guard();
 init_graph_query();
 init_field_index();
@@ -11961,14 +12718,14 @@ async function applyRecordBatch(db, ops, opts = {}) {
         return { plan: await planCreateRecord(db, { template: o.template, values: o.values, entry_ids: o.entry_ids, owner_id: ownerId, record_id: recordId, derived_cell_ids: true, parent_id: o.parent_id }) };
       }
       if (o.op === "patch") {
-        const p2 = await planUpdateRecord(db, o.id, o.values, { onOwner: opts.onOwner, deterministic: true });
+        const p2 = await planUpdateRecord(db, o.id, o.values, { onOwner: opts.onOwner, deterministic: true, expectedOwner: opts.expectedOwner });
         return p2 ? { plan: p2 } : { notFound: true };
       }
       if (o.op === "node") {
         opts.onOwner?.(ownerId);
         return { plan: await planNodeOp(db, o, ownerId) };
       }
-      const p = await planEditRelation(db, o.id, o.slot, { add: o.add, remove: o.remove }, { onOwner: opts.onOwner });
+      const p = await planEditRelation(db, o.id, o.slot, { add: o.add, remove: o.remove }, { onOwner: opts.onOwner, expectedOwner: opts.expectedOwner });
       return p ? { plan: p } : { notFound: true };
     })
   );
@@ -12002,8 +12759,9 @@ async function applyRecordBatch(db, ops, opts = {}) {
     );
     return { ok: false, failed_index: failedIndex, status: failStatus, error: message, results: results2 };
   }
-  const stmts = [];
+  const stmts = [...opts.transactionGuards ?? []];
   for (const p of planned) stmts.push(...p.stmts);
+  stmts.push(...opts.transactionTail ?? []);
   if (stmts.length > 0) await db.batch(stmts);
   const results = [];
   for (let i = 0; i < ops.length; i++) {
@@ -12076,9 +12834,11 @@ function coalescingPort(inner) {
     }
     if (timer === null) timer = setTimeout(flush, 0);
   });
+  const info = inner.info ? { ...inner.info } : void 0;
+  if (info) delete info.atomic_record_batch;
   const port = {
     [SQL_PORT]: true,
-    info: inner.info,
+    info,
     get roundTrips() {
       return roundTrips;
     },
@@ -12133,6 +12893,131 @@ function boundedInt(raw2, o) {
   return v;
 }
 
+// kbdb/src/lib/full-read-policy.ts
+var CURSOR_BATCH_MAX = 100;
+var DISTINCT_CAP_MAX = 300;
+var CHILDREN_EXPAND_MAX = 3e3;
+var CHILDREN_CAP_DEFAULT = 100;
+function defaultChildrenCap(pageSize) {
+  return Math.max(1, Math.min(CHILDREN_CAP_DEFAULT, Math.floor(CHILDREN_EXPAND_MAX / Math.max(1, pageSize))));
+}
+var FULL_READ_PEEK = 20;
+var AHUB = ["workflow:ahub__"];
+var T876 = "inkstone/Arcrun#876";
+var FULL_READ_EXCEPTIONS = [
+  { template: "ahub_claim", max_limit: 100, disposition: "accepted", owner: T876, calls_per_day: 500, reason: "\u3010\u6383\u63CF\u5668\u8AA4\u5224\uFF0C\u4E0D\u662F\u6574\u5F35\u8B80\u3011cypher-executor/src/lib/stage-claim-lifecycle.ts:20 \u7684\u8B80\u5BE6\u969B\u5E36 field=key&value=<\u7968\u9375>&limit=2\uFF08\u4EE5 URLSearchParams \u7D44\uFF0C\u7DB2\u5740\u5B57\u4E32\u88E1\u770B\u4E0D\u5230 field/value\uFF0C\u6240\u4EE5\u6383\u63CF\u5668\u7576\u6210\u6C92\u5E36\u689D\u4EF6\uFF09\uFF1B\u65B0 main\uFF08#825/#918 \u7DDA\uFF09\u5E36\u9032\u4F86\uFF0C\u767B\u8A18\u662F\u70BA\u4E86\u8B93\u76E4\u9EDE\u9598\u904E\uFF0C\u4E26\u628A\u771F\u76F8\u5BEB\u5728\u9019\u88E1\u3002\u8981\u6839\u6CBB\uFF1D\u628A\u689D\u4EF6\u5BEB\u9032\u7DB2\u5740\u5B57\u4E32\u6216\u8B93\u6383\u63CF\u5668\u8A8D URLSearchParams\uFF0C\u53E6\u4E00\u689D\u7DDA\u7684\u6A94\u6848\uFF0C\u6211\u6C92\u52D5" },
+  { template: "push_subscription", callers: ["cypher-push-store"], max_limit: 100, disposition: "accepted", pages: 20, calls_per_day: 50, owner: T876, reason: "\u63A8\u64AD\u5EE3\u64AD\u8981\u767C\u7D66\u6BCF\u4E00\u500B\u88DD\u7F6E\uFF0C\u6240\u4EE5\u5FC5\u9808\u8B80\u5B8C\u5168\u90E8\u8A02\u95B1\uFF1A\u4E00\u9801 100 \u5217\u3001offset \u5206\u9801\u5230\u6C92\u6709\u70BA\u6B62\uFF08push-store.ts listSubscriptions\uFF0C\u6700\u591A 20 \u9801\uFF1D2,000 \u500B\u88DD\u7F6E\uFF09\uFF1B\u8D85\u904E 2,000 \u6216\u4EFB\u4F55\u4E00\u9801\u8B80\u5931\u6557\u90FD\u4E1F\u932F\u3001\u4E0D\u56DE\u7A7A\u9663\u5217\uFF08\u4E0D\u6703\u6084\u6084\u767C\u7D66\u96F6\u4EBA\uFF09\u3002\u70BA\u4EC0\u9EBC\u4E0D\u80FD\u6539\u689D\u4EF6\u8B80\uFF1A\u767C\u9001\u5C0D\u8C61\u5C31\u662F\u5168\u90E8\u88DD\u7F6E\uFF0C\u6C92\u6709\u53EF\u5E36\u7684\u689D\u4EF6\uFF1B\u70BA\u4EC0\u9EBC\u4E0D\u7528\u6E38\u6A19\uFF1Aoffset \u5206\u9801\u8B80\u5B8C\uFF0C\u4E00\u6B21\u5EE3\u64AD\u7684\u5217\u6578\uFF1D\u88DD\u7F6E\u6578\uFF0C\u7531\u7A0B\u5F0F\u7684 20 \u9801\u4E0A\u9650\u5C01\u9802\uFF0C\u4E0D\u96A8\u8CC7\u6599\u6084\u6084\u591A\u8B80\u6216\u5C11\u8B80" },
+  // ── 有界、有理由接受的（表小且天然有界，limit 就是上限）──────────────────────────────
+  { template: "ahub_step_assign", callers: AHUB, max_limit: 200, disposition: "accepted", reason: "\u6B65\u9A5F\u6307\u6D3E\u7A00\u758F\u8868\uFF08\u53EA\u6709\u88AB\u6307\u6D3E\u7684\u6B65\u9A5F\u6709\u4E00\u5217\uFF09\uFF1B\u5BE6\u6E2C \u226561 \u5217\uFF08\u504F\u79FB 60 \u6709\u5217\uFF09\uFF0C\u5BE6\u6E2C leo21c 2026-12-30 \u6070 100 \u5217\uFF08\u504F\u79FB 100 \u7A7A\uFF09\uFF1B\u770B\u677F\uFF0F\u76EE\u6A19\u5831\u544A\uFF0Fassignments\uFF08\u6C92\u6307\u5B9A project\uFF09\u8B80\uFF0C\u4E0A\u9650 200 \u662F\u5929\u82B1\u677F\u3001\u5728\u5F15\u64CE\u5F37\u5236\uFF08record-crud.ts:1101\u30011116\uFF09", owner: T876, calls_per_day: 500 },
+  { template: "ahub_roster", callers: AHUB, max_limit: 200, disposition: "accepted", reason: "\u57F7\u884C\u8005\uFF0F\u63D0\u51FA\u8005\u540D\u518A\uFF1A\u5BE6\u6E2C 41\uFF5E80 \u5217\uFF08\u504F\u79FB 40 \u6709\u5217\u3001\u504F\u79FB 80 \u7A7A\uFF09\uFF1B\u958B\u7968\u8207\u5206\u8A3A\u5171\u7528\u4E00\u8B80", owner: T876, calls_per_day: 1e3 },
+  // 一次性維護：補 ahub_setting.kind（scripts/backfill-setting-kind-876.mjs）。找「沒有 kind 的列」沒有索引可走，只能分頁讀整張（約 500 列、一次）。補完＆確認沒有 kind 的列了就刪掉這一列
+  { template: "ahub_setting", callers: ["workflow:ahub__setting_kind_backfill"], max_limit: 500, disposition: "accepted", expires: "2027-02-28", remove_when: "\u88DC\u5B8C ahub_setting.kind\u3001\u6A19\u8A18 backfill:setting \u5BEB\u597D\u4E4B\u5F8C\u522A\u9019\u4E00\u5217\u8207\u8173\u672C", reason: "\u4E00\u6B21\u6027\u7DAD\u8B77\u88DC\u6B04\uFF1A\u6574\u5F35 ahub_setting \u5206\u9801\u8B80\u4E00\u904D\uFF08\u5BE6\u6E2C\u7D04 500 \u5217\uFF09\uFF0C\u88DC\u5B8C kind \u5C31\u522A\u9019\u4E00\u5217\uFF1B\u547C\u53EB\u7AEF\u540D\u5B57\u53EA\u6709\u9019\u652F\u8173\u672C\u7528", owner: T876, calls_per_day: 2 },
+  // 一次性維護：補 ahub_station.seen_day（scripts/backfill-station-seen-day-876.mjs）。沒有索引可找「沒有 seen_day 的列」，只能分頁讀整張（約 100～200 列、一次）。補完＆標記寫好就刪這一列
+  { template: "ahub_station", callers: ["workflow:ahub__station_seen_day_backfill"], max_limit: 500, disposition: "accepted", expires: "2027-02-28", remove_when: "\u88DC\u5B8C seen_day\u3001\u6A19\u8A18 backfill:station \u5BEB\u597D\u4E4B\u5F8C\u522A\u9019\u4E00\u5217\u8207\u8173\u672C", reason: "\u4E00\u6B21\u6027\u7DAD\u8B77\u88DC\u6B04\uFF1A\u6574\u5F35 ahub_station \u5206\u9801\u8B80\u4E00\u904D\uFF08\u5BE6\u6E2C 101\uFF5E200 \u5217\uFF09\uFF0C\u88DC\u5B8C seen_day \u4E26\u5BEB\u6A19\u8A18 backfill:station \u5C31\u522A\u9019\u4E00\u5217\uFF1B\u547C\u53EB\u7AEF\u540D\u5B57\u53EA\u6709\u9019\u652F\u8173\u672C\u7528", owner: T876, calls_per_day: 2 },
+  // ── 補欄過渡（工單 I）：新索引欄的補欄標記（ahub_setting key=backfill:<名>）沒到時，讀取處多做「一次」舊讀法，舊資料才不會讀不到；標記到了就一列都不讀 ──
+  { template: "ahub_token", callers: ["workflow:ahub__ai_members", "workflow:ahub__ai_member_revoke", "workflow:ahub__token_register"], max_limit: 500, disposition: "accepted", pages: 4, marker: "token", expires: "2027-01-31", remove_when: "\u88DC\u6B04\u8173\u672C\u88DC\u5B8C ahub_token.family\uFF0Fdotted \u4E26\u5BEB backfill:token \u6A19\u8A18\uFF0C\u4E4B\u5F8C\u522A\u4E09\u689D\u8DEF\u7531\u7684 prep2 \u820A\u8B80\u6CD5\u8207\u9019\u4E00\u5217", reason: "\u3010\u88DC\u6B04\u904E\u6E21\u30FB\u7368\u7ACB\u8907\u6838\u9000\u56DE #876 c1798651653095\u3011leo21c \u6709 800+ \u5217 token\u3001\u53EA\u8B80\u6700\u65B0 500 \u5217\uFF0C\u7A97\u5916\u6C92 family \u7684\u820A\u5217\u8B80\u4E0D\u5230\uFF08\u88DC\u6B04\u6C92\u8DD1\u5B8C\u4E0D\u80FD\u4E0A\uFF09\uFF1B\u53EA\u5728\u88DC\u6B04\u6A19\u8A18 backfill:token \u6C92\u5230\u6642\u624D\u8B80\uFF0C\u56DB\u6BB5\u3001\u6BCF\u6BB5 \u2264500\u3001\u7E3D\u91CF\u4E0A\u9650 2000 \u5217\uFF0C\u8D85\u904E\u5831\u932F\u4E0D\u6084\u6084\u5C11\uFF08\u5DE5\u55AE M\uFF1A\u7A97\u5916\u820A\u5217\u64A4\u5F97\u5230\uFF09\uFF08\u540D\u518A\uFF0F\u64A4\u92B7\uFF1D\u7BA1\u7406\u9801\u4EBA\u6309\uFF1B\u767B\u8A18\uFF1D\u6BCF\u628A token \u767B\u8A18\u4E00\u6B21\uFF09\uFF1B\u6C92\u6709 family\uFF0Fdotted \u7684\u820A token \u5217\u624D\u627E\u5F97\u5230\u3002\u6A19\u8A18\u5BEB\u597D\u5F8C\u9019\u4E09\u689D\u4E0D\u518D\u6574\u5F35\u8B80\uFF0C\u9019\u4E00\u5217\u53EF\u522A\uFF08inkstone/Arcrun#876 \u5DE5\u55AE I\uFF09\u3002\u3010\u5DE5\u55AE S \u6536\u6210\u4F8B\u5916\u3011\u8B80\u78BC\u4E0A\u9650\uFF1Aprep2 \u820A\u8B80\u6CD5\u56FA\u5B9A\u56DB\u6BB5\uFF08workflows/ahub/routes/ai_members.js\u3001ai_member_revoke.js\u3001token_register.js \u7684 prep2\uFF0C\u6BCF\u6BB5 limit 500\u3001offset 0\uFF0F500\uFF0F1000\uFF0F1500\uFF09\uFF0ClegacyFull \u6EFF\u4E86\u5C31\u5831\u932F\uFF1B\u6BCF\u65E5\u8B80\u5217\u9810\u7B97 \uFF1D 500\xD74\xD7100\uFF1D200000 \u5217\uFF0C\u53EA\u5728\u6A19\u8A18\u6C92\u5230\u7684\u79DF\u6236\u767C\u751F\uFF0C\u6A19\u8A18\u5230\u4E86\u5C31\u662F 0 \u5217", owner: T876, calls_per_day: 100 },
+  { template: "ahub_station", callers: ["workflow:ahub__board"], max_limit: 500, disposition: "accepted", pages: 2, marker: "station", expires: "2027-01-31", remove_when: "\u6A19\u8A18 backfill:station \u5BEB\u597D\u4E4B\u5F8C\u522A\u770B\u677F prep2 \u7684\u820A\u8B80\u6CD5\u8207\u9019\u4E00\u5217", reason: "\u3010\u88DC\u6B04\u904E\u6E21\u3011\u53EA\u5728\u88DC\u6B04\u6A19\u8A18 backfill:station \u6C92\u5230\u6642\u624D\u8B80\uFF08\u770B\u677F\u7B2C\u4E8C\u6BB5\u591A\u8B80\u4E00\u6B21\u820A\u7684\u6574\u5F35\uFF1A\u5169\u6BB5\u3001\u6BCF\u6BB5 \u2264500\u3001\u7E3D\u91CF\u4E0A\u9650 1000 \u5217\uFF0C\u8D85\u904E\u5C31\u5831\u932F\u4E0D\u6084\u6084\u5C11\uFF0C#876 \u5DE5\u55AE M\uFF09\uFF1B\u6A19\u8A18\u5BEB\u597D\u5F8C\u770B\u677F\u53EA\u8B80\u6700\u8FD1 3 \u5929\u7684 seen_day \u7D22\u5F15\uFF0C\u9019\u4E00\u5217\u53EF\u522A\uFF08\u5DE5\u55AE I\uFF09", owner: T876, calls_per_day: 250 },
+  { template: "ahub_tmeta", callers: ["workflow:ahub__tree_backfill"], max_limit: 40, disposition: "accepted", expires: "2027-03-31", remove_when: "\u6A39\u88DC\u5B58\u91CF\u9010\u9801\u8DD1\u5B8C\uFF08finished\uFF09\u4E4B\u5F8C\u522A\u9019\u4E00\u5217\u8207 tree_backfill \u8DEF\u7531", reason: "\u6A39\u88DC\u5B58\u91CF\u4E00\u6B21\u53EA\u8B80 40 \u5217\u7684\u4E00\u9801\uFF08tree_backfill \u9010\u9801\u63A8\u9032\uFF09", owner: T876, calls_per_day: 200 },
+  // 【工單 I】簽核台帳預設退回舊讀法（整張讀 ahub_setting 100 列）：台帳讀在簽核留言／關票／看板的第一段，那時還不知道補欄做完了沒，按 kind 讀會把舊的 approved: 當成沒簽。
+  // 補完 scripts/backfill-setting-kind-876.mjs（標記 backfill:setting）後，把 workflows/ahub/lib/prelude3.js 的 LEDGER_KIND_READY 改 true，這一列就刪（FIX_CEILING 同步減 1）
+  { template: "ahub_setting", callers: AHUB, max_limit: 100, disposition: "accepted", expires: "2027-01-31", remove_when: "LEDGER_KIND_READY \u6539 true\uFF08\u88DC\u6B04 backfill:setting \u5B8C\u6210\uFF09\u4E4B\u5F8C\u522A\u9019\u4E00\u5217", reason: "\u3010\u5DE5\u55AE I \u66AB\u9000\u56DE\u3011\u7C3D\u6838\u53F0\u5E33\uFF08approved:\uFF0Fshipdue:\uFF09\u5728\u88DC\u6B04\u78BA\u8A8D\u524D\u6309\u820A\u6CD5\u8B80\uFF1BLEDGER_KIND_READY=true \u5F8C\u6539\u6309 kind \u7D22\u5F15\u8B80\u3001\u9019\u4E00\u5217\u522A\u3002\u8A2D\u5B9A\u8868\u5BE6\u6E2C \u226561 \u5217\u4E14\u6BCF\u7C3D\u4E00\u7248\u591A\u4E00\u5217\uFF0C\u4E0A\u9650 100 \u6709\u88AB\u64E0\u51FA\u98A8\u96AA\uFF08#613\uFF09\u3002\u3010\u5DE5\u55AE S \u6536\u6210\u4F8B\u5916\u3011\u8B80\u78BC\u4E0A\u9650\uFF1ArdSettingLedger\uFF08workflows/ahub/lib/prelude3.js\uFF09\u56FA\u5B9A rd(T.setting, '', '', 100)\uFF0C\u55AE\u6B21\u3001\u4E0D\u5206\u9801\u3001\u4E0D\u8FF4\u5708\uFF1B\u6BCF\u65E5\u8B80\u5217\u9810\u7B97 \uFF1D 100\xD72000\uFF1D200000 \u5217\uFF1B\u5230 2027-01-31 \u524D\u8981\u88DC\u5B8C kind \u4E26\u7FFB LEDGER_KIND_READY\uFF0C\u4E4B\u5F8C\u9019\u4E00\u5217\u522A\uFF08\u820A\u5217\u6C92 kind \u7684\u79DF\u6236\u5728\u7FFB\u958B\u95DC\u524D\u7167\u820A\u8B80\u5F97\u5230\uFF0C\u4E0D\u5F9E\u756B\u9762\u6D88\u5931\uFF09", owner: T876, calls_per_day: 2e3 },
+  // ── 動態表名的固定小表（R12 複核補）：盤點掃描器跳過 `expr:` 站點，所以這幾張表的整張讀以前沒有 KBDB 例外列，enforce 會 422，呼叫端還把錯吞成空清單 ──
+  // portal 帳號／庫／授權／MCP 設定：cypher-executor/src/routes/portal.ts listKbdbRecordsByTemplate，每頁 100、最多 20 頁，超過就丟錯不悄悄少（#876 第 21 處）
+  ...["portal_user", "portal_library", "portal_hq_license", "portal_mcp_redirect_host", "portal_mcp_redirect_policy", "portal_mcp_token_ttl"].map((template) => ({
+    template,
+    max_limit: 100,
+    disposition: "accepted",
+    pages: 20,
+    calls_per_day: 100,
+    owner: T876,
+    reason: "\u3010\u6B21\u6578\u662F\u66AB\u5B9A\u4E0A\u9650\u3001\u6C92\u91CF\u904E\uFF0Cstage \u908A\u91CF\u908A\u88DC\u3011\u56FA\u5B9A\u5C0F\u8868\uFF08\u5E33\u865F\uFF0F\u5EAB\uFF0F\u6388\u6B0A\uFF0FMCP \u8A2D\u5B9A\uFF09\uFF0Cportal \u6BCF\u9801 100\u3001\u6700\u591A 20 \u9801\uFF0C\u8D85\u904E\u4E1F\u932F\uFF1B\u52D5\u614B\u8868\u540D\u6240\u4EE5\u6383\u63CF\u5668\u770B\u4E0D\u5230\uFF0C\u5728\u9019\u88E1\u660E\u5217"
+  })),
+  // 資產庫：cypher-executor/src/lib/kbdb-asset-store.ts listRecords，每頁 500、最多 40 頁（20,000 筆），超過丟錯（#876 第 10 處）；呼叫端只有資產庫
+  ...["arcrun_workflow", "arcrun_app_install", "arcrun_app_lean", "arcrun_workflow_sig", "arcrun_webhook", "arcrun_folder_tree", "arcrun_daemon_hint", "arcrun_cron_index", "arcrun_api_recipe", "arcrun_recipe_installed", "arcrun_auth_recipe", "arcrun_prompt_recipe", "arcrun_paused_run"].map((template) => ({
+    template,
+    callers: ["cypher-asset-store"],
+    max_limit: 500,
+    disposition: "accepted",
+    pages: 40,
+    calls_per_day: 10,
+    owner: T876,
+    reason: "\u3010\u6B21\u6578\u662F\u66AB\u5B9A\u4E0A\u9650\u3001\u6C92\u91CF\u904E\uFF0Cstage \u908A\u91CF\u908A\u88DC\u3011\u8CC7\u7522\u5EAB\u5217\u76EE\u9304\uFF08\u4F9D owner \u5206\u9801\u6574\u5217\uFF09\uFF0C\u6BCF\u9801 500\u3001\u6700\u591A 40 \u9801\uFF0C\u8D85\u904E\u4E1F\u932F\uFF1B\u52D5\u614B\u8868\u540D\u6240\u4EE5\u6383\u63CF\u5668\u770B\u4E0D\u5230\uFF0C\u5728\u9019\u88E1\u660E\u5217"
+  })),
+  // ── 債：AHub 路由整張讀（看板／意圖大綱／從連結開票／搜尋由 #873 修；其餘 #876 逐項清）────────────
+  { template: "ahub_repo", callers: AHUB, max_limit: 500, disposition: "accepted", reason: "\u3010#876 \u5DE5\u55AE Z \u8907\u6838\u5F8C\u3011repo \u6E05\u55AE\uFF08org_repos\uFF0Fprojects_index\uFF0Ftriage_auto\uFF0Fissue_page\uFF0Fissue_search \u7684\u7968\u865F\u6A21\u5F0F\uFF0Frelease_index\uFF09\uFF1A\u4E00\u6B21\u6700\u591A\u8B80 500 \u500B repo\uFF08REPO_LIST\uFF0C\u5F15\u64CE\u55AE\u9801\u4E0A\u9650\uFF0C\u7A0B\u5F0F\u5BEB\u6B7B\uFF09\uFF1B\u8B80\u6EFF 500 \u6642\u56DE\u61C9\u4E00\u5F8B\u6A19\u793A\uFF1A\u7D14\u9663\u5217\u8DEF\u7531\u7528\u6A19\u982D X-Truncated\uFF08org_repos\u3001issue_search\uFF1B\u5167\u5BB9\u4E0D\u8B8A\uFF0C\u820A\u547C\u53EB\u7AEF\u4E0D\u6703\u58DE\uFF09\uFF0C\u7269\u4EF6\u8DEF\u7531\u7528 truncated\uFF0Fnotes \u6B04\u4F4D\u3002\u70BA\u4EC0\u9EBC\u4E0D\u80FD\u6539\u689D\u4EF6\u8B80\uFF1A\u9019\u5E7E\u689D\u5C31\u662F\u8981\u5217\u51FA\u5168\u90E8 repo\uFF08\u5217\u6E05\u55AE\u3001\u627E\u300C\u54EA\u500B repo \u6709\u9019\u500B\u7968\u865F\u300D\uFF09\uFF1B\u70BA\u4EC0\u9EBC\u4E0D\u7528\u6E38\u6A19\uFF1Arepo \u662F\u624B\u5DE5\u5EFA\u7684\u5C0F\u8868\uFF0C\u4E0A\u9650 500 \u8207\u6A19\u793A\u5DF2\u628A\u300C\u6084\u6084\u5C11\u300D\u8B8A\u6210\u300C\u8AAA\u51FA\u4F86\u300D\uFF1B\u8D85\u904E 500 \u6642\u6539\u8D70 short_name \u7CBE\u78BA\u8B80\uFF08\u88DC\u6B04\u7B2C 8 \u6B65\uFF09\u3002", owner: T876, calls_per_day: 500 },
+  { template: "ahub_issue", callers: ["workflow:ahub__dedup_index"], max_limit: 100, disposition: "accepted", expires: "2027-03-31", remove_when: "\u88DC\u8A5E\u7D22\u5F15\u5B58\u91CF\u8DD1\u5B8C\uFF08finished:true\uFF09\u4E4B\u5F8C\u522A\u9019\u4E00\u5217\u8207 dedup_index \u8DEF\u7531\uFF0C\u6539\u9760 dedup_index_tick", reason: "\u624B\u52D5\u88DC\u8A5E\u7D22\u5F15\uFF08POST /ahub/dedup-index\uFF09\uFF1Afrom\uFF0Flimit \u9010\u9801\u63A8\u9032\u3001\u4E00\u9801\u6700\u591A 100 \u5217\uFF08\u7A0B\u5F0F\u88E1 Math.min(\u2026,100)\uFF09\u3001\u6295\u5F71 key,title,body,dterms[]\uFF1B\u53EA\u5728\u88DC\u5B58\u91CF\u6642\u7531\u4EBA\uFF0F\u8173\u672C\u8DD1\uFF0C\u8DD1\u5B8C\uFF08finished:true\uFF09\u5C31\u4E0D\u518D\u547C\u53EB\uFF1Bdedup_index_tick \u662F\u540C\u4E00\u4EF6\u4E8B\u7684\u81EA\u52D5\u7248\uFF0C\u4E00\u9801 15 \u5217", owner: T876, calls_per_day: 20 },
+  { template: "ahub_issue", callers: AHUB, max_limit: 500, disposition: "accepted", pages: 8, calls_per_day: 60, owner: T876, reason: "\u3010\u5DE5\u55AE V\uFF1A\u7968\u6C60\u4E0D\u6574\u6C60\u8B80\u3011\u7968\u9801\uFF08issue_page\uFF09\u8207\u641C\u7968\uFF08issue_search\uFF09\u8B80 ahub_issue \u53EA\u5269\u5169\u7A2E\uFF0C\u8B80\u78BC\u4E0A\u9650\u90FD\u5728\u7A0B\u5F0F\u88E1\uFF1A\u2460\u7A97\u53E3\u8B80\uFF1D\u7968\u9801\u300C\u5168\u90E8\u5C08\u6848\u3001\u6C92\u6253\u95DC\u9375\u5B57\u3001\u4F9D\u7968\u865F\uFF0F\u5EFA\u7ACB\u5148\u5F8C\u6392\u5E8F\u300D\uFF08\u9810\u8A2D\u756B\u9762\uFF09\uFF1A\u7B2C\u4E00\u6BB5 limit=1 \u5E36 total=exact \u62FF\u7E3D\u6578\uFF0C\u7B2C\u4E8C\u6BB5 poolRead(null,state,fields,offset,len) \u53EA\u8B80\u9019\u4E00\u9801\uFF08len\u2264limit\u2264200\uFF0Cworkflows/ahub/routes/issue_page.js prep2 \u7684 P.win \u5206\u652F\u3001poolWindow \u5728 workflows/ahub/lib/prelude2.js\uFF09\uFF0Cdesc\uFF1Doffset (page-1)\xD7limit\u3001asc\uFF1D\u5F9E\u5C3E\u7AEF\u6578\u56DE\u4F86\uFF0C\u8B80\u5217\u6578\u8207\u7968\u6C60\u5927\u5C0F\u7121\u95DC\uFF08\u96E2\u7DDA 5000\uFF0F10000\uFF0F20000 \u5F35\u90FD\u8B80\u56DE 52 \u5217\uFF0Cworkflows/tests/ahub-pool-window-876v.test.mjs\uFF09\uFF1B\u2461\u6709\u4E0A\u9650\u7684\u6383\u63CF\u9000\u8DEF\uFF1D\u6C92\u6709\u7D22\u5F15\u53EF\u8D70\u7684\u5C11\u6578\u60C5\u5F62\uFF08\u7968\u9801\u66F4\u65B0\u6642\u9593\uFF0F\u72C0\u614B\u6392\u5E8F\u3001\u9078\u5C08\u6848\u5F8C\u7684\u6574\u500B repo \u7BC4\u570D\u3001\u77ED\u5230\u7D22\u5F15\u6C92\u6709\u7A97\u7684\u95DC\u9375\u5B57\uFF1A\u4E00\u500B\u5B57\u3001\u82F1\u6578\u3001\u4E2D\u82F1\u6DF7\u6392\uFF1B\u5169\u500B\u4E2D\u6587\u5B57\u5728 BG_READY=false \u6642\uFF09\uFF1Aissue_page prep2 \u7684 for \u8FF4\u5708 `i < SCAN_PAGES_MAX`\u3001issue_search prep2 \u7684 `pages > SCAN_PAGES_MAX - 1`\uFF0CSCAN_PAGES_MAX\uFF1D8\uFF08prelude2.js\uFF09\uFF0C\u4E00\u6B21\u6700\u591A 8 \u9801\xD7500\uFF1D4000 \u5217\uFF0C\u8D85\u904E\u5C31\u505C\u4E26\u5728\u7968\u9801 notes \u660E\u8B1B\u300C\u53EA\u770B\u4E86\u6700\u65B0 4000 \u5F35\u300D\uFF08\u4E0D\u6084\u6084\u5C11\uFF09\uFF1B5000 \u8207 20000 \u5F35\u7968\u90FD\u8B80 4001 \u5217\u3002\u95DC\u9375\u5B57 \u22653 \u5B57\uFF08\u7D22\u5F15\u5DF2\u88DC\u5B8C\uFF09\u8D70 contains \u5168\u6587\u7D22\u5F15\uFF0C\u8B80\u5217\u6578\u8DDF\u547D\u4E2D\u6578\u8D70\u3001\u7968\u9801\u4E5F\u4E00\u6A23\uFF08\u7968\u9801\u4EE5\u524D\u6C92\u5E36 contains\uFF0C\u9019\u6B21\u88DC\u4E0A\uFF09\u3002\u6BCF\u65E5\u8B80\u5217\u9810\u7B97 \uFF1D 500\xD78\xD760\uFF1D240000 \u5217\uFF1B60 \u6B21\u662F\u4F30\u8A08\uFF08\u6383\u63CF\u9000\u8DEF\u53EA\u5728\u4EBA\u63DB\u6392\u5E8F\uFF0F\u6253\u77ED\u8A5E\u6642\u767C\u751F\uFF0C\u4E0D\u8F2A\u8A62\uFF09\uFF0C\u6C92\u91CF\u5230\u5BE6\u969B\u6B21\u6578\uFF1B\u7A97\u53E3\u8B80\u6BCF\u6B21 \u2264201 \u5217\uFF0C\u4E0D\u662F\u4E3B\u8981\u9810\u7B97\u3002\u8AA0\u5BE6\u908A\u754C\uFF1A\u5168\u90E8\u5C08\u6848\u4F9D\u7968\u865F\u6392\u5E8F\u73FE\u5728\u662F\u300C\u9019\u4E00\u9801\u5167\u300D\u6392\uFF08\u4E0D\u540C repo \u7684\u7968\u865F\u672C\u4F86\u5C31\u6C92\u6709\u5168\u57DF\u9806\u5E8F\uFF09\uFF0C\u6BCF\u500B repo \u5167\u9806\u5E8F\u8207\u4EE5\u524D\u4E00\u81F4\uFF1B\u66F4\u65B0\u6642\u9593\uFF0F\u72C0\u614B\u6392\u5E8F\u8207\u77ED\u8A5E\u641C\u5C0B\u5728\u7968\u6C60\u8D85\u904E 4000 \u5F35\u5F8C\u6700\u820A\u7684\u770B\u4E0D\u5230\uFF08\u8981\u5148\u6539\u6210\u7D22\u5F15\u5F0F\uFF1A\u5169\u500B\u4E2D\u6587\u5B57\u7684 bg \u958B\u95DC BG_READY\u3001\u5176\u9918\u8D70 \u22653 \u5B57\u7D22\u5F15\uFF09\u3002KBDB \u6B63\u9580\u63DB\u6210\u7814\u767C\u90E8\u5B9A\u7684\u6E38\u6A19\uFF08created_at,id\uFF09\u5F8C\uFF0C\u7A97\u53E3\u8B80\u53EA\u6539 poolWindow \u4E00\u8655" },
+  { template: "ahub_label", callers: AHUB, max_limit: 500, disposition: "accepted", pages: 2, expires: "2027-03-31", remove_when: "\u5404\u79DF\u6236\u6A19\u7C64\u6458\u8981\u65D7\u6A19\u88DC\u5B8C\u5F8C\uFF0C\u522A issue_page \u7684\u9000\u56DE\u5206\u652F\u8207\u9019\u4E00\u5217", reason: "\u3010\u5DE5\u55AE H\uFF1A\u53EA\u5269\u300C\u6458\u8981\u6C92\u88DC\u5B8C\u6642\u7684\u820A\u67E5\u6CD5\u300D\u3011issue_page \u6C92\u9078 repo \u6642\u7684\u6A19\u7C64\u540D\u5B57\u6539\u8B80 ahub_label_name \u6458\u8981\uFF08\u65D7\u6A19\u5217 __ready__ \u51FA\u73FE\u5F8C\u4E00\u6B21\u6574\u5F35\u90FD\u4E0D\u8B80\uFF09\uFF1B\u65D7\u6A19\u9084\u6C92\u5BEB\uFF08\u820A\u79DF\u6236\u3001\u88DC\u5B58\u91CF\u8173\u672C scripts/backfill-label-name-876.mjs \u9084\u6C92\u8DD1\u5B8C\uFF09\u6642\u9000\u56DE\u6574\u5F35\u8B80\u5169\u9801\uFF0C\u624D\u8B80\u5F97\u5230\u820A\u6A19\u7C64\u3002\u78BA\u8A8D leo21c\uFF0F\u5404\u79DF\u6236\u90FD\u88DC\u5B8C\u65D7\u6A19\u5F8C\uFF0C\u522A\u6389 issue_page \u7684\u9000\u56DE\u5206\u652F\u8207\u9019\u4E00\u5217\u3002\u3010\u5DE5\u55AE S \u6536\u6210\u4F8B\u5916\u3011\u8B80\u78BC\u4E0A\u9650\uFF1A\u4E09\u8655\uFF08issue_page \u7B2C\u4E00\u6BB5\u8207 prep2 \u9000\u56DE\u3001issue_search \u7684 joined \u6A19\u7C64\u7BE9\u9078\uFF09\u90FD\u56FA\u5B9A\u5169\u9801\uFF08REPO_SCAN 500\uFF0Coffset 0\uFF0F500\uFF09\uFF0C\u7E3D\u91CF \u22641000 \u5217\uFF1B\u6BCF\u65E5\u8B80\u5217\u9810\u7B97 \uFF1D 500\xD72\xD7200\uFF1D200000 \u5217\uFF08\u53EA\u6709\u300C\u6C92\u9078 repo \u7684\u6A19\u7C64\u7BE9\u9078\u300D\u6216\u300C\u6458\u8981\u65D7\u6A19\u6C92\u5230\u7684\u79DF\u6236\u300D\u6703\u8B80\uFF0C\u4EBA\u6309\u624D\u8B80\u3001\u4E0D\u8F2A\u8A62\uFF09\uFF1B\u820A\u6A19\u7C64\u4E0D\u6703\u5F9E\u756B\u9762\u6D88\u5931\uFF08\u6C92\u65D7\u6A19\u7167\u8B80\u5169\u9801\uFF09", owner: T876, calls_per_day: 200 },
+  // 一次性維護／對帳：scripts/backfill-label-name-876.mjs 分頁讀整張 ahub_label（實測 ≥401 列），整理進 ahub_label_name 摘要；可重跑，呼叫端名字只有這支腳本用
+  { template: "ahub_label", callers: ["workflow:ahub__label_name_backfill"], max_limit: 500, disposition: "accepted", expires: "2027-03-31", remove_when: "\u5404\u79DF\u6236\u6A19\u7C64\u540D\u5B57\u6458\u8981\u65D7\u6A19\u90FD\u5BEB\u597D\u3001\u4E0D\u518D\u9700\u8981\u5C0D\u5E33\u4E4B\u5F8C\u522A\u9019\u4E00\u5217\u8207\u8173\u672C", reason: "\u4E00\u6B21\u6027\u7DAD\u8B77\u88DC\u5B58\u91CF\uFF0F\u5C0D\u5E33\uFF1A\u6574\u5F35 ahub_label \u5206\u9801\u8B80\u4E00\u904D\uFF08\u5BE6\u6E2C \u2265401 \u5217\u3001\u6BCF\u9801 500\uFF09\uFF0C\u5BEB\u6A19\u7C64\u540D\u5B57\u6458\u8981\uFF1B\u5076\u723E\u5C0D\u5E33\u624D\u8DD1", owner: T876, calls_per_day: 2 },
+  { template: "ahub_node", callers: AHUB, max_limit: 100, disposition: "accepted", reason: "\u624B\u5DE5\u7D50\u69CB\u6A39\uFF08tree_get\uFF0Fmember_add\uFF0Fnode_create \u8981\u5217\u5168\u7BC0\u9EDE\u624D\u80FD\u64CB\u7E5E\u5708\u3001\u64CB\u540C\u540D\uFF09\uFF1Aleo21c \u5BE6\u6E2C 0 \u5217\uFF1B\u8B80\u53D6\u4E0A\u9650\u7531 500 \u964D\u5230 100\uFF0C\u6A39\u8D85\u904E\u6703\u6A19 table_scan_full\u3002\u5176\u9918\u6A39\u8DEF\u7531\u65E9\u5DF2\u6539\u6309 nid\uFF0F\u7D22\u5F15\u8B80", owner: T876, calls_per_day: 100 },
+  // ── 債：掃描器原本漏看（同一行三元式裡帶條件那格把整張讀蓋掉）、工單 C 才翻出來的 ──────────────────────
+  { template: "ahub_step_say", callers: ["workflow:ahub__assignments"], max_limit: 200, disposition: "accepted", reason: "assignments\uFF08leo \u9996\u5C4F\uFF09\u6C92\u6307\u5B9A project \u6642\u8B80\u300C\u6700\u8FD1 200 \u5217\u300D\u539F\u8A71\uFF08\u4E00\u53E5\u8A71\u4E00\u5217\uFF09\uFF1A\u5BE6\u6E2C leo21c 2026-12-30 \u6070 100 \u5217\uFF08\u504F\u79FB 100 \u7A7A\uFF09\uFF1B\u5DE5\u55AE D \u628A\u8B80\u53D6\u4E0A\u9650\u5F9E 500 \u964D\u5230 200\uFF08workflows/ahub/routes/assignments.js \u7684 prep\uFF09\uFF0C\u4E0A\u9650\u5728\u5F15\u64CE\u5F37\u5236\uFF08memberRecordIds \u4F9D limit \u5012\u8457\u8D70\u7D22\u5F15\uFF0C\u53EA\u8B80 limit \u5217\uFF0Ckbdb/src/actions/record-crud.ts:1101\u30011116\uFF09\uFF0C\u6210\u672C\u4E0D\u96A8\u7E3D\u5217\u6578\u6210\u9577\uFF1B\u8D85\u904E 200 \u6642\u6700\u820A\u7684\u6B65\u9A5F\u9000\u56DE\u7528\u6B65\u9A5F\u6A19\u984C\uFF08no_quote\uFF09\u4E26\u6A19 truncated:true\uFF08fullPage(rs[0],200)\uFF09\u3002\u8981\u9023\u539F\u8A71\u4E5F\u4E0D\u4E1F\uFF0C\u4E0B\u4E00\u6B65\u662F\u6309 project \u5404\u8B80", owner: T876, calls_per_day: 300 },
+  { template: "comment", callers: ["workflow:ahub__repo_comments"], max_limit: 200, disposition: "accepted", reason: "repo_comments?recent=<\u7F72\u540D>\uFF1A\u5168\u90E8\u7559\u8A00\u300C\u6700\u65B0 200 \u7B46\u300D\u8996\u7A97\uFF08AI \u5718\u968A\u9023\u7DDA\u9801\u770B\u56DE\u8A71\u6536\u5230\u4E86\u6C92\uFF0C\u53E6\u4E00\u8B80\u5DF2\u6309\u4F5C\u8005\u7D22\u5F15\u8B80\u6700\u8FD1 100 \u5247\uFF09\uFF1B\u7559\u8A00\u8868\u5BE6\u6E2C \u22652002 \u5217\u4E14\u6BCF\u5247\u7559\u8A00\u90FD\u9577\u4E00\u5217\uFF0C\u6240\u4EE5\u8B80\u7684\u662F\u8996\u7A97\u4E0D\u662F\u6574\u5F35\uFF1A\u4E0A\u9650 200 \u5728\u5F15\u64CE\u5F37\u5236\uFF08memberRecordIds \u5012\u8457\u8D70 created \u7D22\u5F15\u53EA\u8B80 limit \u5217\uFF0Ckbdb/src/actions/record-crud.ts:1101\u30011116\uFF09\uFF0C\u6210\u672C\u4E0D\u96A8\u7559\u8A00\u7E3D\u6578\u6210\u9577\uFF1B\u4EE3\u50F9\u662F 200 \u7B46\u4EE5\u5916\u7684\u820A\u7559\u8A00\u9019\u689D\u770B\u4E0D\u5230\uFF08\u8A72\u9801\u53EA\u8981\u300C\u6700\u8FD1\u300D\uFF0C\u672C\u4F86\u5C31\u662F\u8996\u7A97\uFF09\uFF1B\u4F30\u6BCF\u65E5 200 \u6B21\uFF08\u9023\u7DDA\u9801\u4EBA\u6309\u624D\u8B80\u3001\u4E0D\u8F2A\u8A62\uFF09", owner: T876, calls_per_day: 200 },
+  // ── 債：非 AHub 的呼叫端 ───────────────────────────────────────────────────────────
+  { template: "note", max_limit: 500, disposition: "fix", reason: "\u7B46\u8A18\u6CB3\u9053\u4ECD\u6574\u5F35\u8B80\uFF08max_limit 500\uFF09\u3002\u689D\u4EF6\u8B80\u7248\uFF08top \u6B04\u4F4D\uFF0C\u7B46\u8A18 1.12.2\uFF09\u5DF2\u9000\u56DE 1.12.1\uFF0C\u56E0\u70BA\u820A\u7B46\u8A18\u88DC\u6B04\u524D\u6703\u5F9E\u6CB3\u9053\u6D88\u5931\uFF08leo \u7C3D\u6838 inkstone/Arcrun#894 \u7B2C 3 \u5247\uFF09\uFF1B\u88DC\u6B04\u8173\u672C scripts/backfill-notes-top-876.mjs \u4FDD\u7559\uFF0C\u5168\u90E8\u79DF\u6236\u88DC\u5B8C\u5F8C\u518D\u91CD\u65B0\u5957\u7528\u689D\u4EF6\u8B80", owner: T876 },
+  { template: "triplet", max_limit: 500, disposition: "accepted", reason: "\u66F8\u5EAB\u7E3D\u5716\u8981\u7684\u5C31\u662F\u300C\u5168\u79DF\u6236\u6700\u591A 500 \u689D\u908A\u300D\uFF0C\u6C92\u6709\u53EF\u4E0B\u7684\u689D\u4EF6\uFF1B\u5DF2\u6539\u6210\u53EA\u8B80\u56DB\u683C\uFF08subject\uFF0Fpredicate\uFF0Fobject\uFF0Fstatus\uFF09\u4E26\u5E36 max_age=60\uFF08\u6B63\u9580\u5FEB\u53D6\uFF0C\u6C92\u8B8A\u5C31\u4E0D\u554F D1\uFF0C\u672C isolate \u5BEB\u5165 triplet \u7576\u5834\u5931\u6548\uFF1B?fresh=1 \u7E5E\u904E\uFF09\uFF0C\u6A21\u7CCA\u627E\u7BC0\u9EDE\u540C\u6A23\u53EA\u8B80\u4E09\u683C\uFF0B\u5FEB\u53D6\uFF08inkstone/Arcrun#880 leo \u88C1\u793A\uFF1A\u665A\u4E00\u500B\u7A97\u671F\u770B\u5230\u65B0\u4E09\u5143\u7D44\u53EF\u63A5\u53D7\uFF09", owner: T876, calls_per_day: 400 },
+  { template: "imbot_conv", max_limit: 100, disposition: "accepted", calls_per_day: 300, expires: "2027-02-28", remove_when: "scripts/backfill-imbot-last-day-876.mjs \u88DC\u5B8C imbot_conv.last_day \u4E26\u78BA\u8A8D\u5F8C\uFF0Cgit revert 07328fa9 \u91CD\u65B0\u5957\u4E0A\u6309 last_day \u9010\u65E5\u8B80\u7684\u7248\u672C\uFF0C\u522A\u9019\u4E00\u5217", reason: "\u3010\u5DE5\u55AE T \u767B\u8A18\u4E0A\u9650\u3011imbot \u63A5\u624B\u9801 threads \u7684\u55AE\u4E00 multi-read \u7BC0\u9EDE\u8B80 imbot_conv \u6700\u591A 100 \u5217\uFF08URL \u5E36 limit=100\uFF0C\u5F15\u64CE\u5F37\u5236\uFF09\uFF1B\u6309 last_day \u9010\u65E5\u8B80\u7684\u7248\u672C\uFF08629cf099\uFF09\u5DF2\u56E0\u88DC\u6B04\u6C92\u88DC\u5B8C\u6703\u8B93\u820A\u5C0D\u8A71\u4E32\u6D88\u5931\u800C\u9000\u56DE\uFF0807328fa9\uFF09\uFF0C\u9019\u500B\u55AE\u5B50\u6C92\u6709\u7B2C\u4E8C\u6BB5\u53EF\u505A\u300C\u6A19\u8A18\u6C92\u5230\u624D\u9000\u56DE\u820A\u8B80\u6CD5\u300D\uFF0C\u6240\u4EE5\u5148\u767B\u8A18\u6709\u4E0A\u9650\u7684\u4F8B\u5916\uFF1A\u6BCF\u6B21\u6700\u591A 100 \u5217\u3001\u6BCF\u5929\u7D04 300 \u6B21\uFF08\u63A5\u624B\u9801\u958B\u555F\uFF0B\u5237\u65B0\u7684\u4F30\u8A08\uFF09\uFF1D\u6BCF\u5929\u6700\u591A\u7D04 3 \u842C\u5217\uFF0C\u8868\u672C\u8EAB\u4E5F\u53EA\u6709\u6D3B\u8E8D\u5C0D\u8A71\u4E32\u90A3\u9EBC\u591A\u5217", owner: T876 }
+];
+function fullReadMode(env) {
+  return String(env.KBDB_FULL_READ_MODE ?? "").toLowerCase() === "enforce" ? "enforce" : "log";
+}
+var PROXY_CALLER_PREFIX = "cypher-kbdb-proxy/";
+function callerMatches(caller, want) {
+  const c = caller.startsWith(PROXY_CALLER_PREFIX) ? caller.slice(PROXY_CALLER_PREFIX.length) : caller;
+  return c.startsWith(want);
+}
+function matchException(template, limit, caller) {
+  for (const e of FULL_READ_EXCEPTIONS) {
+    if (e.template !== template) continue;
+    if (limit > e.max_limit) continue;
+    if (e.callers && !e.callers.some((c) => callerMatches(caller, c))) continue;
+    return e;
+  }
+  return null;
+}
+function judgeFullRead(template, hasCondition, limit, caller, offset = 0) {
+  if (hasCondition || offset + limit <= FULL_READ_PEEK) return { full: false, allowed: true, exception: null };
+  const exception = matchException(template, limit, caller);
+  return { full: true, allowed: exception !== null, exception };
+}
+var FullReadForbiddenError = class extends Error {
+  body;
+  constructor(o) {
+    const fix = `\u5E36 field\uFF0Bvalue \u53EA\u8B80\u8981\u7684\u90A3\u5E7E\u7B46\uFF08\u8D70\u7D22\u5F15\uFF09\uFF0C\u6216 limit\u2264${FULL_READ_PEEK} \u770B\u4E00\u773C\uFF1B\u771F\u7684\u8981\u6574\u5F35\u8B80\u5C31\u5728 kbdb/src/lib/full-read-policy.ts \u767B\u8A18\u4F8B\u5916\uFF08\u7406\u7531\u3001\u5217\u6578\u4E0A\u9650\u3001\u6BCF\u5929\u5E7E\u6B21\uFF09`;
+    super(`full read of "${o.template}" (no field/value, limit ${o.limit}) is not allowed. ${fix}`);
+    this.name = "FullReadForbiddenError";
+    this.body = { success: false, error: this.message, code: "full_read_forbidden", what: "by-template without field/value", template: o.template, limit: o.limit, peek_limit: FULL_READ_PEEK, caller: o.caller, fix };
+  }
+};
+var hits = /* @__PURE__ */ new Map();
+var HIT_MAX = 200;
+function listFullReadHits() {
+  return [...hits.values()].sort((a, b) => b.hits - a.hits);
+}
+function guardFullRead(env, o) {
+  const caller = String(env.__kbdbFront?.caller ?? "unknown");
+  const j = judgeFullRead(o.template, o.hasCondition, o.limit, caller, o.offset ?? 0);
+  if (!j.full) return;
+  const key = `${o.template}${caller}`;
+  let h = hits.get(key);
+  if (!h && hits.size >= HIT_MAX) {
+    if (!j.allowed && fullReadMode(env) === "enforce") throw new FullReadForbiddenError({ template: o.template, limit: o.limit, caller });
+    return;
+  }
+  if (!h) {
+    h = { template: o.template, caller, limit: o.limit, hits: 0, allowed: j.allowed, disposition: j.exception?.disposition ?? "unregistered" };
+    hits.set(key, h);
+    try {
+      console.warn(`[kbdb full-read] ${JSON.stringify({ template: o.template, limit: o.limit, caller, registered: j.exception?.disposition ?? false })}`);
+    } catch {
+    }
+  }
+  h.hits++;
+  h.limit = Math.max(h.limit, o.limit);
+  if (!j.allowed && fullReadMode(env) === "enforce") throw new FullReadForbiddenError({ template: o.template, limit: o.limit, caller });
+}
+
 // kbdb/src/lib/read-cache.ts
 var READ_CACHE_MAX_AGE_S = 120;
 var MAX_ENTRIES = 6;
@@ -12167,6 +13052,15 @@ function readCachePut(key, body, bytes, now = Date.now()) {
     if (first.done) break;
     totalBytes -= store.get(first.value).bytes;
     store.delete(first.value);
+  }
+}
+function readCacheInvalidateTemplate(template) {
+  const needle = `/by-template/${template}?`;
+  for (const [k, e] of [...store]) {
+    if (k.includes(needle)) {
+      totalBytes -= e.bytes;
+      store.delete(k);
+    }
   }
 }
 
@@ -12205,6 +13099,7 @@ recordRoutes.post("/", async (c) => {
   try {
     const tally = { rowsWritten: 0 };
     const rec = await createRecord(withWriteTally(dbOf(c.env), tally), body);
+    if (typeof body.template === "string") readCacheInvalidateTemplate(body.template);
     if (!isSystemAssetOwner(body.owner_id)) {
       const booked = addEntryWriteUsage(dbOf(c.env), tally.rowsWritten).catch(() => void 0);
       let ctx;
@@ -12218,7 +13113,15 @@ recordRoutes.post("/", async (c) => {
     }
     return c.json({ success: true, record: rec });
   } catch (e) {
-    if (e instanceof RecordExistsError) return c.json({ success: false, error: e.message, code: "record_exists", record_id: e.recordId }, 409);
+    if (e instanceof RecordExistsError) {
+      if (body.return_existing === true && body.create_only === true) {
+        const [tpl, cur] = await Promise.all([getTemplate(dbOf(c.env), String(body.template)), getRecord(dbOf(c.env), e.recordId)]);
+        if (tpl && cur && cur.template_id === tpl.id && (cur.owner_id ?? null) === (typeof body.owner_id === "string" && body.owner_id ? body.owner_id : null)) {
+          return c.json({ success: true, record: cur, duplicate: true });
+        }
+      }
+      return c.json({ success: false, error: e.message, code: "record_exists", record_id: e.recordId }, 409);
+    }
     if (isTransientD1Error(e)) throw e;
     return c.json({ success: false, error: e instanceof Error ? e.message : String(e) }, 400);
   }
@@ -12229,6 +13132,8 @@ recordRoutes.post("/batch-write", async (c) => {
   if (bad) return c.json({ success: false, ok: false, error: bad }, 400);
   const ops = body.ops;
   const ownerId = typeof body.owner_id === "string" && body.owner_id ? body.owner_id : null;
+  const expectedOwner = c.req.query("owner_id") || void 0;
+  if (expectedOwner !== void 0 && ownerId !== expectedOwner) return c.json({ success: false, ok: false, error: "owner scope mismatch" }, 400);
   const hasPost = ops.some((o) => o.op === "post" || o.op === "node");
   if (hasPost && !isSystemAssetOwner(ownerId)) {
     const budget = await entryWriteBudgetNow(c.env, dbOf(c.env));
@@ -12237,10 +13142,15 @@ recordRoutes.post("/batch-write", async (c) => {
   const tally = { rowsWritten: 0 };
   const outcome = await applyRecordBatch(withWriteTally(dbOf(c.env), tally), ops, {
     ownerId,
+    expectedOwner,
     onOwner: (o) => releaseDailyWriteBrakeIfSystemOwner(c.env, o)
   });
   if (!outcome.ok) {
     return c.json({ success: false, ok: false, atomic: true, committed: false, failed_index: outcome.failed_index, error: outcome.error, results: outcome.results }, 422);
+  }
+  for (const o of ops) {
+    const t = o.template;
+    if (o.op === "post" && typeof t === "string") readCacheInvalidateTemplate(t);
   }
   if (hasPost && !isSystemAssetOwner(ownerId)) {
     const booked = addEntryWriteUsage(dbOf(c.env), tally.rowsWritten).catch(() => void 0);
@@ -12314,14 +13224,24 @@ recordRoutes.post("/multi-read", async (c) => {
     }
     const u = new URL(`http://kbdb.local/by-template${p}`);
     u.searchParams.set("owner_id", body.owner_id);
-    boundedInt(u.searchParams.get("limit") ?? void 0, { what: `reads[${i}] by-template limit`, fallback: 100, min: 1, max: 500, fix: "use limit<=500 and page with offset" });
+    const readLimit = boundedInt(u.searchParams.get("limit") ?? void 0, { what: `reads[${i}] by-template limit`, fallback: 100, min: 1, max: 500, fix: "use limit<=500 and page with offset" });
+    checkChildrenExpandEarly((k) => u.searchParams.get(k) ?? void 0, readLimit);
+    if (u.searchParams.has("cursor") && readLimit > CURSOR_BATCH_MAX) {
+      throw new LimitExceededError({ what: `reads[${i}] by-template cursor batch limit`, limit: CURSOR_BATCH_MAX, got: readLimit, fix: `cursor \u4E00\u6279\u6700\u591A ${CURSOR_BATCH_MAX} \u7B46\uFF1Alimit\u2264${CURSOR_BATCH_MAX}\uFF0C\u7528 next_cursor \u63A5\u8457\u8B80` });
+    }
     const nFields = (u.searchParams.get("fields") ?? "").split(",").filter((x) => x.trim() && x.trim().length <= 64).length;
     if (nFields > BY_TEMPLATE_MAX_FIELDS) throw new LimitExceededError({ what: `reads[${i}] by-template fields`, limit: BY_TEMPLATE_MAX_FIELDS, got: nFields, fix: `ask for at most ${BY_TEMPLATE_MAX_FIELDS} fields` });
+    guardFullRead(c.env, {
+      template: decodeURIComponent(u.pathname.replace(/^\/by-template\//, "")),
+      hasCondition: !!(u.searchParams.get("field") && u.searchParams.get("value")),
+      limit: boundedInt(u.searchParams.get("limit") ?? void 0, { what: `reads[${i}] by-template limit`, fallback: 100, min: 1, max: 500, fix: "use limit<=500 and page with offset" }),
+      offset: intParam(u.searchParams.get("offset") ?? void 0, 0, 0, Number.MAX_SAFE_INTEGER)
+    });
     urls.push(`${u.pathname}${u.search}`);
   }
   if (urls.length === 0) return c.json({ success: true, count: 0, results: [], round_trips: 0 });
   const port = coalescingPort(dbOf(c.env));
-  const env2 = { ...c.env, __kbdbDb: port };
+  const env2 = { ...c.env, __kbdbDb: port, __kbdbFullReadChecked: true };
   const results = await Promise.all(urls.map(async (url) => {
     if (isTreeReadPath(url)) {
       try {
@@ -12361,6 +13281,35 @@ var intParam = (raw2, fallback, min, max) => {
   const v = Math.floor(n2);
   return v < min ? fallback : Math.min(v, max);
 };
+async function withChildren(c, records) {
+  const spec = c.req.query("children");
+  if (!spec) return {};
+  const m = /^([A-Za-z0-9_.-]{1,64}):([A-Za-z0-9_.-]{1,64})$/.exec(spec);
+  if (!m) throw new LimitExceededError({ what: "by-template children", limit: 0, got: 0, fix: "children=<template>:<slot>" });
+  const capRaw = c.req.query("children_cap");
+  const cap = capRaw === void 0 || capRaw === "" ? defaultChildrenCap(records.length) : boundedInt(capRaw, { what: "by-template children_cap", fallback: defaultChildrenCap(records.length), min: 1, max: 500, fix: "use children_cap<=500" });
+  if (records.length * cap > CHILDREN_EXPAND_MAX) checkChildrenExpandSize(records.length, cap);
+  const r = await childrenByParent(dbOf(c.env), m[1], m[2], records.map((x) => x.record_id), c.req.query("owner_id") || void 0, cap);
+  const perPageFull = Math.floor(CHILDREN_EXPAND_MAX / CHILDREN_CAP_DEFAULT);
+  const notice = r.capped.length > 0 ? `\u9019\u4E00\u9801 ${records.length} \u7B46\u88E1\u6709 ${r.capped.length} \u7B46\u7684\u5B50 record\uFF08${m[1]}\uFF09\u591A\u904E\u6BCF\u7B46 ${cap} \u5247\u7684\u4E0A\u9650\uFF0C\u53EA\u5E36\u4E86 ${cap} \u5247\uFF08\u6C92\u660E\u8B1B children_cap \u6642\uFF0C\u4E0A\u9650\uFF1Dmin(${CHILDREN_CAP_DEFAULT}, ${CHILDREN_EXPAND_MAX}\xF7\u9019\u9801\u7B46\u6578)\uFF09\u3002\u8981\u62FF\u5230\u5168\u90E8\uFF1A\u5C0D children_capped \u88E1\u7684\u6BCF\u500B id \u55AE\u7368\u8B80\uFF08by-template/${m[1]}?field=${m[2]}&value=<\u90A3\u500B id>&limit=500\uFF09\uFF0C\u6216\u628A limit \u964D\u5230 ${perPageFull} \u4EE5\u4E0B\uFF08\u6BCF\u7B46\u53EF\u5E36 ${CHILDREN_CAP_DEFAULT} \u5247\uFF09\u3002\u8D85\u904E 500 \u5247\u7684\u9577\u4E32\uFF1A\u540C\u4E00\u500B\u8B80\u6CD5\u52A0 &cursor=\uFF08\u7B2C\u4E00\u6279 cursor \u7D66\u7A7A\u5B57\u4E32\u3001limit\u2264${CURSOR_BATCH_MAX}\uFF09\uFF0C\u7167\u56DE\u61C9\u7684 next_cursor \u4E00\u6279\u4E00\u6279\u8B80\u5230 has_more=false\u3002` : void 0;
+  return { children: r.children, children_indexed: r.indexed, children_capped: r.capped, ...notice ? { children_notice: notice, children_cap: cap } : {} };
+}
+function checkChildrenExpandSize(pageSize, cap) {
+  throw new LimitExceededError({
+    what: "by-template children expand (limit \xD7 children_cap)",
+    limit: CHILDREN_EXPAND_MAX,
+    got: pageSize * cap,
+    fix: `\u4E00\u6B21\u6700\u591A\u5C55\u958B ${CHILDREN_EXPAND_MAX} \u7B46\u5B50 record\uFF08limit \xD7 children_cap\uFF09\uFF1A\u964D limit \u6216 children_cap\uFF08\u756B\u9762\u9001 limit=30\u3001children_cap \u9810\u8A2D 100\uFF09\uFF0C\u6216\u7528 field\uFF0Bvalue \u9010\u7B46\u8B80\u67D0\u5247\u7684\u5B50 record`
+  });
+}
+function checkChildrenExpandEarly(q, limit) {
+  if (!q("children")) return;
+  const raw2 = q("children_cap");
+  if (raw2 === void 0 || raw2 === "") return;
+  const cap = boundedInt(raw2, { what: "by-template children_cap", fallback: CHILDREN_CAP_FALLBACK, min: 1, max: 500, fix: "use children_cap<=500" });
+  if (limit * cap > CHILDREN_EXPAND_MAX) checkChildrenExpandSize(limit, cap);
+}
+var CHILDREN_CAP_FALLBACK = 100;
 var byTemplateRead = async (c) => {
   const limit = boundedInt(c.req.query("limit"), { what: "by-template limit", fallback: 100, min: 1, max: 500, fix: "use limit<=500 and page with offset" });
   const offset = intParam(c.req.query("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
@@ -12373,6 +13322,71 @@ var byTemplateRead = async (c) => {
   }
   if (field && !value || !field && value) {
     return c.json({ success: false, error: "field and value must be given together" }, 400);
+  }
+  checkChildrenExpandEarly((k) => c.req.query(k), limit);
+  if (c.req.query("cursor") !== void 0 && limit > CURSOR_BATCH_MAX) {
+    throw new LimitExceededError({ what: "by-template cursor batch limit", limit: CURSOR_BATCH_MAX, got: limit, fix: `cursor \u4E00\u6279\u6700\u591A ${CURSOR_BATCH_MAX} \u7B46\uFF08\u756B\u9762\u9001 30\uFF09\uFF1Alimit\u2264${CURSOR_BATCH_MAX}\uFF0C\u7528\u56DE\u61C9\u7684 next_cursor \u63A5\u8457\u8B80\u4E0B\u4E00\u6279\uFF1B\u4E0D\u8981\u7528\u5927 limit \u4E00\u6B21\u6488\u5B8C` });
+  }
+  if (!c.env.__kbdbFullReadChecked) guardFullRead(c.env, { template: c.req.param("template"), hasCondition: !!(field && value) || !!c.req.query("distinct") || c.req.query("cursor") !== void 0, limit, offset });
+  const containsQ = c.req.query("contains");
+  let containsNote = {};
+  if (containsQ) {
+    const inFields = (c.req.query("contains_in") ?? "title,body").split(",").map((x) => x.trim()).filter((x) => x && x.length <= 64);
+    const hit = await recordsByContainsPage(
+      dbOf(c.env),
+      c.req.param("template"),
+      containsQ,
+      inFields,
+      c.req.query("owner_id") || void 0,
+      field && value ? { field, value } : null,
+      limit,
+      offset,
+      slots
+    );
+    if (hit.applied) return c.json({ success: true, records: hit.records, count: hit.records.length, limit, offset, total: hit.total, total_exact: true, contains: "applied", contains_hits: hit.hits });
+    if (c.req.query("contains_must") === "1") return c.json({ success: false, error: "contains_unavailable", contains_reason: hit.reason }, 409);
+    containsNote = { contains: "skipped", contains_reason: hit.reason };
+  }
+  const distinct = c.req.query("distinct");
+  if (distinct) {
+    if (field || value) return c.json({ success: false, error: "distinct \u4E0D\u80FD\u548C field\uFF0Fvalue \u4F75\u7528" }, 400);
+    const cap = boundedInt(c.req.query("cap"), { what: "by-template distinct cap", fallback: 300, min: 1, max: DISTINCT_CAP_MAX, fix: `distinct \u6BCF\u500B\u503C\u6700\u591A\u6578\u5230 cap\u2264${DISTINCT_CAP_MAX}\uFF1B\u8981\u770B\u66F4\u591A\u7528 field\uFF0Bvalue\uFF0Blimit \u5206\u6279\u8B80` });
+    const maxValues = boundedInt(c.req.query("values_cap"), { what: "by-template values_cap", fallback: 200, min: 1, max: 500, fix: "use values_cap<=500" });
+    const r = await distinctByField(dbOf(c.env), c.req.param("template"), distinct, c.req.query("owner_id") || void 0, cap, maxValues, (c.req.query("prefix") ?? "").slice(0, 64));
+    if (!r) return templateMissing(c, c.req.param("template"), { values: [], truncated: false, indexed: false });
+    return c.json({ success: true, field: distinct, values: r.values, truncated: r.truncated, cap, values_cap: maxValues, indexed: r.indexed });
+  }
+  if (field && value && c.req.query("count_only") === "1") {
+    const cap = boundedInt(c.req.query("cap"), { what: "by-template cap", fallback: 300, min: 1, max: 1e3, fix: "use cap<=1000" });
+    const r = await countByFieldValue(dbOf(c.env), c.req.param("template"), field, value, c.req.query("owner_id") || void 0, cap);
+    if (!r) return templateMissing(c, c.req.param("template"), { count: 0, capped: false, indexed: false });
+    return c.json({ success: true, count: r.count, capped: r.capped, cap, indexed: r.indexed });
+  }
+  const cursorQ = c.req.query("cursor");
+  const cursorRaw = cursorQ !== void 0 && /^\{\{[^{}]{1,80}\}\}$/.test(cursorQ.trim()) ? "" : cursorQ;
+  if (cursorRaw !== void 0) {
+    if (c.req.query("offset") !== void 0) return c.json({ success: false, error: "cursor_unsupported", message: "cursor \u4E0D\u80FD\u548C offset \u4F75\u7528" }, 400);
+    if (cursorRaw.length > 200) return c.json({ success: false, error: "bad_cursor", message: "\u6E38\u6A19\u683C\u5F0F\u4E0D\u5C0D\u6216\u5DF2\u5931\u6548\uFF0C\u8ACB\u5F9E\u7B2C\u4E00\u6279\u91CD\u8B80" }, 400);
+    if (field && value) {
+      try {
+        const pg = await recordsByFieldValueCursor(dbOf(c.env), c.req.param("template"), field, value, c.req.query("owner_id") || void 0, limit, cursorRaw || null, slots);
+        if (!pg) return templateMissing(c, c.req.param("template"), { records: [], count: 0, limit, next_cursor: null, has_more: false });
+        if ("unsupported" in pg) return c.json({ success: false, error: "cursor_needs_index", reason: pg.unsupported, message: "\u9019\u500B\u6B04\u4F4D\u9084\u6C92\u958B\u6B04\u4F4D\u503C\u7D22\u5F15\uFF08\u6216\u9019\u5F35 template \u662F\u4E00\u5361\u4E00\u5217\uFF09\uFF0C\u4E0D\u80FD\u7528 cursor \u5206\u6279\u8B80\uFF1B\u4E0D\u5E36 cursor \u7528 limit\u2264500 \u8B80\u6700\u65B0\u4E00\u6279\u3002" }, 409);
+        return c.json({ success: true, records: pg.records, count: pg.records.length, limit, next_cursor: pg.next_cursor, has_more: pg.has_more, ...await withChildren(c, pg.records) });
+      } catch (e) {
+        if (e instanceof CursorError) return c.json({ success: false, error: "bad_cursor", message: "\u6E38\u6A19\u683C\u5F0F\u4E0D\u5C0D\u6216\u5DF2\u5931\u6548\uFF0C\u8ACB\u5F9E\u7B2C\u4E00\u6279\u91CD\u8B80" }, 400);
+        throw e;
+      }
+    }
+    if (field || value) return c.json({ success: false, error: "cursor_unsupported", message: "field \u8207 value \u8981\u4E00\u8D77\u7D66" }, 400);
+    try {
+      const pg = await searchByTemplateCursor(dbOf(c.env), c.req.param("template"), c.req.query("owner_id") || void 0, limit, cursorRaw || null, slots);
+      if (pg.templateExists === false) return templateMissing(c, c.req.param("template"), { records: [], count: 0, limit, next_cursor: null, has_more: false });
+      return c.json({ success: true, records: pg.records, count: pg.records.length, limit, next_cursor: pg.next_cursor, has_more: pg.has_more, ...await withChildren(c, pg.records) });
+    } catch (e) {
+      if (e instanceof CursorError) return c.json({ success: false, error: "bad_cursor", message: "\u6E38\u6A19\u683C\u5F0F\u4E0D\u5C0D\u6216\u5DF2\u5931\u6548\uFF0C\u8ACB\u5F9E\u7B2C\u4E00\u6279\u91CD\u8B80" }, 400);
+      throw e;
+    }
   }
   if (field && value) {
     const filtered = await recordsByFieldValuePage(
@@ -12388,7 +13402,7 @@ var byTemplateRead = async (c) => {
     );
     if (!filtered) return templateMissing(c, c.req.param("template"), { records: [], count: 0, limit, offset, total: 0, total_exact: true });
     const { records: records2, total: total2, totalExact: totalExact2 } = filtered;
-    return c.json({ success: true, records: records2, count: records2.length, limit, offset, total: total2, total_exact: totalExact2 });
+    return c.json({ success: true, records: records2, count: records2.length, limit, offset, total: total2, total_exact: totalExact2, ...containsNote, ...await withChildren(c, records2) });
   }
   const { records, total, totalExact, templateExists } = await searchByTemplatePage(
     dbOf(c.env),
@@ -12400,7 +13414,7 @@ var byTemplateRead = async (c) => {
     slots
   );
   if (templateExists === false) return templateMissing(c, c.req.param("template"), { records: [], count: 0, limit, offset, total: 0, total_exact: true });
-  return c.json({ success: true, records, count: records.length, limit, offset, total, total_exact: totalExact });
+  return c.json({ success: true, records, count: records.length, limit, offset, total, total_exact: totalExact, ...containsNote, ...await withChildren(c, records) });
 };
 recordRoutes.get("/by-template/:template", async (c) => {
   const maxAge = boundedInt(c.req.query("max_age"), { what: "by-template max_age", fallback: 0, min: 1, max: READ_CACHE_MAX_AGE_S, fix: `use max_age<=${READ_CACHE_MAX_AGE_S} seconds, or omit it to always read fresh` });
@@ -12426,7 +13440,7 @@ recordRoutes.get("/by-source/:template", async (c) => {
   const offset = intParam(c.req.query("offset"), 0, 0, Number.MAX_SAFE_INTEGER);
   const tpl = await getTemplate(dbOf(c.env), c.req.param("template"));
   if (!tpl) return templateMissing(c, c.req.param("template"), { record_ids: [], count: 0, total: 0, limit, offset });
-  const candidates = await recordIdsByFieldValue(dbOf(c.env), tpl.id, [field], value, c.req.query("owner_id") || void 0);
+  const candidates = await recordIdsByFieldValueForSource(dbOf(c.env), tpl.id, [field], value, c.req.query("owner_id") || void 0);
   const all = await filterExistingRecordIds(dbOf(c.env), tpl.id, candidates);
   all.sort();
   const page = all.slice(offset, offset + limit);
@@ -12489,7 +13503,8 @@ recordRoutes.get("/backfill-library/status", async (c) => {
 });
 recordRoutes.get("/:recordId", async (c) => {
   const rec = await getRecord(dbOf(c.env), c.req.param("recordId"));
-  if (!rec) return c.json({ success: false, error: "not found" }, 404);
+  const expectedOwner = c.req.query("owner_id") || void 0;
+  if (!rec || expectedOwner !== void 0 && rec.owner_id !== expectedOwner) return c.json({ success: false, error: "not found" }, 404);
   return c.json({ success: true, record: rec });
 });
 recordRoutes.patch("/:recordId", async (c) => {
@@ -12498,9 +13513,14 @@ recordRoutes.patch("/:recordId", async (c) => {
     return c.json({ success: false, error: "values required" }, 400);
   }
   const recordId = c.req.param("recordId");
+  const expectedOwner = c.req.query("owner_id") || void 0;
+  if (expectedOwner !== void 0 && body.owner_id !== void 0 && body.owner_id !== expectedOwner) return c.json({ success: false, error: "owner scope mismatch" }, 400);
   try {
     const rec = await updateRecord(dbOf(c.env), recordId, body.values, {
-      onOwner: (ownerId) => releaseDailyWriteBrakeIfSystemOwner(c.env, ownerId)
+      expectedOwner,
+      onOwner: (ownerId) => releaseDailyWriteBrakeIfSystemOwner(c.env, ownerId),
+      // detach:true＝只改這一筆（格子指到的值跟別筆共用時不連動，inkstone/Arcrun#764）。不帶＝原行為。
+      detach: body.detach === true
     });
     if (!rec) return c.json({ success: false, error: "not found" }, 404);
     return c.json({ success: true, record: rec });
@@ -12515,10 +13535,12 @@ recordRoutes.post("/:recordId/relation", async (c) => {
     return c.json({ success: false, error: "slot required" }, 400);
   }
   const recordId = c.req.param("recordId");
+  const expectedOwner = c.req.query("owner_id") || void 0;
   const existing = await getRecord(dbOf(c.env), recordId);
+  if (expectedOwner !== void 0 && (!existing || existing.owner_id !== expectedOwner)) return c.json({ success: false, error: "not found" }, 404);
   if (existing) releaseDailyWriteBrakeIfSystemOwner(c.env, existing.owner_id);
   try {
-    const res = await editRelation(dbOf(c.env), recordId, body.slot, { add: body.add, remove: body.remove });
+    const res = await editRelation(dbOf(c.env), recordId, body.slot, { add: body.add, remove: body.remove }, { expectedOwner });
     if (!res) return c.json({ success: false, error: "not found" }, 404);
     return c.json({ success: true, ...res });
   } catch (e) {
@@ -12528,7 +13550,9 @@ recordRoutes.post("/:recordId/relation", async (c) => {
 });
 recordRoutes.delete("/:recordId", async (c) => {
   const recordId = c.req.param("recordId");
+  const expectedOwner = c.req.query("owner_id") || void 0;
   const existing = await getRecord(dbOf(c.env), recordId);
+  if (expectedOwner !== void 0 && (!existing || existing.owner_id !== expectedOwner)) return c.json({ success: false, error: "not found" }, 404);
   if (existing) releaseDailyWriteBrakeIfSystemOwner(c.env, existing.owner_id);
   const found = await deleteRecord(dbOf(c.env), recordId);
   if (!found) return c.json({ success: false, error: "not found" }, 404);
@@ -12537,34 +13561,94 @@ recordRoutes.delete("/:recordId", async (c) => {
 
 // kbdb/src/actions/recipe-stat.ts
 init_entry_crud();
+init_kind();
+
+// kbdb/src/actions/accounting-proof.ts
+var AccountingConflict = class extends Error {
+};
+function requireAccountingAtomic(db) {
+  if (db.info?.atomic_accounting_batch !== true) throw new Error("accounting_atomic_unavailable");
+}
+function validAccountingProof(p) {
+  const b = p;
+  return !!b && typeof b.batch_id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(b.batch_id) && typeof b.digest === "string" && /^[0-9a-f]{64}$/.test(b.digest);
+}
+async function accountingDigest(kind, items) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ kind, items })));
+  return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// kbdb/src/actions/recipe-stat.ts
 function statId(canonicalId) {
   return `recipestat:${canonicalId}`;
 }
 async function recordRecipeResult(db, canonicalId, ok, nowMs) {
-  const id = statId(canonicalId);
-  const existing = await db.first("SELECT metadata_json FROM entries WHERE id = ?", [id]);
-  let stat;
-  if (existing) {
-    const prev = existing.metadata_json ? JSON.parse(existing.metadata_json) : emptyStat(canonicalId);
-    stat = {
-      canonical_id: canonicalId,
-      success_count: prev.success_count + (ok ? 1 : 0),
-      failure_count: prev.failure_count + (ok ? 0 : 1),
-      last_status: ok ? "success" : "failure",
-      last_at: nowMs
-    };
-    await db.run("UPDATE entries SET metadata_json = ?, updated_at = unixepoch() WHERE id = ?", [JSON.stringify(stat), id]);
-  } else {
-    stat = {
-      canonical_id: canonicalId,
-      success_count: ok ? 1 : 0,
-      failure_count: ok ? 0 : 1,
-      last_status: ok ? "success" : "failure",
-      last_at: nowMs
-    };
-    await createEntry(db, { id, content: canonicalId, template: "recipe_stat", metadata_json: JSON.stringify(stat) });
+  await ensureStat(db, canonicalId);
+  const delta = { canonical_id: canonicalId, ok: ok ? 1 : 0, fail: ok ? 0 : 1, last_status: ok ? "success" : "failure", last_at: nowMs };
+  const st = deltaStatement(delta);
+  await db.run(st.sql, st.params);
+  return getRecipeStat(db, canonicalId);
+}
+async function ensureStat(db, cid) {
+  const id = statId(cid);
+  if (await db.first("SELECT id FROM entries WHERE id = ?", [id])) return;
+  try {
+    await createEntry(db, { id, content: cid, template: "recipe_stat", metadata_json: JSON.stringify(emptyStat(cid)) });
+  } catch (e) {
+    if (!await db.first("SELECT id FROM entries WHERE id = ?", [id])) throw e;
   }
-  return stat;
+}
+function deltaStatement(d) {
+  return { sql: `UPDATE entries SET metadata_json=json_set(COALESCE(metadata_json,'{}'),
+      '$.canonical_id', ?, '$.success_count', COALESCE(json_extract(metadata_json,'$.success_count'),0)+?,
+      '$.failure_count', COALESCE(json_extract(metadata_json,'$.failure_count'),0)+?,
+      '$.last_status', CASE WHEN json_extract(metadata_json,'$.last_at') IS NULL OR json_extract(metadata_json,'$.last_at')<=? THEN ? ELSE json_extract(metadata_json,'$.last_status') END,
+      '$.last_at', CASE WHEN json_extract(metadata_json,'$.last_at') IS NULL OR json_extract(metadata_json,'$.last_at')<=? THEN ? ELSE json_extract(metadata_json,'$.last_at') END),
+      updated_at=unixepoch() WHERE id=?`, params: [d.canonical_id, d.ok, d.fail, d.last_at, d.last_status, d.last_at, d.last_at, statId(d.canonical_id)] };
+}
+async function recordRecipeResultsBatch(db, deltas, proof) {
+  requireAccountingAtomic(db);
+  const merged = /* @__PURE__ */ new Map();
+  for (const d of deltas) {
+    const m = merged.get(d.canonical_id);
+    if (!m) {
+      merged.set(d.canonical_id, { ...d });
+      continue;
+    }
+    m.ok += d.ok;
+    m.fail += d.fail;
+    if (d.last_at >= m.last_at) {
+      m.last_at = d.last_at;
+      m.last_status = d.last_status;
+    }
+  }
+  const ids = [...merged.keys()], existing = /* @__PURE__ */ new Set();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const rows = await db.all(`SELECT id FROM entries WHERE id IN (${chunk.map(() => "?").join(",")})`, chunk.map(statId));
+    for (const r of rows.results) existing.add(r.id);
+  }
+  for (const cid of ids) if (!existing.has(statId(cid))) await ensureStat(db, cid);
+  const receiptId = proof ? "sys_acct_receipt_" + proof.batch_id : null;
+  const stmts = proof ? [entryRowStatement({ id: receiptId, owner_id: null, content: null, metadata_json: JSON.stringify({ kind: "accounting_receipt", digest: proof.digest }) })] : [];
+  for (const d of merged.values()) stmts.push(deltaStatement(d));
+  if (!stmts.length) return { recipes: 0 };
+  try {
+    await db.batch(stmts);
+  } catch (e) {
+    if (!proof) throw e;
+    const r = await db.first("SELECT metadata_json FROM entries WHERE id=? AND owner_id IS NULL", [receiptId]);
+    if (!r?.metadata_json) throw e;
+    let meta;
+    try {
+      meta = JSON.parse(r.metadata_json);
+    } catch {
+      throw new AccountingConflict("accounting_receipt_invalid");
+    }
+    if (meta.kind !== "accounting_receipt" || meta.digest !== proof.digest) throw new AccountingConflict("accounting_batch_conflict");
+    return { recipes: merged.size, replayed: true };
+  }
+  return { recipes: merged.size };
 }
 async function getRecipeStat(db, canonicalId) {
   const row = await db.first("SELECT metadata_json FROM entries WHERE id = ?", [statId(canonicalId)]);
@@ -13010,6 +14094,7 @@ init_graph_query();
 init_entry_crud();
 init_library_predicate();
 init_kind();
+init_library_index();
 var MAX_CARDS = 5;
 var MAX_BLOCKS_PER_CARD = 60;
 var MAX_INDEX_CARDS = 12;
@@ -13304,7 +14389,7 @@ async function lookupCards(db, question, opts) {
     const cards2 = await hydrate(db, viaName.filter((c) => c.score >= top), owner, "card_name");
     if (cards2.length > 0) return { found_by: "card_name", cards: cards2, index_trail: trail };
   }
-  const hits = await searchEntries(
+  const hits2 = await searchEntries(
     db,
     question,
     opts.owner_id,
@@ -13314,7 +14399,7 @@ async function lookupCards(db, question, opts) {
   );
   const refs = [];
   const seen = /* @__PURE__ */ new Set();
-  for (const h of hits) {
+  for (const h of hits2) {
     if (!h.page_name || isIndexCardName(h.page_name)) continue;
     const library = libraryOfValue(metaField(h.metadata_json, ["library"]));
     const k = `${library}\0${h.page_name}`;
@@ -13407,11 +14492,11 @@ async function recallPassages(env, q, scope, db = dbOf(env)) {
   };
   const limit = Math.min(Math.max(Math.floor(scope.limit ?? MAX_PASSAGES2), 1), MAX_PASSAGE_CANDIDATES);
   const reranking = limit > MAX_PASSAGES2;
-  let hits;
+  let hits2;
   try {
     stats.embed_calls = 1;
     stats.vector_queries = 1;
-    hits = await semanticSearch(env, q, { owner_id: scope.owner_id, library: scope.libraries, topK: VECTOR_TOP_K, ...reranking ? { min_score: RERANK_MIN_SCORE } : {} });
+    hits2 = await semanticSearch(env, q, { owner_id: scope.owner_id, library: scope.libraries, topK: VECTOR_TOP_K, ...reranking ? { min_score: RERANK_MIN_SCORE } : {} });
   } catch (e) {
     if (e instanceof EmbedQueryFailedError) {
       stats.error = "embed_query_failed";
@@ -13420,14 +14505,14 @@ async function recallPassages(env, q, scope, db = dbOf(env)) {
     }
     throw e;
   }
-  if (hits === null) {
+  if (hits2 === null) {
     stats.embed_calls = 0;
     stats.vector_queries = 0;
     stats.error = "embed_off";
     stats.reason = "\u9019\u53F0\u5BE6\u4F8B\u7684\u5411\u91CF\u5C64\u6C92\u958B";
     return done([]);
   }
-  const candidates = hits.filter((h) => h.id.startsWith("psg-")).slice(0, hydrateCap(limit));
+  const candidates = hits2.filter((h) => h.id.startsWith("psg-")).slice(0, hydrateCap(limit));
   const entries = [];
   for (const h of candidates) {
     stats.rows_hydrated++;
@@ -13475,9 +14560,9 @@ async function retrieveForQuestion(db, question, opts = {}) {
     pages = [];
     pagesTruncated = false;
   } else if (route === "all") {
-    const hits = await searchEntries(db, q, opts.owner_id, void 0, pagesLimit + 1, targetLibraries);
-    pagesTruncated = hits.length > pagesLimit;
-    pages = hits.slice(0, pagesLimit);
+    const hits2 = await searchEntries(db, q, opts.owner_id, void 0, pagesLimit + 1, targetLibraries);
+    pagesTruncated = hits2.length > pagesLimit;
+    pages = hits2.slice(0, pagesLimit);
   } else {
     const listed = await listEntries(db, {
       owner_id: opts.owner_id,
@@ -13708,6 +14793,21 @@ function sanitizeAiCalls(raw2) {
   }
   return json.length > AI_CALLS_JSON_MAX ? null : json;
 }
+function accountingLogPayload(input) {
+  const ai = sanitizeAiCalls(input.ai_calls);
+  return {
+    workflow_id: input.workflow_id,
+    owner_id: typeof input.owner_id === "string" ? input.owner_id : null,
+    verdict: input.verdict,
+    duration_ms: Number.isFinite(input.duration_ms) ? Math.max(0, Math.round(input.duration_ms)) : 0,
+    message: truncate(input.message ?? "", input.verdict === "failed" ? FAILED_MESSAGE_MAX : SUCCESS_MESSAGE_MAX),
+    target: typeof input.target === "string" ? truncate(input.target, TARGET_MAX) : null,
+    ...typeof input.kbdb_rows_written === "number" && Number.isFinite(input.kbdb_rows_written) ? { kbdb_rows_written: Math.max(0, Math.round(input.kbdb_rows_written)) } : {},
+    ...typeof input.kbdb_rows_read === "number" && Number.isFinite(input.kbdb_rows_read) ? { kbdb_rows_read: Math.max(0, Math.round(input.kbdb_rows_read)) } : {},
+    ...ai ? { ai_calls: JSON.parse(ai) } : {},
+    ...input.handoff === HANDOFF_PENDING ? { handoff: HANDOFF_PENDING } : {}
+  };
+}
 function isMissingColumn(e) {
   return /no such column|has no column named/i.test(e instanceof Error ? e.message : String(e));
 }
@@ -13730,6 +14830,20 @@ async function recordExecutionLog(execLogDb, env, input) {
   }
   if (mode === "skip") return { written: false, mode };
   if (mode === "log_failure_only" && input.verdict !== "failed") return { written: false, mode };
+  const ins = buildExecLogInsert(input);
+  if (!ins.ai) {
+    await execLogDb.run(ins.legacy.sql, ins.legacy.params);
+    return { written: true, mode };
+  }
+  try {
+    await execLogDb.run(ins.ai.sql, ins.ai.params);
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    await execLogDb.run(ins.legacy.sql, ins.legacy.params);
+  }
+  return { written: true, mode };
+}
+function buildExecLogInsert(input) {
   const maxLen = input.verdict === "failed" ? FAILED_MESSAGE_MAX : SUCCESS_MESSAGE_MAX;
   const target = input.target ? truncate(String(input.target), TARGET_MAX) : null;
   const base = [
@@ -13746,17 +14860,70 @@ async function recordExecutionLog(execLogDb, env, input) {
   ];
   const aiJson = sanitizeAiCalls(input.ai_calls);
   const handoff = input.handoff === HANDOFF_PENDING ? HANDOFF_PENDING : null;
-  if (aiJson === null && handoff === null) {
-    await execLogDb.run(LEGACY_INSERT, base);
-    return { written: true, mode };
-  }
+  const legacy = { sql: LEGACY_INSERT, params: base };
+  if (aiJson === null && handoff === null) return { legacy };
+  return { legacy, ai: { sql: AI_INSERT, params: [...base, aiJson, handoff] } };
+}
+async function recordExecutionLogBatch(execLogDb, env, inputs, proof) {
+  if (!inputs.length) return { attempted: 0, written: 0 };
+  requireAccountingAtomic(execLogDb);
+  const limit = dailyLimit(env), fallbackAt = Date.now();
+  const batchId = proof?.batch_id ?? crypto.randomUUID();
+  const digest2 = proof?.digest ?? "internal-direct-call";
+  const prefix = "acct_" + batchId + "_";
+  const events = inputs.map((input, i) => {
+    const t = input.accounting_at_ms ?? fallbackAt;
+    if (!Number.isSafeInteger(t) || t < 0 || t > 864e13) throw new Error("accounting_timestamp_invalid");
+    const day = new Date(t).toISOString().slice(0, 10);
+    return { input, i, t, day };
+  });
+  const counts = /* @__PURE__ */ new Map();
+  const offsets = /* @__PURE__ */ new Map();
+  for (const e of events) counts.set(e.day, (counts.get(e.day) ?? 0) + 1);
+  const readReceipt = async () => {
+    const r2 = await execLogDb.first("SELECT digest, attempted, written FROM execution_log_accounting_receipts WHERE batch_id=?", [batchId]);
+    if (!r2) return null;
+    if (r2.digest !== digest2 || r2.attempted !== inputs.length) throw new AccountingConflict("accounting_batch_conflict");
+    return { attempted: r2.attempted, written: r2.written, replayed: true };
+  };
+  const make = (legacyOnly = false) => {
+    offsets.clear();
+    const stmts = [{ sql: "INSERT INTO execution_log_accounting_receipts (batch_id,digest,attempted,written) VALUES (?,?,?,0)", params: [batchId, digest2, inputs.length] }];
+    for (const [day, n2] of counts) stmts.push({ sql: "INSERT INTO execution_log_usage(day,writes) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET writes=writes+?", params: [day, n2, n2] });
+    for (const e of events) {
+      const ordinal = (offsets.get(e.day) ?? 0) + 1;
+      offsets.set(e.day, ordinal);
+      const ins = buildExecLogInsert(e.input), chosen = legacyOnly ? ins.legacy : ins.ai ?? ins.legacy;
+      const params = [...chosen.params ?? []];
+      params[0] = prefix + String(e.i).padStart(4, "0");
+      params.splice(9, 0, Math.floor(e.t / 1e3));
+      const sql = chosen.sql.replace("unixepoch()", "?").replace(/VALUES\s*\(([\s\S]+)\)\s*$/, "SELECT $1");
+      if (sql === chosen.sql || !/\bSELECT\b/.test(sql)) throw new Error("accounting_insert_shape");
+      stmts.push({
+        sql: sql + ` WHERE (SELECT CASE WHEN writes-?+?<=? AND (writes-?+?<=? OR ?='failed') THEN 1 ELSE 0 END FROM execution_log_usage WHERE day=?)=1`,
+        params: [...params, counts.get(e.day), ordinal, limit, counts.get(e.day), ordinal, limit * DEGRADE_RATIO, e.input.verdict, e.day]
+      });
+    }
+    stmts.push({ sql: "UPDATE execution_log_accounting_receipts SET written=(SELECT COUNT(*) FROM execution_log WHERE id>=? AND id<?) WHERE batch_id=?", params: [prefix, prefix + "\uFFFF", batchId] });
+    return stmts;
+  };
   try {
-    await execLogDb.run(AI_INSERT, [...base, aiJson, handoff]);
+    await execLogDb.batch(make());
   } catch (e) {
+    const existing = await readReceipt();
+    if (existing) return existing;
     if (!isMissingColumn(e)) throw e;
-    await execLogDb.run(LEGACY_INSERT, base);
+    try {
+      await execLogDb.batch(make(true));
+    } catch (e2) {
+      const r2 = await readReceipt();
+      if (r2) return r2;
+      throw e2;
+    }
   }
-  return { written: true, mode };
+  const r = await readReceipt();
+  if (!r) throw new Error("accounting_receipt_missing");
+  return { attempted: r.attempted, written: r.written };
 }
 function parseHandoffResult(raw2) {
   if (!raw2) return void 0;
@@ -14475,6 +15642,167 @@ init_record_crud();
 init_front_stats();
 init_gate();
 
+// kbdb/src/storage/write-buffer.ts
+var WRITE_BUFFER_HEADER = "x-arcrun-write-buffer";
+var REPLAY_HEADER = "x-arcrun-buffer-replay";
+var BUFFERED_WRITE_GATE_WAIT_MS = 2500;
+var DRAIN_BACKOFF_MS = [1e3, 2e3, 4e3, 8e3, 15e3, 3e4];
+var MAX_ATTEMPTS = 120;
+var HOLD_RETRY_MS = 12e4;
+var HOLD_MAX_AGE_MS = 48 * 60 * 6e4;
+var DONE_KEEP_MS = 60 * 6e4;
+var FAILED_KEEP_MS = 7 * 24 * 60 * 6e4;
+var MAX_QUEUED = 2e3;
+var MAX_BODY_BYTES = 512 * 1024;
+var ACCT_FLUSH_MS = 2e4;
+var ACCT_FLUSH_EARLY = 100;
+var ACCT_FLUSH_CHUNK = 80;
+var ACCT_MAX_PENDING = 2e4;
+var ACCT_BACKOFF_MS = [5e3, 1e4, 2e4, 4e4, 6e4];
+function isBufferEligible(method, path) {
+  const m = method.toUpperCase();
+  if (m === "POST") return path === "/records" || path === "/records/batch-write";
+  if (m === "PATCH") return /^\/records\/[^/]+$/.test(path);
+  return false;
+}
+function isNotExecutedBusy(status, body) {
+  if (status !== 503 || !body || typeof body !== "object") return false;
+  const b = body;
+  return b.error === "kbdb_busy" && (b.reason === "queue_timeout" || b.reason === "d1_overloaded");
+}
+function isBufferableBusy(status, body, path) {
+  if (isNotExecutedBusy(status, body)) return true;
+  if (status !== 503 || path !== "/records/batch-write" || !body || typeof body !== "object") return false;
+  const b = body;
+  return b.error === "kbdb_busy" && b.reason === "transient";
+}
+function recordIdsOf(path, body) {
+  const out = [];
+  const m = path.match(/^\/records\/([^/]+)$/);
+  if (m && m[1] !== "batch-write") out.push(decodeURIComponent(m[1]));
+  if (body && typeof body === "object") {
+    const b = body;
+    if (typeof b.record_id === "string" && b.record_id) out.push(b.record_id);
+    if (Array.isArray(b.ops)) {
+      for (const o of b.ops) {
+        const op = o;
+        if (typeof op?.record_id === "string" && op.record_id) out.push(op.record_id);
+        else if (typeof op?.id === "string" && op.id) out.push(op.id);
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+function ownerOf(body) {
+  const o = body && typeof body === "object" ? body.owner_id : void 0;
+  return typeof o === "string" ? o : "";
+}
+async function bufferIdFor(method, url, body) {
+  const data = new TextEncoder().encode(`${method.toUpperCase()}
+${url}
+${body}`);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return "wb_" + [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+var APP_METHOD = "APP";
+var APP_INFLIGHT_LEASE_MS = 5 * 6e4;
+var APP_CLAIM_LEASE_MS = 3 * 6e4;
+var APP_UID_STRIDE = 1e3;
+function appUid(createdAtMs, seq) {
+  return Math.floor(createdAtMs) * 1e3 + Math.abs(Math.floor(seq)) % 50 * 20;
+}
+var IDENTITY_TTL_MS = 10 * 6e4;
+var replayHandler = null;
+function setReplayHandler(h) {
+  replayHandler = h;
+}
+function getReplayHandler() {
+  return replayHandler;
+}
+var accountingReplays = /* @__PURE__ */ new WeakSet();
+function markAccountingReplay(req) {
+  accountingReplays.add(req);
+  return req;
+}
+function isAccountingReplay(req) {
+  return accountingReplays.has(req);
+}
+var DO_NAME = "main";
+var DO_ORIGIN = "https://write-buffer.internal";
+function bufferStub(env) {
+  const ns = env.WRITE_BUFFER;
+  if (!ns || typeof ns.idFromName !== "function") return null;
+  return ns.get(ns.idFromName(DO_NAME));
+}
+async function callDo(env, path, init) {
+  const stub = bufferStub(env);
+  if (!stub) return null;
+  try {
+    const res = await stub.fetch(new Request(`${DO_ORIGIN}${path}`, init));
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+function enqueueWrite(env, e) {
+  return callDo(env, "/enqueue", { method: "POST", body: JSON.stringify(e) });
+}
+function bufferStatus(env, id) {
+  return callDo(env, `/status/${encodeURIComponent(id)}`);
+}
+function bufferSummary(env, owner) {
+  return callDo(env, `/summary${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`);
+}
+function acctPendingStatus(env) {
+  return callDo(env, "/acct-status");
+}
+async function acctAdd(env, kind, payload) {
+  try {
+    const stub = bufferStub(env);
+    if (!stub) return { state: "unknown" };
+    const res = await stub.fetch(new Request(DO_ORIGIN + "/acct-add", { method: "POST", body: JSON.stringify({ kind, payload }) }));
+    const body = await res.json();
+    if (res.ok && body?.ok === true && typeof body.pending === "number" && Number.isSafeInteger(body.pending) && body.pending >= 1) return { state: "accepted", pending: body.pending };
+    if (res.status === 507 && typeof body?.error === "string" && ["acct_full", "bad_payload", "bad_kind", "acct_storage_unavailable"].includes(body.error)) return { state: "rejected", error: body.error };
+  } catch {
+  }
+  return { state: "unknown" };
+}
+function acctFlushNow(env) {
+  return callDo(env, "/acct-flush", { method: "POST", body: "{}" });
+}
+function appIntake(env, e) {
+  return callDo(env, "/app-intake", { method: "POST", body: JSON.stringify(e) });
+}
+function appUidAlloc(env) {
+  return callDo(env, "/app-uid", { method: "POST", body: "{}" });
+}
+function appFinish(env, id, o) {
+  return callDo(env, "/app-finish", { method: "POST", body: JSON.stringify({ id, ...o }) });
+}
+function appClaim(env, max = 1) {
+  return callDo(env, "/app-claim", { method: "POST", body: JSON.stringify({ max }) });
+}
+function identityGet(env, k) {
+  return callDo(env, "/idc-get", { method: "POST", body: JSON.stringify({ k }) });
+}
+function identityPut(env, e) {
+  return callDo(env, "/idc-put", { method: "POST", body: JSON.stringify(e) });
+}
+function identityPurge(env, ns, login) {
+  return callDo(env, "/idc-purge", { method: "POST", body: JSON.stringify({ ns, login }) });
+}
+function identityDel(env, k) {
+  return callDo(env, "/idc-del", { method: "POST", body: JSON.stringify({ k }) });
+}
+function pendingRecord(env, recordId, owner) {
+  return callDo(env, `/pending-record?record_id=${encodeURIComponent(recordId)}&owner=${encodeURIComponent(owner)}`);
+}
+function stageClaimAuthority(env, c) {
+  return callDo(env, "/stage-claim-authority", { method: "POST", body: JSON.stringify(c) });
+}
+
 // kbdb/src/actions/source-ledger.ts
 init_gate();
 init_front_stats();
@@ -14485,7 +15813,7 @@ var SOURCE_FLUSH_DELAY_MS = 30 * 6e4;
 var SOURCE_FLUSH_MAX_REQUESTS = 5e3;
 var SOURCE_FLUSH_TOP = 20;
 var OTHER = "(other)";
-var NUM_KEYS = ["requests", "rows_read", "rows_written", "statements", "d1_ms", "gate_wait_ms", "gate_queued", "status_503", "status_429"];
+var NUM_KEYS = ["requests", "rows_read", "rows_written", "statements", "d1_ms", "gate_wait_ms", "gate_queued", "read_hits", "status_503", "status_429"];
 var lastFlushAt = Date.now();
 var ensured = /* @__PURE__ */ new Set();
 var flushing = false;
@@ -14505,7 +15833,7 @@ function sourceFlushDue(now = Date.now(), delayMs = SOURCE_FLUSH_DELAY_MS) {
   return now - lastFlushAt >= delayMs;
 }
 function zero() {
-  return { requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, gate_wait_max_ms: 0, last_503_reason: null };
+  return { requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_queued: 0, read_hits: 0, status_503: 0, status_429: 0, gate_wait_max_ms: 0, last_503_reason: null };
 }
 function foldForFlush(items, top = SOURCE_FLUSH_TOP) {
   const byDay = /* @__PURE__ */ new Map();
@@ -14521,7 +15849,7 @@ function foldForFlush(items, top = SOURCE_FLUSH_TOP) {
     const rest = arr.slice(top);
     out.push(...keep);
     if (rest.length) {
-      const o = { ...rest[0], day, caller: OTHER, op: OTHER, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, status_503: 0, status_429: 0, last_503_reason: null };
+      const o = { ...rest[0], day, caller: OTHER, op: OTHER, requests: 0, rows_read: 0, rows_written: 0, statements: 0, d1_ms: 0, gate_wait_ms: 0, gate_wait_max_ms: 0, gate_queued: 0, read_hits: 0, status_503: 0, status_429: 0, last_503_reason: null };
       const tmp = [...rest];
       for (const r of tmp) {
         o.requests += r.requests;
@@ -14532,6 +15860,7 @@ function foldForFlush(items, top = SOURCE_FLUSH_TOP) {
         o.gate_wait_ms += r.gate_wait_ms;
         o.gate_wait_max_ms = Math.max(o.gate_wait_max_ms, r.gate_wait_max_ms);
         o.gate_queued += r.gate_queued;
+        o.read_hits += r.read_hits ?? 0;
         o.status_503 += r.status_503;
         o.status_429 += r.status_429;
         o.last_503_reason = o.last_503_reason ?? r.last_503_reason;
@@ -14547,6 +15876,7 @@ function foldForFlush(items, top = SOURCE_FLUSH_TOP) {
         e.gate_wait_ms += o.gate_wait_ms;
         e.gate_wait_max_ms = Math.max(e.gate_wait_max_ms, o.gate_wait_max_ms);
         e.gate_queued += o.gate_queued;
+        e.read_hits += o.read_hits;
         e.status_503 += o.status_503;
         e.status_429 += o.status_429;
       } else out.push(o);
@@ -14563,11 +15893,12 @@ var KEYS = [
   ["g", "gate_wait_ms"],
   ["n", "gate_queued"],
   ["e", "status_503"],
-  ["t", "status_429"]
+  ["t", "status_429"],
+  ["h", "read_hits"]
 ];
 var UPDATE_SQL = `UPDATE entries SET content = json_set(content,
-${KEYS.map(([k]) => `  '$.${k}', json_extract(content,'$.${k}') + ?,`).join("\n")}
-  '$.m', MAX(json_extract(content,'$.m'), ?)
+${KEYS.map(([k]) => `  '$.${k}', COALESCE(json_extract(content,'$.${k}'), 0) + ?,`).join("\n")}
+  '$.m', MAX(COALESCE(json_extract(content,'$.m'), 0), ?)
 ) WHERE id = ?`;
 var ZERO_CELL = JSON.stringify(Object.fromEntries([...KEYS.map(([k]) => [k, 0]), ["m", 0]]));
 async function flushSources(db, opts = {}) {
@@ -14645,7 +15976,7 @@ async function readSourceTotals(db, days = 1, now = Date.now()) {
       try {
         const c = JSON.parse(v.counters);
         const o = { gate_wait_max_ms: c.m };
-        for (const [k, f] of KEYS) o[f] = c[k];
+        for (const [k, f] of KEYS) o[f] = c[k] ?? 0;
         put(v.caller, v.op, o);
       } catch {
       }
@@ -14742,13 +16073,13 @@ var speedometer = async (c, next) => {
     t.dailyReleased = { writes: true, reads: true };
   } else {
     warmBrakeState(self);
-    let enabled = true;
+    let enabled2 = true;
     try {
-      enabled = (await getBrakeSettings(self)).brake_enabled;
+      enabled2 = (await getBrakeSettings(self)).brake_enabled;
     } catch (e) {
       console.warn("[kbdb speedometer] brake settings lookup failed", e);
     }
-    if (!enabled) {
+    if (!enabled2) {
       t.ceiling = { ...t.ceiling, write: Number.POSITIVE_INFINITY, read: Number.POSITIVE_INFINITY };
       t.dailyReleased = { writes: true, reads: true };
     } else {
@@ -14829,7 +16160,9 @@ var speedometer = async (c, next) => {
         gate_wait_ms: st?.waitMs ?? 0,
         rows_read: t.rowsRead,
         statements: t.statements,
-        gate: { in_flight: sharedGate.inFlight, waiting: sharedGate.waiting, queued_total: sharedGate.queued, timed_out_total: sharedGate.timedOut, lease_expired_total: sharedGate.leaseExpired }
+        gate: { in_flight: sharedGate.inFlight, waiting: sharedGate.waiting, queued_total: sharedGate.queued, timed_out_total: sharedGate.timedOut, lease_expired_total: sharedGate.leaseExpired },
+        // Arcrun#873：當時占著名額／排隊中的呼叫端計數（唯讀記憶體快照，不增加任何查詢）。
+        occupancy: sharedGate.occupancy()
       })}`);
     }
     noteSource({
@@ -14842,6 +16175,7 @@ var speedometer = async (c, next) => {
       d1Ms: t.d1Ms ?? 0,
       gateWaitMs: st?.waitMs ?? 0,
       gateQueued: st?.queued ?? 0,
+      readHits: st?.readHits ?? 0,
       busyReason
     });
   } catch {
@@ -14905,11 +16239,27 @@ usageBrakeRoutes.get("/sources", async (c) => {
     yielded_total: sharedGate.yielded,
     lease_expired_total: sharedGate.leaseExpired,
     slot_lease_ms: sharedGate.slotLeaseMs,
-    coalesced_reads: sharedReads.hits
+    coalesced_reads: sharedReads.hits,
+    cache_hits: sharedReads.cacheHits,
+    read_cache_ttl_ms: sharedReads.ttlMs,
+    read_cache_mode: "disabled_session_safety",
+    /** 以上兩個計數與 gate 其他欄位一樣只代表打中的這片 isolate；跨 isolate 的合計看來源帳的 read_hits。 */
+    counters_scope: "this_isolate"
   };
+  let timer;
+  let pending2 = null;
+  try {
+    pending2 = await Promise.race([acctPendingStatus(c.env), new Promise((r) => {
+      timer = setTimeout(() => r(null), 1e3);
+    })]);
+  } finally {
+    if (timer !== void 0) clearTimeout(timer);
+  }
+  const accounting = { intake_enabled: !!c.env.WRITE_BUFFER && c.env.ACCOUNTING_BATCH !== "0", pending: pending2 && Number.isSafeInteger(pending2.rs) && pending2.rs >= 0 && Number.isSafeInteger(pending2.ex) && pending2.ex >= 0 ? { recipe_stats: pending2.rs, execution_logs: pending2.ex } : null };
   const scan_shapes = { rule: `SELECT \u8B80 \u2265 ${SCAN_MIN_ROWS} \u5217\u4E14 \u2265 \u56DE\u50B3\u5217\u6578 ${SCAN_RATIO} \u500D\uFF1B\u540D\u55AE\u4E0A\u7684\u53E5\u578B\u9032\u6B63\u9580\u6539\u8D70\u80CC\u666F\u8ECA\u9053`, items: listScanShapes() };
+  const full_reads = { rule: `by-template \u6C92\u5E36 field/value \u4E14 limit>${FULL_READ_PEEK}\uFF1Benforce \u6642\u4E0D\u5728\u4F8B\u5916\u8868\u7684 422`, mode: fullReadMode(c.env), items: listFullReadHits() };
   if (c.req.query("scope") === "isolate") {
-    return c.json({ success: true, scope: "this_isolate", sort, gate, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes });
+    return c.json({ success: true, scope: "this_isolate", sort, gate, accounting, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes, full_reads });
   }
   const days = boundedInt(c.req.query("days"), { what: "usage-brakes sources days", fallback: 1, min: 1, max: 31, fix: "use days<=31" });
   if (c.req.query("flush") === "1") await flushSources(dbOf(c.env), { force: true, ignoreBusy: true });
@@ -14917,7 +16267,7 @@ usageBrakeRoutes.get("/sources", async (c) => {
   try {
     totals = await readSourceTotals(dbOf(c.env), days);
   } catch (e) {
-    return c.json({ success: true, scope: "this_isolate", ledger_error: String(e?.message ?? e).slice(0, 200), sort, gate, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes });
+    return c.json({ success: true, scope: "this_isolate", ledger_error: String(e?.message ?? e).slice(0, 200), sort, gate, accounting, callers: listCallers(sort, limit), sources: listSources(sort, limit), scan_shapes, full_reads });
   }
   const key = (r) => Number(r[sort] ?? 0);
   const rows = totals.rows.sort((a, b) => key(b) - key(a)).slice(0, limit);
@@ -14930,9 +16280,11 @@ usageBrakeRoutes.get("/sources", async (c) => {
     sort,
     total_requests: grand,
     gate,
+    accounting,
     callers,
     sources: rows,
     scan_shapes_this_isolate: scan_shapes,
+    full_reads_this_isolate: full_reads,
     unflushed_note: `\u5408\u8A08\uFF1D\u5404 isolate \u5DF2\u5165\u5E33\u7684\u91CF\uFF0B\u672C isolate \u9084\u6C92\u5165\u5E33\u7684 ${totals.local_unflushed_requests} \u7B46\uFF1B\u5176\u4ED6 isolate \u9084\u6C92\u5165\u5E33\u7684\u589E\u91CF\uFF08\u6700\u591A\u7D04 ${Math.round(Number(c.env.KBDB_SOURCE_FLUSH_MS || SOURCE_FLUSH_DELAY_MS) / 6e4)} \u5206\u9418\uFF0C\u6216\u88AB\u56DE\u6536\u524D\u6C92\u5165\u5E33\u7684\uFF09\u4E0D\u5728\u5167\u3002\u5E33\u4E0A (other)\uFF1D\u6BCF\u6B21\u5165\u5E33\u53EA\u8A18\u524D 20 \u540D\u4F86\u6E90\uFF0C\u5176\u9918\u4F75\u5728\u4E00\u8D77\u3002`,
     ledger_records_read: totals.records_read
   });
@@ -15030,6 +16382,7 @@ function isReplicaReadable(method, path) {
 }
 var BOOKMARK_SHAPE = /^[0-9a-fA-F-]{8,200}$/;
 function sessionArgFor(method, path, bookmarkHeader) {
+  if (method.toUpperCase() === "GET" && (path === "/recipe-stats" || path.startsWith("/recipe-stats/"))) return "first-primary";
   const bm = bookmarkHeader?.trim();
   if (bm && BOOKMARK_SHAPE.test(bm)) return bm;
   return isReplicaReadable(method, path) ? "first-unconstrained" : "first-primary";
@@ -15050,133 +16403,6 @@ var replicaSession = async (c, next) => {
 
 // kbdb/src/storage/front-door.ts
 init_gate();
-
-// kbdb/src/storage/write-buffer.ts
-var WRITE_BUFFER_HEADER = "x-arcrun-write-buffer";
-var REPLAY_HEADER = "x-arcrun-buffer-replay";
-var BUFFERED_WRITE_GATE_WAIT_MS = 2500;
-var DRAIN_BACKOFF_MS = [1e3, 2e3, 4e3, 8e3, 15e3, 3e4];
-var MAX_ATTEMPTS = 120;
-var HOLD_RETRY_MS = 12e4;
-var HOLD_MAX_AGE_MS = 48 * 60 * 6e4;
-var DONE_KEEP_MS = 60 * 6e4;
-var FAILED_KEEP_MS = 7 * 24 * 60 * 6e4;
-var MAX_QUEUED = 2e3;
-var MAX_BODY_BYTES = 512 * 1024;
-function isBufferEligible(method, path) {
-  const m = method.toUpperCase();
-  if (m === "POST") return path === "/records" || path === "/records/batch-write";
-  if (m === "PATCH") return /^\/records\/[^/]+$/.test(path);
-  return false;
-}
-function isNotExecutedBusy(status, body) {
-  if (status !== 503 || !body || typeof body !== "object") return false;
-  const b = body;
-  return b.error === "kbdb_busy" && (b.reason === "queue_timeout" || b.reason === "d1_overloaded");
-}
-function isBufferableBusy(status, body, path) {
-  if (isNotExecutedBusy(status, body)) return true;
-  if (status !== 503 || path !== "/records/batch-write" || !body || typeof body !== "object") return false;
-  const b = body;
-  return b.error === "kbdb_busy" && b.reason === "transient";
-}
-function recordIdsOf(path, body) {
-  const out = [];
-  const m = path.match(/^\/records\/([^/]+)$/);
-  if (m && m[1] !== "batch-write") out.push(decodeURIComponent(m[1]));
-  if (body && typeof body === "object") {
-    const b = body;
-    if (typeof b.record_id === "string" && b.record_id) out.push(b.record_id);
-    if (Array.isArray(b.ops)) {
-      for (const o of b.ops) {
-        const op = o;
-        if (typeof op?.record_id === "string" && op.record_id) out.push(op.record_id);
-        else if (typeof op?.id === "string" && op.id) out.push(op.id);
-      }
-    }
-  }
-  return [...new Set(out)];
-}
-function ownerOf(body) {
-  const o = body && typeof body === "object" ? body.owner_id : void 0;
-  return typeof o === "string" ? o : "";
-}
-async function bufferIdFor(method, url, body) {
-  const data = new TextEncoder().encode(`${method.toUpperCase()}
-${url}
-${body}`);
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  return "wb_" + [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
-}
-var APP_METHOD = "APP";
-var APP_INFLIGHT_LEASE_MS = 5 * 6e4;
-var APP_CLAIM_LEASE_MS = 3 * 6e4;
-var APP_UID_STRIDE = 1e3;
-function appUid(createdAtMs, seq) {
-  return Math.floor(createdAtMs) * 1e3 + Math.abs(Math.floor(seq)) % 50 * 20;
-}
-var IDENTITY_TTL_MS = 10 * 6e4;
-var replayHandler = null;
-function setReplayHandler(h) {
-  replayHandler = h;
-}
-function getReplayHandler() {
-  return replayHandler;
-}
-var DO_NAME = "main";
-var DO_ORIGIN = "https://write-buffer.internal";
-function bufferStub(env) {
-  const ns = env.WRITE_BUFFER;
-  if (!ns || typeof ns.idFromName !== "function") return null;
-  return ns.get(ns.idFromName(DO_NAME));
-}
-async function callDo(env, path, init) {
-  const stub = bufferStub(env);
-  if (!stub) return null;
-  try {
-    const res = await stub.fetch(new Request(`${DO_ORIGIN}${path}`, init));
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-function enqueueWrite(env, e) {
-  return callDo(env, "/enqueue", { method: "POST", body: JSON.stringify(e) });
-}
-function bufferStatus(env, id) {
-  return callDo(env, `/status/${encodeURIComponent(id)}`);
-}
-function bufferSummary(env, owner) {
-  return callDo(env, `/summary${owner ? `?owner=${encodeURIComponent(owner)}` : ""}`);
-}
-function appIntake(env, e) {
-  return callDo(env, "/app-intake", { method: "POST", body: JSON.stringify(e) });
-}
-function appUidAlloc(env) {
-  return callDo(env, "/app-uid", { method: "POST", body: "{}" });
-}
-function appFinish(env, id, o) {
-  return callDo(env, "/app-finish", { method: "POST", body: JSON.stringify({ id, ...o }) });
-}
-function appClaim(env, max = 1) {
-  return callDo(env, "/app-claim", { method: "POST", body: JSON.stringify({ max }) });
-}
-function identityGet(env, k) {
-  return callDo(env, "/idc-get", { method: "POST", body: JSON.stringify({ k }) });
-}
-function identityPut(env, e) {
-  return callDo(env, "/idc-put", { method: "POST", body: JSON.stringify(e) });
-}
-function identityPurge(env, ns, login) {
-  return callDo(env, "/idc-purge", { method: "POST", body: JSON.stringify({ ns, login }) });
-}
-function identityDel(env, k) {
-  return callDo(env, "/idc-del", { method: "POST", body: JSON.stringify({ k }) });
-}
-function pendingRecord(env, recordId, owner) {
-  return callDo(env, `/pending-record?record_id=${encodeURIComponent(recordId)}&owner=${encodeURIComponent(owner)}`);
-}
 
 // kbdb/src/storage/write-buffer-mw.ts
 function wantsBuffer(env, method, path, header) {
@@ -15210,7 +16436,9 @@ var writeBuffer = async (c, next) => {
       await next();
       if (c.res.status !== 404) return;
       const id2 = decodeURIComponent(m[1]);
-      const hit = await pendingRecord(c.env, id2, "");
+      const owner = c.req.query("owner_id") || "";
+      const hit = await pendingRecord(c.env, id2, owner);
+      if (owner && hit?.item?.owner !== owner) return;
       if (hit?.found && hit.item?.state === "failed") {
         c.res = new Response(JSON.stringify({ success: false, error: "buffered_write_failed", buffer_id: hit.item.id, record_id: id2, reason: hit.item.last_error, message: "\u9019\u7B46\u5148\u524D\u56DE\u300C\u5DF2\u6536\u5230\u300D\uFF0C\u4F46\u5BEB\u5165\u77E5\u8B58\u5EAB\u6642\u88AB\u62D2\u7D55\uFF0C\u6C92\u6709\u5BEB\u9032\u53BB\u3002" }), { status: 404, headers: { "content-type": "application/json", "X-KBDB-Buffer-Failed": hit.item.id } });
         return;
@@ -15266,14 +16494,104 @@ var frontDoor = async (c, next) => {
   const path = new URL(c.req.url).pathname;
   if (env.__kbdbDb || path === "/" || path === "/health" || !env.DB || typeof env.DB !== "object") return next();
   const method = c.req.method;
-  const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER));
-  const consistency = isReplicaReadable(method, path) ? sessionArgFor(method, path, c.req.header(BOOKMARK_HEADER)) : void 0;
-  c.env = { ...c.env, __kbdbFront: { priority, caller: (c.req.header("X-Arcrun-Caller") || "unknown").slice(0, 120), stats: { waitMs: 0, queued: 0 }, ...consistency ? { consistency } : {}, ...wantsBuffer(env, method, path, (n2) => c.req.header(n2)) ? { maxWaitMs: BUFFERED_WRITE_GATE_WAIT_MS } : isAccountingWrite(method, path) ? { maxWaitMs: ACCOUNTING_GATE_WAIT_MS } : {} } };
+  sharedReads.ttlMs = 0;
+  const callerName = (c.req.header("X-Arcrun-Caller") || "unknown").slice(0, 120);
+  const priority = priorityFor(method, path, c.req.header(PRIORITY_HEADER), callerName);
+  const wide = isWideReadCaller(callerName) && isReadRequest(method, path);
+  c.env = { ...c.env, __kbdbFront: { priority, caller: (c.req.header("X-Arcrun-Caller") || "unknown").slice(0, 120), stats: { waitMs: 0, queued: 0 }, ...wantsBuffer(env, method, path, (n2) => c.req.header(n2)) ? { maxWaitMs: BUFFERED_WRITE_GATE_WAIT_MS } : isAccountingWrite(method, path) ? { maxWaitMs: ACCOUNTING_GATE_WAIT_MS } : wide ? { maxWaitMs: WIDE_READ_GATE_WAIT_MS } : {} } };
   return next();
 };
 
 // kbdb/src/index.ts
 init_gate();
+
+// kbdb/src/routes/accounting.ts
+init_d1();
+var enabled = (env) => !!env.WRITE_BUFFER && env.ACCOUNTING_BATCH !== "0";
+function validate(kind, body) {
+  const b = body;
+  if (!b || typeof b !== "object") return null;
+  if (kind === "recipe_stat") {
+    if (!b.canonical_id || typeof b.canonical_id !== "string" || typeof b.ok !== "boolean") return null;
+    return { canonical_id: b.canonical_id, ok: b.ok, at: typeof b.at === "number" && Number.isFinite(b.at) ? Math.max(0, Math.round(b.at)) : 0 };
+  }
+  if (!b.workflow_id || typeof b.workflow_id !== "string" || b.verdict !== "success" && b.verdict !== "failed") return null;
+  return accountingLogPayload(b);
+}
+function accountingIntake(kind) {
+  return async (c, next) => {
+    if (!enabled(c.env)) return next();
+    const body = await c.req.raw.clone().json().catch(() => null);
+    const payload = validate(kind, body);
+    if (payload === null) return c.json({ success: false, error: "accounting_bad_payload", accepted: false }, 400);
+    const p = payload;
+    if ([p.canonical_id, p.workflow_id, p.owner_id].some((x) => typeof x === "string" && x.length > 1024) || new TextEncoder().encode(JSON.stringify(payload)).length > 16 * 1024) return c.json({ success: false, error: "accounting_payload_too_large", accepted: false }, 413);
+    const got = await acctAdd(c.env, kind, payload);
+    if (got.state === "unknown") return c.json({ success: false, error: "accounting_intake_unknown", accepted: "unknown" }, 503);
+    if (got.state === "rejected") return c.json({ success: false, error: got.error, accepted: false }, got.error === "bad_kind" || got.error === "bad_payload" ? 400 : 503);
+    return c.json({ success: true, queued: true, batched: true, pending: got.pending }, 202);
+  };
+}
+var accountingFlushBeforeRead = async (c, next) => {
+  if (enabled(c.env) && c.req.method === "GET") {
+    let timer;
+    try {
+      const status = await Promise.race([acctFlushNow(c.env).catch(() => null), new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), 1500);
+      })]);
+      if (!status || status.pending !== 0) return c.json({ success: false, error: "accounting_pending", pending: status?.pending ?? null }, 503);
+    } finally {
+      if (timer !== void 0) clearTimeout(timer);
+    }
+  }
+  return next();
+};
+var accountingRoutes = new Hono2();
+accountingRoutes.post("/flush", async (c) => {
+  if (!isAccountingReplay(c.req.raw)) return c.json({ success: false, error: "internal_only" }, 403);
+  const body = await c.req.json().catch(() => null);
+  if (!body || !validAccountingProof(body) || !Array.isArray(body.items) || body.items.length < 1 || body.items.length > 80) return c.json({ success: false, error: "accounting_batch_invalid" }, 400);
+  if (body.kind !== "recipe_stat" && body.kind !== "exec_log") return c.json({ success: false, error: "accounting_kind_invalid" }, 400);
+  if (await accountingDigest(body.kind, body.items) !== body.digest) return c.json({ success: false, error: "accounting_batch_digest_mismatch" }, 409);
+  const proof = { batch_id: body.batch_id, digest: body.digest };
+  try {
+    if (body.kind === "recipe_stat") {
+      const deltas = [];
+      for (const y of body.items) {
+        const x = y;
+        if (!x || typeof x.canonical_id !== "string" || !x.canonical_id || typeof x.ok !== "number" || !Number.isSafeInteger(x.ok) || x.ok < 0 || typeof x.fail !== "number" || !Number.isSafeInteger(x.fail) || x.fail < 0 || x.last_status !== "success" && x.last_status !== "failure" || typeof x.last_at !== "number" || !Number.isSafeInteger(x.last_at) || x.last_at < 0)
+          return c.json({ success: false, error: "accounting_recipe_invalid" }, 400);
+        deltas.push({ canonical_id: x.canonical_id, ok: x.ok, fail: x.fail, last_status: x.last_status, last_at: x.last_at });
+      }
+      const r2 = await recordRecipeResultsBatch(dbOf(c.env), deltas, proof);
+      return c.json({ success: true, ...proof, ...r2 });
+    }
+    const inputs = [];
+    for (const y of body.items) {
+      const x = y;
+      if (!x || typeof x.workflow_id !== "string" || !x.workflow_id || x.verdict !== "success" && x.verdict !== "failed" || typeof x.accounting_at_ms !== "number" || !Number.isSafeInteger(x.accounting_at_ms) || x.accounting_at_ms < 0 || x.accounting_at_ms > 864e13)
+        return c.json({ success: false, error: "accounting_execution_invalid" }, 400);
+      inputs.push({
+        workflow_id: x.workflow_id,
+        owner_id: typeof x.owner_id === "string" ? x.owner_id : null,
+        verdict: x.verdict,
+        duration_ms: typeof x.duration_ms === "number" && Number.isFinite(x.duration_ms) ? x.duration_ms : 0,
+        message: typeof x.message === "string" ? x.message : "",
+        target: typeof x.target === "string" ? x.target : null,
+        accounting_at_ms: x.accounting_at_ms,
+        ...typeof x.kbdb_rows_written === "number" && Number.isFinite(x.kbdb_rows_written) ? { kbdb_rows_written: x.kbdb_rows_written } : {},
+        ...typeof x.kbdb_rows_read === "number" && Number.isFinite(x.kbdb_rows_read) ? { kbdb_rows_read: x.kbdb_rows_read } : {},
+        ...x.ai_calls !== void 0 ? { ai_calls: x.ai_calls } : {},
+        ...typeof x.handoff === "string" ? { handoff: x.handoff } : {}
+      });
+    }
+    const r = await recordExecutionLogBatch(execLogDbOf(c.env), c.env, inputs, proof);
+    return c.json({ success: true, ...proof, ...r });
+  } catch (e) {
+    if (e instanceof AccountingConflict) return c.json({ success: false, error: e.message }, 409);
+    throw e;
+  }
+});
 
 // kbdb/src/storage/write-buffer-do.ts
 var COLS = "seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, state TEXT NOT NULL, method TEXT NOT NULL, url TEXT NOT NULL, body TEXT NOT NULL, owner TEXT NOT NULL, caller TEXT NOT NULL, record_ids TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, next_at INTEGER NOT NULL, last_error TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL";
@@ -15281,6 +16599,9 @@ var MAKE_QUEUE = `CREATE TABLE IF NOT EXISTS wb (${COLS})`;
 var IDENTITY_STALE_GRACE_MS = 24 * 36e5;
 var MAKE_META = "CREATE TABLE IF NOT EXISTS wbm (k TEXT PRIMARY KEY, v INTEGER NOT NULL)";
 var MAKE_IDC = "CREATE TABLE IF NOT EXISTS idc (k TEXT PRIMARY KEY, ns TEXT NOT NULL, login TEXT NOT NULL, role TEXT NOT NULL, admin INTEGER NOT NULL, exp INTEGER NOT NULL)";
+var MAKE_ACCT_RS = "CREATE TABLE IF NOT EXISTS acct_rs (cid TEXT PRIMARY KEY, ok_n INTEGER NOT NULL, fail_n INTEGER NOT NULL, last_status TEXT NOT NULL, last_at INTEGER NOT NULL, first_at INTEGER NOT NULL)";
+var MAKE_ACCT_OUT = "CREATE TABLE IF NOT EXISTS acct_out (slot INTEGER PRIMARY KEY CHECK(slot=1), batch_id TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, items TEXT NOT NULL, n INTEGER NOT NULL, total INTEGER NOT NULL, created_at INTEGER NOT NULL)";
+var MAKE_ACCT_EX = "CREATE TABLE IF NOT EXISTS acct_ex (seq INTEGER PRIMARY KEY AUTOINCREMENT, payload TEXT NOT NULL, created_at INTEGER NOT NULL)";
 var view = (r, withBody = false) => ({
   id: String(r.id),
   state: r.state,
@@ -15303,6 +16624,11 @@ var WriteBufferCore = class {
     this.q("CREATE INDEX IF NOT EXISTS wb_state_seq ON wb(state, seq)");
     this.q(MAKE_IDC);
     this.q(MAKE_META);
+    this.q("CREATE TABLE IF NOT EXISTS stage_claim_auth (ns TEXT NOT NULL,key_hash TEXT NOT NULL,generation TEXT NOT NULL,proof_hash TEXT NOT NULL,principal_hash TEXT NOT NULL,state TEXT NOT NULL,record_id TEXT NOT NULL,exp INTEGER NOT NULL,PRIMARY KEY(ns,key_hash))");
+    this.q(MAKE_ACCT_RS);
+    this.q(MAKE_ACCT_EX);
+    this.q(MAKE_ACCT_OUT);
+    this.q("CREATE TABLE IF NOT EXISTS stage_claim_auth (ns TEXT NOT NULL,key_hash TEXT NOT NULL,generation TEXT NOT NULL,proof_hash TEXT NOT NULL,principal_hash TEXT NOT NULL,state TEXT NOT NULL,record_id TEXT NOT NULL,exp INTEGER NOT NULL,PRIMARY KEY(ns,key_hash))");
     if (!this.q("PRAGMA table_info(wb)").some((c) => c.name === "uid")) {
       try {
         this.q("ALTER TABLE wb ADD COLUMN uid INTEGER");
@@ -15334,6 +16660,10 @@ var WriteBufferCore = class {
     this.q("INSERT OR REPLACE INTO wbm (k, v) VALUES ('last_uid', ?)", uid4);
     return uid4;
   }
+  /** 一輪處理完後，把鬧鐘對準「隊首」與「記帳下一趟」中較早的那個。 */
+  async rearm() {
+    await this.schedule();
+  }
   /** 沒登記的寫入（Portal 人按、佇列沒綁、舊呼叫端）向同一個配號器要一段編號起點；不留任何列，只推進配號紀錄。 */
   allocateUid() {
     return { uid: this.allocUid(this.now()) };
@@ -15341,6 +16671,40 @@ var WriteBufferCore = class {
   /** 本檔唯一的 SQL 出口。 */
   q(query, ...b) {
     return this.st.sql.exec(query, ...b).toArray();
+  }
+  /** Synchronous DO command: no await exists between read and conditional write. Expiry denies;
+   * explicit revocation required before a new generation. The record itself remains in KBDB. */
+  stageClaimAuthority(c) {
+    const bad = (error) => ({ ok: false, error });
+    const hash2 = (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
+    if (!c || typeof c.ns !== "string" || !c.ns || c.ns.length > 160) return bad("invalid_tenant");
+    if (c.op === "revoke_all") {
+      this.q("UPDATE stage_claim_auth SET state='revoked' WHERE ns=? AND state<>'revoked'", c.ns);
+      return { ok: true };
+    }
+    if (!hash2(c.key_hash)) return bad("invalid_key");
+    const read = () => this.q("SELECT * FROM stage_claim_auth WHERE ns=? AND key_hash=?", c.ns, c.key_hash)[0];
+    const a = read();
+    if (c.op === "get") return { ok: true, authority: a };
+    if (typeof c.generation !== "string" || !c.generation || c.generation.length > 80) return bad("invalid_generation");
+    if (c.op === "begin") {
+      if (!hash2(c.proof_hash) || !hash2(c.principal_hash) || !Number.isSafeInteger(c.exp) || c.exp <= this.now() || c.exp > this.now() + 24 * 36e5) return bad("invalid_proof");
+      if (a && a.state !== "revoked") return bad("claim_active_or_pending");
+      if (a?.generation === c.generation) return bad("stale_generation");
+      this.q("INSERT INTO stage_claim_auth(ns,key_hash,generation,proof_hash,principal_hash,state,record_id,exp) VALUES(?,?,?,?,?,'pending','',?) ON CONFLICT(ns,key_hash) DO UPDATE SET generation=excluded.generation,proof_hash=excluded.proof_hash,principal_hash=excluded.principal_hash,state='pending',record_id='',exp=excluded.exp WHERE stage_claim_auth.state='revoked'", c.ns, c.key_hash, c.generation, c.proof_hash, c.principal_hash, c.exp);
+      return { ok: true, authority: read() };
+    }
+    if (!a || a.generation !== c.generation) return bad("stale_generation");
+    if (c.op === "revoke") {
+      this.q("UPDATE stage_claim_auth SET state='revoked' WHERE ns=? AND key_hash=? AND generation=?", c.ns, c.key_hash, c.generation);
+      return { ok: true, authority: read() };
+    }
+    if (c.op === "activate") {
+      if (a.state !== "pending" || a.exp <= this.now() || a.proof_hash !== c.proof_hash || typeof c.record_id !== "string" || !c.record_id || c.record_id.length > 160) return bad("invalid_activation");
+      this.q("UPDATE stage_claim_auth SET state='active',record_id=? WHERE ns=? AND key_hash=? AND generation=? AND state='pending' AND proof_hash=? AND exp>?", c.record_id, c.ns, c.key_hash, c.generation, c.proof_hash, this.now());
+      return { ok: true, authority: read() };
+    }
+    return bad("invalid_operation");
   }
   async enqueue(e) {
     const t = this.now();
@@ -15374,8 +16738,9 @@ var WriteBufferCore = class {
   }
   /** 還在排隊（或寫失敗）的、帶這個 record_id 的那筆（讓讀得到「自己剛送出、還在排隊」的資料；寫失敗的讓送的人看得到原因）。 */
   pendingRecord(recordId, owner) {
-    const rows = this.q("SELECT * FROM wb WHERE state IN ('queued','failed') AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", `%${JSON.stringify(recordId).slice(1, -1)}%`);
-    const hit = rows.find((r) => (!owner || r.owner === owner || r.owner === "") && JSON.parse(String(r.record_ids)).includes(recordId));
+    const like = `%${JSON.stringify(recordId).slice(1, -1)}%`;
+    const rows = owner ? this.q("SELECT * FROM wb WHERE state IN ('queued','failed') AND owner = ? AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", owner, like) : this.q("SELECT * FROM wb WHERE state IN ('queued','failed') AND record_ids LIKE ? ORDER BY seq DESC LIMIT 20", like);
+    const hit = rows.find((r) => (!owner || r.owner === owner) && JSON.parse(String(r.record_ids)).includes(recordId));
     return hit ? { found: true, item: view(hit, true) } : { found: false };
   }
   summary(owner) {
@@ -15390,16 +16755,173 @@ var WriteBufferCore = class {
       failed: n2("failed"),
       done_recent: n2("done"),
       oldest_queued_age_ms: oldest == null ? null : t - Number(oldest),
-      failed_items: failed
+      failed_items: failed,
+      ...!owner ? { accounting_pending: (() => {
+        const p = this.acctPending();
+        return { recipe_stats: p.rs, execution_logs: p.ex };
+      })() } : {}
     };
   }
-  /** 鬧鐘對準「隊首那筆」；已經對準就不再寫（每次 setAlarm 都算一列寫入）。 */
+  /** 鬧鐘對準「隊首那筆」與「記帳下一趟」中較早的那個；已經對準就不再寫（每次 setAlarm 都算一列寫入）。 */
   async schedule(_hint) {
     const n2 = this.q("SELECT next_at AS n FROM wb WHERE state = 'queued' AND method <> 'APP' ORDER BY seq LIMIT 1")[0]?.n;
-    if (n2 == null) return;
-    const at = Math.max(Number(n2), this.now());
+    const ats = [];
+    if (n2 != null) ats.push(Math.max(Number(n2), this.now()));
+    const a = this.acctDueAt();
+    if (a != null) ats.push(Math.max(a, this.now()));
+    if (!ats.length) return;
+    const at = Math.min(...ats);
     const cur = await this.st.getAlarm();
     if (cur !== at) await this.st.setAlarm(at);
+  }
+  // ── 記帳批次（inkstone/Arcrun#873 第 1 項）──────────────────────────────────────────────────
+  flushMs() {
+    const n2 = Number(this.env.ACCOUNTING_FLUSH_MS);
+    return Number.isFinite(n2) && n2 >= 0 ? n2 : ACCT_FLUSH_MS;
+  }
+  meta(k) {
+    return Number(this.q("SELECT v FROM wbm WHERE k = ?", k)[0]?.v ?? 0);
+  }
+  setMeta(k, v) {
+    this.q("INSERT OR REPLACE INTO wbm (k, v) VALUES (?, ?)", k, v);
+  }
+  acctPending() {
+    const frozen = this.q("SELECT kind, n FROM acct_out WHERE slot=1")[0];
+    return {
+      rs: Number(this.q("SELECT COUNT(*) AS n FROM acct_rs")[0]?.n ?? 0) + (frozen?.kind === "recipe_stat" ? Number(frozen.n) : 0),
+      ex: Number(this.q("SELECT COUNT(*) AS n FROM acct_ex")[0]?.n ?? 0) + (frozen?.kind === "exec_log" ? Number(frozen.n) : 0)
+    };
+  }
+  acctDueAt() {
+    const p = this.acctPending();
+    if (p.rs + p.ex === 0) return null;
+    const frozen = this.q("SELECT created_at FROM acct_out WHERE slot=1")[0];
+    const oldest = Math.min(
+      Number(this.q("SELECT MIN(first_at) AS m FROM acct_rs")[0]?.m ?? Infinity),
+      Number(this.q("SELECT MIN(created_at) AS m FROM acct_ex")[0]?.m ?? Infinity)
+    );
+    const due = frozen || p.rs + p.ex >= ACCT_FLUSH_EARLY ? this.now() : oldest + this.flushMs();
+    return Math.max(due, this.meta("acct_hold_until"));
+  }
+  /** Admission of a new row is bounded, including already frozen rows. */
+  async acctAdd(kind, payload) {
+    const t = this.now();
+    if (!this.st.transactionSync) return { error: "acct_storage_unavailable" };
+    const previous = await this.st.getAlarm(), recovery = t + Math.max(1e3, this.flushMs());
+    if (previous === null || previous <= this.now()) await this.st.setAlarm(recovery);
+    const result = this.st.transactionSync(() => {
+      const count = this.acctPending();
+      const pending2 = count.rs + count.ex;
+      if (kind === "recipe_stat") {
+        const p = payload;
+        if (typeof p?.canonical_id !== "string" || !p.canonical_id || typeof p.ok !== "boolean") return { error: "bad_payload" };
+        if (pending2 >= ACCT_MAX_PENDING && !this.q("SELECT cid FROM acct_rs WHERE cid=?", p.canonical_id).length) return { error: "acct_full" };
+        const at = typeof p.at === "number" && Number.isFinite(p.at) ? p.at : 0;
+        const st = p.ok ? "success" : "failure";
+        this.q(
+          `INSERT INTO acct_rs (cid, ok_n, fail_n, last_status, last_at, first_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(cid) DO UPDATE SET ok_n = ok_n + excluded.ok_n, fail_n = fail_n + excluded.fail_n,
+             last_status = CASE WHEN excluded.last_at >= last_at THEN excluded.last_status ELSE last_status END,
+             last_at = MAX(last_at, excluded.last_at)`,
+          p.canonical_id,
+          p.ok ? 1 : 0,
+          p.ok ? 0 : 1,
+          st,
+          at,
+          t
+        );
+      } else if (kind === "exec_log") {
+        const p = payload;
+        if (typeof p?.workflow_id !== "string" || !p.workflow_id || p.verdict !== "success" && p.verdict !== "failed") return { error: "bad_payload" };
+        if (pending2 >= ACCT_MAX_PENDING) return { error: "acct_full" };
+        this.q("INSERT INTO acct_ex (payload, created_at) VALUES (?, ?)", JSON.stringify({ ...p, accounting_at_ms: t }), t);
+      } else return { error: "bad_kind" };
+      const accepted = this.acctPending();
+      return { ok: true, pending: accepted.rs + accepted.ex };
+    });
+    if ("error" in result) return result;
+    await this.schedule(t);
+    return result;
+  }
+  acctFlight = null;
+  /** A single persisted frozen batch survives isolate recreation. All network
+   * IO is after atomic movement; new admissions cannot mutate frozen content.
+   * The promise joins same-isolate alarm/GET requests; it is not the durability fence.
+   */
+  flushAcct() {
+    if (this.acctFlight) return this.acctFlight;
+    const flight = this.flushAcctOnce().finally(() => {
+      if (this.acctFlight === flight) this.acctFlight = null;
+    });
+    this.acctFlight = flight;
+    return flight;
+  }
+  freezeAcct() {
+    if (!this.st.transactionSync) return void 0;
+    return this.st.transactionSync(() => {
+      const frozen = this.q("SELECT * FROM acct_out WHERE slot=1")[0];
+      if (frozen) return frozen;
+      const firstRs = Number(this.q("SELECT MIN(first_at) AS m FROM acct_rs")[0]?.m ?? Infinity);
+      const firstEx = Number(this.q("SELECT MIN(created_at) AS m FROM acct_ex")[0]?.m ?? Infinity);
+      const rs = firstRs <= firstEx ? this.q("SELECT * FROM acct_rs ORDER BY first_at,cid LIMIT ?", ACCT_FLUSH_CHUNK) : [];
+      const ex = rs.length ? [] : this.q("SELECT seq,payload,created_at FROM acct_ex ORDER BY seq LIMIT ?", ACCT_FLUSH_CHUNK);
+      if (!rs.length && !ex.length) return void 0;
+      const kind = rs.length ? "recipe_stat" : "exec_log";
+      const items = rs.length ? rs.map((x) => ({ canonical_id: String(x.cid), ok: Number(x.ok_n), fail: Number(x.fail_n), last_status: String(x.last_status), last_at: Number(x.last_at) })) : ex.map((x) => ({ ...JSON.parse(String(x.payload)), accounting_at_ms: Number(x.created_at) }));
+      const total = rs.length ? rs.reduce((a, x) => a + Number(x.ok_n) + Number(x.fail_n), 0) : ex.length;
+      this.q("INSERT INTO acct_out(slot,batch_id,kind,items,n,total,created_at) VALUES(1,?,?,?,?,?,?)", crypto.randomUUID(), kind, JSON.stringify(items), items.length, total, this.now());
+      if (rs.length) for (const x of rs) this.q("DELETE FROM acct_rs WHERE cid=?", x.cid);
+      else this.q("DELETE FROM acct_ex WHERE seq <= ?", Number(ex[ex.length - 1].seq));
+      return this.q("SELECT * FROM acct_out WHERE slot=1")[0];
+    });
+  }
+  async flushAcctOnce() {
+    const pend = () => {
+      const p = this.acctPending();
+      return p.rs + p.ex;
+    };
+    const handler = getReplayHandler();
+    if (!handler || !this.st.transactionSync || !pend() || this.meta("acct_hold_until") > this.now()) return { flushed: 0, pending: pend() };
+    let flushed = 0;
+    for (let round = 0; round < 10 && pend() > 0; round++) {
+      const row = this.freezeAcct();
+      if (!row) break;
+      const kind = row.kind, items = JSON.parse(String(row.items)), batchId = String(row.batch_id);
+      this.setMeta("acct_hold_until", this.now() + 6e4);
+      await this.schedule();
+      const digest2 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ kind, items }))))).map((x) => x.toString(16).padStart(2, "0")).join("");
+      const status = await this.postAcct(handler, kind, items, batchId, digest2);
+      if (status === "ok") {
+        this.st.transactionSync(() => {
+          this.q("DELETE FROM acct_out WHERE slot=1 AND batch_id=?", batchId);
+          this.setMeta("acct_fail", 0);
+          this.setMeta("acct_hold_until", 0);
+        });
+        flushed += Number(row.total);
+        continue;
+      }
+      const n2 = this.meta("acct_fail") + 1;
+      this.st.transactionSync(() => {
+        this.setMeta("acct_fail", n2);
+        this.setMeta("acct_hold_until", this.now() + (status === "hold" ? HOLD_RETRY_MS : ACCT_BACKOFF_MS[Math.min(n2 - 1, ACCT_BACKOFF_MS.length - 1)]));
+      });
+      break;
+    }
+    return { flushed, pending: pend() };
+  }
+  async postAcct(handler, kind, items, batchId, digest2) {
+    const token = this.env.KBDB_INTERNAL_TOKEN;
+    const headers = { "content-type": "application/json", [REPLAY_HEADER]: `acct-${kind}`, "x-arcrun-priority": "background", "x-arcrun-caller": "write-buffer:accounting" };
+    if (token) headers.authorization = `Bearer ${token}`;
+    try {
+      const res = await handler(markAccountingReplay(new Request("https://kbdb.internal/accounting/flush", { method: "POST", headers, body: JSON.stringify({ kind, items, batch_id: batchId, digest: digest2 }) })), this.env);
+      if (res.status === 429) return "hold";
+      if (!res.ok) return "later";
+      const ack = await res.json();
+      return ack?.success === true && ack.batch_id === batchId && ack.digest === digest2 ? "ok" : "later";
+    } catch {
+      return "later";
+    }
   }
   /**
    * 重放一輪：從最舊的開始，一筆一筆；遇到「忙」就停（保持順序），排下一次鬧鐘。
@@ -15553,9 +17075,17 @@ var WriteBufferCore = class {
     const token = this.env.KBDB_INTERNAL_TOKEN;
     const headers = { "content-type": "application/json", [REPLAY_HEADER]: String(r.id), "x-arcrun-priority": "background", "x-arcrun-caller": `write-buffer:${String(r.caller || "unknown")}` };
     if (token) headers.authorization = `Bearer ${token}`;
+    const url = new URL(`https://kbdb.internal${String(r.url)}`);
+    const caller = String(r.caller || "");
+    if ((caller === "cypher-kbdb-proxy" || caller.startsWith("cypher-kbdb-proxy/")) && (r.method === "PATCH" && /^\/records\/[^/]+$/.test(url.pathname) || r.method === "POST" && url.pathname === "/records/batch-write")) {
+      const owner = String(r.owner || "");
+      const scope = url.searchParams.get("owner_id");
+      if (!owner || owner.startsWith("studio_draft_private_v1:") || scope !== null && scope !== owner) return { kind: "failed", reason: "owner_scope_required: \u820A\u6392\u968A\u5BEB\u5165\u7F3A\u79DF\u6236\u8B49\u660E\u6216\u6B78\u5C6C\u77DB\u76FE\uFF1B\u8ACB\u9A57\u8B49\u5148\u524D\u7D50\u679C\u518D\u4EE5\u5DF2\u6388\u6B0A\u79DF\u6236\u91CD\u9001\u3002" };
+      url.searchParams.set("owner_id", owner);
+    }
     let res;
     try {
-      res = await handler(new Request(`https://kbdb.internal${String(r.url)}`, { method: String(r.method), headers, body: String(r.body) }), this.env);
+      res = await handler(new Request(url.toString(), { method: String(r.method), headers, body: String(r.body) }), this.env);
     } catch (e) {
       return { kind: "busy", reason: `replay threw: ${e instanceof Error ? e.message : String(e)}` };
     }
@@ -15587,6 +17117,7 @@ var WriteBuffer = class {
     if (u.pathname.startsWith("/status/")) return json(this.core.status(decodeURIComponent(u.pathname.slice("/status/".length))));
     if (u.pathname === "/summary") return json(this.core.summary(u.searchParams.get("owner") || void 0));
     if (u.pathname === "/pending-record") return json(this.core.pendingRecord(u.searchParams.get("record_id") || "", u.searchParams.get("owner") || ""));
+    if (u.pathname === "/stage-claim-authority" && req.method === "POST") return json(this.core.stageClaimAuthority(await req.json()));
     if (u.pathname === "/app-intake" && req.method === "POST") {
       const r = this.core.intakeApp(await req.json());
       return "error" in r ? json(r, 507) : json(r);
@@ -15604,13 +17135,346 @@ var WriteBuffer = class {
       const b = await req.json();
       return json(this.core.idcPurge(b.ns, b.login));
     }
+    if (u.pathname === "/acct-add" && req.method === "POST") {
+      const b = await req.json();
+      const r = await this.core.acctAdd(b.kind, b.payload);
+      return "error" in r ? json(r, 507) : json(r);
+    }
+    if (u.pathname === "/acct-status" && req.method === "GET") return json(this.core.acctPending());
+    if (u.pathname === "/acct-flush" && req.method === "POST") {
+      const r = await this.core.flushAcct();
+      await this.core.rearm();
+      return json(r);
+    }
     if (u.pathname === "/drain" && req.method === "POST") return json(await this.core.drain());
     return json({ error: "not_found" }, 404);
   }
   async alarm() {
     await this.core.drain();
+    await this.core.flushAcct();
+    await this.core.rearm();
   }
 };
+
+// kbdb/src/actions/stage-online-receiver.ts
+init_d1();
+init_field_index();
+init_graph_query();
+
+// shared/stage-receipt/index.ts
+var sha = /^[a-f0-9]{40}$/;
+var hex64 = /^[a-f0-9]{64}$/;
+var issue = /^[\w.-]+\/[\w.-]+#\d+$/;
+var version = /^\d+\.\d+\.\d+$/;
+var enc = new TextEncoder();
+var domain = "arcrun-stage-legacy-receipt-v1\n";
+var digestHex = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", typeof s === "string" ? enc.encode(s) : s)), (n2) => n2.toString(16).padStart(2, "0")).join("");
+function parseLegacyReceiptPolicy(raw2, now = Date.now()) {
+  if (typeof raw2 !== "string" || raw2.length > 6e3) return null;
+  try {
+    const p = JSON.parse(raw2);
+    const keys = ["target", "tenant", "ledgerIssue", "claimIssue", "principal", "station", "requestId", "signId", "artifactRepo", "artifactCommit", "artifactPath", "receiptSha256", "repo", "commit", "version", "previousCommit", "previousVersion", "shippedAt", "healthUrl", "expiresAt"];
+    if (!p || typeof p !== "object" || Array.isArray(p) || Object.keys(p).length !== keys.length || keys.some((k) => !Object.prototype.hasOwnProperty.call(p, k) || k !== "expiresAt" && typeof p[k] !== "string") || p.target !== "stage" || !/^[-\w.]{1,120}$/.test(p.tenant) || !issue.test(p.ledgerIssue) || !issue.test(p.claimIssue) || !/^[-\w]+(?:\.[-\w]+){1,2}$/.test(p.principal) || !/^[-\w.]{1,80}$/.test(p.station) || !/^\d{1,20}$/.test(p.requestId) || !/^\d{1,20}$/.test(p.signId) || !/^[-\w.]{1,100}$/.test(p.artifactRepo) || !sha.test(p.artifactCommit) || !/^docs\/evidence\/[\w./-]+\/stage-record\.pending\.json$/.test(p.artifactPath) || p.artifactPath.split("/").some((s) => s === "." || s === "..") || !hex64.test(p.receiptSha256) || !/^[-\w.]+\/[-\w.]+$/.test(p.repo) || !sha.test(p.commit) || !sha.test(p.previousCommit) || p.commit === p.previousCommit || !version.test(p.version) || !version.test(p.previousVersion) || !Number.isFinite(Date.parse(p.shippedAt)) || !Number.isSafeInteger(p.expiresAt) || p.expiresAt <= now || p.expiresAt > now + 24 * 36e5) return null;
+    const u = new URL(p.healthUrl);
+    if (u.protocol !== "https:" || u.username || u.password || u.pathname !== "/health" || u.search || u.hash || u.port) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+async function openLegacyReceipt(secret, body, sig, p, policyRaw, now = Date.now()) {
+  if (!secret || body.length > 23e4 || !sig || !hex64.test(sig) || p.expiresAt <= now) return null;
+  try {
+    const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    const a = Uint8Array.from(sig.match(/../g), (x) => parseInt(x, 16));
+    if (!await crypto.subtle.verify("HMAC", k, a, enc.encode(domain + body))) return null;
+    const e = JSON.parse(body);
+    if (!e || Array.isArray(e) || Object.keys(e).length !== 8 || ["policySha256", "principal", "station", "requestId", "signId", "generation", "receiptBase64"].some((k2) => typeof e[k2] !== "string") || e.policySha256 !== await digestHex(policyRaw) || e.principal !== p.principal || e.station !== p.station || e.requestId !== p.requestId || e.signId !== p.signId || !/^[-\w.]{1,120}$/.test(e.generation) || !Number.isSafeInteger(e.iat) || e.iat > now || now - e.iat > 6e4 || typeof e.receiptBase64 !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(e.receiptBase64)) return null;
+    const bytes = Uint8Array.from(atob(e.receiptBase64), (c) => c.charCodeAt(0));
+    if (!bytes.length || bytes.length > 16e4 || await digestHex(bytes) !== p.receiptSha256) return null;
+    return { envelope: e, bytes };
+  } catch {
+    return null;
+  }
+}
+
+// kbdb/src/actions/stage-record-atomic.ts
+init_record_crud();
+init_field_index();
+
+// kbdb/src/actions/stage-write-fence.ts
+var TABLE = "stage_ledger_write_fence";
+var tableSql = `CREATE TABLE IF NOT EXISTS ${TABLE} (owner_id TEXT PRIMARY KEY, template_id TEXT NOT NULL UNIQUE, nonce TEXT)`;
+function protects(r, insert = false) {
+  const keyField = `('fld_' || f.template_id || '_key')`, kindField = `('fld_' || f.template_id || '_kind')`;
+  const role = (field, value) => `((${field}=${keyField} AND (${value} IN ('current','stage-lease') OR ${value} LIKE 'h~%')) OR (${field}=${kindField} AND ${value} IN ('current','history','lease')))`;
+  const hasStageRole = (x) => `EXISTS (SELECT 1 FROM entries sr JOIN entries sv ON sv.id=sr.dst_id WHERE sr.src_id=${x} AND ${role("sr.rel_id", "sv.content")})`;
+  const belongs = (x) => `EXISTS (SELECT 1 FROM entries b WHERE b.src_id=${x} AND b.rel_id='sys_belongs' AND b.dst_id=f.template_id AND (b.owner_id=f.owner_id OR EXISTS (SELECT 1 FROM entries root WHERE root.id=b.src_id AND root.owner_id=f.owner_id) OR (${r}.id=b.src_id AND ${r}.owner_id=f.owner_id)))`;
+  const rootOf2 = (x) => `(${belongs(x)} AND ${hasStageRole(x)})`;
+  const assignsStageRole = `(${belongs(`${r}.src_id`)} AND EXISTS (SELECT 1 FROM entries sv WHERE sv.id=${r}.dst_id AND ${role(`${r}.rel_id`, "sv.content")}))`;
+  const assignsStageValue = `EXISTS (SELECT 1 FROM entries cell WHERE cell.dst_id=${r}.id AND ${belongs("cell.src_id")} AND ${role("cell.rel_id", `${r}.content`)})`;
+  const schema = `(${r}.id=f.template_id OR (${r}.src_id=f.template_id AND ${r}.rel_id='sys_belongs') OR (${r}.rel_id='sys_field_of' AND ${r}.dst_id=f.template_id) OR EXISTS (SELECT 1 FROM entries field WHERE field.rel_id='sys_field_of' AND field.dst_id=f.template_id AND (field.src_id=${r}.id OR field.id=${r}.id)))`;
+  const exact = insert ? ` AND NOT EXISTS (SELECT 1 FROM entries old WHERE old.id=${r}.id ${["content", "owner_id", "src_id", "rel_id", "dst_id", "tpl_id", "fmt", "props", "parent_id", "page_name", "metadata_json", "refs_json", "tags_json", "task_status", "created_by", "perm_class", "sort_key", "origin"].map((k) => `AND old.${k} IS ${r}.${k}`).join(" ")})` : "";
+  return `EXISTS (SELECT 1 FROM ${TABLE} f WHERE f.nonce IS NULL AND (
+ (${schema}${exact}) OR (${r}.tpl_id=f.template_id AND ${r}.owner_id=f.owner_id)
+ OR (${r}.rel_id='sys_belongs' AND ${r}.dst_id=f.template_id AND (${r}.owner_id=f.owner_id OR EXISTS (SELECT 1 FROM entries root WHERE root.id=${r}.src_id AND root.owner_id=f.owner_id)) AND ${hasStageRole(`${r}.src_id`)})
+ OR ${assignsStageRole} OR ${assignsStageValue}
+ OR ${rootOf2(`${r}.id`)} OR ${rootOf2(`${r}.src_id`)}
+ OR EXISTS (SELECT 1 FROM entries cell WHERE cell.dst_id=${r}.id AND cell.src_id IS NOT NULL AND ${rootOf2("cell.src_id")})
+ ))`;
+}
+function protectsTemplate(r) {
+  return `EXISTS (SELECT 1 FROM ${TABLE} f WHERE f.nonce IS NULL AND f.template_id=${r}.id)`;
+}
+var trigger = (name, table, event, when) => `CREATE TRIGGER IF NOT EXISTS ${name} BEFORE ${event} ON ${table} WHEN ${when} BEGIN SELECT RAISE(ABORT,'stage_ledger_fenced'); END`;
+var definitions = [
+  ["stage_ledger_entry_insert", trigger("stage_ledger_entry_insert", "entries", "INSERT", protects("NEW", true))],
+  ["stage_ledger_entry_update", trigger("stage_ledger_entry_update", "entries", "UPDATE", `${protects("OLD")} OR ${protects("NEW")}`)],
+  ["stage_ledger_entry_delete", trigger("stage_ledger_entry_delete", "entries", "DELETE", protects("OLD"))],
+  ["stage_ledger_template_insert", trigger("stage_ledger_template_insert", "templates", "INSERT", protectsTemplate("NEW"))],
+  ["stage_ledger_template_update", trigger("stage_ledger_template_update", "templates", "UPDATE", `${protectsTemplate("OLD")} OR ${protectsTemplate("NEW")}`)],
+  ["stage_ledger_template_delete", trigger("stage_ledger_template_delete", "templates", "DELETE", protectsTemplate("OLD"))]
+];
+var normalize = (s) => s.replace(/\bIF NOT EXISTS\b/gi, "").replace(/\s+/g, " ").replace(/;\s*$/, "").trim();
+var assertSql = (expression, params = []) => ({ sql: `SELECT CASE WHEN (${expression}) THEN 1 ELSE json_extract('stage_fence_failed','$') END AS stage_fence`, params });
+async function fenceTableExists(db) {
+  return !!await db.first(`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, [TABLE]);
+}
+async function verifyDefinitions(db) {
+  const table = await db.first(`SELECT name,sql FROM sqlite_master WHERE type='table' AND name=?`, [TABLE]);
+  if (!table || normalize(table.sql) !== normalize(tableSql)) throw Error("stage_fence_table_mismatch");
+  const rows = await db.all(`SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN (${definitions.map(() => "?").join(",")})`, definitions.map(([name]) => name));
+  const seen = new Map((rows.results ?? []).map((x) => [x.name, normalize(x.sql)]));
+  if (definitions.some(([name, sql]) => seen.get(name) !== normalize(sql))) throw Error("stage_fence_definition_mismatch");
+  return [table, ...rows.results ?? []];
+}
+async function provisionStageWriteFence(db, owner, templateId) {
+  if (!owner || !templateId || !["d1", "sqlite-file"].includes(db.info?.driver ?? "")) throw Error("stage_fence_not_supported");
+  await db.batch([{ sql: tableSql }, ...definitions.map(([, sql]) => ({ sql }))]);
+  await verifyDefinitions(db);
+  await db.batch([{ sql: `INSERT OR IGNORE INTO ${TABLE}(owner_id,template_id,nonce) VALUES(?,?,NULL)`, params: [owner, templateId] }, assertSql(`EXISTS(SELECT 1 FROM ${TABLE} WHERE owner_id=? AND template_id=? AND nonce IS NULL)`, [owner, templateId])]);
+}
+async function stageWriteFenceBatch(db, owner, required = false) {
+  if (!await fenceTableExists(db)) {
+    if (required) throw Error("stage_write_fence_not_provisioned");
+    return { head: [], tail: [] };
+  }
+  const row = await db.first(`SELECT template_id,nonce FROM ${TABLE} WHERE owner_id=?`, [owner]);
+  if (!row) {
+    if (required) throw Error("stage_write_fence_not_provisioned");
+    return { head: [], tail: [] };
+  }
+  if (!row.template_id || row.nonce !== null) throw Error("stage_write_fence_invalid");
+  const schema = await verifyDefinitions(db);
+  const nonce = crypto.randomUUID();
+  return { head: [...schema.map((x) => assertSql("EXISTS(SELECT 1 FROM sqlite_master WHERE name=? AND sql=?)", [x.name, x.sql])), { sql: `UPDATE ${TABLE} SET nonce=? WHERE owner_id=? AND template_id=? AND nonce IS NULL`, params: [nonce, owner, row.template_id] }, assertSql(`EXISTS(SELECT 1 FROM ${TABLE} WHERE owner_id=? AND template_id=? AND nonce=?)`, [owner, row.template_id, nonce])], tail: [assertSql(`EXISTS(SELECT 1 FROM ${TABLE} WHERE owner_id=? AND template_id=? AND nonce=?)`, [owner, row.template_id, nonce]), { sql: `UPDATE ${TABLE} SET nonce=NULL WHERE owner_id=? AND template_id=? AND nonce=?`, params: [owner, row.template_id, nonce] }, assertSql(`EXISTS(SELECT 1 FROM ${TABLE} WHERE owner_id=? AND template_id=? AND nonce IS NULL)`, [owner, row.template_id])] };
+}
+
+// kbdb/src/actions/stage-record-atomic.ts
+var TEMPLATE = "ahub_stage";
+var KEY = "stage-lease";
+var SHA = /^[a-f0-9]{40}$/;
+var VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+var STAGE_LEASE_SLOTS = ["lease_id", "lease_fence", "lease_expires_ms", "lease_state", "grant_id", "claim_ref", "signoff_ref", "lease_prev_commit", "lease_prev_version"];
+var StageStoreConflict = class extends Error {
+  constructor(reason) {
+    super(reason);
+    this.reason = reason;
+    this.name = "StageStoreConflict";
+  }
+  reason;
+};
+var conflict = (r) => {
+  throw new StageStoreConflict(r);
+};
+var idValid = (s) => typeof s === "string" && s.length > 0 && s.length <= 160;
+async function hash(s) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function setup(db, owner) {
+  if (!idValid(owner) || !["d1", "sqlite-file"].includes(db.info?.driver ?? "")) return conflict("stage_store_not_configured");
+  const t = await getTemplate(db, TEMPLATE);
+  if (!t || t.card_format === 1) return conflict("stage_template_not_supported");
+  const slots = JSON.parse(t.slots_json);
+  if (!Array.isArray(slots) || STAGE_LEASE_SLOTS.some((s) => !slots.includes(s))) return conflict("stage_template_not_configured");
+  if (!await fieldIndexReady(db, ["key", "version"].map((s) => fieldEntryId(t.id, s)))) return conflict("stage_indexes_not_ready");
+  return t;
+}
+function assertSql2(expression, params = []) {
+  return { sql: `SELECT CASE WHEN (${expression}) THEN 1 ELSE json_extract('stage_guard_failed', '$') END AS stage_guard`, params };
+}
+function indexedKeyGuard(t, owner, key, id) {
+  const f = fieldEntryId(t.id, "key");
+  return assertSql2(`EXISTS (SELECT 1 FROM field_value_index_spec WHERE rel_id=? AND state='ready') AND (SELECT COUNT(*) FROM field_value_index WHERE rel_id=? AND value=? AND owner=?)=?${id ? " AND EXISTS (SELECT 1 FROM field_value_index WHERE rel_id=? AND value=? AND owner=? AND record_id=?)" : ""}`, [f, f, key, owner, id ? 1 : 0, ...id ? [f, key, owner, id] : []]);
+}
+function absent(id) {
+  return assertSql2("NOT EXISTS (SELECT 1 FROM entries WHERE id=?)", [id]);
+}
+function fieldValueSql() {
+  return "(SELECT CASE WHEN COUNT(*)=1 THEN MIN(v.content) END FROM entries r JOIN entries v ON v.id=r.dst_id WHERE r.src_id=? AND r.rel_id=? AND r.owner_id=?)";
+}
+function equalsRecord(t, owner, rid, expected) {
+  const head = assertSql2(`EXISTS (SELECT 1 FROM entries WHERE id=? AND owner_id=?) AND (SELECT COUNT(*) FROM entries WHERE src_id=? AND rel_id=? AND dst_id=? AND owner_id=?)=1`, [rid, owner, rid, SYS_BELONGS, t.id, owner]);
+  return [head, ...Object.entries(expected).map(([s, v]) => assertSql2(`${fieldValueSql()}=?`, [rid, fieldEntryId(t.id, s), owner, v]))];
+}
+function slotSubset(v, keys) {
+  const p = {};
+  for (const k of keys) {
+    if (typeof v[k] !== "string" || v[k] === "") return conflict("lease_or_record_corrupt");
+    p[k] = v[k];
+  }
+  return p;
+}
+async function keyRecord(db, t, owner, key) {
+  const found = await fieldIndexRecordIds(db, [fieldEntryId(t.id, "key")], key, owner, 2);
+  if (!found.exhausted || found.ids.length > 1) return conflict("stage_duplicate_key");
+  if (!found.ids.length) return null;
+  const r = await getRecord(db, found.ids[0]);
+  if (!r || r.template_id !== t.id || r.owner_id !== owner || r.values.key !== key) return conflict("stage_record_mismatch");
+  return r;
+}
+async function transactional(db, owner, ops, guards, requireFence = false) {
+  const fence = await stageWriteFenceBatch(db, owner, requireFence);
+  const r = await applyRecordBatch(db, ops, { ownerId: owner, transactionGuards: [...guards, ...fence.head], transactionTail: fence.tail });
+  if (!r.ok) throw new Error(`stage batch refused: ${r.error}`);
+}
+var BOUND = ["key", "kind", "by", "commit", "version", "lease_id", "lease_fence", "lease_expires_ms", "lease_state", "grant_id", "claim_ref", "signoff_ref", "lease_prev_commit", "lease_prev_version"];
+var leaseSubset = (r) => slotSubset(r.values, BOUND);
+async function activateStageLedgerWriteFence(db, owner) {
+  const t = await setup(db, owner);
+  const current = await keyRecord(db, t, owner, "current");
+  const lease = await keyRecord(db, t, owner, KEY);
+  if (!current || !SHA.test(current.values.commit) || !VERSION.test(current.values.version) || lease && lease.values.lease_state !== "released") return conflict("stage_fence_activation_requires_reconciliation");
+  await provisionStageWriteFence(db, owner, t.id);
+}
+async function peekStageStore(db, owner) {
+  const t = await setup(db, owner), cur = await keyRecord(db, t, owner, "current"), r = await keyRecord(db, t, owner, KEY);
+  if (!cur || !SHA.test(cur.values.commit) || !VERSION.test(cur.values.version)) return conflict("stage_current_not_initialized");
+  let lease = null;
+  if (r) {
+    const v = leaseSubset(r);
+    if (!Number.isSafeInteger(Number(v.lease_expires_ms)) || !Number.isSafeInteger(Number(v.lease_fence)) || !["active", "recorded", "released", "revoked"].includes(v.lease_state)) return conflict("lease_corrupt");
+    lease = { owner, principal: v.by, commit: v.commit, version: v.version, grantId: v.grant_id, leaseId: v.lease_id, fence: v.lease_fence, claimRef: v.claim_ref, signoffRef: v.signoff_ref, expiresMs: Number(v.lease_expires_ms), previousCommit: v.lease_prev_commit, previousVersion: v.lease_prev_version, state: v.lease_state };
+  }
+  return { current: { commit: cur.values.commit, version: cur.values.version }, lease };
+}
+function payloadOk(p, h) {
+  return typeof p.repo === "string" && /^[\w.-]+\/[\w.-]+$/.test(p.repo) && p.commit === h.commit && p.version === h.version && p.expectedPrevious === h.previousCommit && p.expectedPreviousVersion === h.previousVersion && SHA.test(p.expectedPrevious) && VERSION.test(p.expectedPreviousVersion) && Array.isArray(p.commits) && p.commits.length > 0 && p.commits.length <= 300 && p.commits[0] === p.commit.slice(0, 10) && p.commits.every((x) => /^[a-f0-9]{10}$/.test(x)) && new Set(p.commits).size === p.commits.length && Array.isArray(p.tickets) && p.tickets.length <= 400 && p.tickets.every((x) => /^[\w.-]+\/[\w.-]+#\d+$/.test(x)) && new Set(p.tickets).size === p.tickets.length;
+}
+function same(d, fields) {
+  return !!d && Object.entries(fields).every(([k, v]) => d.values[k] === v);
+}
+var numericRelease = (v) => /^\d+\.\d+\.\d+$/.test(v) && v.split(".").every((n2) => Number.isSafeInteger(Number(n2)));
+function forwardRelease(from, to) {
+  if (!numericRelease(from) || !numericRelease(to)) return false;
+  const a = from.split(".").map(Number), b = to.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return b[i] > a[i];
+  return false;
+}
+async function reconcileLegacyStageReceiptAtomically(db, r, claim) {
+  const p = r.evidence;
+  if (!idValid(r.owner) || !idValid(r.principal) || !/^[a-f0-9]{64}$/.test(r.receiptSha256) || !p || "target" in p && p.target !== "stage" || !forwardRelease(p.expectedPreviousVersion, p.version) || !SHA.test(p.expectedPrevious) || !SHA.test(p.commit) || p.commit === p.expectedPrevious || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(r.shippedAt) || !Number.isFinite(Date.parse(r.shippedAt))) return conflict("invalid_verified_legacy_receipt");
+  if (!/^[a-f0-9]{12,40}$/.test(r.observedLiveCommit) || !p.commit.startsWith(r.observedLiveCommit) || r.observedLiveVersion !== p.version) return conflict("receipt_not_live_stage");
+  const immutableEvidence = { commit: p.commit, version: p.version, previousCommit: p.expectedPrevious, previousVersion: p.expectedPreviousVersion };
+  if (!payloadOk(p, immutableEvidence)) return conflict("invalid_shipment_evidence");
+  const t = await setup(db, r.owner), cur = await keyRecord(db, t, r.owner, "current"), lease = await keyRecord(db, t, r.owner, KEY);
+  if (!cur) return conflict("stage_current_not_initialized");
+  const historyId = "rec_stage_history_" + await hash(r.owner + "\n" + p.version + "\n" + p.commit), history = await getRecord(db, historyId);
+  const note = ("verified legacy receipt sha256=" + r.receiptSha256 + "; " + String(p.note ?? "")).slice(0, 500);
+  const evidence = { commit: p.commit, version: p.version, repo: p.repo, by: r.principal, prev_commit: p.expectedPrevious, commits: p.commits.join(","), commits_n: String(p.commits.length), tickets: p.tickets.join(","), tickets_n: String(p.tickets.length), window: String(p.commits.length), shipped_at: r.shippedAt, note };
+  if (same(cur, { ...evidence, key: "current", kind: "current" }) && history?.owner_id === r.owner && history.template_id === t.id && same(history, { ...evidence, kind: "history" })) return "already_recorded";
+  if (cur.values.commit !== p.expectedPrevious || cur.values.version !== p.expectedPreviousVersion || history) return conflict("stale_current_or_version_taken");
+  if (cur.values.shipped_at && (!Number.isFinite(Date.parse(cur.values.shipped_at)) || Date.parse(r.shippedAt) <= Date.parse(cur.values.shipped_at))) return conflict("receipt_time_not_forward");
+  if (lease && lease.values.lease_state !== "released") return conflict("stage_train_requires_reconciliation");
+  const versionIndex = fieldEntryId(t.id, "version");
+  const versionGuard = assertSql2("EXISTS (SELECT 1 FROM field_value_index_spec WHERE rel_id=? AND state='ready') AND NOT EXISTS (SELECT 1 FROM field_value_index WHERE rel_id=? AND value=? AND owner=?)", [versionIndex, versionIndex, p.version, r.owner]);
+  const guards = [indexedKeyGuard(t, r.owner, KEY, lease?.record_id ?? null), ...lease ? equalsRecord(t, r.owner, lease.record_id, leaseSubset(lease)) : [], indexedKeyGuard(t, r.owner, "current", cur.record_id), ...equalsRecord(t, r.owner, cur.record_id, slotSubset(cur.values, ["key", "kind", "commit", "version"])), versionGuard, absent(historyId)];
+  if (claim) {
+    const ct = await getTemplate(db, "ahub_claim");
+    if (!ct || ct.card_format === 1 || !await fieldIndexReady(db, [fieldEntryId(ct.id, "key")]) || claim.principal !== r.principal) return conflict("stage_claim_guard_not_ready");
+    guards.push(indexedKeyGuard(ct, r.owner, claim.key, claim.recordId), ...equalsRecord(ct, r.owner, claim.recordId, { key: claim.key, station: claim.station, state: "doing", managed_principal: claim.principal, managed_generation: claim.generation, managed_receipt: claim.proof }));
+  }
+  await transactional(db, r.owner, [{ op: "post", template: TEMPLATE, record_id: historyId, values: { ...evidence, key: "h~" + p.version + "~" + p.commit.slice(0, 10), kind: "history" } }, { op: "patch", id: cur.record_id, values: { ...evidence, key: "current", kind: "current" } }], guards, true);
+  const [row, hist] = await Promise.all([getRecord(db, cur.record_id), getRecord(db, historyId)]);
+  if (!same(row, { ...evidence, key: "current" }) || !same(hist, { ...evidence, kind: "history" })) return conflict("stage_record_readback_pending");
+  return "confirmed";
+}
+async function verifyLegacyStageReceiptBytes(bytes, expected, live) {
+  if (bytes.byteLength > 16e4 || bytes.byteLength === 0 || !idValid(expected.owner) || !idValid(expected.principal) || !idValid(expected.station) || !SHA.test(expected.commit) || !SHA.test(expected.previousCommit) || !forwardRelease(expected.previousVersion, expected.version)) return conflict("invalid_receipt_expectation");
+  const decoded = new TextDecoder().decode(bytes), encoded = new TextEncoder().encode(decoded);
+  if (encoded.length !== bytes.length || encoded.some((n2, i) => n2 !== bytes[i]) || await hash(decoded) !== expected.receiptSha256) return conflict("receipt_checksum_mismatch");
+  let p;
+  try {
+    p = JSON.parse(decoded);
+  } catch {
+    return conflict("receipt_invalid_json");
+  }
+  if (!p || typeof p !== "object" || Array.isArray(p)) return conflict("receipt_invalid_schema");
+  const v = p, allowed = ["commit", "commits", "tickets", "window", "repo", "version", "by", "note"];
+  if (Object.keys(v).some((k) => !allowed.includes(k)) || v.repo !== expected.repo || v.commit !== expected.commit || v.version !== expected.version || v.by !== expected.station || typeof v.note !== "string" || v.note.length > 500 || !Array.isArray(v.commits) || v.window !== v.commits.length || !Array.isArray(v.tickets)) return conflict("receipt_scope_mismatch");
+  if (live.ok !== true || typeof live.bundle_commit !== "string" || !/^[a-f0-9]{12,40}$/.test(live.bundle_commit) || !expected.commit.startsWith(live.bundle_commit) || live.bundle_version !== expected.version) return conflict("receipt_not_live_stage");
+  const evidence = { repo: expected.repo, commit: expected.commit, version: expected.version, expectedPrevious: expected.previousCommit, expectedPreviousVersion: expected.previousVersion, commits: v.commits, tickets: v.tickets, note: v.note };
+  if (!payloadOk(evidence, { commit: expected.commit, version: expected.version, previousCommit: expected.previousCommit, previousVersion: expected.previousVersion })) return conflict("invalid_shipment_evidence");
+  return { owner: expected.owner, principal: expected.principal, receiptSha256: expected.receiptSha256, observedLiveCommit: live.bundle_commit, observedLiveVersion: expected.version, shippedAt: expected.shippedAt, evidence };
+}
+
+// kbdb/src/actions/stage-online-receiver.ts
+async function receiveOnlineLegacyStageReceipt(env, raw2, signature) {
+  const policyRaw = env.STAGE_ONLINE_LEGACY_POLICY, p = parseLegacyReceiptPolicy(policyRaw);
+  const fail = (status, error) => ({ status, body: { success: false, error } });
+  if (!p || !policyRaw) return fail(403, "stage_receipt_policy_not_configured");
+  const opened = await openLegacyReceipt(env.KBDB_INTERNAL_TOKEN, raw2, signature, p, policyRaw);
+  if (!opened) return fail(403, "stage_receipt_envelope_denied");
+  const { envelope: e, bytes } = opened, key_hash = await digestHex(p.claimIssue), principal_hash = await digestHex(p.principal);
+  const db = dbOf(env);
+  const active = async () => {
+    const a = await stageClaimAuthority(env, { op: "get", ns: p.tenant, key_hash });
+    const x = a?.authority;
+    if (!(a?.ok === true && x?.state === "active" && x.ns === p.tenant && x.key_hash === key_hash && x.principal_hash === principal_hash && x.generation === e.generation && x.exp > Date.now() && p.expiresAt > Date.now())) return null;
+    const found = await recordsByFieldValuePage(db, "ahub_claim", "key", p.claimIssue, p.tenant, 2, 0, true);
+    const row = found?.records[0], v = row?.values;
+    if (!found || found.totalExact !== true || found.total !== 1 || found.records.length !== 1 || !row || row.owner_id !== p.tenant || row.record_id !== x.record_id || !v || v.key !== p.claimIssue || v.station !== p.station || v.managed_principal !== p.principal || v.managed_generation !== e.generation || v.state !== "doing" || typeof v.managed_receipt !== "string" || await digestHex(v.managed_receipt) !== x.proof_hash) return null;
+    return { recordId: row.record_id, key: p.claimIssue, station: p.station, principal: p.principal, generation: e.generation, proof: v.managed_receipt };
+  };
+  try {
+    if (!await active()) return fail(403, "stage_claim_no_longer_active");
+    const response = await fetch(p.healthUrl, { headers: { "Cache-Control": "no-cache, no-store" }, redirect: "manual", signal: AbortSignal.timeout(1e4) });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel();
+      return fail(503, "stage_health_redirect_denied");
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      return fail(503, "stage_health_unavailable");
+    }
+    const live = await response.json();
+    const r = await verifyLegacyStageReceiptBytes(bytes, { owner: p.tenant, principal: p.principal, station: p.station, receiptSha256: p.receiptSha256, repo: p.repo, commit: p.commit, version: p.version, previousCommit: p.previousCommit, previousVersion: p.previousVersion, shippedAt: p.shippedAt }, live);
+    if (!await active()) return fail(403, "stage_claim_no_longer_active");
+    const stageIndex = await enableFieldIndex(db, "ahub_stage", ["key", "version"]);
+    const claimIndex = await enableFieldIndex(db, "ahub_claim", ["key"]);
+    if (stageIndex?.ready !== true || claimIndex?.ready !== true) return fail(503, "stage_required_index_backfill_pending_no_ledger_write");
+    const s = await peekStageStore(db, p.tenant);
+    if (s.current.commit !== p.previousCommit || s.current.version !== p.previousVersion) {
+      if (s.current.commit === p.commit && s.current.version === p.version) {
+        try {
+          const prior = await reconcileLegacyStageReceiptAtomically(db, r);
+          if (prior === "already_recorded") return { status: 200, body: { success: true, record_state: prior, commit: p.commit, version: p.version, receipt_sha256: p.receiptSha256 } };
+        } catch {
+        }
+        return fail(409, "already_current_readback_required");
+      }
+      return fail(409, "stage_current_changed");
+    }
+    if (!await active()) return fail(403, "stage_claim_no_longer_active");
+    await activateStageLedgerWriteFence(db, p.tenant);
+    const claim = await active();
+    if (!claim) return fail(403, "stage_claim_no_longer_active");
+    const result = await reconcileLegacyStageReceiptAtomically(db, r, claim);
+    return { status: 201, body: { success: true, record_state: result, commit: p.commit, version: p.version, receipt_sha256: p.receiptSha256, commits_count: r.evidence.commits.length, tickets_count: r.evidence.tickets.length } };
+  } catch {
+    return fail(503, "stage_receipt_reconcile_or_readback_required");
+  }
+}
 
 // kbdb/src/index.ts
 var app = new Hono2();
@@ -15642,6 +17506,10 @@ app.get("/write-buffer", async (c) => {
   const s = await bufferSummary(c.env, c.req.query("owner_id") || void 0);
   if (!s) return c.json({ success: true, enabled: false, message: "\u9019\u500B\u5BE6\u4F8B\u6C92\u6709\u7D81\u5BEB\u5165\u7DE9\u885D\uFF08WRITE_BUFFER\uFF09\uFF0C\u5BEB\u5165\u5FD9\u6642\u7167\u820A\u56DE 503\u3002" });
   return c.json({ success: true, enabled: true, ...s });
+});
+app.post("/write-buffer/app/stage-claim-authority", async (c) => {
+  const r = await stageClaimAuthority(c.env, await c.req.json());
+  return r ? c.json(r, 200) : c.json({ ok: false, error: "protected_authority_unavailable" }, 503);
 });
 app.post("/write-buffer/app/intake", async (c) => {
   const r = await appIntake(c.env, await c.req.json());
@@ -15677,6 +17545,11 @@ app.post("/write-buffer/app/idc-purge", async (c) => {
   const r = await identityPurge(c.env, b.ns, b.login ?? "");
   return r ? c.json({ success: true, ...r }) : c.json({ success: false, enabled: false }, 503);
 });
+app.post("/recipe-stats/record", accountingIntake("recipe_stat"));
+app.post("/execution-log/record", accountingIntake("exec_log"));
+app.use("/execution-log/*", accountingFlushBeforeRead);
+app.use("/execution-log", accountingFlushBeforeRead);
+app.use("/recipe-stats/*", accountingFlushBeforeRead);
 app.get("/write-buffer/:id", async (c) => {
   const s = await bufferStatus(c.env, c.req.param("id"));
   if (!s) return c.json({ success: false, enabled: false }, 404);
@@ -15689,6 +17562,7 @@ app.use("*", speedometer);
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse();
   if (err instanceof LimitExceededError) return c.json(err.body, 422);
+  if (err instanceof FullReadForbiddenError) return c.json(err.body, 422);
   if (isTransientD1Error(err)) {
     console.warn("[kbdb] transient D1 error \u2192 503", err instanceof Error ? err.message : err);
     c.header("Retry-After", "2");
@@ -15702,6 +17576,11 @@ app.onError((err, c) => {
   }
   console.error("[kbdb] unhandled error", err);
   return c.json({ success: false, error: "internal_error", message: err instanceof Error ? err.message : String(err) }, 500);
+});
+app.post("/internal/stage/reconcile", async (c) => {
+  const raw2 = await c.req.text();
+  const r = await receiveOnlineLegacyStageReceipt(c.env, raw2, c.req.header("X-Arcrun-Stage-Receipt-Signature"));
+  return c.json(r.body, r.status);
 });
 app.get("/", (c) => c.json({ service: "arcrun-kbdb", tier: "base", status: "ok" }));
 var HEALTH_CACHE_MS = 1e4;
@@ -15809,6 +17688,7 @@ app.route("/templates", templateRoutes);
 app.route("/sheets", templateRoutes);
 app.route("/records", recordRoutes);
 app.route("/recipe-stats", recipeStatRoutes);
+app.route("/accounting", accountingRoutes);
 app.route("/sequences", sequenceRoutes);
 app.route("/execution-log", executionLogRoutes);
 app.route("/embed", embedRoutes);
